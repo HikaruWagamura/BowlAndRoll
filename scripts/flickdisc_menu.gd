@@ -77,6 +77,11 @@ var join_edit: LineEdit
 var name_edit: LineEdit
 var sound_button: Button
 var haptic_button: Button
+var update_button: Button
+var update_label: Label
+var ota_banner: PanelContainer
+var ota_banner_label: Label
+var ota_banner_button: Button
 var profile_letter: Label
 var profile_name: Label
 var profile_level: Label
@@ -265,6 +270,8 @@ func setup(player_profile) -> void:
 	_build_face_layer()
 	_build_toast()
 	_build_starting()
+	_build_ota_banner()
+	_connect_ota()
 	get_viewport().size_changed.connect(_layout_shell)
 	call_deferred("_layout_shell")
 	_ensure_live_net()
@@ -370,6 +377,7 @@ func _show(next: String) -> void:
 	if next == "friends":
 		_paint_friends()
 	_sync_identity()
+	_paint_ota()
 	_layout_shell()
 
 
@@ -430,6 +438,7 @@ func _layout_shell() -> void:
 	if toast != null:
 		toast.position = Vector2(40.0, maxf(80.0, nav.position.y - 56.0))
 		toast.size = Vector2(wide - 80.0, 48.0)
+	_layout_ota_banner()
 	if backdrop != null:
 		backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 		backdrop.offset_left = 0.0
@@ -1482,6 +1491,11 @@ func _build_settings() -> void:
 	haptic_button = _row_button("Haptics on", _toggle_haptics)
 	box.add_child(sound_button)
 	box.add_child(haptic_button)
+	box.add_child(_kicker("GAME UPDATE"))
+	update_button = _row_button("Check for update", _run_update)
+	box.add_child(update_button)
+	update_label = _wrapped("This copy can take game updates over the air. No new APK unless the engine itself changes.")
+	box.add_child(update_label)
 	box.add_child(_kicker("YOUR BOWLS"))
 	box.add_child(_row_button("Customise bowls", _show.bind("customise")))
 	box.add_child(_row_button("Change picture", _open_face_sheet))
@@ -1780,6 +1794,97 @@ func _build_toast() -> void:
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	toast.add_child(toast_label)
+
+
+func _connect_ota() -> void:
+	var ota := get_node_or_null("/root/Ota")
+	if ota == null:
+		return
+	if not ota.status_changed.is_connected(_on_ota_status):
+		ota.status_changed.connect(_on_ota_status)
+	if not ota.ready_to_restart.is_connected(_on_ota_ready):
+		ota.ready_to_restart.connect(_on_ota_ready)
+	_paint_ota()
+
+
+func _build_ota_banner() -> void:
+	ota_banner = PanelContainer.new()
+	ota_banner.visible = false
+	ota_banner.z_index = 90
+	ota_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	ota_banner.add_theme_stylebox_override("panel", _chrome(GOLD, GOLD_GLOW, 2, 18, 10, 1.6, Color(0.96, 0.72, 0.12, 0.45)))
+	root.add_child(ota_banner)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	ota_banner.add_child(row)
+	ota_banner_label = _label("Game update", 14, Color("#1A1208"), bold_font)
+	ota_banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ota_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(ota_banner_label)
+	ota_banner_button = _button("Restart", 14)
+	ota_banner_button.custom_minimum_size = Vector2(108, 40)
+	_paint_button(ota_banner_button, Color("#1A1208"), GOLD, GOLD, 14, 10, 1)
+	ota_banner_button.pressed.connect(_run_update)
+	row.add_child(ota_banner_button)
+
+
+func _on_ota_status(_text: String) -> void:
+	_paint_ota()
+
+
+func _on_ota_ready() -> void:
+	_paint_ota()
+	if screen != "splash":
+		_toast("Update ready. Restart from the gold bar.")
+
+
+func _run_update() -> void:
+	var ota := get_node_or_null("/root/Ota")
+	if ota == null:
+		return
+	_tap()
+	ota.install()
+
+
+func _paint_ota() -> void:
+	var ota := get_node_or_null("/root/Ota")
+	var text := "This copy can take game updates over the air."
+	var restart := false
+	var busy := false
+	if ota != null:
+		text = str(ota.status)
+		restart = bool(ota.restart_needed)
+		busy = bool(ota.downloading)
+		if str(ota.notes) != "" and not restart and not busy:
+			text = "%s\n%s" % [text, ota.notes]
+	if update_label != null:
+		update_label.text = text
+	if update_button != null:
+		if restart:
+			update_button.text = "Restart now"
+		elif busy:
+			update_button.text = "Downloading…"
+		else:
+			update_button.text = "Check for update"
+	if ota_banner != null:
+		var show := screen != "splash" and (restart or busy)
+		ota_banner.visible = show
+		if ota_banner_label != null:
+			ota_banner_label.text = text.replace("\n", " ")
+		if ota_banner_button != null:
+			ota_banner_button.text = "Restart" if restart else "Wait"
+			ota_banner_button.disabled = not restart
+		_layout_ota_banner()
+
+
+func _layout_ota_banner() -> void:
+	if ota_banner == null or not ota_banner.visible:
+		return
+	var view := _view_size()
+	var pad := _safe_pad()
+	ota_banner.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	ota_banner.position = Vector2(18.0, pad.x + 6.0)
+	ota_banner.size = Vector2(view.x - 36.0, 64.0)
 
 
 func _open_kit(next_kind: String) -> void:
@@ -3258,6 +3363,7 @@ func _sync_settings() -> void:
 		haptic_button.text = "Haptics on" if profile.haptics else "Haptics off"
 	if name_edit != null and not name_edit.has_focus():
 		name_edit.text = profile.player_name
+	_paint_ota()
 
 
 func _on_name_changed(value: String) -> void:

@@ -33,6 +33,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
+	if OS.get_cmdline_user_args().has("--otadump"):
+		_otadump()
+		return
 	if OS.get_cmdline_user_args().has("--crazytest"):
 		_play({"rink": "crazy", "back": "home"})
 		return
@@ -163,6 +166,21 @@ func _play(setup: Dictionary) -> void:
 func _fill_android_phone() -> void:
 	# 20:9 phone (1080x2400). Stretch expand must fill this, not 540x960.
 	DisplayServer.window_set_size(Vector2i(1080, 2400))
+
+
+func _otadump() -> void:
+	_fill_android_phone()
+	await get_tree().create_timer(1.6).timeout
+	if menu != null:
+		menu.open_screen("settings")
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("ota_settings_live")
+	await get_tree().create_timer(2.2).timeout
+	print("OTADUMP done")
+	get_tree().quit(0)
 
 
 func _menutest() -> void:

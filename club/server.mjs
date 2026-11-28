@@ -1,5 +1,11 @@
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const OTA_PATH = path.join(HERE, "ota.json");
 
 const PORT = Number(process.env.PORT || 8080);
 const TABLE_MS = 12 * 60 * 1000;
@@ -294,18 +300,34 @@ function drop(ws) {
   }
 }
 
+function sendJson(res, status, body, extra = {}) {
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+    "access-control-allow-origin": "*",
+    ...extra,
+  });
+  res.end(typeof body === "string" ? body : JSON.stringify(body));
+}
+
 const server = http.createServer((req, res) => {
-  if (req.url === "/health" || req.url === "/") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(
-      JSON.stringify({
-        ok: true,
-        club: "bowl-roll",
-        tables: tables.size,
-        searching: openQueue.length,
-        names: names.size,
-      })
-    );
+  const url = String(req.url || "").split("?")[0];
+  if (url === "/health" || url === "/") {
+    sendJson(res, 200, {
+      ok: true,
+      club: "bowl-roll",
+      tables: tables.size,
+      searching: openQueue.length,
+      names: names.size,
+    });
+    return;
+  }
+  if (url === "/ota.json" || url === "/ota") {
+    try {
+      sendJson(res, 200, fs.readFileSync(OTA_PATH, "utf8"));
+    } catch {
+      sendJson(res, 404, { error: "no_ota" });
+    }
     return;
   }
   res.writeHead(404);
