@@ -404,6 +404,16 @@ func _on_match(you_won: bool) -> void:
 		if rival == "":
 			rival = "Club AI" if str(current.get("opponent")) == "ai" else "a live player"
 		profile.record_live(you_won, rival)
+		if str(current.get("opponent")) == "live" and menu != null and menu.live_net != null and menu.live_net.has_method("send_match_over"):
+			var host_points := int(current.get("you_points"))
+			var guest_points := int(current.get("them_points"))
+			var host_name := str(menu.live_net.player_name) if bool(current.get("live_host")) else rival
+			var guest_name := rival if bool(current.get("live_host")) else str(menu.live_net.player_name)
+			var summary := "Match drawn"
+			if host_points != guest_points:
+				var winner := host_name if host_points > guest_points else guest_name
+				summary = "%s won %d-%d" % [winner, maxi(host_points, guest_points), mini(host_points, guest_points)]
+			menu.live_net.send_match_over(summary)
 	else:
 		profile.record_match(you_won)
 

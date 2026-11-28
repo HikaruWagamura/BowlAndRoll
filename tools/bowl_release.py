@@ -39,7 +39,8 @@ ANDROID_SURFACE_KEYS = (
     "permissions/internet",
 )
 
-NATIVE_SUFFIXES = (".gdap", ".gdextension", ".so", ".aar")
+NATIVE_SUFFIXES = (".gdap", ".gdextension", ".gdip", ".so", ".aar")
+SOURCE_SUFFIXES = {".java", ".m", ".gdap", ".aar"}
 SKIP_DIRS = {".git", ".godot", "dist", "build", "android", "node_modules"}
 
 
@@ -148,14 +149,33 @@ def _project_surface(text: str) -> str:
 
 def _native_files(root: Path) -> list[str]:
     found: list[str] = []
+
+    def take(full: Path) -> None:
+        relative = full.relative_to(root).as_posix()
+        if "club/node_modules" in relative or relative.startswith("native/android-push/stubs/"):
+            return
+        if relative not in found:
+            found.append(relative)
+
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [name for name in dirnames if name not in SKIP_DIRS]
         for filename in filenames:
             if filename.endswith(NATIVE_SUFFIXES) or filename == "AndroidManifest.xml":
+                take(Path(dirpath) / filename)
+    plugins = root / "android" / "plugins"
+    if plugins.is_dir():
+        for dirpath, dirnames, filenames in os.walk(plugins):
+            for filename in filenames:
                 full = Path(dirpath) / filename
-                if "club/node_modules" in full.as_posix():
-                    continue
-                found.append(full.relative_to(root).as_posix())
+                if filename.endswith(NATIVE_SUFFIXES) or filename == "AndroidManifest.xml":
+                    take(full)
+    native = root / "native"
+    if native.is_dir():
+        for dirpath, dirnames, filenames in os.walk(native):
+            dirnames[:] = [name for name in dirnames if name not in SKIP_DIRS and name != "stubs"]
+            for filename in filenames:
+                if Path(filename).suffix in SOURCE_SUFFIXES or filename == "AndroidManifest.xml":
+                    take(Path(dirpath) / filename)
     return sorted(found)
 
 
@@ -175,6 +195,12 @@ def surface_bytes(root: Path) -> bytes:
         for key in ANDROID_SURFACE_KEYS:
             lines.append(f"{key}={option(item, key)}")
         chunks.append("\n".join(lines))
+    ios = preset_named(presets, "iOS")
+    chunks.append(
+        "ios push\n"
+        + f"entitlements/push_notifications={option(ios, 'entitlements/push_notifications')}\n"
+        + f"bundle={option(ios, 'application/bundle_identifier')}"
+    )
     native = _native_files(root)
     chunks.append("native\n" + "\n".join(native))
     return ("\n---\n".join(chunks) + "\n").encode("utf-8")
@@ -367,7 +393,6 @@ def validate_pack_version(
     if version_code <= binary_code:
         raise ReleaseError(
             f"Pack version code {version_code} must be higher than the installed binary ({binary_code}). "
-            "The 1.5.52 app is code 61, so the first over-the-air update is 62 or higher."
         )
     if live_code is not None and version_code <= live_code:
         raise ReleaseError(
@@ -474,6 +499,43 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def check_firebase_config(path: Path, expected_project: str = "", package: str = STORE_PACKAGE) -> list[str]:
+    """Problems in a google-services.json. An empty list and a missing file means the secret is not set yet."""
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return [f"{path} is not JSON ({exc})."]
+    if not isinstance(data, dict):
+        return [f"{path} must be a JSON object."]
+    info = data.get("project_info") if isinstance(data.get("project_info"), dict) else {}
+    project_id = str(info.get("project_id") or data.get("project_id") or "")
+    problems: list[str] = []
+    if expected_project and project_id and project_id != expected_project:
+        problems.append(
+            f"FIREBASE_PROJECT_ID is {expected_project}, but {path.name} says {project_id}."
+        )
+    clients = data.get("client")
+    packages: list[str] = []
+    if isinstance(clients, list):
+        for client in clients:
+            if not isinstance(client, dict):
+                continue
+            client_info = client.get("client_info") if isinstance(client.get("client_info"), dict) else {}
+            android = client_info.get("android_client_info") if isinstance(client_info.get("android_client_info"), dict) else {}
+            name = str(android.get("package_name") or "")
+            if name:
+                packages.append(name)
+    if packages and package not in packages:
+        problems.append(
+            f"{path.name} has no Android client for {package}. It has: {', '.join(packages)}."
+        )
+    if not project_id:
+        problems.append(f"{path.name} is missing project_id.")
+    return problems
 
 
 def patch_ios(root: Path, team_id: str, profile_name: str, profile_uuid: str) -> None:
@@ -592,6 +654,9 @@ def main(argv: list[str] | None = None) -> int:
     exported.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     exported.add_argument("--dest", type=Path, required=True)
 
+    firebase = sub.add_parser("check-firebase")
+    firebase.add_argument("--file", type=Path, default=Path("native/firebase/google-services.json"))
+    firebase.add_argument("--project", default="")
     sub.add_parser("prepare-keystore")
     ios_patch = sub.add_parser("patch-ios")
     ios_patch.add_argument("--team-id", required=True)
@@ -629,6 +694,18 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "export-pack":
             export_pack(root, args.godot, args.dest)
             print(args.dest)
+        elif args.command == "check-firebase":
+            target = args.file if args.file.is_absolute() else root / args.file
+            problems = check_firebase_config(target, args.project)
+            if problems:
+                raise ReleaseError("\n".join(problems))
+            if target.is_file():
+                print(f"Firebase Android config ok ({target})")
+            else:
+                print(
+                    "GOOGLE_SERVICES_JSON is not set. The store build still exports. "
+                    "Phone notifications stay off until that secret exists."
+                )
         elif args.command == "prepare-keystore":
             prepare_upload_keystore()
         elif args.command == "patch-ios":

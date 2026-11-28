@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Bowl & Roll"
-config/version="1.5.52"
+config/version="1.5.53"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icon.png"
@@ -20,6 +20,7 @@ config/icon="res://assets/icon.png"
 
 Boot="*res://scripts/boot.gd"
 Ota="*res://scripts/ota.gd"
+Push="*res://scripts/push.gd"
 
 [display]
 

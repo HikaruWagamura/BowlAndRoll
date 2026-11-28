@@ -19,8 +19,8 @@ import bowl_release  # noqa: E402
 class ReleaseTests(unittest.TestCase):
     def test_repo_matches_recorded_binary(self) -> None:
         record = bowl_release.check_repo(ROOT)
-        self.assertEqual(record["version"], "1.5.52")
-        self.assertEqual(record["version_code"], 61)
+        self.assertEqual(record["version"], "1.5.53")
+        self.assertEqual(record["version_code"], 62)
         self.assertEqual(record["store_package"], "com.hikarutech.bowlandroll")
         self.assertEqual(record["sideload_package"], "com.hikarutech.flickdisc")
         self.assertEqual(record["fingerprint"], bowl_release.fingerprint(ROOT))
@@ -64,16 +64,17 @@ class ReleaseTests(unittest.TestCase):
 
     def test_manifest_sets_min_apk_from_the_binary_not_the_pack(self) -> None:
         sha = "cd" * 32
-        manifest = bowl_release.build_manifest(ROOT, "1.5.53", 62, sha, "A small rules tweak")
-        self.assertEqual(manifest["min_apk"], 61)
-        self.assertEqual(manifest["version_code"], 62)
-        self.assertEqual(manifest["binary_version_code"], 61)
-        self.assertTrue(manifest["pck_url"].endswith("/packs/BowlAndRoll-1.5.53.pck"))
-        self.assertEqual(bowl_release.client_decision(61, manifest), "download")
+        manifest = bowl_release.build_manifest(ROOT, "1.5.54", 63, sha, "A small rules tweak")
+        self.assertEqual(manifest["min_apk"], 62)
+        self.assertEqual(manifest["version_code"], 63)
+        self.assertEqual(manifest["binary_version_code"], 62)
+        self.assertTrue(manifest["pck_url"].endswith("/packs/BowlAndRoll-1.5.54.pck"))
+        self.assertEqual(bowl_release.client_decision(62, manifest), "download")
+        self.assertEqual(bowl_release.client_decision(61, manifest), "need_binary")
 
     def test_manifest_rejects_a_pack_that_is_not_newer(self) -> None:
         with self.assertRaises(bowl_release.ReleaseError):
-            bowl_release.build_manifest(ROOT, "1.5.52", 61, "ab" * 32, "nope")
+            bowl_release.build_manifest(ROOT, "1.5.53", 62, "ab" * 32, "nope")
 
     def test_manifest_rejects_a_missing_hash(self) -> None:
         with self.assertRaises(bowl_release.ReleaseError):
@@ -99,6 +100,31 @@ class ReleaseTests(unittest.TestCase):
                 bowl_release.stamp(root)
             self.assertIn("VERSION_CODE", str(caught.exception))
 
+    def test_firebase_config_is_optional_and_must_match_the_store_app(self) -> None:
+        missing = ROOT / "native" / "firebase" / "google-services.json"
+        self.assertEqual(bowl_release.check_firebase_config(missing, "bowl-roll"), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "google-services.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "project_info": {"project_id": "other-project", "project_number": "1"},
+                        "client": [
+                            {
+                                "client_info": {
+                                    "mobilesdk_app_id": "1:1:android:abc",
+                                    "android_client_info": {"package_name": "com.example.other"},
+                                }
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            problems = bowl_release.check_firebase_config(path, "bowl-roll")
+            self.assertTrue(any("FIREBASE_PROJECT_ID" in item for item in problems))
+            self.assertTrue(any("com.hikarutech.bowlandroll" in item for item in problems))
+
     def test_workflows_stay_off_production_and_app_review(self) -> None:
         android = (ROOT / ".github/workflows/store-android.yml").read_text(encoding="utf-8")
         ios = (ROOT / ".github/workflows/store-ios.yml").read_text(encoding="utf-8")
@@ -106,6 +132,10 @@ class ReleaseTests(unittest.TestCase):
         ota = (ROOT / ".github/workflows/publish-ota.yml").read_text(encoding="utf-8")
         self.assertIn("track: internal", android)
         self.assertNotIn("track: production", android)
+        self.assertIn("GOOGLE_SERVICES_JSON", android)
+        self.assertIn("GOOGLE_SERVICE_INFO_PLIST", ios)
+        self.assertIn("ios_push_xcode.py", ios)
+        self.assertIn("push_notification", fastfile)
         self.assertIn("changesNotSentForReview: true", android)
         self.assertIn("submit_beta_review: false", fastfile)
         self.assertNotIn("deliver(", ios)
@@ -135,7 +165,7 @@ class WorkflowCommandTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
-        self.assertEqual(payload["version_code"], 61)
+        self.assertEqual(payload["version_code"], 62)
 
 
 if __name__ == "__main__":

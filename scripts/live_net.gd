@@ -36,6 +36,15 @@ var _want := false
 var _pending_find := ""
 var _pending_to := ""
 var _pending_opt := {}
+var _push_token := ""
+var _push_platform := ""
+var _push_enabled := true
+var _push_register_dirty := false
+var _push_prefs_dirty := false
+var _presence_dirty := false
+var _presence_fg := true
+var _presence_match := ""
+var _result_summary := ""
 
 
 func sign_in(display_name: String) -> void:
@@ -84,6 +93,33 @@ func close_table() -> void:
 	peer_name = ""
 	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_send({"type": "leave"})
+	_sync_push_match()
+
+
+func push_register(device_token: String, device_platform: String, is_on: bool) -> void:
+	_push_token = device_token
+	_push_platform = device_platform
+	_push_enabled = is_on
+	_push_register_dirty = true
+	_flush_push()
+
+
+func push_prefs(is_on: bool) -> void:
+	_push_enabled = is_on
+	_push_prefs_dirty = true
+	_flush_push()
+
+
+func push_presence(is_foreground: bool, table: String) -> void:
+	_presence_fg = is_foreground
+	_presence_match = table
+	_presence_dirty = true
+	_flush_push()
+
+
+func send_match_over(summary: String) -> void:
+	_result_summary = summary.strip_edges()
+	_flush_push()
 
 
 func has_table() -> bool:
@@ -194,6 +230,8 @@ func _process(delta: float) -> void:
 			if searching:
 				_greet()
 			_flush_pending()
+			_flush_push()
+			_bind_push()
 		while _ws.get_available_packet_count() > 0:
 			_read_packet()
 		if searching:
@@ -227,6 +265,7 @@ func _flush_pending() -> void:
 		_send({"type": "invite", "to": _pending_to, "options": _pending_opt})
 		_pending_to = ""
 		_pending_opt = {}
+	_flush_push()
 
 
 func _greet() -> void:
@@ -255,6 +294,7 @@ func _read_packet() -> void:
 		signed = true
 		player_name = str(msg.get("name", player_name))
 		signed_in.emit(player_name)
+		_bind_push()
 	elif kind == "name_taken":
 		signed = false
 		name_taken.emit(str(msg.get("name", player_name)))
@@ -281,7 +321,10 @@ func _read_packet() -> void:
 		invite_received.emit(str(msg.get("from", "Friend")), str(msg.get("code", "")), _as_dict(msg.get("options", {})))
 	elif kind == "invite_sent":
 		code = str(msg.get("code", code))
-		invite_sent.emit(str(msg.get("to", "")), code, _as_dict(msg.get("options", {})))
+		var sent_opt := _as_dict(msg.get("options", {}))
+		if bool(msg.get("pushed", false)):
+			sent_opt["pushed"] = true
+		invite_sent.emit(str(msg.get("to", "")), code, sent_opt)
 	elif kind == "invite_failed":
 		invite_failed.emit(str(msg.get("error", "offline")), str(msg.get("name", "")))
 	elif kind == "error":
@@ -300,6 +343,41 @@ func _on_matched(msg: Dictionary) -> void:
 	matched = true
 	searching = false
 	found_peer.emit(hosting, peer_name if peer_name != "" else "Friend")
+	_sync_push_match()
+
+
+func _bind_push() -> void:
+	var push := get_node_or_null("/root/Push")
+	if push != null and push.has_method("bind_net"):
+		push.bind_net(self)
+
+
+func _sync_push_match() -> void:
+	var push := get_node_or_null("/root/Push")
+	if push != null and push.has_method("set_match"):
+		push.set_match(code if matched else "")
+
+
+func _flush_push() -> void:
+	if _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return
+	if _push_register_dirty and _push_token != "":
+		_send({
+			"type": "push_register",
+			"token": _push_token,
+			"platform": _push_platform,
+			"enabled": _push_enabled,
+		})
+		_push_register_dirty = false
+	if _push_prefs_dirty:
+		_send({"type": "push_prefs", "enabled": _push_enabled})
+		_push_prefs_dirty = false
+	if _presence_dirty:
+		_send({"type": "presence", "foreground": _presence_fg, "match": _presence_match})
+		_presence_dirty = false
+	if _result_summary != "" and matched:
+		_send({"type": "match_over", "summary": _result_summary})
+		_result_summary = ""
 
 
 func _as_dict(value: Variant) -> Dictionary:

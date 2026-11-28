@@ -37,6 +37,18 @@ jobs:
       - name: Check packages, versions, and the keystore ban
         run: python3 tools/bowl_release.py check
 
+      - name: Add the Firebase Android config when the secret exists
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          set -eu
+          mkdir -p native/firebase
+          if [ -n "${GOOGLE_SERVICES_JSON}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > native/firebase/google-services.json
+          fi
+          python3 tools/bowl_release.py check-firebase --project "${FIREBASE_PROJECT_ID}"
+
       - name: Install the Android 36 platform when the image does not have it
         run: |
           set -eu

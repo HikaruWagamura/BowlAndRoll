@@ -1,5 +1,6 @@
 # Builds a Godot resource pack and publishes it to https://bowl-roll-club.fly.dev
-# Players on Bowl & Roll 1.5.52 or newer get it the next time they open the game.
+# Players whose installed binary is new enough for min_apk get it the next time they open the game.
+# This tree's binary is 1.5.53 (code 62). Packs from here set min_apk to 62, so a 1.5.52 phone leaves them alone.
 # This does not build an APK and it does not touch Google Play or the App Store.
 
 name: Publish OTA update
@@ -12,7 +13,7 @@ on:
         required: true
         type: string
       version_code:
-        description: Whole number above the last update. The 1.5.52 app is 61, so the next update is 62 or higher.
+        description: Whole number above the installed binary. The push build is code 62, so the next pack is 63 or higher.
         required: true
         type: string
       notes:
@@ -107,8 +108,9 @@ jobs:
           LIVE_ARGS=()
           if [ -n "$LIVE_JSON" ]; then
             LIVE_CODE="$(LIVE_JSON="$LIVE_JSON" python3 -c 'import json,os; print(int(json.loads(os.environ["LIVE_JSON"]).get("version_code") or 0))')"
-            # The baked 1.5.52 manifest uses code 61 with no pack. That is the binary, not a published pack.
-            if [ "$LIVE_CODE" -gt 61 ]; then
+            BINARY="$(python3 -c 'import pathlib,re; print(re.search(r"VERSION_CODE := (\d+)", pathlib.Path("scripts/ota.gd").read_text()).group(1))')"
+            # A live file at the binary's own code is the placeholder, not a published pack.
+            if [ "$LIVE_CODE" -gt "$BINARY" ]; then
               LIVE_ARGS=(--live-code "$LIVE_CODE")
             fi
           fi

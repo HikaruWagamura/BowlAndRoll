@@ -1,0 +1,9 @@
+[config]
+
+name="BowlPush"
+binary_type="local"
+binary="BowlPush.aar"
+
+[dependencies]
+
+remote=PackedStringArray("com.google.firebase:firebase-messaging:24.1.2")

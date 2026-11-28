@@ -16,6 +16,9 @@ primary_region = 'lhr'
   PORT = '8080'
   OTA_DIR = '/data'
   OTA_PUBLIC_BASE = 'https://bowl-roll-club.fly.dev'
+  # Push stays off until Fly secrets exist. Do not put the values here.
+  # FCM_SERVICE_ACCOUNT_JSON, APNS_KEY_P8, APNS_KEY_ID, APNS_TEAM_ID
+  # Optional: APNS_BUNDLE_ID, APNS_ENV. See docs/NOTIFICATIONS.md.
 
 [http_service]
   internal_port = 8080

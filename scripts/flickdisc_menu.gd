@@ -77,6 +77,7 @@ var join_edit: LineEdit
 var name_edit: LineEdit
 var sound_button: Button
 var haptic_button: Button
+var notify_button: Button
 var update_button: Button
 var update_label: Label
 var ota_banner: PanelContainer
@@ -275,6 +276,7 @@ func setup(player_profile) -> void:
 	get_viewport().size_changed.connect(_layout_shell)
 	call_deferred("_layout_shell")
 	_ensure_live_net()
+	_connect_push()
 	_show("splash")
 
 
@@ -1489,8 +1491,10 @@ func _build_settings() -> void:
 	box.add_child(name_card)
 	sound_button = _row_button("Sound on", _toggle_sound)
 	haptic_button = _row_button("Haptics on", _toggle_haptics)
+	notify_button = _row_button("Notifications on", _toggle_notifications)
 	box.add_child(sound_button)
 	box.add_child(haptic_button)
+	box.add_child(notify_button)
 	box.add_child(_kicker("GAME UPDATE"))
 	update_button = _row_button("Check for update", _run_update)
 	box.add_child(update_button)
@@ -1905,6 +1909,7 @@ func _open_lobby() -> void:
 	live_options = _lobby_options()
 	_show("lobby")
 	_ensure_live_net()
+	_ask_for_notifications()
 
 
 func _lobby_options() -> Dictionary:
@@ -2279,6 +2284,7 @@ func _launch_live() -> void:
 		live_rival_tag.text = "WAITING FOR A LIVE PLAYER"
 	_paint_live_stage()
 	_ensure_live_net()
+	_ask_for_notifications()
 	live_net.start_search(profile.player_name if profile != null else "Flicker", room_code)
 	_wait_for_live(token)
 
@@ -2996,6 +3002,7 @@ func _join_friend_code() -> void:
 func _challenge_friend(who: String) -> void:
 	live_options = _lobby_options()
 	_ensure_live_net()
+	_ask_for_notifications()
 	live_net.invite_player(who, live_options)
 
 
@@ -3163,6 +3170,8 @@ func _search_hit_row(who: String, online: bool) -> Control:
 
 
 func _on_invite_received(from_name: String, table: String, options: Dictionary) -> void:
+	if live_searching and live_table_code == table:
+		return
 	invite_from = from_name
 	invite_code = table
 	if not options.is_empty():
@@ -3215,7 +3224,10 @@ func _on_invite_sent(to_name: String, table: String, options: Dictionary) -> voi
 	if live_title != null:
 		live_title.text = "PLAY A FRIEND"
 	if live_body != null:
-		live_body.text = "Invite sent to %s.\n%s" % [to_name, _live_rules_line()]
+		if bool(options.get("pushed", false)):
+			live_body.text = "Invite sent to %s. Their phone will buzz if the app is closed.\n%s" % [to_name, _live_rules_line()]
+		else:
+			live_body.text = "Invite sent to %s.\n%s" % [to_name, _live_rules_line()]
 	if live_rival_name != null:
 		live_rival_name.text = to_name.to_upper()
 		live_rival_name.modulate.a = 1.0
@@ -3361,6 +3373,8 @@ func _sync_settings() -> void:
 		sound_button.text = "Sound on" if profile.sound else "Sound off"
 	if haptic_button != null:
 		haptic_button.text = "Haptics on" if profile.haptics else "Haptics off"
+	if notify_button != null:
+		notify_button.text = "Notifications on" if profile.notifications else "Notifications off"
 	if name_edit != null and not name_edit.has_focus():
 		name_edit.text = profile.player_name
 	_paint_ota()
@@ -3389,6 +3403,50 @@ func _toggle_haptics() -> void:
 	profile.save_profile()
 	get_tree().root.set_meta("flickdisc_haptics", profile.haptics)
 	_sync_settings()
+
+
+func _toggle_notifications() -> void:
+	if profile == null:
+		return
+	profile.notifications = not profile.notifications
+	profile.save_profile()
+	var push := get_node_or_null("/root/Push")
+	if push != null and push.has_method("set_enabled"):
+		push.set_enabled(profile.notifications)
+	_sync_settings()
+
+
+func _ask_for_notifications() -> void:
+	var push := get_node_or_null("/root/Push")
+	if push != null and push.has_method("consider"):
+		push.consider(profile)
+
+
+func _connect_push() -> void:
+	var push := get_node_or_null("/root/Push")
+	if push == null or not push.has_signal("open_club"):
+		return
+	if not push.open_club.is_connected(_on_push_open):
+		push.open_club.connect(_on_push_open)
+	if push.has_method("take_pending"):
+		var pending: Dictionary = push.take_pending()
+		if not pending.is_empty():
+			_on_push_open(str(pending.get("event", "")), str(pending.get("table", "")), str(pending.get("from", "")), str(pending.get("summary", "")))
+
+
+func _on_push_open(event: String, table: String, from_name: String, summary: String) -> void:
+	if event == "match_finished":
+		_toast(summary if summary != "" else "Match finished")
+		_show("home")
+		return
+	if table == "":
+		if summary != "":
+			_toast(summary)
+		return
+	if live_net != null and live_net.matched and str(live_net.code) == table:
+		_toast("It's your bowl.")
+		return
+	_begin_friend_wait("join", table, from_name)
 
 
 func _pick_swatch(index: int) -> void:

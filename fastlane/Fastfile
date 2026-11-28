@@ -28,6 +28,9 @@ platform :ios do
         app_name: "Bowl & Roll",
         language: "en-GB",
         skip_devcenter: false,
+        enable_services: {
+          push_notification: "on"
+        },
         **team_args
       )
     rescue => error
@@ -49,7 +52,8 @@ platform :ios do
       api_key: key,
       app_identifier: "com.hikarutech.bowlandroll",
       development: false,
-      force: false,
+      # Recreate the profile so it includes Push Notifications after the App ID changes.
+      force: true,
       **team_args
     )
 

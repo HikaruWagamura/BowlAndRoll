@@ -1,10 +1,15 @@
 .godot/
 club/node_modules/
+native/firebase/google-services.json
+native/firebase/GoogleService-Info.plist
+native/android-push/.sdk/
 *.translation
 export.cfg
 .import/
 build/
-android/
+android/*
+!android/plugins/
+!android/plugins/**
 *.apk
 *.aab
 *.pck

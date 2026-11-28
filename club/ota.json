@@ -1,8 +1,8 @@
 {
-  "version": "1.5.52",
-  "version_code": 61,
-  "min_apk": 61,
+  "version": "1.5.53",
+  "version_code": 62,
+  "min_apk": 62,
   "pck_url": "",
   "pck_sha256": "",
-  "notes": "This APK can take game updates over the air. The next change can land without a new install."
+  "notes": "Bowl & Roll 1.5.53 can take game updates over the air. Club notifications need this build. A 1.5.52 phone will not apply a pack from here."
 }
