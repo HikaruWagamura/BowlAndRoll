@@ -1,8 +1,8 @@
 {
-  "version": "1.5.52",
-  "version_code": 61,
+  "version": "1.5.53",
+  "version_code": 62,
   "min_apk": 61,
-  "pck_url": "",
-  "pck_sha256": "",
-  "notes": "This APK can take game updates over the air. The next change can land without a new install."
+  "pck_url": "https://hikaruwagamura.github.io/BowlAndRoll/ota/FlickDisc-1.5.53.pck",
+  "pck_sha256": "ef9651bbe48c131d53da5fc51446352ff9a502f37414f17bc23a86b3297e004b",
+  "notes": "Lobby and Play spacing, bowls on Quick Game, grass roll, polite overhead, slight delivery zoom."
 }
