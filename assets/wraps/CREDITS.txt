@@ -1,0 +1,37 @@
+Announcer voice lines (Great, Wow, My god, Not bad, That was close,
+Showtime, Winner, You win)
+  John Carroll — Announcer Voice Pack
+  https://johncarroll.itch.io/
+
+Crowd reaction beds (polite / clap / cheer / roar / gasp / ooh / applause)
+  Synthesized for Bowl & Roll. Drop real WAVs in assets/audio/crowd
+  to replace them. Round of applause plays when you take the end or win.
+
+Bowl-on-bowl contact
+  Lawn bowls, ball strike another
+  Sound effect obtained from https://www.zapsplat.com
+
+FlickDisc wrap textures
+
+woodland.png, desert.png, urban.png
+  Pixelated Camouflage Set by netzapps
+  License: CC0
+  https://opengameart.org/content/pixelated-camouflage-set
+
+arctic.png, digital.png
+  camo-1024 by FacadeGaikan
+  License: CC0
+  https://opengameart.org/content/camo-1024
+
+marble.png
+  Marble012 by ambientCG
+  License: CC0
+  https://ambientcg.com/view?id=Marble012
+
+metal.png
+  Metal032 by ambientCG
+  License: CC0
+  https://ambientcg.com/view?id=Metal032
+
+carbon.png
+  Generated 2x2 twill carbon fibre for FlickDisc.
