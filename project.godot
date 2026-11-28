@@ -37,6 +37,7 @@ theme/default_font_multichannel_signed_distance_field=true
 
 [input_devices]
 
+pointing/emulate_mouse_from_touch=true
 pointing/emulate_touch_from_mouse=true
 
 [rendering]
@@ -45,7 +46,9 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_s3tc_bptc=true
 textures/vram_compression/import_etc2_astc=true
-lights_and_shadows/directional_shadow/size=2048
+textures/default_filters/use_nearest_mipmap_filter=false
 textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 anti_aliasing/quality/msaa_3d=2
-environment/defaults/default_clear_color=Color(0.08, 0.1, 0.28, 1)
+environment/defaults/default_clear_color=Color(0.08, 0.10, 0.28, 1)
