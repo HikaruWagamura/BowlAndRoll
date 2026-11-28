@@ -22,6 +22,7 @@ var _next_player := 0
 var _roll: AudioStreamPlayer
 var _roll_state := 0.0
 var _roll_low := 0.0
+var _roll_soft := 0.0
 var _roll_phase := 0.0
 var _streams := {}
 var _last_aim_bucket := -1
@@ -40,7 +41,7 @@ func _ready() -> void:
 	generator.mix_rate = 22050
 	generator.buffer_length = 0.25
 	_roll.stream = generator
-	_roll.volume_db = -28.0
+	_roll.volume_db = -32.0
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
 	_streams["hit"] = _make_hit(210.0, 0.09, 36.0)
@@ -70,12 +71,13 @@ func _process(_delta: float) -> void:
 	var target := roll_amount
 	while frames > 0:
 		var noise := randf() * 2.0 - 1.0
-		# Brown rumble, then a slow low-pass so the green is a hush, not grit.
-		_roll_state = clampf(_roll_state + noise * 0.018, -1.0, 1.0)
-		_roll_low = lerpf(_roll_low, _roll_state, 0.045)
-		_roll_phase += TAU * lerpf(36.0, 78.0, target) / 22050.0
-		var grain := _roll_low * 0.62 + sin(_roll_phase) * _roll_low * 0.16
-		var sample := grain * target * 0.28
+		# Brown rumble, then two slow low-passes so the green is a hush, not grit.
+		_roll_state = clampf(_roll_state + noise * 0.010, -1.0, 1.0)
+		_roll_low = lerpf(_roll_low, _roll_state, 0.028)
+		_roll_soft = lerpf(_roll_soft, _roll_low, 0.055)
+		_roll_phase += TAU * lerpf(28.0, 62.0, target) / 22050.0
+		var grain := _roll_soft * 0.78 + sin(_roll_phase) * _roll_soft * 0.08
+		var sample := grain * target * 0.20
 		playback.push_frame(Vector2(sample, sample))
 		frames -= 1
 
@@ -89,7 +91,7 @@ func unlock() -> void:
 
 func set_roll(speed_ratio: float) -> void:
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
-	roll_amount = pow(ratio, 1.45) * 0.28
+	roll_amount = pow(ratio, 1.58) * 0.22
 
 
 func tap() -> void:
@@ -193,6 +195,8 @@ func crowd_for(level: int) -> String:
 		4:
 			kind = "roar"
 	if crowd.play(kind, true):
+		if level >= 4:
+			crowd.play("applause", true)
 		return kind
 	return ""
 
@@ -212,14 +216,19 @@ func crowd_score(key: String) -> String:
 	unlock()
 	var kind := "polite"
 	match key:
-		"you_win_match", "you_win", "you_win_end", "winner":
-			kind = "roar"
+		"you_win_match", "you_win":
+			crowd.play("roar", true)
+			kind = "applause"
+		"you_win_end", "winner":
+			kind = "applause"
 		"they_win_match", "they_win_end", "tied_end":
 			kind = "ooh"
 		"showtime", "last_end", "match_point":
 			kind = "cheer"
 	if crowd.play(kind, true):
 		return kind
+	if kind == "applause" and crowd.play("roar", true):
+		return "roar"
 	return ""
 
 

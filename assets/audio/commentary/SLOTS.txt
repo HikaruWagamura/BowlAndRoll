@@ -15,5 +15,6 @@ Other moments
   bowl into bowl            crowd clap, no line
   jack a fair length        polite crowd
   first bowl / last end     showtime
-  you take the end          winner
-  you win the match         you win
+  you take the end          winner + round of applause
+  you win the match         you win + roar and applause
+  gold draw                 outstanding / perfect + roar and applause

@@ -173,6 +173,13 @@ var lobby_match_kicker: Label
 var lobby_search_btn: Button
 var lobby_play_btn: Button
 var lobby_invite_btn: Button
+var lobby_kit_btn: Button
+var lobby_mark: TextureRect
+var lobby_quick: Button
+var lobby_quick_title: Label
+var lobby_quick_score: Label
+var lobby_quick_body: Label
+var lobby_back: Button
 var friend_search_box: VBoxContainer
 var invite_layer: Control
 var invite_title: Label
@@ -815,7 +822,7 @@ func _build_home() -> void:
 	)
 
 	home_cards = [
-		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "Lobby · search or invite", _home_art.get("crazy") as Texture2D, "live", true),
+		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
 		_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE", "You and the jack", _home_art.get("practice") as Texture2D, "practice", false),
 		_home_card(page, Rect2(276, 584, 236, 136), "THE BOARD", "Wins · ends · runs", _home_art.get("board") as Texture2D, "rankings", true),
@@ -1019,40 +1026,75 @@ func _build_lobby() -> void:
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pages["lobby"] = page
 	root.add_child(page)
-	_back_on(page, "home")
-	lobby_title = _label("LOBBY", 40, CREAM, title_font)
+	lobby_back = _back_on(page, "home", false)
+	if lobby_back != null:
+		lobby_back.z_index = 8
+	lobby_mark = _mark_rect()
+	_place(page, lobby_mark, Vector2(36, 56), Vector2(468, 220))
+	lobby_quick = _button("", 18)
+	lobby_quick.clip_contents = false
+	_place(page, lobby_quick, Vector2(28, 292), Vector2(484, 148))
+	lobby_quick.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+	lobby_quick.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+	lobby_quick.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+	lobby_quick.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	lobby_quick.pressed.connect(_quick_live)
+	var shine := ColorRect.new()
+	shine.name = "Shine"
+	shine.color = Color(1, 0.92, 0.55, 0.42)
+	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.position = Vector2(22, 4)
+	shine.size = Vector2(440, 3)
+	lobby_quick.add_child(shine)
+	lobby_quick_title = _label("QUICK GAME", 14, Color("#1A1208"), bold_font)
+	lobby_quick_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_quick_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_quick.add_child(lobby_quick_title)
+	lobby_quick_score = _label("FIRST TO 7", 34, Color("#1A1208"), title_font)
+	lobby_quick_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_quick_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_quick.add_child(lobby_quick_score)
+	lobby_quick_body = _label("Search a live player  ·  30s a shot", 14, Color("#1A1208"), body_font)
+	lobby_quick_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lobby_quick_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_quick.add_child(lobby_quick_body)
+	lobby_title = _label("LOBBY", 32, CREAM, title_font)
 	lobby_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(page, lobby_title, Vector2(16, 128), Vector2(508, 44))
-	lobby_sub = _label("Set the match. Then search, play, or invite.", 16, CREAM, script_font)
+	_place(page, lobby_title, Vector2(16, 460), Vector2(508, 36))
+	lobby_sub = _label("Set a custom match. Then search, play, or invite.", 15, CREAM, script_font)
 	lobby_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(page, lobby_sub, Vector2(16, 170), Vector2(508, 26))
-	lobby_note = _label("Wi-Fi or 5G. Thirty seconds a shot.", 13, MUTED, body_font)
+	_place(page, lobby_sub, Vector2(16, 496), Vector2(508, 24))
+	lobby_note = _label("Wi-Fi or 5G. Friends and other formats live here.", 13, MUTED, body_font)
 	lobby_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(page, lobby_note, Vector2(20, 200), Vector2(500, 20))
+	_place(page, lobby_note, Vector2(20, 522), Vector2(500, 18))
 	lobby_guide_kicker = _kicker("AIM GUIDE")
-	_place(page, lobby_guide_kicker, Vector2(28, 236), Vector2(240, 16))
-	lobby_guide_chips = _chip_row(page, Vector2(20, 256), PackedStringArray(["5 + 3", "5", "3", "NONE"]), func(i: int) -> void:
+	_place(page, lobby_guide_kicker, Vector2(28, 548), Vector2(240, 16))
+	lobby_guide_chips = _chip_row(page, Vector2(20, 568), PackedStringArray(["5 + 3", "5", "3", "NONE"]), func(i: int) -> void:
 		lobby_guide = i
 		_sync_lobby()
 	)
 	lobby_ditch_kicker = _kicker("DITCH")
-	_place(page, lobby_ditch_kicker, Vector2(28, 320), Vector2(200, 16))
-	lobby_ditch_chips = _chip_row(page, Vector2(20, 340), PackedStringArray(["ON", "OFF"]), func(i: int) -> void:
+	_place(page, lobby_ditch_kicker, Vector2(28, 632), Vector2(200, 16))
+	lobby_ditch_chips = _chip_row(page, Vector2(20, 652), PackedStringArray(["ON", "OFF"]), func(i: int) -> void:
 		lobby_ditch = i == 0
 		_sync_lobby()
 	)
 	lobby_match_kicker = _kicker("MATCH")
-	_place(page, lobby_match_kicker, Vector2(28, 404), Vector2(200, 16))
-	lobby_match_chips = _chip_row(page, Vector2(20, 424), PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), func(i: int) -> void:
+	_place(page, lobby_match_kicker, Vector2(28, 716), Vector2(200, 16))
+	lobby_match_chips = _chip_row(page, Vector2(20, 736), PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), func(i: int) -> void:
 		lobby_race = i
 		_sync_lobby()
 	)
+	lobby_kit_btn = _row_button("CUSTOMIZE BOWLS", func() -> void:
+		_open_kit("classic")
+	)
+	_place(page, lobby_kit_btn, Vector2(20, 800), Vector2(500, 52))
 	lobby_search_btn = _primary("SEARCH AND PLAY", _lobby_search)
-	_place(page, lobby_search_btn, Vector2(20, 520), Vector2(500, 64))
+	_place(page, lobby_search_btn, Vector2(20, 860), Vector2(500, 58))
 	lobby_play_btn = _row_button("PLAY", _lobby_play_now)
-	_place(page, lobby_play_btn, Vector2(20, 596), Vector2(500, 56))
+	_place(page, lobby_play_btn, Vector2(20, 926), Vector2(500, 52))
 	lobby_invite_btn = _row_button("INVITE A FRIEND", _open_friends.bind("lobby"))
-	_place(page, lobby_invite_btn, Vector2(20, 664), Vector2(500, 56))
+	_place(page, lobby_invite_btn, Vector2(20, 986), Vector2(500, 52))
 
 
 func _build_simple_pages() -> void:
@@ -1802,44 +1844,111 @@ func _sync_lobby() -> void:
 	_paint_chips(lobby_match_chips, lobby_race)
 
 
+func _quick_live() -> void:
+	live_options = {
+		"guide": 0,
+		"ditch": true,
+		"race": 2,
+		"points": 7,
+		"ends": 0,
+	}
+	_launch_live()
+
+
 func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 	var page := pages.get("lobby") as Control
 	if page == null or lobby_title == null:
 		return
 	var wide := view.x
-	var x := 20.0
-	var w := wide - 40.0
-	lobby_title.position = Vector2(16.0, pad.x + 88.0)
-	lobby_title.size = Vector2(wide - 32.0, 44.0)
-	lobby_sub.position = Vector2(16.0, pad.x + 130.0)
-	lobby_sub.size = Vector2(wide - 32.0, 26.0)
-	lobby_note.position = Vector2(x, pad.x + 160.0)
-	lobby_note.size = Vector2(w, 20.0)
-	var y := pad.x + 196.0
+	var extra := maxf(0.0, view.y - 960.0)
+	var x := 24.0
+	var w := wide - 48.0
+	if lobby_back != null:
+		lobby_back.position = Vector2(16.0, pad.x)
+		lobby_back.size = Vector2(110.0, 40.0)
+	var top := pad.x + 52.0
+	var floor := view.y - pad.y - 14.0
+	var logo_h := clampf(200.0 + extra * 0.18, 188.0, 268.0)
+	var quick_h := clampf(140.0 + extra * 0.08, 132.0, 168.0)
+	var btn_h := 52.0
+	var search_h := 58.0
+	var chip_h := 46.0
+	var cluster := 36.0 + 22.0 + 18.0 + 22.0
+	cluster += 3.0 * (16.0 + chip_h + 10.0)
+	cluster += btn_h + 8.0 + search_h + 8.0 + btn_h + 8.0 + btn_h
+	var gaps := 14.0 + 22.0
+	var room := floor - top - cluster - gaps
+	if logo_h + quick_h > room:
+		var scale := room / maxf(logo_h + quick_h, 1.0)
+		logo_h = maxf(156.0, logo_h * scale)
+		quick_h = maxf(118.0, quick_h * scale)
+	if lobby_mark != null:
+		lobby_mark.position = Vector2(28.0, top)
+		lobby_mark.size = Vector2(wide - 56.0, logo_h)
+	var quick_y := top + logo_h + 14.0
+	if lobby_quick != null:
+		lobby_quick.position = Vector2(x, quick_y)
+		lobby_quick.size = Vector2(w, quick_h)
+		lobby_quick.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+		lobby_quick.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+		lobby_quick.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+		var shine := lobby_quick.get_node_or_null("Shine") as ColorRect
+		if shine != null:
+			shine.position = Vector2(22.0, 4.0)
+			shine.size = Vector2(w - 44.0, 3.0)
+		var qpad := 14.0
+		if lobby_quick_title != null:
+			lobby_quick_title.position = Vector2(12.0, qpad)
+			lobby_quick_title.size = Vector2(w - 24.0, 20.0)
+		if lobby_quick_score != null:
+			lobby_quick_score.position = Vector2(12.0, qpad + 22.0)
+			lobby_quick_score.size = Vector2(w - 24.0, clampf(quick_h - 70.0, 40.0, 56.0))
+			lobby_quick_score.add_theme_font_size_override("font_size", int(round(clampf(32.0 + extra * 0.02, 32.0, 40.0))))
+		if lobby_quick_body != null:
+			lobby_quick_body.position = Vector2(16.0, quick_h - 36.0)
+			lobby_quick_body.size = Vector2(w - 32.0, 22.0)
+	var lobby_top := floor - cluster
+	var min_top := quick_y + quick_h + 22.0
+	if lobby_top < min_top:
+		lobby_top = min_top
+	var y := lobby_top
+	lobby_title.position = Vector2(16.0, y)
+	lobby_title.size = Vector2(wide - 32.0, 36.0)
+	y += 38.0
+	lobby_sub.position = Vector2(16.0, y)
+	lobby_sub.size = Vector2(wide - 32.0, 22.0)
+	y += 26.0
+	lobby_note.position = Vector2(x, y)
+	lobby_note.size = Vector2(w, 18.0)
+	y += 24.0
 	if lobby_guide_kicker != null:
-		lobby_guide_kicker.position = Vector2(28.0, y)
+		lobby_guide_kicker.position = Vector2(x + 8.0, y)
 		lobby_guide_kicker.size = Vector2(240.0, 16.0)
-	_layout_chips(lobby_guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 20.0), w)
-	y += 84.0
+	_layout_chips(lobby_guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 16.0), w)
+	y += 16.0 + chip_h + 10.0
 	if lobby_ditch_kicker != null:
-		lobby_ditch_kicker.position = Vector2(28.0, y)
-	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 20.0), w)
-	y += 84.0
+		lobby_ditch_kicker.position = Vector2(x + 8.0, y)
+	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 16.0), w)
+	y += 16.0 + chip_h + 10.0
 	if lobby_match_kicker != null:
-		lobby_match_kicker.position = Vector2(28.0, y)
-	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + 20.0), w)
-	y += 96.0
+		lobby_match_kicker.position = Vector2(x + 8.0, y)
+	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + 16.0), w)
+	y += 16.0 + chip_h + 12.0
+	if lobby_kit_btn != null:
+		lobby_kit_btn.position = Vector2(x, y)
+		lobby_kit_btn.size = Vector2(w, btn_h)
+	y += btn_h + 8.0
 	if lobby_search_btn != null:
 		lobby_search_btn.position = Vector2(x, y)
-		lobby_search_btn.size = Vector2(w, 64.0)
-	y += 76.0
+		lobby_search_btn.size = Vector2(w, search_h)
+	y += search_h + 8.0
 	if lobby_play_btn != null:
 		lobby_play_btn.position = Vector2(x, y)
-		lobby_play_btn.size = Vector2(w, 56.0)
-	y += 68.0
+		lobby_play_btn.size = Vector2(w, btn_h)
+	y += btn_h + 8.0
 	if lobby_invite_btn != null:
 		lobby_invite_btn.position = Vector2(x, y)
-		lobby_invite_btn.size = Vector2(w, 56.0)
+		lobby_invite_btn.size = Vector2(w, btn_h)
 
 
 func _layout_invite(view: Vector2, _pad: Vector2) -> void:
@@ -3429,17 +3538,20 @@ func _column_page(top: float, bottom: float, hub: bool = false) -> Dictionary:
 	return {"page": page, "box": box}
 
 
-func _back_on(page: Control, target: String) -> void:
+func _back_on(page: Control, target: String, with_mark: bool = true) -> Button:
 	var button := _button("‹  Back", 14)
 	button.position = Vector2(16, 16)
 	button.size = Vector2(110, 40)
 	_paint_button(button, Color(0.06, 0.12, 0.24, 0.72), BLUE, CREAM, 18, 10)
 	button.pressed.connect(_go_back.bind(page, target))
 	page.add_child(button)
+	if not with_mark:
+		return button
 	var mark := _mark_rect()
 	mark.position = Vector2(80, 2)
 	mark.size = Vector2(380, 118)
 	page.add_child(mark)
+	return button
 
 
 func _code_row() -> PanelContainer:

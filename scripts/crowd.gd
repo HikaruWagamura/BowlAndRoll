@@ -6,7 +6,7 @@ extends Node
 ## stay silent; Feel still has a quiet synth clap behind the voice.
 
 const FOLDER := "res://assets/audio/crowd"
-const KEYS := ["polite", "clap", "cheer", "roar", "gasp", "ooh"]
+const KEYS := ["polite", "clap", "cheer", "roar", "gasp", "ooh", "applause"]
 const ALIASES := {
 	"polite": "polite",
 	"polite clap": "polite",
@@ -14,8 +14,11 @@ const ALIASES := {
 	"golf clap": "polite",
 	"clap": "clap",
 	"claps": "clap",
-	"applause": "clap",
 	"crowd clap": "clap",
+	"applause": "applause",
+	"round of applause": "applause",
+	"ovation": "applause",
+	"big applause": "applause",
 	"cheer": "cheer",
 	"cheers": "cheer",
 	"crowd cheer": "cheer",
@@ -37,6 +40,7 @@ const VOLUME := {
 	"roar": -7.0,
 	"gasp": -14.0,
 	"ooh": -15.0,
+	"applause": -9.0,
 }
 const MIN_GAP := 0.85
 
@@ -48,7 +52,7 @@ var _last_at := -99.0
 
 
 func _ready() -> void:
-	for i in 2:
+	for i in 3:
 		var player := AudioStreamPlayer.new()
 		player.bus = "Master"
 		add_child(player)
