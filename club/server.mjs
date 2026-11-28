@@ -330,6 +330,33 @@ const server = http.createServer((req, res) => {
     }
     return;
   }
+  if (url.startsWith("/ota/") && url.endsWith(".pck")) {
+    const name = path.basename(url);
+    if (!/^[A-Za-z0-9._-]+\.pck$/.test(name)) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const file = path.join(HERE, "ota", name);
+    if (!fs.existsSync(file)) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    const stat = fs.statSync(file);
+    res.writeHead(200, {
+      "content-type": "application/octet-stream",
+      "content-length": stat.size,
+      "cache-control": "public, max-age=3600",
+      "access-control-allow-origin": "*",
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    fs.createReadStream(file).pipe(res);
+    return;
+  }
   res.writeHead(404);
   res.end("not found");
 });
