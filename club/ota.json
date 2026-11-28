@@ -1,0 +1,8 @@
+{
+  "version": "1.5.56",
+  "version_code": 65,
+  "min_apk": 61,
+  "pck_url": "https://bowl-roll-club.fly.dev/ota/FlickDisc-1.5.56.pck",
+  "pck_sha256": "8d5fdc6eb824b0e4ecabffbe1b0a3de6f4b1e781b5ae024c1858c9bf4237b4fa",
+  "notes": "Generated red and blue bowls on Quick Game, extra tabs under the logo."
+}

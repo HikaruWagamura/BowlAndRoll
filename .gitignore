@@ -7,8 +7,10 @@ build/
 android/
 *.apk
 *.aab
+*.pck
 *.keystore
 *.jks
 !dist/*.apk
 !dist/*.aab
-!keystore/*.keystore
+!dist/*.pck
+!ota/*.pck

@@ -1,27 +1,39 @@
 ; Engine configuration file.
-; Bowl & Roll
-; Godot 4.x
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
 [application]
 
 config/name="Bowl & Roll"
+config/version="1.5.52"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icon.png"
 
+[autoload]
+
+Boot="*res://scripts/boot.gd"
+Ota="*res://scripts/ota.gd"
+
 [display]
 
-[display/window]
+window/size/viewport_width=540
+window/size/viewport_height=960
+window/size/window_width_override=540
+window/size/window_height_override=960
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
 
-size/viewport_width=540
-size/viewport_height=960
-size/window_width_override=540
-size/window_height_override=960
-stretch/mode="canvas_items"
-stretch/aspect="expand"
-handheld/orientation=1
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=true
 
 [input_devices]
 
@@ -32,15 +44,11 @@ pointing/emulate_touch_from_mouse=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/vram_compression/import_etc2_astc=true
 textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/default_filters/anisotropic_filtering_level=3
-environment/defaults/default_clear_color=Color(0.08, 0.10, 0.28, 1)
-anti_aliasing/quality/msaa_3d=2
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
-
-[gui]
-
-theme/default_font_multichannel_signed_distance_field=true
+anti_aliasing/quality/msaa_3d=2
+environment/defaults/default_clear_color=Color(0.08, 0.10, 0.28, 1)

@@ -1,0 +1,310 @@
+# Builds a Godot resource pack and publishes it to https://bowl-roll-club.fly.dev
+# Players on Bowl & Roll 1.5.52 or newer get it the next time they open the game.
+# This does not build an APK and it does not touch Google Play or the App Store.
+
+name: Publish OTA update
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version players will see, such as 1.5.53
+        required: true
+        type: string
+      version_code:
+        description: Whole number above the last update. The 1.5.52 app is 61, so the next update is 62 or higher.
+        required: true
+        type: string
+      notes:
+        description: One short line shown in the game
+        required: false
+        default: Game update
+        type: string
+  push:
+    tags:
+      - "v*.*.*+*"
+
+concurrency:
+  group: publish-ota
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Export the pack
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make sure Python is available in the Godot image
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y python3
+          fi
+
+      - name: Read the version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_CODE: ${{ inputs.version_code }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          set -eu
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_VERSION"
+            CODE="$INPUT_CODE"
+            NOTES="${INPUT_NOTES:-Game update}"
+          else
+            TAG="${GITHUB_REF_NAME#v}"
+            VERSION="${TAG%%+*}"
+            CODE="${TAG##*+}"
+            NOTES="Game update"
+          fi
+          export VERSION CODE NOTES
+          python3 - <<'PY'
+          import os, re, sys
+          version = os.environ["VERSION"]
+          code = os.environ["CODE"]
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+              sys.exit("Version must look like 1.5.53")
+          if not re.fullmatch(r"[1-9][0-9]*", code):
+              sys.exit("Version code must be a whole number such as 62")
+          PY
+          {
+            echo "version=${VERSION}"
+            echo "version_code=${CODE}"
+            echo "notes<<NOTES_EOF"
+            printf '%s\n' "$NOTES"
+            echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "VERSION=${VERSION}"
+            echo "CODE=${CODE}"
+            echo "NOTES<<NOTES_EOF"
+            printf '%s\n' "$NOTES"
+            echo "NOTES_EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Refuse an incompatible pack before it is built
+        run: python3 tools/bowl_release.py check
+
+      - name: Export the Godot pack
+        run: |
+          set -eu
+          python3 tools/bowl_release.py export-pack --godot godot --dest "build/ota/BowlAndRoll-${VERSION}.pck"
+          python3 tools/bowl_release.py assert-pack "build/ota/BowlAndRoll-${VERSION}.pck"
+
+      - name: Write ota.json
+        run: |
+          set -eu
+          LIVE_JSON="$(curl -fsS --max-time 20 https://bowl-roll-club.fly.dev/ota.json || true)"
+          LIVE_ARGS=()
+          if [ -n "$LIVE_JSON" ]; then
+            LIVE_CODE="$(LIVE_JSON="$LIVE_JSON" python3 -c 'import json,os; print(int(json.loads(os.environ["LIVE_JSON"]).get("version_code") or 0))')"
+            # The baked 1.5.52 manifest uses code 61 with no pack. That is the binary, not a published pack.
+            if [ "$LIVE_CODE" -gt 61 ]; then
+              LIVE_ARGS=(--live-code "$LIVE_CODE")
+            fi
+          fi
+          PACK="build/ota/BowlAndRoll-${VERSION}.pck"
+          SHA="$(PACK="$PACK" python3 -c 'import hashlib,os,pathlib; print(hashlib.sha256(pathlib.Path(os.environ["PACK"]).read_bytes()).hexdigest())')"
+          python3 tools/bowl_release.py manifest \
+            --version "$VERSION" \
+            --code "$CODE" \
+            --sha "$SHA" \
+            --notes "$NOTES" \
+            "${LIVE_ARGS[@]}" \
+            --out club/ota.json \
+            --out ota/latest.json \
+            --out build/ota/ota.json
+          mkdir -p build/ota-publish club/packs
+          cp "$PACK" "club/packs/BowlAndRoll-${VERSION}.pck"
+          cp club/ota.json build/ota-publish/ota.json
+          cp "$PACK" "build/ota-publish/BowlAndRoll-${VERSION}.pck"
+
+      - name: Upload the pack and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-pack
+          path: build/ota-publish/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the club
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the pack
+        uses: actions/download-artifact@v4
+        with:
+          name: ota-pack
+          path: club-upload
+
+      - name: Put the pack where the club image expects it
+        run: |
+          set -eu
+          mkdir -p club/packs
+          MANIFEST="$(find club-upload -name ota.json -print -quit)"
+          PACK="$(find club-upload -name '*.pck' -print -quit)"
+          test -n "$MANIFEST"
+          test -n "$PACK"
+          cp "$MANIFEST" club/ota.json
+          cp "$PACK" "club/packs/$(basename "$PACK")"
+
+      - name: Install flyctl
+        run: |
+          set -eu
+          curl -L https://fly.io/install.sh | sh
+          echo "$HOME/.fly/bin" >> "$GITHUB_PATH"
+
+      - name: Require the two publish secrets
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          OTA_UPLOAD_TOKEN: ${{ secrets.OTA_UPLOAD_TOKEN }}
+        run: |
+          set -eu
+          missing=0
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "Add GitHub secret FLY_API_TOKEN."
+            echo "On your computer, after fly auth login, run: fly tokens create deploy -a bowl-roll-club"
+            echo "GitHub → BowlAndRoll → Settings → Secrets and variables → Actions → New repository secret."
+            echo "The name is exactly FLY_API_TOKEN."
+            missing=1
+          fi
+          if [ -z "${OTA_UPLOAD_TOKEN}" ]; then
+            echo "Add GitHub secret OTA_UPLOAD_TOKEN."
+            echo "On your computer run: openssl rand -hex 32"
+            echo "Paste that value into a repository secret named exactly OTA_UPLOAD_TOKEN."
+            echo "Do not commit it. This workflow copies it onto the Fly app."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Create the update volume if this is the first publish
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eu
+          if fly volumes list -a bowl-roll-club --json | python3 -c 'import json,sys; raw=json.load(sys.stdin); vols=raw if isinstance(raw, list) else raw.get("volumes") or raw.get("data") or []; sys.exit(0 if any(v.get("name")=="ota_data" for v in vols) else 1)'; then
+            echo "Volume ota_data is already there."
+          else
+            fly volumes create ota_data --app bowl-roll-club --region lhr --size 1 --yes
+          fi
+
+      - name: Give the club the upload token
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          OTA_UPLOAD_TOKEN: ${{ secrets.OTA_UPLOAD_TOKEN }}
+        run: |
+          fly secrets set OTA_UPLOAD_TOKEN="$OTA_UPLOAD_TOKEN" --app bowl-roll-club --stage \
+            || fly secrets set OTA_UPLOAD_TOKEN="$OTA_UPLOAD_TOKEN" --app bowl-roll-club
+
+      - name: Deploy the club with the new manifest
+        working-directory: club
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: fly deploy --remote-only --ha=false --app bowl-roll-club
+
+      - name: Wait until the new club is answering
+        run: |
+          set -eu
+          for _ in $(seq 1 36); do
+            if curl -fsS --max-time 15 https://bowl-roll-club.fly.dev/health | python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data.get("ota_upload") and data.get("ota_durable") else 1)'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "The club did not report a durable update store. Check the Fly app bowl-roll-club."
+          exit 1
+
+      - name: Upload the pack onto the volume
+        env:
+          OTA_UPLOAD_TOKEN: ${{ secrets.OTA_UPLOAD_TOKEN }}
+        run: |
+          set -eu
+          MANIFEST=club/ota.json
+          PACK="$(ls club/packs/*.pck)"
+          python3 - "$MANIFEST" "$PACK" <<'PY'
+          import base64, json, os, pathlib, subprocess, sys
+          manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          pack = pathlib.Path(sys.argv[2])
+          notes = base64.b64encode(manifest["notes"].encode()).decode()
+          cmd = [
+              "curl", "-fsS", "--max-time", "180",
+              "-X", "POST", "https://bowl-roll-club.fly.dev/ota/publish",
+              "-H", f"Authorization: Bearer {os.environ['OTA_UPLOAD_TOKEN']}",
+              "-H", "Content-Type: application/octet-stream",
+              "-H", f"X-Ota-Version: {manifest['version']}",
+              "-H", f"X-Ota-Version-Code: {manifest['version_code']}",
+              "-H", f"X-Ota-Min-Apk: {manifest['min_apk']}",
+              "-H", f"X-Ota-Filename: {pack.name}",
+              "-H", f"X-Ota-Sha256: {manifest['pck_sha256']}",
+              "-H", f"X-Ota-Notes-B64: {notes}",
+              "-H", f"X-Ota-Fingerprint: {manifest.get('binary_fingerprint', '')}",
+              "--data-binary", f"@{pack}",
+          ]
+          subprocess.run(cmd, check=True)
+          PY
+
+      - name: Confirm the live manifest matches the pack
+        run: |
+          set -eu
+          curl -fsS --max-time 20 https://bowl-roll-club.fly.dev/ota.json -o /tmp/live-ota.json
+          python3 - <<'PY'
+          import json
+          live = json.load(open("/tmp/live-ota.json"))
+          built = json.load(open("club/ota.json"))
+          for key in ("version", "version_code", "min_apk", "pck_sha256", "pck_url"):
+              if live.get(key) != built.get(key):
+                  raise SystemExit(f"Live {key} is {live.get(key)!r}, built {built.get(key)!r}")
+          print("Live ota.json matches this pack.")
+          print(json.dumps({key: live[key] for key in ("version", "version_code", "min_apk", "pck_url")}, indent=2))
+          PY
+
+  pages:
+    name: Update the backup manifest
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the Pages site
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+
+      - name: Download the manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: ota-pack
+          path: ota-out
+
+      - name: Publish ota.json without the large pack
+        run: |
+          set -eu
+          MANIFEST="$(find ota-out -name ota.json -print -quit)"
+          test -n "$MANIFEST"
+          cp "$MANIFEST" pages/ota.json
+          mkdir -p pages/ota
+          cp "$MANIFEST" pages/ota/latest.json
+          cd pages
+          git config user.email "actions@github.com"
+          git config user.name "Bowl & Roll OTA"
+          git add ota.json ota/latest.json
+          if git diff --cached --quiet; then
+            echo "Pages manifest already matches."
+            exit 0
+          fi
+          git commit -m "Publish OTA manifest"
+          git push origin gh-pages
