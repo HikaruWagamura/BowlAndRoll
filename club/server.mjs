@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -5,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OTA_PATH = path.join(HERE, "ota.json");
+const IMAGE_OTA_PATH = path.join(HERE, "ota.json");
+const IMAGE_PACKS = path.join(HERE, "packs");
+const MAX_PACK_BYTES = 180 * 1024 * 1024;
 
 const PORT = Number(process.env.PORT || 8080);
 const TABLE_MS = 12 * 60 * 1000;
@@ -310,72 +313,270 @@ function sendJson(res, status, body, extra = {}) {
   res.end(typeof body === "string" ? body : JSON.stringify(body));
 }
 
-const server = http.createServer((req, res) => {
-  const url = String(req.url || "").split("?")[0];
-  if (url === "/health" || url === "/") {
-    sendJson(res, 200, {
-      ok: true,
-      club: "bowl-roll",
-      tables: tables.size,
-      searching: openQueue.length,
-      names: names.size,
+function safeEqual(left, right) {
+  const a = Buffer.from(String(left));
+  const b = Buffer.from(String(right));
+  if (a.length !== b.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(a, b);
+}
+
+function otaSettings(options = {}) {
+  return {
+    otaDir: options.otaDir ?? process.env.OTA_DIR ?? "",
+    uploadToken: options.uploadToken ?? process.env.OTA_UPLOAD_TOKEN ?? "",
+    publicBase: (options.publicBase ?? process.env.OTA_PUBLIC_BASE ?? "https://bowl-roll-club.fly.dev").replace(/\/$/, ""),
+  };
+}
+
+function manifestPath(settings) {
+  if (settings.otaDir) {
+    const live = path.join(settings.otaDir, "ota.json");
+    if (fs.existsSync(live)) {
+      return live;
+    }
+  }
+  return IMAGE_OTA_PATH;
+}
+
+function safePackName(name) {
+  return /^[A-Za-z0-9._-]+\.pck$/.test(name) && !name.includes("..");
+}
+
+function findPack(settings, name) {
+  if (!safePackName(name)) {
+    return null;
+  }
+  const roots = [];
+  if (settings.otaDir) {
+    roots.push(path.join(settings.otaDir, "packs"));
+  }
+  roots.push(IMAGE_PACKS);
+  for (const root of roots) {
+    const full = path.resolve(root, name);
+    const base = path.resolve(root) + path.sep;
+    if (!full.startsWith(base) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
+      continue;
+    }
+    return full;
+  }
+  return null;
+}
+
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(Object.assign(new Error("too_large"), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function header(req, name) {
+  const value = req.headers[name.toLowerCase()];
+  return Array.isArray(value) ? value[0] : value || "";
+}
+
+async function handlePublish(req, res, settings) {
+  if (!settings.uploadToken) {
+    sendJson(res, 403, { error: "upload_disabled" });
+    return;
+  }
+  const offered = header(req, "authorization").replace(/^Bearer\s+/i, "");
+  if (!offered || !safeEqual(offered, settings.uploadToken)) {
+    sendJson(res, 401, { error: "bad_token" });
+    return;
+  }
+  if (!settings.otaDir || !fs.existsSync(settings.otaDir)) {
+    sendJson(res, 409, {
+      error: "no_volume",
+      hint: "Create the Fly volume ota_data and mount it at /data before publishing.",
     });
     return;
   }
-  if (url === "/ota.json" || url === "/ota") {
+  const version = header(req, "x-ota-version").trim();
+  const versionCode = Number(header(req, "x-ota-version-code"));
+  const minApk = Number(header(req, "x-ota-min-apk"));
+  const filename = header(req, "x-ota-filename").trim();
+  const sha = header(req, "x-ota-sha256").trim().toLowerCase();
+  const fingerprint = header(req, "x-ota-fingerprint").trim().toLowerCase();
+  let notes = "Game update";
+  const notesB64 = header(req, "x-ota-notes-b64");
+  if (notesB64) {
     try {
-      sendJson(res, 200, fs.readFileSync(OTA_PATH, "utf8"));
+      notes = Buffer.from(notesB64, "base64").toString("utf8");
     } catch {
-      sendJson(res, 404, { error: "no_ota" });
+      sendJson(res, 400, { error: "bad_notes" });
+      return;
+    }
+  }
+  notes = notes.replace(/\s+/g, " ").trim().slice(0, 240) || "Game update";
+  if (!/^\d+\.\d+\.\d+$/.test(version) || !safePackName(filename)) {
+    sendJson(res, 400, { error: "bad_version" });
+    return;
+  }
+  if (!Number.isInteger(versionCode) || !Number.isInteger(minApk) || versionCode <= minApk || minApk < 1) {
+    sendJson(res, 400, { error: "bad_codes" });
+    return;
+  }
+  if (!/^[0-9a-f]{64}$/.test(sha)) {
+    sendJson(res, 400, { error: "bad_sha" });
+    return;
+  }
+  let body;
+  try {
+    body = await readBody(req, MAX_PACK_BYTES);
+  } catch (err) {
+    if (!res.headersSent) {
+      sendJson(res, err.status || 400, { error: err.message || "bad_body" });
     }
     return;
   }
-  res.writeHead(404);
-  res.end("not found");
-});
+  const got = crypto.createHash("sha256").update(body).digest("hex");
+  if (got !== sha) {
+    sendJson(res, 400, { error: "sha_mismatch" });
+    return;
+  }
+  const packDir = path.join(settings.otaDir, "packs");
+  fs.mkdirSync(packDir, { recursive: true });
+  const part = path.join(packDir, `${filename}.part`);
+  const finalPack = path.join(packDir, filename);
+  fs.writeFileSync(part, body);
+  fs.renameSync(part, finalPack);
+  const manifest = {
+    version,
+    version_code: versionCode,
+    min_apk: minApk,
+    pck_url: `${settings.publicBase}/packs/${filename}`,
+    pck_sha256: got,
+    notes,
+  };
+  if (/^[0-9a-f]{64}$/.test(fingerprint)) {
+    manifest.binary_fingerprint = fingerprint;
+  }
+  const manifestFile = path.join(settings.otaDir, "ota.json");
+  const tmp = `${manifestFile}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(manifest, null, 2)}\n`);
+  fs.renameSync(tmp, manifestFile);
+  const packs = fs
+    .readdirSync(packDir)
+    .filter((name) => name.endsWith(".pck"))
+    .map((name) => ({ name, mtime: fs.statSync(path.join(packDir, name)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime);
+  for (const old of packs.slice(3)) {
+    if (old.name !== filename) {
+      fs.rmSync(path.join(packDir, old.name), { force: true });
+    }
+  }
+  sendJson(res, 200, { ok: true, ...manifest });
+}
 
-const wss = new WebSocketServer({ server, path: "/ws" });
-wss.on("connection", (ws) => {
-  ws.on("message", (raw) => {
-    let msg;
-    try {
-      msg = JSON.parse(String(raw));
-    } catch {
-      send(ws, { type: "error", error: "bad_json" });
+export function createClub(options = {}) {
+  const settings = otaSettings(options);
+  const server = http.createServer((req, res) => {
+    const url = String(req.url || "").split("?")[0];
+    if (url === "/health" || url === "/") {
+      sendJson(res, 200, {
+        ok: true,
+        club: "bowl-roll",
+        tables: tables.size,
+        searching: openQueue.length,
+        names: names.size,
+        ota_upload: Boolean(settings.uploadToken),
+        ota_durable: Boolean(settings.otaDir && fs.existsSync(settings.otaDir)),
+      });
       return;
     }
-    const type = String(msg.type || "");
-    prune();
-    if (type === "hello") {
-      hello(ws, msg.name);
-    } else if (type === "find") {
-      findPlayer(ws, msg.name);
-    } else if (type === "invite") {
-      invitePlayer(ws, msg.to, msg.options);
-    } else if (type === "leave") {
-      leaveTable(ws);
-    } else if (type === "host") {
-      hostTable(ws, msg.code, msg.name);
-    } else if (type === "join") {
-      joinTable(ws, msg.code, msg.name);
-    } else if (type === "search") {
-      openSearch(ws, msg.name);
-    } else if (type === "relay") {
-      const found = seatOf(ws);
-      if (found?.table) {
-        found.table.touched = now();
-        relay(ws, found.table, { type: "relay", from: found.role, payload: msg.payload });
+    if (url === "/ota.json" || url === "/ota") {
+      try {
+        sendJson(res, 200, fs.readFileSync(manifestPath(settings), "utf8"));
+      } catch {
+        sendJson(res, 404, { error: "no_ota" });
       }
-    } else {
-      send(ws, { type: "error", error: "unknown_type" });
+      return;
     }
+    if (url.startsWith("/packs/")) {
+      const file = findPack(settings, path.basename(url));
+      if (!file) {
+        res.writeHead(404);
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "application/octet-stream",
+        "content-length": fs.statSync(file).size,
+        "cache-control": "no-store",
+      });
+      fs.createReadStream(file).pipe(res);
+      return;
+    }
+    if (req.method === "POST" && url === "/ota/publish") {
+      handlePublish(req, res, settings);
+      return;
+    }
+    res.writeHead(404);
+    res.end("not found");
   });
-  ws.on("close", () => drop(ws));
-  ws.on("error", () => drop(ws));
-});
 
-setInterval(prune, 30_000).unref();
+  const wss = new WebSocketServer({ server, path: "/ws" });
+  wss.on("connection", (ws) => {
+    ws.on("message", (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(String(raw));
+      } catch {
+        send(ws, { type: "error", error: "bad_json" });
+        return;
+      }
+      const type = String(msg.type || "");
+      prune();
+      if (type === "hello") {
+        hello(ws, msg.name);
+      } else if (type === "find") {
+        findPlayer(ws, msg.name);
+      } else if (type === "invite") {
+        invitePlayer(ws, msg.to, msg.options);
+      } else if (type === "leave") {
+        leaveTable(ws);
+      } else if (type === "host") {
+        hostTable(ws, msg.code, msg.name);
+      } else if (type === "join") {
+        joinTable(ws, msg.code, msg.name);
+      } else if (type === "search") {
+        openSearch(ws, msg.name);
+      } else if (type === "relay") {
+        const found = seatOf(ws);
+        if (found?.table) {
+          found.table.touched = now();
+          relay(ws, found.table, { type: "relay", from: found.role, payload: msg.payload });
+        }
+      } else {
+        send(ws, { type: "error", error: "unknown_type" });
+      }
+    });
+    ws.on("close", () => drop(ws));
+    ws.on("error", () => drop(ws));
+  });
+  return { server, wss, settings };
+}
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`bowl-roll club on 0.0.0.0:${PORT}`);
-});
+const invokedDirectly =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  const club = createClub();
+  setInterval(prune, 30_000).unref();
+  club.server.listen(PORT, "0.0.0.0", () => {
+    console.log(`bowl-roll club on 0.0.0.0:${PORT}`);
+  });
+}
