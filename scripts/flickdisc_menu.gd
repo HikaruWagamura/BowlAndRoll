@@ -335,6 +335,8 @@ func _prepare_fonts() -> void:
 const LOGO := preload("res://assets/bowl_and_roll_logo.png")
 const BOWLS_ART := preload("res://assets/bowls_card.png")
 const CROCK_ART := preload("res://assets/crock_and_hole_card.png")
+const QUICK_BOWL_RED := preload("res://assets/quick_bowl_red.png")
+const QUICK_BOWL_BLUE := preload("res://assets/quick_bowl_blue.png")
 const Kit := preload("res://scripts/kit.gd")
 const StudioScript := preload("res://scripts/bowl_studio.gd")
 
@@ -1060,10 +1062,10 @@ func _build_lobby() -> void:
 	_place(page, lobby_quick, Vector2(28, 292), Vector2(484, 124))
 	lobby_quick.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	lobby_quick.pressed.connect(_quick_live)
-	lobby_quick_art = _bowl_chip(Rect2(92, 248, 268, 268))
+	lobby_quick_art = _quick_bowl_view(QUICK_BOWL_RED)
 	lobby_quick_art.name = "Art"
 	lobby_quick.add_child(lobby_quick_art)
-	lobby_quick_art_b = _bowl_chip(Rect2(412, 248, 268, 268))
+	lobby_quick_art_b = _quick_bowl_view(QUICK_BOWL_BLUE)
 	lobby_quick_art_b.name = "ArtB"
 	lobby_quick.add_child(lobby_quick_art_b)
 	lobby_quick_wash = ColorRect.new()
@@ -1999,8 +2001,8 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 	var floor := view.y - pad.y - 18.0
 	var logo_h := 172.0
 	var quick_h := 124.0
-	var after_logo := 18.0
-	var after_quick := 10.0
+	var after_logo := 28.0
+	var after_quick := 22.0
 	var title_h := 36.0
 	var after_title := 8.0
 	var sub_h := 32.0
@@ -2009,13 +2011,15 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 	var after_note := 0.0
 	var kicker := 18.0
 	var kicker_pad := 6.0
+	var tight_pad := 2.0
 	var chip_h := 48.0
 	var chip_gap := 12.0
 	var kit_gap := 18.0
 	var btn_h := 60.0
 	var search_h := 68.0
 	var btn_gap := 12.0
-	var used := _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker + kicker_pad, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
+	var kicker_span := kicker + (kicker_pad + tight_pad + tight_pad) / 3.0
+	var used := _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker_span, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
 	var slack := floor - top - used
 	if slack > 0.0:
 		logo_h += slack * 0.10
@@ -2027,7 +2031,7 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 		chip_gap += slack * 0.14
 		kit_gap += slack * 0.18
 		btn_gap += slack * 0.20
-		used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker + kicker_pad, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
+		used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker_span, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
 		var leftover := maxf(0.0, floor - top - used)
 		kit_gap += leftover * 0.34
 		btn_gap += leftover * 0.40
@@ -2044,7 +2048,7 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 				btn_gap -= 1.0
 			else:
 				break
-			used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker + kicker_pad, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
+			used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker_span, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
 	if lobby_mark != null:
 		lobby_mark.clip_contents = true
 		_set_box(lobby_mark, Vector2(28.0, top), Vector2(wide - 56.0, logo_h))
@@ -2053,15 +2057,17 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 		lobby_quick.clip_contents = false
 		_set_box(lobby_quick, Vector2(x, quick_y), Vector2(w, quick_h))
 		_paint_quick_glow()
-		var chip := minf(72.0, quick_h - 20.0)
+		var chip := minf(92.0, quick_h - 16.0)
 		var art_y := (quick_h - chip) * 0.5
 		if lobby_quick_art != null:
 			lobby_quick_art.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			_set_box(lobby_quick_art, Vector2(14.0, art_y), Vector2(chip, chip))
+			lobby_quick_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_set_box(lobby_quick_art, Vector2(10.0, art_y), Vector2(chip, chip))
 		if lobby_quick_art_b != null:
 			lobby_quick_art_b.set_anchors_preset(Control.PRESET_TOP_LEFT)
-			_set_box(lobby_quick_art_b, Vector2(w - 14.0 - chip, art_y), Vector2(chip, chip))
-		var mid_x := 14.0 + chip + 8.0
+			lobby_quick_art_b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_set_box(lobby_quick_art_b, Vector2(w - 10.0 - chip, art_y), Vector2(chip, chip))
+		var mid_x := 10.0 + chip + 6.0
 		var mid_w := maxf(120.0, w - mid_x * 2.0)
 		if lobby_quick_title != null:
 			lobby_quick_title.position = Vector2(mid_x, 10.0)
@@ -2087,13 +2093,13 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 	if lobby_ditch_kicker != null:
 		lobby_ditch_kicker.add_theme_font_size_override("font_size", 13)
 		_set_box(lobby_ditch_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
-	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker + kicker_pad), w)
-	y += kicker + kicker_pad + chip_h + chip_gap
+	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker + tight_pad), w)
+	y += kicker + tight_pad + chip_h + chip_gap
 	if lobby_match_kicker != null:
 		lobby_match_kicker.add_theme_font_size_override("font_size", 13)
 		_set_box(lobby_match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
-	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + kicker + kicker_pad), w)
-	y += kicker + kicker_pad + chip_h + kit_gap
+	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + kicker + tight_pad), w)
+	y += kicker + tight_pad + chip_h + kit_gap
 	_set_box(lobby_kit_btn, Vector2(x, y), Vector2(w, btn_h))
 	y += btn_h + btn_gap
 	_set_box(lobby_search_btn, Vector2(x, y), Vector2(w, search_h))
@@ -4278,15 +4284,12 @@ func _flat(fill: Color, border: Color, width: int, radius: int, side: int) -> St
 	return _chrome(fill, border, width, radius, side, 1.7, Color(0, 0, 0, 0.48))
 
 
-func _bowl_chip(region: Rect2) -> TextureRect:
-	var atlas := AtlasTexture.new()
-	atlas.atlas = BOWLS_ART
-	atlas.region = region
+func _quick_bowl_view(tex: Texture2D) -> TextureRect:
 	var art := TextureRect.new()
-	art.texture = atlas
+	art.texture = tex
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return art
 
