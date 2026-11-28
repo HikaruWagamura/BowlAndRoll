@@ -1,0 +1,3 @@
+Drop replacement SFX here. Name the file the kind of hit.
+
+  hit.wav / hit_2.wav    two bowls touching

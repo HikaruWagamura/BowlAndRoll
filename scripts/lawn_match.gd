@@ -3171,6 +3171,13 @@ func _callouttest() -> void:
 	bowl.rest_at(jack_at + Vector3(0.22, 0.0, 0.28))
 	settled.append(bowl)
 	bowl.set_scoring(true)
+	var other = BowlScript.new()
+	other.name = "MeetBowl"
+	other.setup_disc(1, 1.0, 1)
+	other.side = 1
+	add_child(other)
+	other.rest_at(jack_at + Vector3(0.05, 0.0, 0.10))
+	settled.append(other)
 	rink.enter_reveal(jack_at, 7.2, 6.4)
 	for _i in 28:
 		await get_tree().process_frame
@@ -3184,6 +3191,15 @@ func _callouttest() -> void:
 		print("CROWD loaded=%s" % ",".join(feel.crowd.loaded_kinds()))
 		for level in [-1, 0, 1, 2, 3, 4]:
 			print("CROWD level=%d kind=%s" % [level, feel.crowd_for(level)])
+	if feel != null:
+		print("HIT real=%s" % ("1" if feel.has_real("hit") else "0"))
+		feel.contact(4.2, false, false)
+	if ui != null:
+		ui.show_contact(false)
+	await get_tree().create_timer(0.18).timeout
+	await _dump_compare_shot("bowls_meet")
+	other.visible = false
+	settled.erase(other)
 	var shouts: Array = [
 		["toucher", "On the jack", Vector3(0.22, 0.0, 0.28)],
 		["outstanding", "0.18 m", Vector3(0.10, 0.0, 0.16)],

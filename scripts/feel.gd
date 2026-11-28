@@ -25,6 +25,7 @@ var _roll_low := 0.0
 var _roll_soft := 0.0
 var _roll_phase := 0.0
 var _streams := {}
+var _real := {}
 var _last_aim_bucket := -1
 var voice
 var crowd
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_streams["clap"] = _make_clap()
 	_streams["sparkle"] = _make_sparkle()
 	_streams["cheer"] = _make_cheer()
+	_load_sfx()
 	voice = CommentaryScript.new()
 	voice.name = "Commentary"
 	add_child(voice)
@@ -129,7 +131,10 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		_play("bank", lerpf(1.2, 0.8, amount), -12.0)
 		_vibrate(int(round(lerpf(10.0, 22.0, amount))))
 	else:
-		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
+		if has_real("hit"):
+			_play("hit", lerpf(1.03, 0.97, amount), -3.5)
+		else:
+			_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
 		if crowd != null:
 			if speed > 3.6:
@@ -288,6 +293,53 @@ func settled(closest_m: float) -> void:
 	else:
 		_play("settle", 1.0, -8.0)
 		_vibrate(16)
+
+
+func has_real(key: String) -> bool:
+	return bool(_real.get(key, false))
+
+
+func _load_sfx() -> void:
+	var folder := "res://assets/audio/sfx"
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() and not file_name.ends_with(".import"):
+			var ext := file_name.get_extension().to_lower()
+			if ext == "wav" or ext == "ogg" or ext == "mp3":
+				var key := _sfx_key(file_name.get_basename())
+				if key != "" and _streams.has(key):
+					var stream: Resource = load("%s/%s" % [folder, file_name])
+					if stream is AudioStream:
+						_streams[key] = stream
+						_real[key] = true
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+
+func _sfx_key(stem: String) -> String:
+	var folded := stem.to_lower().replace("-", " ").replace("_", " ")
+	var words: PackedStringArray = PackedStringArray()
+	for part in folded.split(" ", false):
+		if part.is_valid_int():
+			continue
+		words.append(part)
+	var name := " ".join(words)
+	match name:
+		"hit", "bowl hit", "bowls hit", "bowl contact", "bowls meet", "contact":
+			return "hit"
+		"bank", "ditch", "rink":
+			return "bank"
+		"jack", "toucher hit":
+			return "jack"
+		"release", "whoosh":
+			return "release"
+		"settle":
+			return "settle"
+	return ""
 
 
 func _play(key: String, pitch: float, db: float) -> void:

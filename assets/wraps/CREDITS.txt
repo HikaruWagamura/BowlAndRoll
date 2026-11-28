@@ -7,6 +7,10 @@ Crowd reaction beds (polite / clap / cheer / roar / gasp / ooh / applause)
   Synthesized for Bowl & Roll. Drop real WAVs in assets/audio/crowd
   to replace them. Round of applause plays when you take the end or win.
 
+Bowl-on-bowl contact
+  Lawn bowls, ball strike another
+  Sound effect obtained from https://www.zapsplat.com
+
 FlickDisc wrap textures
 
 woodland.png, desert.png, urban.png
