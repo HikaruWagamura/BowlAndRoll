@@ -167,31 +167,24 @@ func _play(setup: Dictionary) -> void:
 
 
 func _fill_android_phone() -> void:
-	# 20:9 phone (1080x2400). Stretch expand must fill this, not 540x960.
-	DisplayServer.window_set_size(Vector2i(1080, 2400))
+	# Scott's phone shots are 1080x2340.
+	var win := get_window()
+	win.mode = Window.MODE_WINDOWED
+	win.size = Vector2i(1080, 2340)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
+	print("WIN %s VP %s VIS %s" % [DisplayServer.window_get_size(), get_viewport().size, get_viewport().get_visible_rect().size])
 
 
 func _layouttest() -> void:
-	DisplayServer.window_set_size(Vector2i(540, 960))
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if menu != null and menu.has_method("_layout_shell"):
 		menu._layout_shell()
-	if menu.has_method("_open_lobby"):
-		menu._open_lobby()
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("layout_lobby_960")
-	menu.rink = "lawn"
-	menu.open_screen("setup")
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump_menu("layout_setup_960")
-	_fill_android_phone()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if menu.has_method("_layout_shell"):
-		menu._layout_shell()
+	print("VIEW %s pad %s WIN %s" % [menu._view_size(), menu._safe_pad(), DisplayServer.window_get_size()])
 	if menu.has_method("_open_lobby"):
 		menu._open_lobby()
 		await get_tree().process_frame
@@ -200,6 +193,10 @@ func _layouttest() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_dump_menu("layout_lobby_tall")
+		if menu.lobby_invite_btn != null:
+			print("INVITE y=%.0f h=%.0f bottom=%.0f view=%.0f" % [menu.lobby_invite_btn.position.y, menu.lobby_invite_btn.size.y, menu.lobby_invite_btn.position.y + menu.lobby_invite_btn.size.y, menu._view_size().y])
+		if menu.lobby_mark != null and menu.lobby_quick != null:
+			print("LOGO bottom=%.0f QUICK y=%.0f LOBBY y=%.0f" % [menu.lobby_mark.position.y + menu.lobby_mark.size.y, menu.lobby_quick.position.y, menu.lobby_title.position.y])
 	menu.rink = "lawn"
 	menu.open_screen("setup")
 	await get_tree().process_frame
@@ -208,15 +205,9 @@ func _layouttest() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("layout_setup_tall")
-	if menu != null and menu.feel != null:
-		print("SFX hit=%s" % ("1" if menu.feel.has_real("hit") else "0"))
-		if menu.feel.crowd != null:
-			print("CROWD loaded=%s" % ",".join(menu.feel.crowd.loaded_kinds()))
-		if menu.feel.voice != null:
-			print("VOICE great=%s wow=%s" % [
-				"1" if menu.feel.voice.has_line("great") else "0",
-				"1" if menu.feel.voice.has_line("wow") else "0",
-			])
+	if menu.friend_button != null:
+		print("FRIEND y=%.0f h=%.0f bottom=%.0f view=%.0f" % [menu.friend_button.position.y, menu.friend_button.size.y, menu.friend_button.position.y + menu.friend_button.size.y, menu._view_size().y])
+		print("PLAYTITLE y=%.0f h=%.0f sub_y=%.0f" % [menu.title_label.position.y, menu.title_label.size.y, menu.sub_label.position.y])
 	print("LAYOUTTEST done")
 	get_tree().quit(0)
 

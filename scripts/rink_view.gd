@@ -292,10 +292,9 @@ func _process(delta: float) -> void:
 	elif _aiming and not _shot_live:
 		# Stay on the centre line while the bowl draws back. Following the
 		# stone's tiny sideways hold made the whole green jitter on aim.
-		# A tad further back so the held bowl is not glued to the lens.
-		goal_pos = Vector3(0.0, 1.01, _shot_pos.z + 2.70)
-		goal_look = Vector3(0.0, 0.08, _shot_pos.z - 12.7)
-		goal_fov = 43.2
+		goal_pos = Vector3(0.0, 0.96, _shot_pos.z + 2.55)
+		goal_look = Vector3(0.0, 0.08, _shot_pos.z - 12.5)
+		goal_fov = 42.0
 		response = 3.4
 	elif _shot_live and chase:
 		# Ride behind the running bowl. Stay on its line, not the rink
@@ -333,9 +332,9 @@ func _process(delta: float) -> void:
 		response = 5.0
 	else:
 		var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-		goal_pos = Vector3(0.0, 0.68, _mat.z + 2.22)
+		goal_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
 		goal_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
-		goal_fov = 43.2
+		goal_fov = 42.0
 		response = 8.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
 	goal_look.y = maxf(goal_look.y, 0.12)

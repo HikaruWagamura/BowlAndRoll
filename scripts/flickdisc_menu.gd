@@ -397,10 +397,10 @@ func _view_size() -> Vector2:
 
 
 func _safe_pad() -> Vector2:
-	# About 15px from the glass. If a system bar is actually showing,
-	# sit above that instead of adding a second cushion.
-	var min_top := 15.0
-	var min_bottom := 15.0
+	# Only the real system inset, plus a few pixels of glass. A forced
+	# 15px on top of the layout left a dead strip at the bottom.
+	var min_top := 8.0
+	var min_bottom := 8.0
 	var safe := DisplayServer.get_display_safe_area()
 	var win := DisplayServer.window_get_size()
 	if win.x < 1 or win.y < 1:
@@ -1987,54 +1987,82 @@ func _quick_live() -> void:
 	_launch_live()
 
 
+func _lobby_used(logo_h: float, after_logo: float, quick_h: float, after_quick: float, title_h: float, after_title: float, sub_h: float, after_sub: float, note_h: float, after_note: float, kicker: float, chip_h: float, chip_gap: float, kit_gap: float, btn_h: float, search_h: float, btn_gap: float) -> float:
+	var used := logo_h + after_logo + quick_h + after_quick
+	used += title_h + after_title + sub_h + after_sub + note_h + after_note
+	used += 3.0 * (kicker + chip_h) + 2.0 * chip_gap + kit_gap
+	used += btn_h + btn_gap + search_h + btn_gap + btn_h + btn_gap + btn_h
+	return used
+
+
 func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 	var page := pages.get("lobby") as Control
 	if page == null or lobby_title == null:
 		return
 	var wide := view.x
-	var extra := maxf(0.0, view.y - 960.0)
 	var x := 24.0
 	var w := wide - 48.0
 	if lobby_back != null:
 		lobby_back.position = Vector2(16.0, pad.x)
 		lobby_back.size = Vector2(110.0, 40.0)
-	var top := pad.x + 52.0
-	var floor := view.y - pad.y - 14.0
-	var logo_h := clampf(200.0 + extra * 0.10, 188.0, 240.0)
-	var quick_h := clampf(152.0 + extra * 0.04, 148.0, 176.0)
-	var btn_h := 52.0
-	var search_h := 58.0
-	var chip_h := 46.0
-	var chip_gap := 14.0
-	var btn_gap := 14.0
-	var kit_gap := 20.0
-	var title_block := 36.0 + 6.0 + 32.0 + 8.0 + 20.0 + 10.0
-	var after_logo := 36.0
-	var after_quick := 16.0
-	while true:
-		var cluster_h := title_block + 3.0 * (16.0 + chip_h) + 2.0 * chip_gap + kit_gap + btn_h + btn_gap + search_h + btn_gap + btn_h + btn_gap + btn_h
-		var y_end := top + logo_h + after_logo + quick_h + after_quick + cluster_h
-		if y_end <= floor:
-			break
-		if logo_h > 140.0:
-			logo_h -= 4.0
-		elif quick_h > 124.0:
-			quick_h -= 2.0
-		elif kit_gap > 12.0:
-			kit_gap -= 2.0
-		elif btn_gap > 8.0:
-			btn_gap -= 1.0
-		elif chip_gap > 10.0:
-			chip_gap -= 1.0
-		else:
-			break
+	var top := pad.x + 48.0
+	var floor := view.y - pad.y - 6.0
+	var logo_h := 172.0
+	var quick_h := 148.0
+	var after_logo := 18.0
+	var after_quick := 10.0
+	var title_h := 36.0
+	var after_title := 8.0
+	var sub_h := 32.0
+	var after_sub := 10.0
+	var note_h := 20.0
+	var after_note := 14.0
+	var kicker := 16.0
+	var chip_h := 48.0
+	var chip_gap := 12.0
+	var kit_gap := 18.0
+	var btn_h := 60.0
+	var search_h := 68.0
+	var btn_gap := 12.0
+	var used := _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
+	var slack := floor - top - used
+	if slack > 0.0:
+		logo_h += slack * 0.10
+		quick_h += slack * 0.14
+		after_logo += slack * 0.04
+		after_quick += slack * 0.02
+		after_title += slack * 0.04
+		after_sub += slack * 0.05
+		after_note += slack * 0.06
+		chip_gap += slack * 0.12
+		kit_gap += slack * 0.16
+		btn_gap += slack * 0.18
+		used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
+		var leftover := maxf(0.0, floor - top - used)
+		kit_gap += leftover * 0.34
+		btn_gap += leftover * 0.40
+		after_note += leftover * 0.14
+		chip_gap += leftover * 0.12
+	else:
+		while used > floor - top:
+			if logo_h > 140.0:
+				logo_h -= 4.0
+			elif quick_h > 124.0:
+				quick_h -= 2.0
+			elif kit_gap > 12.0:
+				kit_gap -= 2.0
+			elif btn_gap > 8.0:
+				btn_gap -= 1.0
+			else:
+				break
+			used = _lobby_used(logo_h, after_logo, quick_h, after_quick, title_h, after_title, sub_h, after_sub, note_h, after_note, kicker, chip_h, chip_gap, kit_gap, btn_h, search_h, btn_gap)
 	if lobby_mark != null:
-		lobby_mark.position = Vector2(28.0, top)
-		lobby_mark.size = Vector2(wide - 56.0, logo_h)
+		lobby_mark.clip_contents = true
+		_set_box(lobby_mark, Vector2(28.0, top), Vector2(wide - 56.0, logo_h))
 	var quick_y := top + logo_h + after_logo
 	if lobby_quick != null:
-		lobby_quick.position = Vector2(x, quick_y)
-		lobby_quick.size = Vector2(w, quick_h)
+		lobby_quick.clip_contents = true
+		_set_box(lobby_quick, Vector2(x, quick_y), Vector2(w, quick_h))
 		lobby_quick.add_theme_stylebox_override("normal", _quick_chrome(Color(0.10, 0.07, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
 		lobby_quick.add_theme_stylebox_override("hover", _quick_chrome(Color(0.14, 0.09, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
 		lobby_quick.add_theme_stylebox_override("pressed", _quick_chrome(Color(0.08, 0.05, 0.02, 0.96), GOLD, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
@@ -2061,49 +2089,38 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 			lobby_quick_title.size = Vector2(w - 24.0, 20.0)
 		if lobby_quick_score != null:
 			lobby_quick_score.position = Vector2(12.0, qpad + 22.0)
-			lobby_quick_score.size = Vector2(w - 24.0, clampf(quick_h - 74.0, 44.0, 60.0))
-			lobby_quick_score.add_theme_font_size_override("font_size", int(round(clampf(32.0 + extra * 0.02, 32.0, 40.0))))
+			lobby_quick_score.size = Vector2(w - 24.0, clampf(quick_h - 74.0, 44.0, 64.0))
+			lobby_quick_score.add_theme_font_size_override("font_size", 34)
 		if lobby_quick_body != null:
 			lobby_quick_body.position = Vector2(16.0, quick_h - 34.0)
 			lobby_quick_body.size = Vector2(w - 32.0, 22.0)
 	var y := quick_y + quick_h + after_quick
-	lobby_title.position = Vector2(16.0, y)
-	lobby_title.size = Vector2(wide - 32.0, 36.0)
-	y += 42.0
-	lobby_sub.position = Vector2(16.0, y)
-	lobby_sub.size = Vector2(wide - 32.0, 32.0)
-	y += 40.0
-	lobby_note.position = Vector2(x, y)
-	lobby_note.size = Vector2(w, 20.0)
-	y += 30.0
+	_set_box(lobby_title, Vector2(16.0, y), Vector2(wide - 32.0, title_h))
+	y += title_h + after_title
+	_set_box(lobby_sub, Vector2(16.0, y), Vector2(wide - 32.0, sub_h))
+	y += sub_h + after_sub
+	_set_box(lobby_note, Vector2(x, y), Vector2(w, note_h))
+	y += note_h + after_note
 	if lobby_guide_kicker != null:
-		lobby_guide_kicker.position = Vector2(x + 8.0, y)
-		lobby_guide_kicker.size = Vector2(240.0, 16.0)
-	_layout_chips(lobby_guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + chip_gap
+		_set_box(lobby_guide_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
+	_layout_chips(lobby_guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + kicker), w)
+	y += kicker + chip_h + chip_gap
 	if lobby_ditch_kicker != null:
-		lobby_ditch_kicker.position = Vector2(x + 8.0, y)
-	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + chip_gap
+		_set_box(lobby_ditch_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker), w)
+	y += kicker + chip_h + chip_gap
 	if lobby_match_kicker != null:
-		lobby_match_kicker.position = Vector2(x + 8.0, y)
-	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + kit_gap
-	if lobby_kit_btn != null:
-		lobby_kit_btn.position = Vector2(x, y)
-		lobby_kit_btn.size = Vector2(w, btn_h)
+		_set_box(lobby_match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + kicker), w)
+	y += kicker + chip_h + kit_gap
+	_set_box(lobby_kit_btn, Vector2(x, y), Vector2(w, btn_h))
 	y += btn_h + btn_gap
-	if lobby_search_btn != null:
-		lobby_search_btn.position = Vector2(x, y)
-		lobby_search_btn.size = Vector2(w, search_h)
+	_set_box(lobby_search_btn, Vector2(x, y), Vector2(w, search_h))
 	y += search_h + btn_gap
-	if lobby_play_btn != null:
-		lobby_play_btn.position = Vector2(x, y)
-		lobby_play_btn.size = Vector2(w, btn_h)
+	_set_box(lobby_play_btn, Vector2(x, y), Vector2(w, btn_h))
 	y += btn_h + btn_gap
-	if lobby_invite_btn != null:
-		lobby_invite_btn.position = Vector2(x, y)
-		lobby_invite_btn.size = Vector2(w, btn_h)
+	_set_box(lobby_invite_btn, Vector2(x, y), Vector2(w, btn_h))
+	_pin_last(lobby_invite_btn, lobby_play_btn, floor)
 
 
 func _layout_invite(view: Vector2, _pad: Vector2) -> void:
@@ -2193,111 +2210,98 @@ func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringA
 		_paint_chips(skill_chips, difficulty)
 
 
+func _setup_used(logo_h: float, gap_logo: float, title_h: float, gap_title: float, sub_h: float, gap_sub: float, card_h: float, gap_card: float, rows: int, kicker: float, chip_h: float, chip_gap: float, gap_play: float, play_h: float, btn_gap: float, tail_h: float) -> float:
+	var used := logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
+	used += float(rows) * (kicker + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
+	used += gap_play + play_h + btn_gap + tail_h
+	return used
+
+
 func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	if title_label == null or lawn_card == null:
 		return
 	var wide := view.x
 	var x := 20.0
 	var w := wide - 40.0
-	var floor := view.y - pad.y - 12.0
+	var floor := view.y - pad.y - 6.0
 	if setup_back != null:
 		setup_back.position = Vector2(16.0, pad.x)
 		setup_back.size = Vector2(110.0, 40.0)
 		setup_back.z_index = 8
 	var lawn := rink == "lawn"
 	var classic := kind == "classic"
+	var kicker := 16.0
 	var chip_h := 48.0
-	var play_h := 64.0
-	var friend_h := 56.0
-	var title_h := 42.0
-	var sub_h := 26.0
-	var logo_h := 164.0
-	var card_h := 208.0
-	var gap_logo := 12.0
-	var gap_title := 10.0
+	var play_h := 68.0
+	var friend_h := 60.0
+	var title_h := 48.0
+	var sub_h := 28.0
+	var logo_h := 168.0
+	var card_h := 210.0
+	var gap_logo := 14.0
+	var gap_title := 12.0
 	var gap_sub := 16.0
 	var gap_card := 16.0
 	var chip_gap := 14.0
 	var gap_play := 18.0
-	var btn_gap := 12.0
+	var btn_gap := 14.0
 	var rows := 1
 	if lawn:
 		rows += 2
 	if classic:
 		rows += 1
-	var used := logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
-	used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
-	used += gap_play + play_h
-	if classic:
-		used += btn_gap + friend_h
-	else:
-		used += btn_gap + 40.0
+	var tail_h := friend_h if classic else 40.0
 	var top := pad.x + 48.0
-	var room := floor - top
-	var slack := room - used
-	if slack < 0.0:
-		while used > room:
+	var used := _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
+	var slack := floor - top - used
+	if slack > 0.0:
+		logo_h += slack * 0.16
+		card_h += slack * 0.14
+		gap_logo += slack * 0.06
+		gap_title += slack * 0.04
+		gap_sub += slack * 0.08
+		gap_card += slack * 0.10
+		chip_gap += slack * 0.14
+		gap_play += slack * 0.16
+		btn_gap += slack * 0.12
+		tail_h = friend_h if classic else 40.0
+		used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
+		var leftover := maxf(0.0, floor - top - used)
+		chip_gap += leftover * 0.28
+		gap_play += leftover * 0.28
+		btn_gap += leftover * 0.22
+		gap_card += leftover * 0.12
+		gap_sub += leftover * 0.10
+	else:
+		while used > floor - top:
 			if logo_h > 132.0:
 				logo_h -= 4.0
 			elif card_h > 180.0:
 				card_h -= 4.0
-			elif chip_h > 42.0:
-				chip_h -= 2.0
 			elif gap_play > 10.0:
 				gap_play -= 2.0
 			elif chip_gap > 8.0:
 				chip_gap -= 1.0
 			elif btn_gap > 8.0:
 				btn_gap -= 1.0
-			elif play_h > 56.0:
-				play_h -= 2.0
 			else:
 				break
-			used = logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
-			used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
-			used += gap_play + play_h
-			if classic:
-				used += btn_gap + friend_h
-			else:
-				used += btn_gap + 40.0
-	else:
-		logo_h = minf(logo_h + slack * 0.20, 236.0)
-		card_h = minf(card_h + slack * 0.14, 260.0)
-		gap_logo += slack * 0.06
-		gap_sub += slack * 0.08
-		gap_card += slack * 0.10
-		chip_gap += slack * 0.08
-		gap_play += slack * 0.14
-		btn_gap += slack * 0.08
-		used = logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
-		used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
-		used += gap_play + play_h
-		if classic:
-			used += btn_gap + friend_h
-		else:
-			used += btn_gap + 40.0
-		var leftover := maxf(0.0, room - used)
-		gap_play += leftover * 0.45
-		btn_gap += leftover * 0.25
-		gap_card += leftover * 0.18
-		chip_gap += leftover * 0.12
+			used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
 	if setup_mark != null:
-		setup_mark.position = Vector2(56.0, top)
-		setup_mark.size = Vector2(wide - 112.0, logo_h)
+		setup_mark.clip_contents = true
+		_set_box(setup_mark, Vector2(56.0, top), Vector2(wide - 112.0, logo_h))
 	var y := top + logo_h + gap_logo
-	title_label.position = Vector2(16.0, y)
-	title_label.size = Vector2(wide - 32.0, title_h)
+	title_label.clip_contents = true
+	title_label.clip_text = true
+	_set_box(title_label, Vector2(16.0, y), Vector2(wide - 32.0, title_h))
 	y += title_h + gap_title
-	sub_label.position = Vector2(16.0, y)
-	sub_label.size = Vector2(wide - 32.0, sub_h)
+	_set_box(sub_label, Vector2(16.0, y), Vector2(wide - 32.0, sub_h))
 	y += sub_h + gap_sub
 	var gap := 12.0
 	var card_w := (w - gap) * 0.5
-	lawn_card.position = Vector2(x, y)
-	lawn_card.size = Vector2(card_w, card_h)
+	_set_box(lawn_card, Vector2(x, y), Vector2(card_w, card_h))
 	if crokin_card != null:
-		crokin_card.position = Vector2(x + card_w + gap, y)
-		crokin_card.size = Vector2(card_w, card_h)
+		_set_box(crokin_card, Vector2(x + card_w + gap, y), Vector2(card_w, card_h))
 	_fit_rink_card(lawn_card, card_w, card_h, 48.0 if lawn else 10.0)
 	_fit_rink_card(crokin_card, card_w, card_h, 10.0)
 	if customize_button != null:
@@ -2307,40 +2311,33 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	y += card_h + gap_card
 	if lawn:
 		if guide_kicker != null:
-			guide_kicker.position = Vector2(x + 8.0, y)
-			guide_kicker.size = Vector2(240.0, 16.0)
-		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 16.0), w)
-		y += 16.0 + chip_h + chip_gap
+			_set_box(guide_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
+		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + kicker), w)
+		y += kicker + chip_h + chip_gap
 		if ditch_kicker != null:
-			ditch_kicker.position = Vector2(x + 8.0, y)
-			ditch_kicker.size = Vector2(200.0, 16.0)
-		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 16.0), w)
-		y += 16.0 + chip_h + chip_gap
+			_set_box(ditch_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker), w)
+		y += kicker + chip_h + chip_gap
 	var match_captions := PackedStringArray(["1 END", "4 ENDS", "TO 10", "TO 21"])
 	if not lawn:
 		match_captions = PackedStringArray(["4 ROUNDS"])
 	if match_kicker != null:
-		match_kicker.position = Vector2(x + 8.0, y)
-		match_kicker.size = Vector2(200.0, 16.0)
-	_layout_chips(match_chips, match_captions, Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + chip_gap
+		_set_box(match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+	_layout_chips(match_chips, match_captions, Vector2(x, y + kicker), w)
+	y += kicker + chip_h + chip_gap
 	if classic:
 		if skill_kicker != null:
-			skill_kicker.position = Vector2(x + 8.0, y)
-			skill_kicker.size = Vector2(200.0, 16.0)
-		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(x, y + 16.0), w)
-		y += 16.0 + chip_h
+			_set_box(skill_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(x, y + kicker), w)
+		y += kicker + chip_h
 	y += gap_play
-	if big_play != null:
-		big_play.position = Vector2(x, y)
-		big_play.size = Vector2(w, play_h)
+	_set_box(big_play, Vector2(x, y), Vector2(w, play_h))
 	y += play_h + btn_gap
 	if friend_button != null:
-		friend_button.position = Vector2(x, y)
-		friend_button.size = Vector2(w, friend_h)
+		_set_box(friend_button, Vector2(x, y), Vector2(w, friend_h))
+		_pin_last(friend_button, big_play, floor)
 	if duo_note != null:
-		duo_note.position = Vector2(x, y)
-		duo_note.size = Vector2(w, 40.0)
+		_set_box(duo_note, Vector2(x, y), Vector2(w, 40.0))
 
 
 func _fit_rink_card(card: Button, card_w: float, card_h: float, art_bottom: float) -> void:
@@ -4252,10 +4249,30 @@ func _bowl_portrait() -> Texture2D:
 	return bowl_tex
 
 
-func _place(parent: Control, node: Control, pos: Vector2, box: Vector2) -> void:
+func _set_box(node: Control, pos: Vector2, box: Vector2) -> void:
+	if node == null:
+		return
+	node.custom_minimum_size = box
 	node.position = pos
 	node.size = box
-	node.custom_minimum_size = box
+
+
+func _pin_last(last: Control, above: Control, floor_y: float) -> void:
+	if last == null:
+		return
+	var bottom := last.position.y + last.size.y
+	if bottom <= floor_y:
+		return
+	var lift := bottom - floor_y
+	last.position.y -= lift
+	if above != null:
+		var gap := last.position.y - (above.position.y + above.size.y)
+		if gap < 8.0:
+			above.position.y -= 8.0 - gap
+
+
+func _place(parent: Control, node: Control, pos: Vector2, box: Vector2) -> void:
+	_set_box(node, pos, box)
 	parent.add_child(node)
 
 

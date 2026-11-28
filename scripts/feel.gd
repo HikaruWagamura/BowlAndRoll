@@ -67,6 +67,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not _unlocked or _roll == null:
 		return
+	# Never restart the generator on a dead bowl. That restart is the overhead doof.
+	if roll_amount < 0.02:
+		if _roll.playing:
+			var hush := _roll.get_stream_playback()
+			if hush != null:
+				var drain: int = hush.get_frames_available()
+				while drain > 0:
+					hush.push_frame(Vector2.ZERO)
+					drain -= 1
+			_roll.stop()
+		return
 	if not _roll.playing:
 		_roll.play()
 	var playback := _roll.get_stream_playback()
@@ -293,19 +304,10 @@ func mark_found(miss_m: float) -> void:
 		_vibrate(14)
 
 
-func settled(closest_m: float) -> void:
-	unlock()
-	if closest_m >= 0.0 and closest_m < 1.25:
-		if crowd != null:
-			crowd.play("polite", true)
-		else:
-			_play("chime", 1.0, -10.0)
-		_vibrate_pattern(18, 70, 28)
-	else:
-		# A polite clap on the overhead, never the old synth thud.
-		if crowd != null and crowd.has_kind("polite"):
-			crowd.play("polite", true)
-		_vibrate(12)
+func settled(_closest_m: float) -> void:
+	# The overhead cut is silent. Praise and crowd already fire from the result.
+	# Playing anything here stacked a doof on the camera hitch.
+	set_roll(0.0)
 
 
 func has_real(key: String) -> bool:

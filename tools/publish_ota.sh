@@ -13,7 +13,7 @@ mkdir -p "$ROOT/dist" "$ROOT/ota"
 cd "$ROOT"
 "$GODOT" --headless --export-pack "Android APK" "$OUT"
 SHA="$(sha256sum "$OUT" | awk '{print $1}')"
-URL="https://hikaruwagamura.github.io/BowlAndRoll/ota/FlickDisc-${VERSION}.pck"
+URL="https://bowl-roll-club.fly.dev/ota/FlickDisc-${VERSION}.pck"
 python3 - <<PY
 import json
 from pathlib import Path
