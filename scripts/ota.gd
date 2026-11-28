@@ -6,8 +6,8 @@ extends Node
 signal status_changed(text: String)
 signal ready_to_restart
 
-const VERSION_NAME := "1.5.52"
-const VERSION_CODE := 61
+const VERSION_NAME := "1.5.53"
+const VERSION_CODE := 62
 const MANIFEST_URLS := [
 	"https://bowl-roll-club.fly.dev/ota.json",
 	"https://hikaruwagamura.github.io/BowlAndRoll/ota.json",
@@ -91,7 +91,7 @@ func restart() -> void:
 
 func _skip_network() -> bool:
 	var args := OS.get_cmdline_user_args()
-	return args.has("--menutest") or args.has("--callouttest") or args.has("--cuetest") or args.has("--pulltest")
+	return args.has("--menutest") or args.has("--layouttest") or args.has("--otadump") or args.has("--callouttest") or args.has("--cuetest") or args.has("--pulltest")
 
 
 func _request_manifest() -> void:

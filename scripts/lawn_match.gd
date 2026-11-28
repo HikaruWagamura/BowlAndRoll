@@ -1261,7 +1261,8 @@ func _finish_shot(token: int) -> void:
 			match_decided.emit(_live_you_won())
 		disc.visible = false
 		_place_rack()
-		feel.settled(0.2 if shots > 0 else 9.0)
+		if not cheered:
+			feel.settled(0.2 if shots > 0 else 9.0)
 		var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 		ui.show_end_summary(end_number, holder_name, shots, closest, _score_line(), match_complete)
 		_open_end_reveal()

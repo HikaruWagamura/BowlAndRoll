@@ -33,6 +33,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
+	if OS.get_cmdline_user_args().has("--layouttest"):
+		_layouttest()
+		return
 	if OS.get_cmdline_user_args().has("--otadump"):
 		_otadump()
 		return
@@ -166,6 +169,56 @@ func _play(setup: Dictionary) -> void:
 func _fill_android_phone() -> void:
 	# 20:9 phone (1080x2400). Stretch expand must fill this, not 540x960.
 	DisplayServer.window_set_size(Vector2i(1080, 2400))
+
+
+func _layouttest() -> void:
+	DisplayServer.window_set_size(Vector2i(540, 960))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu != null and menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	if menu.has_method("_open_lobby"):
+		menu._open_lobby()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("layout_lobby_960")
+	menu.rink = "lawn"
+	menu.open_screen("setup")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("layout_setup_960")
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	if menu.has_method("_open_lobby"):
+		menu._open_lobby()
+		await get_tree().process_frame
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("layout_lobby_tall")
+	menu.rink = "lawn"
+	menu.open_screen("setup")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("layout_setup_tall")
+	if menu != null and menu.feel != null:
+		print("SFX hit=%s" % ("1" if menu.feel.has_real("hit") else "0"))
+		if menu.feel.crowd != null:
+			print("CROWD loaded=%s" % ",".join(menu.feel.crowd.loaded_kinds()))
+		if menu.feel.voice != null:
+			print("VOICE great=%s wow=%s" % [
+				"1" if menu.feel.voice.has_line("great") else "0",
+				"1" if menu.feel.voice.has_line("wow") else "0",
+			])
+	print("LAYOUTTEST done")
+	get_tree().quit(0)
 
 
 func _otadump() -> void:

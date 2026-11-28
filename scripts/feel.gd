@@ -40,9 +40,10 @@ func _ready() -> void:
 	_roll = AudioStreamPlayer.new()
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = 22050
-	generator.buffer_length = 0.25
+	# A long buffer so the end-of-shot hitch cannot underrun into a buff click.
+	generator.buffer_length = 1.2
 	_roll.stream = generator
-	_roll.volume_db = -32.0
+	_roll.volume_db = -16.0
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
 	_streams["hit"] = _make_hit(210.0, 0.09, 36.0)
@@ -64,8 +65,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not _unlocked or _roll == null or not _roll.playing:
+	if not _unlocked or _roll == null:
 		return
+	if not _roll.playing:
+		_roll.play()
 	var playback := _roll.get_stream_playback()
 	if playback == null:
 		return
@@ -74,12 +77,12 @@ func _process(_delta: float) -> void:
 	while frames > 0:
 		var noise := randf() * 2.0 - 1.0
 		# Brown rumble, then two slow low-passes so the green is a hush, not grit.
-		_roll_state = clampf(_roll_state + noise * 0.010, -1.0, 1.0)
-		_roll_low = lerpf(_roll_low, _roll_state, 0.028)
-		_roll_soft = lerpf(_roll_soft, _roll_low, 0.055)
-		_roll_phase += TAU * lerpf(28.0, 62.0, target) / 22050.0
-		var grain := _roll_soft * 0.78 + sin(_roll_phase) * _roll_soft * 0.08
-		var sample := grain * target * 0.20
+		_roll_state = clampf(_roll_state + noise * 0.014, -1.0, 1.0)
+		_roll_low = lerpf(_roll_low, _roll_state, 0.034)
+		_roll_soft = lerpf(_roll_soft, _roll_low, 0.060)
+		_roll_phase += TAU * lerpf(32.0, 78.0, target) / 22050.0
+		var grain := _roll_soft * 0.82 + sin(_roll_phase) * _roll_soft * 0.12
+		var sample := grain * target * 0.55
 		playback.push_frame(Vector2(sample, sample))
 		frames -= 1
 
@@ -93,7 +96,8 @@ func unlock() -> void:
 
 func set_roll(speed_ratio: float) -> void:
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
-	roll_amount = pow(ratio, 1.58) * 0.22
+	# Keep a real grass hush on a running bowl. The old curve died to silence.
+	roll_amount = pow(ratio, 1.12) * 0.78
 
 
 func tap() -> void:
@@ -162,12 +166,16 @@ func praise(level: int, skippable: bool = false) -> String:
 	if skippable and level <= 1 and randf() < 0.38:
 		return ""
 	var said := _say_from(_pool_for(level))
+	var shown := said
+	if shown == "":
+		var pool := _pool_for(level)
+		shown = str(pool[0]) if not pool.is_empty() else "great"
 	if said != "":
 		if level >= 3:
 			_vibrate_pattern(18, 48, 26)
 		else:
 			_vibrate(18)
-		return said
+		return shown
 	if level >= 3:
 		_play("cheer", 1.0, -8.0)
 		_play("sparkle", 1.12, -12.0)
@@ -178,7 +186,7 @@ func praise(level: int, skippable: bool = false) -> String:
 	else:
 		_play("sparkle", 1.0, -11.0)
 		_vibrate(12)
-	return ""
+	return shown
 
 
 func crowd_for(level: int) -> String:
@@ -288,11 +296,16 @@ func mark_found(miss_m: float) -> void:
 func settled(closest_m: float) -> void:
 	unlock()
 	if closest_m >= 0.0 and closest_m < 1.25:
-		_play("chime", 1.0, -6.0)
+		if crowd != null:
+			crowd.play("polite", true)
+		else:
+			_play("chime", 1.0, -10.0)
 		_vibrate_pattern(18, 70, 28)
 	else:
-		_play("settle", 1.0, -8.0)
-		_vibrate(16)
+		# A polite clap on the overhead, never the old synth thud.
+		if crowd != null and crowd.has_kind("polite"):
+			crowd.play("polite", true)
+		_vibrate(12)
 
 
 func has_real(key: String) -> bool:
@@ -301,23 +314,36 @@ func has_real(key: String) -> bool:
 
 func _load_sfx() -> void:
 	var folder := "res://assets/audio/sfx"
+	for name in PackedStringArray(["hit.wav"]):
+		_try_sfx(folder, name)
 	var dir := DirAccess.open(folder)
 	if dir == null:
 		return
 	dir.list_dir_begin()
 	var file_name := dir.get_next()
 	while file_name != "":
-		if not dir.current_is_dir() and not file_name.ends_with(".import"):
-			var ext := file_name.get_extension().to_lower()
-			if ext == "wav" or ext == "ogg" or ext == "mp3":
-				var key := _sfx_key(file_name.get_basename())
-				if key != "" and _streams.has(key):
-					var stream: Resource = load("%s/%s" % [folder, file_name])
-					if stream is AudioStream:
-						_streams[key] = stream
-						_real[key] = true
+		if not dir.current_is_dir():
+			_try_sfx(folder, file_name)
 		file_name = dir.get_next()
 	dir.list_dir_end()
+
+
+func _try_sfx(folder: String, file_name: String) -> void:
+	if file_name.ends_with(".import"):
+		file_name = file_name.trim_suffix(".import")
+	var ext := file_name.get_extension().to_lower()
+	if ext != "wav" and ext != "ogg" and ext != "mp3":
+		return
+	var key := _sfx_key(file_name.get_basename())
+	if key == "" or not _streams.has(key) or bool(_real.get(key, false)):
+		return
+	var path := "%s/%s" % [folder, file_name]
+	if not ResourceLoader.exists(path):
+		return
+	var stream: Resource = load(path)
+	if stream is AudioStream:
+		_streams[key] = stream
+		_real[key] = true
 
 
 func _sfx_key(stem: String) -> String:

@@ -181,10 +181,14 @@ var lobby_invite_btn: Button
 var lobby_kit_btn: Button
 var lobby_mark: TextureRect
 var lobby_quick: Button
+var lobby_quick_art: TextureRect
+var lobby_quick_wash: ColorRect
 var lobby_quick_title: Label
 var lobby_quick_score: Label
 var lobby_quick_body: Label
 var lobby_back: Button
+var setup_back: Button
+var setup_mark: TextureRect
 var friend_search_box: VBoxContainer
 var invite_layer: Control
 var invite_title: Label
@@ -474,6 +478,7 @@ func _layout_shell() -> void:
 	_layout_home(view, pad)
 	_layout_live(view, pad)
 	_layout_lobby(view, pad)
+	_layout_setup(view, pad)
 	_layout_invite(view, pad)
 
 
@@ -933,7 +938,12 @@ func _build_setup() -> void:
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pages["setup"] = page
 	root.add_child(page)
-	_back_on(page, "home")
+	setup_back = _back_on(page, "home")
+	if setup_back != null:
+		setup_back.z_index = 8
+	setup_mark = page.get_node_or_null("PageMark") as TextureRect
+	if setup_mark != null:
+		setup_mark.z_index = 2
 
 	title_label = _label("PLAY", 40, CREAM, title_font)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1041,13 +1051,28 @@ func _build_lobby() -> void:
 	lobby_mark = _mark_rect()
 	_place(page, lobby_mark, Vector2(36, 56), Vector2(468, 220))
 	lobby_quick = _button("", 18)
-	lobby_quick.clip_contents = false
-	_place(page, lobby_quick, Vector2(28, 292), Vector2(484, 148))
-	lobby_quick.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
-	lobby_quick.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
-	lobby_quick.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+	lobby_quick.clip_contents = true
+	_place(page, lobby_quick, Vector2(28, 292), Vector2(484, 156))
+	lobby_quick.add_theme_stylebox_override("normal", _quick_chrome(Color(0.10, 0.07, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+	lobby_quick.add_theme_stylebox_override("hover", _quick_chrome(Color(0.14, 0.09, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+	lobby_quick.add_theme_stylebox_override("pressed", _quick_chrome(Color(0.08, 0.05, 0.02, 0.96), GOLD, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
 	lobby_quick.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	lobby_quick.pressed.connect(_quick_live)
+	lobby_quick_art = TextureRect.new()
+	lobby_quick_art.name = "Art"
+	lobby_quick_art.texture = BOWLS_ART
+	lobby_quick_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lobby_quick_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	lobby_quick_art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	lobby_quick_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_quick_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lobby_quick.add_child(lobby_quick_art)
+	lobby_quick_wash = ColorRect.new()
+	lobby_quick_wash.name = "Wash"
+	lobby_quick_wash.color = Color(0.10, 0.07, 0.02, 0.42)
+	lobby_quick_wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_quick_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lobby_quick.add_child(lobby_quick_wash)
 	var shine := ColorRect.new()
 	shine.name = "Shine"
 	shine.color = Color(1, 0.92, 0.55, 0.42)
@@ -1055,15 +1080,15 @@ func _build_lobby() -> void:
 	shine.position = Vector2(22, 4)
 	shine.size = Vector2(440, 3)
 	lobby_quick.add_child(shine)
-	lobby_quick_title = _label("QUICK GAME", 14, Color("#1A1208"), bold_font)
+	lobby_quick_title = _label("QUICK GAME", 14, GOLD, bold_font)
 	lobby_quick_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_quick_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lobby_quick.add_child(lobby_quick_title)
-	lobby_quick_score = _label("FIRST TO 7", 34, Color("#1A1208"), title_font)
+	lobby_quick_score = _label("FIRST TO 7", 34, CREAM, title_font)
 	lobby_quick_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_quick_score.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lobby_quick.add_child(lobby_quick_score)
-	lobby_quick_body = _label("Search a live player  ·  30s a shot", 14, Color("#1A1208"), body_font)
+	lobby_quick_body = _label("Search a live player  ·  30s a shot", 14, CREAM, body_font)
 	lobby_quick_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lobby_quick_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lobby_quick.add_child(lobby_quick_body)
@@ -1072,7 +1097,9 @@ func _build_lobby() -> void:
 	_place(page, lobby_title, Vector2(16, 460), Vector2(508, 36))
 	lobby_sub = _label("Set a custom match. Then search, play, or invite.", 15, CREAM, script_font)
 	lobby_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(page, lobby_sub, Vector2(16, 496), Vector2(508, 24))
+	lobby_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lobby_sub.add_theme_constant_override("line_spacing", 5)
+	_place(page, lobby_sub, Vector2(16, 496), Vector2(508, 32))
 	lobby_note = _label("Wi-Fi or 5G. Friends and other formats live here.", 13, MUTED, body_font)
 	lobby_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(page, lobby_note, Vector2(20, 522), Vector2(500, 18))
@@ -1973,84 +2000,107 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 		lobby_back.size = Vector2(110.0, 40.0)
 	var top := pad.x + 52.0
 	var floor := view.y - pad.y - 14.0
-	var logo_h := clampf(200.0 + extra * 0.18, 188.0, 268.0)
-	var quick_h := clampf(140.0 + extra * 0.08, 132.0, 168.0)
+	var logo_h := clampf(200.0 + extra * 0.10, 188.0, 240.0)
+	var quick_h := clampf(152.0 + extra * 0.04, 148.0, 176.0)
 	var btn_h := 52.0
 	var search_h := 58.0
 	var chip_h := 46.0
-	var cluster := 36.0 + 22.0 + 18.0 + 22.0
-	cluster += 3.0 * (16.0 + chip_h + 10.0)
-	cluster += btn_h + 8.0 + search_h + 8.0 + btn_h + 8.0 + btn_h
-	var gaps := 14.0 + 22.0
-	var room := floor - top - cluster - gaps
-	if logo_h + quick_h > room:
-		var scale := room / maxf(logo_h + quick_h, 1.0)
-		logo_h = maxf(156.0, logo_h * scale)
-		quick_h = maxf(118.0, quick_h * scale)
+	var chip_gap := 14.0
+	var btn_gap := 14.0
+	var kit_gap := 20.0
+	var title_block := 36.0 + 6.0 + 32.0 + 8.0 + 20.0 + 10.0
+	var after_logo := 36.0
+	var after_quick := 16.0
+	while true:
+		var cluster_h := title_block + 3.0 * (16.0 + chip_h) + 2.0 * chip_gap + kit_gap + btn_h + btn_gap + search_h + btn_gap + btn_h + btn_gap + btn_h
+		var y_end := top + logo_h + after_logo + quick_h + after_quick + cluster_h
+		if y_end <= floor:
+			break
+		if logo_h > 140.0:
+			logo_h -= 4.0
+		elif quick_h > 124.0:
+			quick_h -= 2.0
+		elif kit_gap > 12.0:
+			kit_gap -= 2.0
+		elif btn_gap > 8.0:
+			btn_gap -= 1.0
+		elif chip_gap > 10.0:
+			chip_gap -= 1.0
+		else:
+			break
 	if lobby_mark != null:
 		lobby_mark.position = Vector2(28.0, top)
 		lobby_mark.size = Vector2(wide - 56.0, logo_h)
-	var quick_y := top + logo_h + 14.0
+	var quick_y := top + logo_h + after_logo
 	if lobby_quick != null:
 		lobby_quick.position = Vector2(x, quick_y)
 		lobby_quick.size = Vector2(w, quick_h)
-		lobby_quick.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
-		lobby_quick.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
-		lobby_quick.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+		lobby_quick.add_theme_stylebox_override("normal", _quick_chrome(Color(0.10, 0.07, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+		lobby_quick.add_theme_stylebox_override("hover", _quick_chrome(Color(0.14, 0.09, 0.02, 0.96), GOLD_GLOW, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+		lobby_quick.add_theme_stylebox_override("pressed", _quick_chrome(Color(0.08, 0.05, 0.02, 0.96), GOLD, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+		if lobby_quick_art != null:
+			lobby_quick_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+			lobby_quick_art.offset_left = 0.0
+			lobby_quick_art.offset_top = 0.0
+			lobby_quick_art.offset_right = 0.0
+			lobby_quick_art.offset_bottom = 0.0
+			lobby_quick_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		if lobby_quick_wash != null:
+			lobby_quick_wash.set_anchors_preset(Control.PRESET_FULL_RECT)
+			lobby_quick_wash.offset_left = 0.0
+			lobby_quick_wash.offset_top = 0.0
+			lobby_quick_wash.offset_right = 0.0
+			lobby_quick_wash.offset_bottom = 0.0
 		var shine := lobby_quick.get_node_or_null("Shine") as ColorRect
 		if shine != null:
 			shine.position = Vector2(22.0, 4.0)
 			shine.size = Vector2(w - 44.0, 3.0)
-		var qpad := 14.0
+		var qpad := 16.0
 		if lobby_quick_title != null:
 			lobby_quick_title.position = Vector2(12.0, qpad)
 			lobby_quick_title.size = Vector2(w - 24.0, 20.0)
 		if lobby_quick_score != null:
 			lobby_quick_score.position = Vector2(12.0, qpad + 22.0)
-			lobby_quick_score.size = Vector2(w - 24.0, clampf(quick_h - 70.0, 40.0, 56.0))
+			lobby_quick_score.size = Vector2(w - 24.0, clampf(quick_h - 74.0, 44.0, 60.0))
 			lobby_quick_score.add_theme_font_size_override("font_size", int(round(clampf(32.0 + extra * 0.02, 32.0, 40.0))))
 		if lobby_quick_body != null:
-			lobby_quick_body.position = Vector2(16.0, quick_h - 36.0)
+			lobby_quick_body.position = Vector2(16.0, quick_h - 34.0)
 			lobby_quick_body.size = Vector2(w - 32.0, 22.0)
-	var lobby_top := floor - cluster
-	var min_top := quick_y + quick_h + 22.0
-	if lobby_top < min_top:
-		lobby_top = min_top
-	var y := lobby_top
+	var y := quick_y + quick_h + after_quick
 	lobby_title.position = Vector2(16.0, y)
 	lobby_title.size = Vector2(wide - 32.0, 36.0)
-	y += 38.0
+	y += 42.0
 	lobby_sub.position = Vector2(16.0, y)
-	lobby_sub.size = Vector2(wide - 32.0, 22.0)
-	y += 26.0
+	lobby_sub.size = Vector2(wide - 32.0, 32.0)
+	y += 40.0
 	lobby_note.position = Vector2(x, y)
-	lobby_note.size = Vector2(w, 18.0)
-	y += 24.0
+	lobby_note.size = Vector2(w, 20.0)
+	y += 30.0
 	if lobby_guide_kicker != null:
 		lobby_guide_kicker.position = Vector2(x + 8.0, y)
 		lobby_guide_kicker.size = Vector2(240.0, 16.0)
 	_layout_chips(lobby_guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + 10.0
+	y += 16.0 + chip_h + chip_gap
 	if lobby_ditch_kicker != null:
 		lobby_ditch_kicker.position = Vector2(x + 8.0, y)
 	_layout_chips(lobby_ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + 10.0
+	y += 16.0 + chip_h + chip_gap
 	if lobby_match_kicker != null:
 		lobby_match_kicker.position = Vector2(x + 8.0, y)
 	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + 16.0), w)
-	y += 16.0 + chip_h + 12.0
+	y += 16.0 + chip_h + kit_gap
 	if lobby_kit_btn != null:
 		lobby_kit_btn.position = Vector2(x, y)
 		lobby_kit_btn.size = Vector2(w, btn_h)
-	y += btn_h + 8.0
+	y += btn_h + btn_gap
 	if lobby_search_btn != null:
 		lobby_search_btn.position = Vector2(x, y)
 		lobby_search_btn.size = Vector2(w, search_h)
-	y += search_h + 8.0
+	y += search_h + btn_gap
 	if lobby_play_btn != null:
 		lobby_play_btn.position = Vector2(x, y)
 		lobby_play_btn.size = Vector2(w, btn_h)
-	y += btn_h + 8.0
+	y += btn_h + btn_gap
 	if lobby_invite_btn != null:
 		lobby_invite_btn.position = Vector2(x, y)
 		lobby_invite_btn.size = Vector2(w, btn_h)
@@ -2113,28 +2163,11 @@ func _sync_setup() -> void:
 
 
 func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringArray) -> void:
-	var match_y := 590.0 if lawn else 426.0
-	var skill_y := 672.0 if lawn else 508.0
-	var lawn_art := lawn_card.get_node_or_null("Art") as Control if lawn_card != null else null
-	if lawn_art != null:
-		lawn_art.position = Vector2(8, 76)
-		lawn_art.size = Vector2(228, 82)
-	var crock_art := crokin_card.get_node_or_null("Art") as Control if crokin_card != null else null
-	if crock_art != null:
-		crock_art.position = Vector2(8, 76)
-		crock_art.size = Vector2(228, 122)
 	if guide_kicker != null:
 		guide_kicker.visible = lawn
-		guide_kicker.position = Vector2(28, 426)
 	if ditch_kicker != null:
 		ditch_kicker.visible = lawn
-		ditch_kicker.position = Vector2(28, 508)
-	if lawn:
-		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(20, 446))
-		_paint_chips(guide_chips, guide)
-		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(20, 528))
-		_paint_chips(ditch_chips, 0 if ditch_on else 1)
-	else:
+	if not lawn:
 		for chip in guide_chips:
 			chip.visible = false
 		for chip in ditch_chips:
@@ -2142,24 +2175,194 @@ func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringA
 	if match_kicker != null:
 		match_kicker.visible = true
 		match_kicker.text = "GAME" if not lawn else "MATCH"
-		match_kicker.position = Vector2(28, match_y)
-	_layout_chips(match_chips, match_captions, Vector2(20, match_y + 20.0))
-	_paint_chips(match_chips, race)
 	if skill_kicker != null:
 		skill_kicker.visible = classic
-		skill_kicker.position = Vector2(28, skill_y)
-	if classic:
-		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(20, skill_y + 20.0))
-		_paint_chips(skill_chips, difficulty)
-	else:
+	if not classic:
 		for chip in skill_chips:
 			chip.visible = false
+	_layout_setup(_view_size(), _safe_pad())
+	if lawn:
+		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), guide_chips[0].position if guide_chips.size() > 0 else Vector2(20, 446), _view_size().x - 40.0)
+		_paint_chips(guide_chips, guide)
+		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), ditch_chips[0].position if ditch_chips.size() > 0 else Vector2(20, 528), _view_size().x - 40.0)
+		_paint_chips(ditch_chips, 0 if ditch_on else 1)
+	_layout_chips(match_chips, match_captions, match_chips[0].position if match_chips.size() > 0 else Vector2(20, 610), _view_size().x - 40.0)
+	_paint_chips(match_chips, race)
+	if classic:
+		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), skill_chips[0].position if skill_chips.size() > 0 else Vector2(20, 692), _view_size().x - 40.0)
+		_paint_chips(skill_chips, difficulty)
+
+
+func _layout_setup(view: Vector2, pad: Vector2) -> void:
+	if title_label == null or lawn_card == null:
+		return
+	var wide := view.x
+	var x := 20.0
+	var w := wide - 40.0
+	var floor := view.y - pad.y - 12.0
+	if setup_back != null:
+		setup_back.position = Vector2(16.0, pad.x)
+		setup_back.size = Vector2(110.0, 40.0)
+		setup_back.z_index = 8
+	var lawn := rink == "lawn"
+	var classic := kind == "classic"
+	var chip_h := 48.0
+	var play_h := 64.0
+	var friend_h := 56.0
+	var title_h := 42.0
+	var sub_h := 26.0
+	var logo_h := 164.0
+	var card_h := 208.0
+	var gap_logo := 12.0
+	var gap_title := 10.0
+	var gap_sub := 16.0
+	var gap_card := 16.0
+	var chip_gap := 14.0
+	var gap_play := 18.0
+	var btn_gap := 12.0
+	var rows := 1
+	if lawn:
+		rows += 2
+	if classic:
+		rows += 1
+	var used := logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
+	used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
+	used += gap_play + play_h
+	if classic:
+		used += btn_gap + friend_h
+	else:
+		used += btn_gap + 40.0
+	var top := pad.x + 48.0
+	var room := floor - top
+	var slack := room - used
+	if slack < 0.0:
+		while used > room:
+			if logo_h > 132.0:
+				logo_h -= 4.0
+			elif card_h > 180.0:
+				card_h -= 4.0
+			elif chip_h > 42.0:
+				chip_h -= 2.0
+			elif gap_play > 10.0:
+				gap_play -= 2.0
+			elif chip_gap > 8.0:
+				chip_gap -= 1.0
+			elif btn_gap > 8.0:
+				btn_gap -= 1.0
+			elif play_h > 56.0:
+				play_h -= 2.0
+			else:
+				break
+			used = logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
+			used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
+			used += gap_play + play_h
+			if classic:
+				used += btn_gap + friend_h
+			else:
+				used += btn_gap + 40.0
+	else:
+		logo_h = minf(logo_h + slack * 0.20, 236.0)
+		card_h = minf(card_h + slack * 0.14, 260.0)
+		gap_logo += slack * 0.06
+		gap_sub += slack * 0.08
+		gap_card += slack * 0.10
+		chip_gap += slack * 0.08
+		gap_play += slack * 0.14
+		btn_gap += slack * 0.08
+		used = logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
+		used += float(rows) * (16.0 + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
+		used += gap_play + play_h
+		if classic:
+			used += btn_gap + friend_h
+		else:
+			used += btn_gap + 40.0
+		var leftover := maxf(0.0, room - used)
+		gap_play += leftover * 0.45
+		btn_gap += leftover * 0.25
+		gap_card += leftover * 0.18
+		chip_gap += leftover * 0.12
+	if setup_mark != null:
+		setup_mark.position = Vector2(56.0, top)
+		setup_mark.size = Vector2(wide - 112.0, logo_h)
+	var y := top + logo_h + gap_logo
+	title_label.position = Vector2(16.0, y)
+	title_label.size = Vector2(wide - 32.0, title_h)
+	y += title_h + gap_title
+	sub_label.position = Vector2(16.0, y)
+	sub_label.size = Vector2(wide - 32.0, sub_h)
+	y += sub_h + gap_sub
+	var gap := 12.0
+	var card_w := (w - gap) * 0.5
+	lawn_card.position = Vector2(x, y)
+	lawn_card.size = Vector2(card_w, card_h)
+	if crokin_card != null:
+		crokin_card.position = Vector2(x + card_w + gap, y)
+		crokin_card.size = Vector2(card_w, card_h)
+	_fit_rink_card(lawn_card, card_w, card_h, 48.0 if lawn else 10.0)
+	_fit_rink_card(crokin_card, card_w, card_h, 10.0)
+	if customize_button != null:
+		customize_button.position = Vector2(12.0, card_h - 44.0)
+		customize_button.size = Vector2(card_w - 24.0, 36.0)
+		customize_button.custom_minimum_size = Vector2(card_w - 24.0, 36.0)
+	y += card_h + gap_card
+	if lawn:
+		if guide_kicker != null:
+			guide_kicker.position = Vector2(x + 8.0, y)
+			guide_kicker.size = Vector2(240.0, 16.0)
+		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + 16.0), w)
+		y += 16.0 + chip_h + chip_gap
+		if ditch_kicker != null:
+			ditch_kicker.position = Vector2(x + 8.0, y)
+			ditch_kicker.size = Vector2(200.0, 16.0)
+		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + 16.0), w)
+		y += 16.0 + chip_h + chip_gap
+	var match_captions := PackedStringArray(["1 END", "4 ENDS", "TO 10", "TO 21"])
+	if not lawn:
+		match_captions = PackedStringArray(["4 ROUNDS"])
+	if match_kicker != null:
+		match_kicker.position = Vector2(x + 8.0, y)
+		match_kicker.size = Vector2(200.0, 16.0)
+	_layout_chips(match_chips, match_captions, Vector2(x, y + 16.0), w)
+	y += 16.0 + chip_h + chip_gap
+	if classic:
+		if skill_kicker != null:
+			skill_kicker.position = Vector2(x + 8.0, y)
+			skill_kicker.size = Vector2(200.0, 16.0)
+		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(x, y + 16.0), w)
+		y += 16.0 + chip_h
+	y += gap_play
 	if big_play != null:
-		big_play.position = Vector2(20, 770)
+		big_play.position = Vector2(x, y)
+		big_play.size = Vector2(w, play_h)
+	y += play_h + btn_gap
 	if friend_button != null:
-		friend_button.position = Vector2(20, 848)
+		friend_button.position = Vector2(x, y)
+		friend_button.size = Vector2(w, friend_h)
 	if duo_note != null:
-		duo_note.position = Vector2(20, 848)
+		duo_note.position = Vector2(x, y)
+		duo_note.size = Vector2(w, 40.0)
+
+
+func _fit_rink_card(card: Button, card_w: float, card_h: float, art_bottom: float) -> void:
+	if card == null:
+		return
+	card.custom_minimum_size = Vector2(card_w, card_h)
+	var tag := card.get_node_or_null("Tag") as Control
+	if tag != null:
+		tag.position = Vector2(14.0, 8.0)
+		tag.size = Vector2(card_w - 28.0, 16.0)
+	var heading := card.get_node_or_null("Heading") as Control
+	if heading != null:
+		heading.position = Vector2(14.0, 26.0)
+		heading.size = Vector2(card_w - 28.0, 28.0)
+	var detail := card.get_node_or_null("Detail") as Control
+	if detail != null:
+		detail.position = Vector2(14.0, 52.0)
+		detail.size = Vector2(card_w - 28.0, 22.0)
+	var art := card.get_node_or_null("Art") as Control
+	if art != null:
+		art.position = Vector2(8.0, 76.0)
+		art.size = Vector2(card_w - 16.0, maxf(64.0, card_h - 76.0 - art_bottom))
 
 
 func _paint_rinks() -> void:
@@ -3654,6 +3857,7 @@ func _back_on(page: Control, target: String, with_mark: bool = true) -> Button:
 	if not with_mark:
 		return button
 	var mark := _mark_rect()
+	mark.name = "PageMark"
 	mark.position = Vector2(80, 2)
 	mark.size = Vector2(380, 118)
 	page.add_child(mark)
@@ -3692,11 +3896,13 @@ func _rink_card(title: String, body: String, art_tex: Texture2D) -> Button:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(tag)
 	var heading := _label(title, 20, CREAM, title_font)
+	heading.name = "Heading"
 	heading.position = Vector2(14, 26)
 	heading.size = Vector2(216, 28)
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(heading)
 	var detail := _label(body, 13, MUTED, body_font)
+	detail.name = "Detail"
 	detail.position = Vector2(14, 52)
 	detail.size = Vector2(216, 22)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4067,6 +4273,15 @@ func _paint_button(button: Button, fill: Color, border: Color, font_color: Color
 
 func _flat(fill: Color, border: Color, width: int, radius: int, side: int) -> StyleBoxFlat:
 	return _chrome(fill, border, width, radius, side, 1.7, Color(0, 0, 0, 0.48))
+
+
+func _quick_chrome(fill: Color, border: Color, lift: float, shade: Color) -> StyleBoxFlat:
+	var style := _chrome(fill, border, 2, 22, 0, lift, shade)
+	style.content_margin_left = 0
+	style.content_margin_right = 0
+	style.content_margin_top = 0
+	style.content_margin_bottom = 0
+	return style
 
 
 func _chrome(fill: Color, border: Color, width: int, radius: int, side: int, lift: float, shade: Color) -> StyleBoxFlat:

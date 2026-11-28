@@ -102,6 +102,12 @@ func _load_bank() -> void:
 	_clips.clear()
 	for kind in KEYS:
 		_clips[kind] = []
+	for name in PackedStringArray([
+		"applause.wav", "applause_2.wav", "cheer.wav", "cheer_2.wav",
+		"clap.wav", "clap_2.wav", "gasp.wav", "ooh.wav", "ooh_2.wav",
+		"polite.wav", "polite_2.wav", "roar.wav", "roar_2.wav",
+	]):
+		_try_add(name)
 	var dir := DirAccess.open(FOLDER)
 	if dir == null:
 		return
@@ -116,14 +122,22 @@ func _load_bank() -> void:
 
 func _try_add(file_name: String) -> void:
 	if file_name.ends_with(".import"):
-		return
+		file_name = file_name.trim_suffix(".import")
 	var ext := file_name.get_extension().to_lower()
 	if ext != "ogg" and ext != "wav" and ext != "mp3":
 		return
 	var key := _key_for(file_name.get_basename())
 	if key == "":
 		return
-	var stream: Resource = load("%s/%s" % [FOLDER, file_name])
+	if not _clips.has(key):
+		_clips[key] = []
+	var path := "%s/%s" % [FOLDER, file_name]
+	if not ResourceLoader.exists(path):
+		return
+	for existing in _clips[key]:
+		if existing is AudioStream and (existing as AudioStream).resource_path == path:
+			return
+	var stream: Resource = load(path)
 	if stream is AudioStream:
 		_clips[key].append(stream)
 
