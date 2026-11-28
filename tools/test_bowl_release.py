@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Checks for the OTA compatibility gate. Run from anywhere: python3 tools/test_bowl_release.py"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+import bowl_release  # noqa: E402
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_repo_matches_recorded_binary(self) -> None:
+        record = bowl_release.check_repo(ROOT)
+        self.assertEqual(record["version"], "1.5.52")
+        self.assertEqual(record["version_code"], 61)
+        self.assertEqual(record["store_package"], "com.hikarutech.bowlandroll")
+        self.assertEqual(record["sideload_package"], "com.hikarutech.flickdisc")
+        self.assertEqual(record["fingerprint"], bowl_release.fingerprint(ROOT))
+
+    def test_surface_hash_changes_when_loader_changes(self) -> None:
+        original = bowl_release.surface_bytes(ROOT)
+        changed = original.replace(b"user://update.pck", b"user://update-other.pck", 1)
+        self.assertNotEqual(original, changed)
+        self.assertNotEqual(
+            bowl_release.hashlib.sha256(original).hexdigest(),
+            bowl_release.hashlib.sha256(changed).hexdigest(),
+        )
+
+    def test_client_refuses_a_pack_that_needs_a_newer_binary(self) -> None:
+        manifest = {
+            "version": "1.6.0",
+            "version_code": 70,
+            "min_apk": 62,
+            "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.6.0.pck",
+            "pck_sha256": "ab" * 32,
+        }
+        self.assertEqual(bowl_release.client_decision(61, manifest), "need_binary")
+
+    def test_client_downloads_a_newer_compatible_pack(self) -> None:
+        manifest = {
+            "version": "1.5.53",
+            "version_code": 62,
+            "min_apk": 61,
+            "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.53.pck",
+            "pck_sha256": "ab" * 32,
+        }
+        self.assertEqual(bowl_release.client_decision(61, manifest), "download")
+        self.assertEqual(bowl_release.client_decision(61, manifest, applied_code=62), "up_to_date")
+
+    def test_client_ignores_the_same_code_and_a_missing_url(self) -> None:
+        same = {"version_code": 61, "min_apk": 61, "pck_url": "https://example.invalid/a.pck"}
+        self.assertEqual(bowl_release.client_decision(61, same), "up_to_date")
+        empty = {"version_code": 62, "min_apk": 61, "pck_url": ""}
+        self.assertEqual(bowl_release.client_decision(61, empty), "up_to_date")
+        self.assertEqual(bowl_release.client_decision(61, {"version_code": 0}), "bad_list")
+
+    def test_manifest_sets_min_apk_from_the_binary_not_the_pack(self) -> None:
+        sha = "cd" * 32
+        manifest = bowl_release.build_manifest(ROOT, "1.5.53", 62, sha, "A small rules tweak")
+        self.assertEqual(manifest["min_apk"], 61)
+        self.assertEqual(manifest["version_code"], 62)
+        self.assertEqual(manifest["binary_version_code"], 61)
+        self.assertTrue(manifest["pck_url"].endswith("/packs/BowlAndRoll-1.5.53.pck"))
+        self.assertEqual(bowl_release.client_decision(61, manifest), "download")
+
+    def test_manifest_rejects_a_pack_that_is_not_newer(self) -> None:
+        with self.assertRaises(bowl_release.ReleaseError):
+            bowl_release.build_manifest(ROOT, "1.5.52", 61, "ab" * 32, "nope")
+
+    def test_manifest_rejects_a_missing_hash(self) -> None:
+        with self.assertRaises(bowl_release.ReleaseError):
+            bowl_release.validate_pack_version("1.5.53", 62, 61, "", "notes")
+
+    def test_stamp_refuses_a_binary_change_without_a_version_bump(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for relative in (
+                "scripts/boot.gd",
+                "scripts/ota.gd",
+                "project.godot",
+                "export_presets.cfg",
+                "ota/binary_compat.json",
+            ):
+                source = ROOT / relative
+                dest = root / relative
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(source.read_bytes())
+            boot = (root / "scripts" / "boot.gd").read_text(encoding="utf-8")
+            (root / "scripts" / "boot.gd").write_text(boot + "\n# binary change\n", encoding="utf-8")
+            with self.assertRaises(bowl_release.ReleaseError) as caught:
+                bowl_release.stamp(root)
+            self.assertIn("VERSION_CODE", str(caught.exception))
+
+    def test_workflows_stay_off_production_and_app_review(self) -> None:
+        android = (ROOT / ".github/workflows/store-android.yml").read_text(encoding="utf-8")
+        ios = (ROOT / ".github/workflows/store-ios.yml").read_text(encoding="utf-8")
+        fastfile = (ROOT / "fastlane/Fastfile").read_text(encoding="utf-8")
+        ota = (ROOT / ".github/workflows/publish-ota.yml").read_text(encoding="utf-8")
+        self.assertIn("track: internal", android)
+        self.assertNotIn("track: production", android)
+        self.assertIn("changesNotSentForReview: true", android)
+        self.assertIn("submit_beta_review: false", fastfile)
+        self.assertNotIn("deliver(", ios)
+        self.assertNotIn("deliver(", fastfile)
+        self.assertIn("fastlane ios upload", ios)
+        self.assertIn("min_apk", ota)
+        self.assertIn("assert-pack", ota)
+
+    def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
+        pack = Path("/tmp/ota-out/test.pck")
+        if not pack.is_file():
+            self.skipTest("local pack export is not present")
+        names = bowl_release.list_pck(pack)
+        self.assertGreater(len(names), 10)
+        bowl_release.assert_pack(pack)
+        self.assertTrue(any(name.endswith("main.gdc") for name in names))
+
+
+class WorkflowCommandTests(unittest.TestCase):
+    def test_check_command_exits_clean(self) -> None:
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "bowl_release.py"), "check"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout)
+        self.assertEqual(payload["version_code"], 61)
+
+
+if __name__ == "__main__":
+    unittest.main()

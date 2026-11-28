@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# Export a Godot resource pack and write the club / GitHub Pages manifest.
-# Usage: tools/publish_ota.sh 1.5.53 62 "Lobby spacing"
+# Build the over-the-air pack and write ota.json.
+# This does not upload anything. GitHub Actions workflow "Publish OTA update" does that.
+# Usage: tools/publish_ota.sh 1.5.55 64 "Lobby spacing"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:?version name, e.g. 1.5.53}"
-CODE="${2:?version code, e.g. 62}"
+VERSION="${1:?version name, e.g. 1.5.55}"
+CODE="${2:?version code, e.g. 64}"
 NOTES="${3:-Game update}"
-MIN_APK="${4:-61}"
-GODOT="${GODOT:-/tmp/godot/Godot_v4.5.1-stable_linux.x86_64}"
-OUT="$ROOT/dist/FlickDisc-${VERSION}.pck"
-mkdir -p "$ROOT/dist" "$ROOT/ota"
-cd "$ROOT"
-"$GODOT" --headless --export-pack "Android APK" "$OUT"
-SHA="$(sha256sum "$OUT" | awk '{print $1}')"
-URL="https://bowl-roll-club.fly.dev/ota/FlickDisc-${VERSION}.pck"
-python3 - <<PY
-import json
-from pathlib import Path
-root = Path("$ROOT")
-payload = {
-    "version": "$VERSION",
-    "version_code": int("$CODE"),
-    "min_apk": int("$MIN_APK"),
-    "pck_url": "$URL",
-    "pck_sha256": "$SHA",
-    "notes": "$NOTES",
-}
-text = json.dumps(payload, indent=2) + "\n"
-(root / "club" / "ota.json").write_text(text)
-(root / "ota" / "latest.json").write_text(text)
-print(text)
-print("pack", "$OUT")
+GODOT="${GODOT:-godot}"
+if [[ ! -x "$GODOT" && "$GODOT" == "godot" && -x /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 ]]; then
+  GODOT="/tmp/godot/Godot_v4.5.1-stable_linux.x86_64"
+fi
+PACK="$ROOT/build/ota/BowlAndRoll-${VERSION}.pck"
+python3 "$ROOT/tools/bowl_release.py" --root "$ROOT" check
+python3 "$ROOT/tools/bowl_release.py" --root "$ROOT" export-pack --godot "$GODOT" --dest "$PACK"
+SHA="$(python3 - "$PACK" <<'PY'
+import hashlib, pathlib, sys
+print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())
 PY
+)"
+mkdir -p "$ROOT/club/packs" "$ROOT/club/ota" "$ROOT/build/ota"
+cp "$PACK" "$ROOT/club/packs/BowlAndRoll-${VERSION}.pck"
+cp "$PACK" "$ROOT/club/ota/FlickDisc-${VERSION}.pck"
+python3 "$ROOT/tools/bowl_release.py" --root "$ROOT" manifest \
+  --version "$VERSION" \
+  --code "$CODE" \
+  --sha "$SHA" \
+  --notes "$NOTES" \
+  --out "$ROOT/club/ota.json" \
+  --out "$ROOT/ota/latest.json" \
+  --out "$ROOT/build/ota/ota.json"
+echo "Pack is ready at club/packs/BowlAndRoll-${VERSION}.pck"
+echo "Players do not have it yet. Run the GitHub Action named Publish OTA update."

@@ -1,0 +1,107 @@
+# Builds a signed Android App Bundle and uploads it to Google Play INTERNAL testing.
+# Package: com.hikarutech.bowlandroll
+# This workflow has no production track. It never submits the store listing for review.
+
+name: Store build Android internal
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: Short note stored with the internal testing release
+        required: false
+        default: Internal test build
+        type: string
+
+concurrency:
+  group: store-android-internal
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Export the signed AAB
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make sure Python is available in the Godot image
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y python3
+          fi
+
+      - name: Check packages, versions, and the keystore ban
+        run: python3 tools/bowl_release.py check
+
+      - name: Install the Android 36 platform when the image does not have it
+        run: |
+          set -eu
+          SDK="${ANDROID_HOME:-/usr/lib/android-sdk}"
+          MANAGER="$(find "$SDK" -type f -name sdkmanager -print -quit || true)"
+          if [ -n "$MANAGER" ]; then
+            yes | "$MANAGER" --licenses || true
+            "$MANAGER" "platforms;android-36" "build-tools;35.0.0" || true
+          else
+            echo "sdkmanager was not in the image. Gradle will try to fetch platforms itself."
+          fi
+
+      - name: Export the Play App Bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          KEYSTORE="$(python3 tools/bowl_release.py prepare-keystore | tail -n 1)"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEYSTORE"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$ANDROID_KEY_ALIAS"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+          VERSION="$(python3 -c 'import pathlib,re; print(re.search(r"config/version=\"([^\"]+)\"", pathlib.Path("project.godot").read_text()).group(1))')"
+          mkdir -p build/store
+          godot --headless --path . --import --quit
+          godot --headless --export-release "Android AAB" "build/store/BowlAndRoll-${VERSION}.aab"
+          test -s "build/store/BowlAndRoll-${VERSION}.aab"
+          rm -f "$KEYSTORE" /tmp/bowl-upload-source.keystore
+
+      - name: Upload the AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bowl-and-roll-aab
+          path: build/store/*.aab
+          if-no-files-found: error
+
+  play:
+    name: Upload to internal testing
+    needs: export
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: bowl-and-roll-aab
+          path: build/store
+
+      - name: Write the internal release note
+        env:
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          set -eu
+          mkdir -p build/whatsnew/en-US build/whatsnew/en-GB
+          printf '%s\n' "${NOTES:-Internal test build}" | head -c 500 > build/whatsnew/en-US/whatsnew
+          cp build/whatsnew/en-US/whatsnew build/whatsnew/en-GB/whatsnew
+
+      - name: Upload to the internal track only
+        uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.hikarutech.bowlandroll
+          releaseFiles: build/store/*.aab
+          track: internal
+          status: completed
+          changesNotSentForReview: true
+          whatsNewDirectory: build/whatsnew
