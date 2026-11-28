@@ -14,4 +14,3 @@ android/
 !dist/*.aab
 !dist/*.pck
 !ota/*.pck
-!keystore/*.keystore

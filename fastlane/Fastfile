@@ -1,0 +1,88 @@
+require "shellwords"
+
+default_platform(:ios)
+
+platform :ios do
+  private_lane :connect_key do
+    app_store_connect_api_key(
+      key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+      issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY"),
+      duration: 1200,
+      in_house: false
+    )
+  end
+
+  desc "Create the Bowl & Roll App Store certificate and profile"
+  lane :signing do
+    key = connect_key
+    team = ENV["APPLE_TEAM_ID"].to_s.strip
+    team_args = team.empty? ? {} : { team_id: team }
+    keychain_path = ENV["IOS_KEYCHAIN_PATH"]
+    keychain_password = ENV["IOS_KEYCHAIN_PASSWORD"]
+
+    begin
+      produce(
+        api_key: key,
+        app_identifier: "com.hikarutech.bowlandroll",
+        app_name: "Bowl & Roll",
+        language: "en-GB",
+        skip_devcenter: false,
+        **team_args
+      )
+    rescue => error
+      UI.important("App record step: #{error.message}")
+    end
+
+    if ENV["IOS_DISTRIBUTION_P12_BASE64"].to_s.strip.empty?
+      cert(
+        api_key: key,
+        development: false,
+        force: false,
+        keychain_path: keychain_path,
+        keychain_password: keychain_password,
+        **team_args
+      )
+    end
+
+    sigh(
+      api_key: key,
+      app_identifier: "com.hikarutech.bowlandroll",
+      development: false,
+      force: false,
+      **team_args
+    )
+
+    if team.empty?
+      profile_path = lane_context[SharedValues::SIGH_PROFILE_PATH].to_s
+      if !profile_path.empty? && File.exist?(profile_path)
+        decoded = `security cms -D -i #{profile_path.shellescape}`
+        if decoded =~ /<key>TeamIdentifier<\/key>\s*<array>\s*<string>([A-Z0-9]{10})<\/string>/
+          team = Regexp.last_match(1)
+        end
+      end
+    end
+
+    root = ENV.fetch("GITHUB_WORKSPACE", Dir.pwd)
+    FileUtils.mkdir_p(File.join(root, "build/ios"))
+    File.write(File.join(root, "build/ios/signing.json"), JSON.pretty_generate({
+      "team_id" => team,
+      "profile_name" => lane_context[SharedValues::SIGH_NAME],
+      "profile_uuid" => lane_context[SharedValues::SIGH_UUID],
+    }))
+    UI.success("Signing profile #{lane_context[SharedValues::SIGH_NAME]}")
+  end
+
+  desc "Upload an ipa to TestFlight without an App Store review"
+  lane :upload do
+    upload_to_testflight(
+      api_key: connect_key,
+      ipa: ENV.fetch("IPA_PATH"),
+      skip_waiting_for_build_processing: true,
+      distribute_external: false,
+      notify_external_testers: false,
+      submit_beta_review: false,
+      uses_non_exempt_encryption: false
+    )
+  end
+end

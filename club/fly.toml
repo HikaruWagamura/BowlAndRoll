@@ -2,11 +2,21 @@
 #
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
+# Over-the-air packs live on the ota_data volume mounted at /data.
+# Keep a single machine. One Fly volume attaches to one machine.
+# Create the volume once before deploying this file:
+#   fly volumes create ota_data --app bowl-roll-club --region lhr --size 1 --yes
 
 app = 'bowl-roll-club'
 primary_region = 'lhr'
 
 [build]
+
+[env]
+  PORT = '8080'
+  OTA_DIR = '/data'
+  OTA_PUBLIC_BASE = 'https://bowl-roll-club.fly.dev'
+
 [http_service]
   internal_port = 8080
   force_https = true
@@ -14,6 +24,10 @@ primary_region = 'lhr'
   auto_start_machines = true
   min_machines_running = 1
   processes = ['app']
+
+[[mounts]]
+  source = 'ota_data'
+  destination = '/data'
 
 [[vm]]
   size = 'shared-cpu-1x'
