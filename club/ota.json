@@ -1,8 +1,8 @@
 {
-  "version": "1.5.54",
-  "version_code": 63,
+  "version": "1.5.55",
+  "version_code": 64,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/ota/FlickDisc-1.5.54.pck",
-  "pck_sha256": "238698492d6dc07caa9f480e00272b6b442141370945e28818a39463e61f4037",
-  "notes": "Lobby and Play fill the phone. Delivery zoom is back. Overhead cut is silent."
+  "pck_url": "https://bowl-roll-club.fly.dev/ota/FlickDisc-1.5.55.pck",
+  "pck_sha256": "4afab1e10f1d4a027af1608ccaaf7e29dd7e232a97dae9b1ae8379deecfee528",
+  "notes": "White glowing Quick Game, bigger chip labels, no Wi-Fi line."
 }
