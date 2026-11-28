@@ -1,0 +1,5 @@
+-keep class com.hikarutech.bowlandroll.push.** { *; }
+-keep class com.google.firebase.messaging.** { *; }
+-keep class com.google.firebase.FirebaseApp { *; }
+-keep class com.google.firebase.FirebaseOptions { *; }
+-keep class com.google.firebase.FirebaseOptions$Builder { *; }

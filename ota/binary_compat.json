@@ -1,7 +1,7 @@
 {
-  "version": "1.5.52",
-  "version_code": 61,
-  "fingerprint": "3a77505ee63dd2f49ba718723744e8dde21becf100b85eb2d99a812251c7608c",
+  "version": "1.5.57",
+  "version_code": 66,
+  "fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "sideload_package": "com.hikarutech.flickdisc",
   "store_package": "com.hikarutech.bowlandroll",
   "ios_bundle": "com.hikarutech.bowlandroll"

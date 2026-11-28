@@ -6,8 +6,8 @@ extends Node
 signal status_changed(text: String)
 signal ready_to_restart
 
-const VERSION_NAME := "1.5.56"
-const VERSION_CODE := 65
+const VERSION_NAME := "1.5.57"
+const VERSION_CODE := 66
 const MANIFEST_URLS := [
 	"https://bowl-roll-club.fly.dev/ota.json",
 	"https://hikaruwagamura.github.io/BowlAndRoll/ota.json",
