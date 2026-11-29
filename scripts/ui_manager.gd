@@ -54,6 +54,12 @@ var power_fill: TextureRect
 var power_max: Label
 var current_bias := 0.0
 var menu_button: Button
+var sound_button: Button
+var sound_layer: Control
+var game_sound_button: Button
+var music_sound_button: Button
+var game_volume_slider: HSlider
+var music_volume_slider: HSlider
 var cue_button: Button
 var pause_layer: Control
 var callout: Control
@@ -107,6 +113,11 @@ func _ready() -> void:
 	show_camera_mode(true)
 	_build_summary()
 	_build_callout()
+	sound_button = _make_button("SOUND", Vector2(428.0, 4.0), Vector2(96.0, 40.0))
+	sound_button.add_theme_font_size_override("font_size", 13)
+	sound_button.z_index = 24
+	_paint_sync(sound_button, true)
+	sound_button.pressed.connect(_toggle_sound_sheet)
 
 	status_label = _make_label(Vector2(18.0, 126.0), Vector2(504.0, 22.0), 14, Color(0.95, 0.99, 0.96))
 	score_label = _make_label(Vector2(18.0, 150.0), Vector2(504.0, 20.0), 13, Color(0.78, 0.92, 0.86))
@@ -116,6 +127,7 @@ func _ready() -> void:
 	_build_bias_row()
 	_build_hand_bar()
 	_build_pause()
+	_build_sound_sheet()
 
 	reset_button = _make_button("RESET", Vector2(122.0, 24.0), Vector2(96.0, 40.0))
 	reset_button.add_theme_font_size_override("font_size", 14)
@@ -640,10 +652,12 @@ func blocks_shot_at(screen: Vector2) -> bool:
 		for chip in bias_buttons:
 			if _rect_hits(chip, screen, 6.0):
 				return true
-	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button]:
+	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button, sound_button]:
 		if _rect_hits(node, screen, 4.0):
 			return true
 	if pause_layer != null and pause_layer.visible:
+		return true
+	if sound_layer != null and sound_layer.visible:
 		return true
 	if summary != null and summary.visible and _rect_hits(summary, screen, 0.0):
 		return true
@@ -799,13 +813,17 @@ func _layout_hud() -> void:
 		reset_button.position = Vector2(122.0, 4.0 + top)
 	if overview_button != null:
 		overview_button.position = Vector2(224.0, 4.0 + top)
+	if sound_button != null:
+		sound_button.position = Vector2(428.0, 4.0 + top)
 	if cue_button != null:
 		cue_button.visible = false
 		cue_button.position = Vector2(228.0, 4.0 + top)
 	if level_label != null:
-		level_label.position = Vector2(340.0, 8.0 + top)
+		level_label.position = Vector2(330.0, 96.0 + top)
+		level_label.size = Vector2(194.0, 26.0)
 	if throws_label != null:
-		throws_label.position = Vector2(340.0, 34.0 + top)
+		throws_label.position = Vector2(330.0, 122.0 + top)
+		throws_label.size = Vector2(194.0, 22.0)
 	if match_button != null:
 		match_button.position = Vector2(16.0, 52.0 + top)
 	if camera_button != null:
@@ -973,6 +991,156 @@ func _resume_game() -> void:
 func _leave_to_hub() -> void:
 	_resume_game()
 	leave_requested.emit()
+
+
+func _build_sound_sheet() -> void:
+	sound_layer = Control.new()
+	sound_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sound_layer.visible = false
+	sound_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	sound_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	sound_layer.z_index = 42
+	add_child(sound_layer)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.04, 0.06, 0.10, 0.72)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			_close_sound_sheet()
+	)
+	sound_layer.add_child(dim)
+	var card := Panel.new()
+	card.position = Vector2(36.0, 210.0)
+	card.size = Vector2(468.0, 420.0)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.08, 0.12, 0.22, 0.97)
+	box.border_color = Color("#F5C84B")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(22)
+	box.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	box.shadow_size = 18
+	card.add_theme_stylebox_override("panel", box)
+	sound_layer.add_child(card)
+	var title := Label.new()
+	title.text = "SOUND"
+	title.position = Vector2(24.0, 18.0)
+	title.size = Vector2(420.0, 36.0)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", HUD_FONT)
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color("#F4F7FF"))
+	card.add_child(title)
+	game_sound_button = _pause_button("GAME SOUNDS ON", Vector2(28.0, 68.0), Vector2(412.0, 52.0), true)
+	game_sound_button.pressed.connect(_toggle_game_sound)
+	card.add_child(game_sound_button)
+	game_volume_slider = _mix_slider(Vector2(28.0, 132.0), Vector2(412.0, 28.0), _on_game_volume)
+	card.add_child(game_volume_slider)
+	music_sound_button = _pause_button("MUSIC ON", Vector2(28.0, 180.0), Vector2(412.0, 52.0), false)
+	music_sound_button.pressed.connect(_toggle_music_sound)
+	card.add_child(music_sound_button)
+	music_volume_slider = _mix_slider(Vector2(28.0, 244.0), Vector2(412.0, 28.0), _on_music_volume)
+	card.add_child(music_volume_slider)
+	var done := _pause_button("DONE", Vector2(28.0, 300.0), Vector2(412.0, 56.0), true)
+	done.pressed.connect(_close_sound_sheet)
+	card.add_child(done)
+	_sync_sound_sheet()
+
+
+func _mix_slider(pos: Vector2, box: Vector2, on_change: Callable) -> HSlider:
+	var slider := HSlider.new()
+	slider.position = pos
+	slider.size = box
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.01
+	slider.value_changed.connect(on_change)
+	return slider
+
+
+func _toggle_sound_sheet() -> void:
+	if sound_layer == null:
+		return
+	if sound_layer.visible:
+		_close_sound_sheet()
+		return
+	_sync_sound_sheet()
+	sound_layer.visible = true
+
+
+func _close_sound_sheet() -> void:
+	if sound_layer != null:
+		sound_layer.visible = false
+
+
+func _profile():
+	if not is_inside_tree():
+		return null
+	var tree_root := get_tree().root
+	if tree_root.has_meta("flickdisc_profile"):
+		return tree_root.get_meta("flickdisc_profile")
+	return null
+
+
+func _sync_sound_sheet() -> void:
+	var profile = _profile()
+	var game_on := true
+	var music_on := true
+	var game_vol := 1.0
+	var music_vol := 0.38
+	if profile != null:
+		game_on = bool(profile.get("sound"))
+		music_on = bool(profile.get("music"))
+		game_vol = float(profile.get("game_volume"))
+		music_vol = float(profile.get("music_volume"))
+	if game_sound_button != null:
+		game_sound_button.text = "GAME SOUNDS ON" if game_on else "GAME SOUNDS OFF"
+		_paint_sync(game_sound_button, game_on)
+	if music_sound_button != null:
+		music_sound_button.text = "MUSIC ON" if music_on else "MUSIC OFF"
+		_paint_sync(music_sound_button, music_on)
+	if game_volume_slider != null:
+		game_volume_slider.value = game_vol
+	if music_volume_slider != null:
+		music_volume_slider.value = music_vol
+
+
+func _toggle_game_sound() -> void:
+	var profile = _profile()
+	if profile == null:
+		return
+	profile.set("sound", not bool(profile.get("sound")))
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+	_sync_sound_sheet()
+
+
+func _toggle_music_sound() -> void:
+	var profile = _profile()
+	if profile == null:
+		return
+	profile.set("music", not bool(profile.get("music")))
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+	_sync_sound_sheet()
+
+
+func _on_game_volume(value: float) -> void:
+	var profile = _profile()
+	if profile == null:
+		return
+	profile.set("game_volume", clampf(value, 0.0, 1.0))
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+
+
+func _on_music_volume(value: float) -> void:
+	var profile = _profile()
+	if profile == null:
+		return
+	profile.set("music_volume", clampf(value, 0.0, 1.0))
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
 
 
 func _pause_button(caption: String, pos: Vector2, box: Vector2, hot: bool) -> Button:

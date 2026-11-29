@@ -19,8 +19,9 @@ var pending_challenge := ""
 func _ready() -> void:
 	profile = ProfileScript.new()
 	profile.load_profile()
-	get_tree().root.set_meta("flickdisc_sound", profile.sound)
+	get_tree().root.set_meta("flickdisc_profile", profile)
 	get_tree().root.set_meta("flickdisc_haptics", profile.haptics)
+	Feel.push_mix(get_tree(), profile)
 	menu = MenuScript.new()
 	menu.name = "Menu"
 	add_child(menu)
@@ -149,9 +150,10 @@ func _play(setup: Dictionary) -> void:
 			current.live_ends = int(setup.get("live_ends", 0))
 		if menu != null:
 			current.live_net = menu.live_net
-	get_tree().root.set_meta("flickdisc_sound", profile.sound)
+	get_tree().root.set_meta("flickdisc_profile", profile)
 	get_tree().root.set_meta("flickdisc_haptics", profile.haptics)
 	get_tree().root.set_meta("flickdisc_kit", profile.kit())
+	Feel.push_mix(get_tree(), profile)
 	menu.set_open(false)
 	add_child(current)
 	if current.has_signal("goal_cleared"):

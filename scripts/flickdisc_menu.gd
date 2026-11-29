@@ -76,6 +76,9 @@ var code_label: Label
 var join_edit: LineEdit
 var name_edit: LineEdit
 var sound_button: Button
+var music_button: Button
+var game_volume_slider: HSlider
+var music_volume_slider: HSlider
 var haptic_button: Button
 var notify_button: Button
 var update_button: Button
@@ -1509,10 +1512,17 @@ func _build_settings() -> void:
 	name_col.add_child(name_edit)
 	name_card.add_child(name_col)
 	box.add_child(name_card)
-	sound_button = _row_button("Sound on", _toggle_sound)
+	box.add_child(_kicker("SOUND"))
+	sound_button = _row_button("Game sounds on", _toggle_sound)
+	box.add_child(sound_button)
+	game_volume_slider = _volume_slider(profile.game_volume, _on_game_volume)
+	box.add_child(_slider_card("GAME VOLUME", game_volume_slider))
+	music_button = _row_button("Background music on", _toggle_music)
+	box.add_child(music_button)
+	music_volume_slider = _volume_slider(profile.music_volume, _on_music_volume)
+	box.add_child(_slider_card("MUSIC VOLUME", music_volume_slider))
 	haptic_button = _row_button("Haptics on", _toggle_haptics)
 	notify_button = _row_button("Notifications on", _toggle_notifications)
-	box.add_child(sound_button)
 	box.add_child(haptic_button)
 	box.add_child(notify_button)
 	box.add_child(_kicker("GAME UPDATE"))
@@ -3755,7 +3765,13 @@ func _sync_identity() -> void:
 
 func _sync_settings() -> void:
 	if sound_button != null:
-		sound_button.text = "Sound on" if profile.sound else "Sound off"
+		sound_button.text = "Game sounds on" if profile.sound else "Game sounds off"
+	if music_button != null:
+		music_button.text = "Background music on" if profile.music else "Background music off"
+	if game_volume_slider != null and absf(game_volume_slider.value - profile.game_volume) > 0.01:
+		game_volume_slider.value = profile.game_volume
+	if music_volume_slider != null and absf(music_volume_slider.value - profile.music_volume) > 0.01:
+		music_volume_slider.value = profile.music_volume
 	if haptic_button != null:
 		haptic_button.text = "Haptics on" if profile.haptics else "Haptics off"
 	if notify_button != null:
@@ -3779,8 +3795,50 @@ func _on_name_changed(value: String) -> void:
 func _toggle_sound() -> void:
 	profile.sound = not profile.sound
 	profile.save_profile()
-	get_tree().root.set_meta("flickdisc_sound", profile.sound)
+	Feel.push_mix(get_tree(), profile)
 	_sync_settings()
+
+
+func _toggle_music() -> void:
+	profile.music = not profile.music
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+	_sync_settings()
+
+
+func _on_game_volume(value: float) -> void:
+	profile.game_volume = clampf(value, 0.0, 1.0)
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+
+
+func _on_music_volume(value: float) -> void:
+	profile.music_volume = clampf(value, 0.0, 1.0)
+	profile.save_profile()
+	Feel.push_mix(get_tree(), profile)
+
+
+func _volume_slider(value: float, on_change: Callable) -> HSlider:
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.01
+	slider.value = value
+	slider.custom_minimum_size = Vector2(0, 28)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(on_change)
+	return slider
+
+
+func _slider_card(caption: String, slider: HSlider) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 16, 14))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	col.add_child(_kicker(caption))
+	col.add_child(slider)
+	card.add_child(col)
+	return card
 
 
 func _toggle_haptics() -> void:

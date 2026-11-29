@@ -783,8 +783,23 @@ func _leave_overview() -> void:
 
 
 func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO) -> bool:
-	if delivering_jack or ditched or _shout_toucher:
+	if delivering_jack or _shout_toucher:
 		return _shout_toucher
+	var travelled := _distance(rest_pos, disc.start_position)
+	if ditched:
+		if yours and feel != null:
+			if _is_side_ditch(rest_pos):
+				if feel.rib("side_ditch") == "":
+					feel.rib("ditch")
+			else:
+				feel.rib("ditch")
+		return true
+	if yours and feel != null and travelled < 5.0:
+		feel.rib("fragile")
+		return true
+	if yours and feel != null and travelled < 12.0:
+		feel.rib("come_on")
+		return true
 	var level := _praise_level(distance)
 	var through := _went_through_jack(rest_pos)
 	if yours and _just_stole_shot(distance):
@@ -792,15 +807,19 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if through and level < 2:
 		level = -1
 	if level < 0:
-		if yours and distance < 7.0 and feel != null:
-			feel.crowd_for(-1)
-			if randf() < 0.42:
+		if yours and feel != null:
+			if distance >= 6.0:
+				feel.rib("miss")
 				return true
-			var key := "that_was_close" if through else "okay"
-			if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
-				_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
+			if distance < 7.0:
+				feel.crowd_for(-1)
+				if randf() < 0.42:
+					return true
+				var key := "that_was_close" if through else "okay"
+				if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
+					_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
+					return true
 				return true
-			return true
 		return false
 	# Opponent bowls only get the big lines so it does not talk all match.
 	if not yours and level < 3:
@@ -1003,6 +1022,13 @@ func _went_through_jack(rest_pos: Vector3) -> bool:
 		return false
 	# Delivery runs toward -z. Past the jack is further down the green.
 	return rest_pos.z < jack.global_position.z - 0.12
+
+
+func _is_side_ditch(rest_pos: Vector3) -> bool:
+	var half := 6.0
+	if rink != null:
+		half = float(rink.HALF_WIDTH)
+	return absf(rest_pos.x) >= half - 0.55
 
 
 func _just_stole_shot(our_d: float) -> bool:
