@@ -1,10 +1,10 @@
 {
-  "version": "1.5.59",
-  "version_code": 68,
+  "version": "1.5.60",
+  "version_code": 69,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.59.pck",
-  "pck_sha256": "b21a1d6dcb5c430e112929fa6dd39a902b19bfc657f65b6757c31fb4e266319a",
-  "notes": "Quiet grass roll on a running bowl, softer aim ticks.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.60.pck",
+  "pck_sha256": "1cd363c763a66c85f7fa6012f9ae8919f8a784ccfc7a9cd314e729238921fcc6",
+  "notes": "Announcer heckles, quiet looping BGM, split game sounds and music.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
