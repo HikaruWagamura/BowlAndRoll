@@ -7,6 +7,9 @@ extends Node
 
 const CommentaryScript := preload("res://scripts/commentary.gd")
 const CrowdScript := preload("res://scripts/crowd.gd")
+const AnnouncerScript := preload("res://scripts/announcer.gd")
+const MUSIC_FOLDER := "res://assets/audio/music"
+const MUSIC_FILES := ["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]
 const PRAISE_POOL := {
 	0: ["not_bad", "good", "okay"],
 	1: ["good", "great", "nice"],
@@ -29,9 +32,14 @@ var _real := {}
 var _last_aim_bucket := -1
 var voice
 var crowd
+var announcer
+var _music: AudioStreamPlayer
+var _tracks: Array = []
+var _track_i := 0
 
 
 func _ready() -> void:
+	add_to_group("bowl_feel")
 	for i in 6:
 		var player := AudioStreamPlayer.new()
 		player.bus = "Master"
@@ -65,6 +73,11 @@ func _ready() -> void:
 	crowd = CrowdScript.new()
 	crowd.name = "Crowd"
 	add_child(crowd)
+	announcer = AnnouncerScript.new()
+	announcer.name = "Announcer"
+	add_child(announcer)
+	_setup_music()
+	apply_mix()
 
 
 func _process(_delta: float) -> void:
@@ -157,6 +170,10 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		# contact stacked into a jangle while bowls stayed touching.
 		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
+		if speed > 7.0:
+			rib("smash")
+		elif speed > 4.6:
+			rib("knock")
 
 
 func toucher() -> String:
@@ -183,6 +200,8 @@ func praise(level: int, skippable: bool = false) -> String:
 		var pool := _pool_for(level)
 		shown = str(pool[0]) if not pool.is_empty() else "great"
 	if said != "":
+		if level >= 4:
+			rib("show")
 		if level >= 3:
 			_vibrate_pattern(18, 48, 26)
 		else:
@@ -292,6 +311,24 @@ func line(key: String, force: bool = false) -> bool:
 	return voice.say(key, force)
 
 
+func rib(kind: String, force: bool = false) -> String:
+	if not _allows_sound() or announcer == null:
+		return ""
+	if voice != null and voice.is_talking() and not force:
+		return ""
+	unlock()
+	return announcer.say(kind, force)
+
+
+func rib_clip(key: String, force: bool = false) -> String:
+	if not _allows_sound() or announcer == null:
+		return ""
+	if voice != null and voice.is_talking() and not force:
+		return ""
+	unlock()
+	return announcer.say_clip(key, force)
+
+
 func mark_found(miss_m: float) -> void:
 	unlock()
 	if miss_m < 6.0:
@@ -371,14 +408,94 @@ func _sfx_key(stem: String) -> String:
 	return ""
 
 
+func apply_mix() -> void:
+	var game_db := _game_gain_db()
+	if voice != null and voice._player != null:
+		voice._player.volume_db = -3.0 + game_db
+	if announcer != null:
+		announcer.apply_gain(game_db)
+	var host := _music_host()
+	if host == null:
+		return
+	var music_on := _allows_music()
+	var music_vol := clampf(_meta_vol("flickdisc_music_volume", 0.38), 0.0, 1.0)
+	host.volume_db = linear_to_db(maxf(music_vol, 0.0001)) - 18.0
+	if music_on and not _tracks_of(host).is_empty():
+		if not host.playing:
+			_play_next_track(host, false)
+	elif host.playing:
+		host.stop()
+
+
+func _setup_music() -> void:
+	if not is_inside_tree():
+		return
+	if not get_tree().get_nodes_in_group("bowl_music").is_empty():
+		return
+	_music = AudioStreamPlayer.new()
+	_music.name = "Music"
+	_music.bus = "Master"
+	_music.process_mode = Node.PROCESS_MODE_ALWAYS
+	_music.finished.connect(_on_music_finished)
+	_music.add_to_group("bowl_music")
+	add_child(_music)
+	_tracks.clear()
+	for name in MUSIC_FILES:
+		var path := "%s/%s" % [MUSIC_FOLDER, name]
+		if not ResourceLoader.exists(path):
+			continue
+		var stream: Resource = load(path)
+		if stream is AudioStream:
+			_tracks.append(stream)
+	_tracks.shuffle()
+	_track_i = 0
+	_music.set_meta("tracks", _tracks)
+	_music.set_meta("track_i", 0)
+
+
+func _on_music_finished() -> void:
+	_play_next_track(_music, true)
+
+
+func _play_next_track(host: AudioStreamPlayer, advance: bool) -> void:
+	var tracks := _tracks_of(host)
+	if tracks.is_empty() or not _allows_music():
+		return
+	var idx := int(host.get_meta("track_i", 0))
+	if advance:
+		idx = (idx + 1) % tracks.size()
+	host.set_meta("track_i", idx)
+	host.stream = tracks[idx]
+	host.play()
+
+
+func _music_host() -> AudioStreamPlayer:
+	if _music != null:
+		return _music
+	if not is_inside_tree():
+		return null
+	var nodes := get_tree().get_nodes_in_group("bowl_music")
+	if nodes.is_empty():
+		return null
+	return nodes[0] as AudioStreamPlayer
+
+
+func _tracks_of(host: AudioStreamPlayer) -> Array:
+	if host != null and host.has_meta("tracks"):
+		return host.get_meta("tracks")
+	return _tracks
+
+
 func _play(key: String, pitch: float, db: float) -> void:
 	if not _allows_sound():
+		return
+	if not _streams.has(key):
 		return
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = _streams[key]
 	player.pitch_scale = pitch
-	player.volume_db = db
+	player.volume_db = db + _game_gain_db()
 	player.play()
 
 
@@ -407,6 +524,38 @@ func _allows_sound() -> bool:
 	if tree_root.has_meta("flickdisc_sound"):
 		return bool(tree_root.get_meta("flickdisc_sound"))
 	return true
+
+
+func _allows_music() -> bool:
+	if not is_inside_tree():
+		return true
+	var tree_root := get_tree().root
+	if tree_root.has_meta("flickdisc_music"):
+		return bool(tree_root.get_meta("flickdisc_music"))
+	return true
+
+
+func _game_gain_db() -> float:
+	return linear_to_db(maxf(_meta_vol("flickdisc_game_volume", 1.0), 0.0001))
+
+
+func _meta_vol(key: String, fallback: float) -> float:
+	if not is_inside_tree():
+		return fallback
+	var tree_root := get_tree().root
+	if tree_root.has_meta(key):
+		return float(tree_root.get_meta(key))
+	return fallback
+
+
+static func push_mix(tree: SceneTree, profile) -> void:
+	if tree == null or profile == null:
+		return
+	tree.root.set_meta("flickdisc_sound", bool(profile.get("sound")))
+	tree.root.set_meta("flickdisc_music", bool(profile.get("music")))
+	tree.root.set_meta("flickdisc_game_volume", float(profile.get("game_volume")))
+	tree.root.set_meta("flickdisc_music_volume", float(profile.get("music_volume")))
+	tree.call_group("bowl_feel", "apply_mix")
 
 
 func _allows_haptics() -> bool:

@@ -783,8 +783,23 @@ func _leave_overview() -> void:
 
 
 func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO) -> bool:
-	if delivering_jack or ditched or _shout_toucher:
+	if delivering_jack or _shout_toucher:
 		return _shout_toucher
+	var travelled := _distance(rest_pos, disc.start_position)
+	if ditched:
+		if yours and feel != null:
+			if _is_side_ditch(rest_pos):
+				if feel.rib("side_ditch") == "":
+					feel.rib("ditch")
+			else:
+				feel.rib("ditch")
+		return true
+	if yours and feel != null and travelled < 5.0:
+		feel.rib("fragile")
+		return true
+	if yours and feel != null and travelled < 12.0:
+		feel.rib("come_on")
+		return true
 	var level := _praise_level(distance)
 	var through := _went_through_jack(rest_pos)
 	if yours and _just_stole_shot(distance):
@@ -792,15 +807,19 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if through and level < 2:
 		level = -1
 	if level < 0:
-		if yours and distance < 7.0 and feel != null:
-			feel.crowd_for(-1)
-			if randf() < 0.42:
+		if yours and feel != null:
+			if distance >= 6.0:
+				feel.rib("miss")
 				return true
-			var key := "that_was_close" if through else "okay"
-			if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
-				_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
+			if distance < 7.0:
+				feel.crowd_for(-1)
+				if randf() < 0.42:
+					return true
+				var key := "that_was_close" if through else "okay"
+				if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
+					_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
+					return true
 				return true
-			return true
 		return false
 	# Opponent bowls only get the big lines so it does not talk all match.
 	if not yours and level < 3:
@@ -1003,6 +1022,13 @@ func _went_through_jack(rest_pos: Vector3) -> bool:
 		return false
 	# Delivery runs toward -z. Past the jack is further down the green.
 	return rest_pos.z < jack.global_position.z - 0.12
+
+
+func _is_side_ditch(rest_pos: Vector3) -> bool:
+	var half := 6.0
+	if rink != null:
+		half = float(rink.HALF_WIDTH)
+	return absf(rest_pos.x) >= half - 0.55
 
 
 func _just_stole_shot(our_d: float) -> bool:
@@ -1422,14 +1448,44 @@ func _side() -> int:
 
 
 func _side_name(side: int) -> String:
+	if side == _you_side():
+		return _you_label()
+	return _them_label()
+
+
+func _you_label() -> String:
+	var named := _profile_name()
+	if named != "":
+		return named
+	return "You"
+
+
+func _them_label() -> String:
 	if live_play:
-		var mine: int = 0 if live_host or opponent != "live" else 1
-		if side == mine:
-			return "YOU"
 		if live_rival != "":
-			return live_rival.to_upper()
-		return "LIVE" if opponent == "live" else "CLUB AI"
-	return "RED" if side == 0 else "BLUE"
+			return live_rival
+		return "Live" if opponent == "live" else "AI"
+	if opponent == "ai":
+		return "AI"
+	return "Blue"
+
+
+func _profile_name() -> String:
+	if not is_inside_tree():
+		return ""
+	var tree_root := get_tree().root
+	if not tree_root.has_meta("flickdisc_profile"):
+		return ""
+	var profile = tree_root.get_meta("flickdisc_profile")
+	if profile == null:
+		return ""
+	return str(profile.get("player_name")).strip_edges()
+
+
+func _paint_scoreboard() -> void:
+	if ui == null:
+		return
+	ui.show_board(_you_label(), _your_points(), _them_label(), _their_points())
 
 
 func _bowls_left(side: int) -> int:
@@ -1441,11 +1497,8 @@ func _bowls_left(side: int) -> int:
 
 
 func _score_line() -> String:
-	if live_play:
-		if opponent == "live" and not live_host:
-			return "%s %d   %s %d" % [_side_name(1), them_points, _side_name(0), you_points]
-		return "%s %d   %s %d" % [_side_name(0), you_points, _side_name(1), them_points]
-	return "RED %d   BLUE %d" % [you_points, them_points]
+	_paint_scoreboard()
+	return "%s %d – %s %d" % [_you_label(), _your_points(), _them_label(), _their_points()]
 
 
 func _computer_turn() -> bool:
