@@ -1,10 +1,10 @@
 {
-  "version": "1.5.60",
-  "version_code": 69,
+  "version": "1.5.61",
+  "version_code": 70,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.60.pck",
-  "pck_sha256": "1cd363c763a66c85f7fa6012f9ae8919f8a784ccfc7a9cd314e729238921fcc6",
-  "notes": "Announcer heckles, quiet looping BGM, split game sounds and music.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.61.pck",
+  "pck_sha256": "545196358129d92992456c75387433db241a1a66a527d250b3a48cd0b80ad677",
+  "notes": "Centred match scoreboard, camera overview, smaller follow.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
