@@ -31,7 +31,7 @@ var slot_colors := PackedInt32Array([1, 1, 1, 1])
 var sound := true
 var music := true
 var game_volume := 1.0
-var music_volume := 0.38
+var music_volume := 0.22
 var haptics := true
 var notifications := true
 var notifications_asked := false
@@ -149,7 +149,10 @@ func load_profile() -> void:
 	sound = bool(cfg.get_value("player", "sound", true))
 	music = bool(cfg.get_value("player", "music", true))
 	game_volume = clampf(float(cfg.get_value("player", "game_volume", 1.0)), 0.0, 1.0)
-	music_volume = clampf(float(cfg.get_value("player", "music_volume", 0.38)), 0.0, 1.0)
+	music_volume = clampf(float(cfg.get_value("player", "music_volume", 0.22)), 0.0, 1.0)
+	# Old default sat too loud under the quieter bed. Keep a custom slider.
+	if absf(music_volume - 0.38) < 0.001:
+		music_volume = 0.22
 	haptics = bool(cfg.get_value("player", "haptics", true))
 	notifications = bool(cfg.get_value("player", "notifications", true))
 	notifications_asked = bool(cfg.get_value("player", "notifications_asked", false))

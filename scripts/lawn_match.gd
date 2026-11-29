@@ -789,13 +789,13 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if ditched:
 		if yours and feel != null:
 			if _is_side_ditch(rest_pos):
-				if feel.rib("side_ditch") == "":
-					feel.rib("ditch")
+				if feel.rib("side_ditch", true) == "":
+					feel.rib("ditch", true)
 			else:
-				feel.rib("ditch")
+				feel.rib("ditch", true)
 		return true
 	if yours and feel != null and travelled < 5.0:
-		feel.rib("fragile")
+		feel.rib("fragile", true)
 		return true
 	if yours and feel != null and travelled < 12.0:
 		feel.rib("come_on")

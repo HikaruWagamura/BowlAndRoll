@@ -170,9 +170,9 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		# contact stacked into a jangle while bowls stayed touching.
 		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
-		if speed > 7.0:
+		if speed > 5.4:
 			rib("smash")
-		elif speed > 4.6:
+		elif speed > 2.8:
 			rib("knock")
 
 
@@ -418,8 +418,8 @@ func apply_mix() -> void:
 	if host == null:
 		return
 	var music_on := _allows_music()
-	var music_vol := clampf(_meta_vol("flickdisc_music_volume", 0.38), 0.0, 1.0)
-	host.volume_db = linear_to_db(maxf(music_vol, 0.0001)) - 18.0
+	var music_vol := clampf(_meta_vol("flickdisc_music_volume", 0.22), 0.0, 1.0)
+	host.volume_db = linear_to_db(maxf(music_vol, 0.0001)) - 26.0
 	if music_on and not _tracks_of(host).is_empty():
 		if not host.playing:
 			_play_next_track(host, false)
