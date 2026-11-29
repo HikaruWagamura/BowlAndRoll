@@ -1,8 +1,11 @@
 {
-  "version": "1.5.56",
-  "version_code": 65,
+  "version": "1.5.58",
+  "version_code": 67,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/ota/FlickDisc-1.5.56.pck",
-  "pck_sha256": "8d5fdc6eb824b0e4ecabffbe1b0a3de6f4b1e781b5ae024c1858c9bf4237b4fa",
-  "notes": "Generated red and blue bowls on Quick Game, extra tabs under the logo."
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.58.pck",
+  "pck_sha256": "11872321558635027ffb6cf401b413d3d7f7c80afc8163e350769d4fba208424",
+  "notes": "One tiny knock per bowl touch, a soft ding on overview, quieter release.",
+  "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
+  "binary_version": "1.5.57",
+  "binary_version_code": 66
 }

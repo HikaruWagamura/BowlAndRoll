@@ -47,6 +47,7 @@ func _ready() -> void:
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
 	_streams["hit"] = _make_hit(210.0, 0.09, 36.0)
+	_streams["ding"] = _make_ding()
 	_streams["jack"] = _make_bell()
 	_streams["bank"] = _make_hit(120.0, 0.07, 28.0)
 	_streams["tick"] = _make_hit(1480.0, 0.035, 70.0)
@@ -117,6 +118,12 @@ func tap() -> void:
 	_vibrate(12)
 
 
+func ding() -> void:
+	unlock()
+	_play("ding", 1.0, -11.0)
+	_vibrate(10)
+
+
 func aim(power_ratio: float) -> void:
 	var bucket := int(power_ratio * 4.0)
 	if bucket == _last_aim_bucket:
@@ -132,8 +139,8 @@ func aim(power_ratio: float) -> void:
 func release(power_ratio: float) -> void:
 	unlock()
 	_last_aim_bucket = -1
-	_play("release", lerpf(1.15, 0.82, power_ratio), -4.0)
-	_vibrate(int(round(lerpf(16.0, 36.0, power_ratio))))
+	_play("release", lerpf(1.08, 0.88, power_ratio), -10.0)
+	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
 func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
@@ -146,16 +153,10 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		_play("bank", lerpf(1.2, 0.8, amount), -12.0)
 		_vibrate(int(round(lerpf(10.0, 22.0, amount))))
 	else:
-		if has_real("hit"):
-			_play("hit", lerpf(1.03, 0.97, amount), -3.5)
-		else:
-			_play("hit", lerpf(1.35, 0.78, amount), -9.0)
+		# Keep the tiny synth knock. The recorded hit.wav plus crowd on
+		# contact stacked into a jangle while bowls stayed touching.
+		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
-		if crowd != null:
-			if speed > 3.6:
-				crowd.play("clap")
-			elif speed > 1.4:
-				crowd.play("polite")
 
 
 func toucher() -> String:
@@ -337,7 +338,7 @@ func _try_sfx(folder: String, file_name: String) -> void:
 	if ext != "wav" and ext != "ogg" and ext != "mp3":
 		return
 	var key := _sfx_key(file_name.get_basename())
-	if key == "" or not _streams.has(key) or bool(_real.get(key, false)):
+	if key == "" or key == "hit" or not _streams.has(key) or bool(_real.get(key, false)):
 		return
 	var path := "%s/%s" % [folder, file_name]
 	if not ResourceLoader.exists(path):
@@ -424,17 +425,34 @@ func _pulse_later(duration_ms: int, delay_ms: int) -> void:
 
 func _make_whoosh() -> AudioStreamWAV:
 	var rate := 22050
-	var count := int(rate * 0.22)
+	var seconds := 0.12
+	var count := int(rate * seconds)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var phase := 0.0
 	for i in count:
 		var t := float(i) / float(rate)
-		var env := exp(-t * 10.0) * sin(PI * clampf(t / 0.22, 0.0, 1.0))
-		var freq := lerpf(480.0, 140.0, t / 0.22)
+		var env := exp(-t * 18.0) * sin(PI * clampf(t / seconds, 0.0, 1.0))
+		var freq := lerpf(280.0, 90.0, t / seconds)
 		phase += TAU * freq / float(rate)
-		var noise := randf() * 2.0 - 1.0
-		samples[i] = (sin(phase) * 0.62 + noise * 0.28) * env * 0.72
+		var breath := (randf() * 2.0 - 1.0) * 0.05 * (1.0 - t / seconds)
+		samples[i] = (sin(phase) * 0.34 + breath) * env
+	return _wav(samples, rate)
+
+
+func _make_ding() -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(rate * 0.16)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in count:
+		var t := float(i) / float(rate)
+		var env := exp(-t * 16.0)
+		p1 += TAU * 1046.5 / float(rate)
+		p2 += TAU * 1568.0 / float(rate)
+		samples[i] = (sin(p1) * 0.55 + sin(p2) * 0.22) * env
 	return _wav(samples, rate)
 
 
