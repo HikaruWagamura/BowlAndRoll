@@ -30,6 +30,8 @@ var slot_skins := PackedStringArray(["club", "club", "club", "club"])
 var slot_colors := PackedInt32Array([1, 1, 1, 1])
 var sound := true
 var haptics := true
+var notifications := true
+var notifications_asked := false
 var cleared: PackedStringArray = PackedStringArray()
 var best_drive := 0.0
 var best_mark := 9999.0
@@ -143,6 +145,8 @@ func load_profile() -> void:
 		disc_skin = "club"
 	sound = bool(cfg.get_value("player", "sound", true))
 	haptics = bool(cfg.get_value("player", "haptics", true))
+	notifications = bool(cfg.get_value("player", "notifications", true))
+	notifications_asked = bool(cfg.get_value("player", "notifications_asked", false))
 	best_drive = float(cfg.get_value("player", "best_drive", 0.0))
 	best_mark = float(cfg.get_value("player", "best_mark", 9999.0))
 	solo_cleared = int(cfg.get_value("player", "solo_cleared", 0))
@@ -194,6 +198,8 @@ func save_profile() -> void:
 		cfg.set_value("player", "slot_%d_color" % i, slot_color(i))
 	cfg.set_value("player", "sound", sound)
 	cfg.set_value("player", "haptics", haptics)
+	cfg.set_value("player", "notifications", notifications)
+	cfg.set_value("player", "notifications_asked", notifications_asked)
 	cfg.set_value("player", "cleared", ",".join(cleared))
 	cfg.set_value("player", "best_drive", best_drive)
 	cfg.set_value("player", "best_mark", best_mark)

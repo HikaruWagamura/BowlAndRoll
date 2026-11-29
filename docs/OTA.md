@@ -1,6 +1,6 @@
 # Updating Bowl & Roll
 
-This is a Godot 4.5 game. It is not an Expo app, it does not use EAS, and it does not use Firebase. Phone installs check a small JSON file on the club server and, when the file describes a newer game pack, download that pack.
+This is a Godot 4.5 game. It is not an Expo app and it does not use EAS. Phone installs check a small JSON file on the club server and, when the file describes a newer game pack, download that pack. Club notifications use Firebase only as the Android delivery pipe. That setup is in `docs/NOTIFICATIONS.md`.
 
 The club server is the same Fly app that runs live matches: `https://bowl-roll-club.fly.dev`.
 
@@ -24,7 +24,7 @@ On launch, `scripts/ota.gd` reads `https://bowl-roll-club.fly.dev/ota.json`. If 
 The installed app compares those numbers with the copy baked into `scripts/ota.gd`:
 
 - `version_code` must be higher than the pack the phone already applied, or the phone stays as it is.
-- `min_apk` must be less than or equal to the phone's own `VERSION_CODE`. The 1.5.52 app is code **61**. A pack with `min_apk` 62 is refused, and the game tells the player to install a new build.
+- `min_apk` must be less than or equal to the phone's own `VERSION_CODE`. The 1.5.52 app is code **61**. The push build is **1.5.57**, code **66**. A pack with `min_apk` 66 is refused by a code 61 phone, and the game tells the player to install a new build.
 - The downloaded file's SHA-256 must match `pck_sha256`.
 - `scripts/boot.gd` loads the pack before the rest of the game. The pack is not allowed to replace `scripts/boot.gd` or `scripts/ota.gd`, so a download cannot switch off that check.
 
@@ -53,7 +53,7 @@ Sideloaded phones that already have Bowl & Roll installed are package `com.hikar
 1. Merge the game change you want players to get. Do not bump `VERSION_CODE` in `scripts/ota.gd` for a pack-only change. That number belongs to the installed app.
 2. On GitHub, open **Actions → Publish OTA update → Run workflow**.
 3. Enter the version players should see, such as `1.5.53`.
-4. Enter a version code higher than the last update. The 1.5.52 app is **61**, so the first pack is **62**. The next pack is **63**, and so on.
+4. Enter a version code higher than the installed binary and higher than the last pack. The push build is code **66**, so the next pack is **67**. That pack's `min_apk` is 66. A 1.5.52 phone will not apply it. The live 1.5.56 visual pack stays on `min_apk` 61.
 5. Enter a short note. It is shown in the game.
 6. Run it. The action exports the pack, checks that it does not contain the loader, deploys the club, and uploads the pack. Live matches drop for a short moment during the deploy.
 
@@ -69,7 +69,7 @@ That writes `club/ota.json` and `club/packs/BowlAndRoll-1.5.53.pck`. Players do 
 
 To confirm a publish, open `https://bowl-roll-club.fly.dev/ota.json` and check `version_code`, `min_apk`, and `pck_sha256`.
 
-Installed 1.5.52 phones pick the pack up the next time they are opened. The gold bar in the game says when a restart will start the new pack.
+Phones whose binary code is at least `min_apk` pick the pack up the next time they are opened. The gold bar in the game says when a restart will start the new pack. A 1.5.52 phone keeps the 1.5.56 pack while `min_apk` on later packs is 66.
 
 ### If the action says the binary surface changed
 
@@ -136,7 +136,7 @@ Values are never stored in the repo. Add them under GitHub → BowlAndRoll → S
 
 The API key has to be allowed to manage certificates and profiles (App Store Connect **Admin**, or App Manager with access to Certificates, Identifiers & Profiles). If the iOS action stops with a permissions error, that access is what is missing. There is no distribution certificate in the repo today.
 
-`OTA_UPLOAD_TOKEN` is already in the GitHub secrets. `FLY_API_TOKEN` is not. The publish action stops until that Fly token is there.
+`OTA_UPLOAD_TOKEN` and `FLY_API_TOKEN` are in the GitHub secrets. Club notifications still need the Fly secrets in `docs/NOTIFICATIONS.md`.
 
 ## The old keystore
 

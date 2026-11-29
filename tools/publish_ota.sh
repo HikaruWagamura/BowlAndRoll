@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the over-the-air pack and write ota.json.
 # This does not upload anything. GitHub Actions workflow "Publish OTA update" does that.
-# Usage: tools/publish_ota.sh 1.5.55 64 "Lobby spacing"
+# Usage: tools/publish_ota.sh 1.5.58 67 "Lobby spacing"
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:?version name, e.g. 1.5.55}"

@@ -2,7 +2,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm install --omit=dev
-COPY server.mjs ota.json ./
+COPY server.mjs push.mjs ota.json ./
 COPY ota ./ota
 COPY packs ./packs
 ENV PORT=8080

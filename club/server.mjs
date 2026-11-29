@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
+import { createPushService, createTransport } from "./push.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IMAGE_OTA_PATH = path.join(HERE, "ota.json");
@@ -17,6 +18,7 @@ const tables = new Map();
 const openQueue = [];
 const names = new Map();
 const seats = new Map();
+let push = null;
 
 function now() {
   return Date.now();
@@ -126,7 +128,12 @@ function hello(ws, name) {
   }
   names.set(key, { name: display, ws, seen: now() });
   seats.set(ws, { name: display, key });
+  push.noteHello(key, display);
   send(ws, { type: "hello_ok", name: display });
+  const pending = push.takePendingInvite(key);
+  if (pending && tables.has(pending.code)) {
+    send(ws, { type: "invite", from: pending.from, code: pending.code, options: pending.options || {} });
+  }
 }
 
 function findPlayer(ws, name) {
@@ -189,10 +196,13 @@ function hostTable(ws, code, name) {
   }
   table.touched = now();
   table.host = { ws, name: who };
+  push.noteSeat(nameKey(who), key);
   send(ws, { type: "hosted", code: key, name: who });
   if (table.guest) {
+    push.noteSeat(nameKey(table.guest.name), key);
     send(ws, { type: "matched", code: key, role: "host", peer: table.guest.name });
     send(table.guest.ws, { type: "matched", code: key, role: "guest", peer: who });
+    announceStart(table, key);
   }
   return table;
 }
@@ -207,8 +217,12 @@ function joinTable(ws, code, name) {
   }
   table.touched = now();
   table.guest = { ws, name: who };
+  push.noteSeat(nameKey(who), key);
+  push.noteSeat(nameKey(table.host.name), key);
+  push.takePendingInvite(nameKey(who));
   send(ws, { type: "matched", code: key, role: "guest", peer: table.host.name, options: table.options || {} });
   send(table.host.ws, { type: "matched", code: key, role: "host", peer: who, options: table.options || {} });
+  announceStart(table, key);
 }
 
 function openSearch(ws, name) {
@@ -223,12 +237,29 @@ function openSearch(ws, name) {
       options: waiting.options || {},
     };
     tables.set(code, table);
+    push.noteSeat(nameKey(waiting.name), code);
+    push.noteSeat(nameKey(who), code);
     send(waiting.ws, { type: "matched", code, role: "host", peer: who, options: table.options });
     send(ws, { type: "matched", code, role: "guest", peer: waiting.name, options: table.options });
+    announceStart(table, code);
     return;
   }
   openQueue.push({ ws, name: who, since: now(), options: {} });
   send(ws, { type: "searching" });
+}
+
+function announceStart(table, code) {
+  for (const seat of [table.host, table.guest]) {
+    if (!seat?.name) {
+      continue;
+    }
+    const other = seat === table.host ? table.guest : table.host;
+    push.enqueue(nameKey(seat.name), "match_start", {
+      code,
+      from: other?.name || "Club",
+      online: Boolean(seat.ws && seat.ws.readyState === 1),
+    });
+  }
 }
 
 function invitePlayer(ws, to, options) {
@@ -237,33 +268,40 @@ function invitePlayer(ws, to, options) {
     send(ws, { type: "error", error: "no_hello" });
     return;
   }
-  const target = names.get(nameKey(to));
-  if (!target || !onlineOf(target)) {
+  const key = nameKey(to);
+  const target = names.get(key);
+  const online = Boolean(target && onlineOf(target));
+  if (!online && !push.canReach(key)) {
     send(ws, { type: "invite_failed", error: "offline", name: cleanName(to) });
     return;
   }
-  if (target.ws === ws) {
+  if (target?.ws === ws || key === from.key) {
     send(ws, { type: "invite_failed", error: "self" });
     return;
   }
   const code = makeCode("I");
   const cleaned = cleanOptions(options);
-  leaveTable(ws);
+  leaveTable(ws, true);
   const table = hostTable(ws, code, from.name);
   if (!table) {
     return;
   }
   table.options = cleaned;
-  send(target.ws, {
-    type: "invite",
-    from: from.name,
-    code,
-    options: cleaned,
-  });
-  send(ws, { type: "invite_sent", to: target.name, code, options: cleaned });
+  const targetName = target?.name || push.record(key)?.name || cleanName(to);
+  if (online) {
+    send(target.ws, {
+      type: "invite",
+      from: from.name,
+      code,
+      options: cleaned,
+    });
+  }
+  push.setPendingInvite(key, { from: from.name, to: targetName, code, options: cleaned });
+  const pushed = push.enqueue(key, "invite", { code, from: from.name, online });
+  send(ws, { type: "invite_sent", to: targetName, code, options: cleaned, pushed: pushed.accepted });
 }
 
-function leaveTable(ws) {
+function leaveTable(ws, tell = false) {
   const found = seatOf(ws);
   if (found?.queue >= 0) {
     openQueue.splice(found.queue, 1);
@@ -273,17 +311,27 @@ function leaveTable(ws) {
     return;
   }
   const { table, role, code } = found;
+  const leaving = role === "host" ? table.host : table.guest;
+  const other = role === "host" ? table.guest : table.host;
   table.touched = now();
+  if (other?.ws) {
+    send(other.ws, { type: "peer_left" });
+  }
   if (role === "host") {
-    if (table.guest?.ws) {
-      send(table.guest.ws, { type: "peer_left" });
-    }
     table.host = null;
   } else {
-    if (table.host?.ws) {
-      send(table.host.ws, { type: "peer_left" });
-    }
     table.guest = null;
+  }
+  if (leaving?.name) {
+    push.noteSeat(nameKey(leaving.name), "");
+  }
+  if (tell && other?.name && leaving?.name) {
+    push.enqueue(nameKey(other.name), "match_finished", {
+      code,
+      from: leaving.name,
+      summary: `${leaving.name} left the match`,
+      online: Boolean(other.ws && other.ws.readyState === 1),
+    });
   }
   if (!table.host && !table.guest) {
     tables.delete(code);
@@ -291,9 +339,10 @@ function leaveTable(ws) {
 }
 
 function drop(ws) {
-  leaveTable(ws);
   const seat = seats.get(ws);
+  leaveTable(ws, true);
   if (seat) {
+    push.noteDrop(seat.key);
     const rec = names.get(seat.key);
     if (rec?.ws === ws) {
       rec.ws = null;
@@ -494,7 +543,20 @@ async function handlePublish(req, res, settings) {
 }
 
 export function createClub(options = {}) {
+  tables.clear();
+  openQueue.splice(0, openQueue.length);
+  names.clear();
+  seats.clear();
   const settings = otaSettings(options);
+  const transport = options.sender
+    ? { sender: options.sender, configured: () => ({ fcm: false, apns: false }) }
+    : createTransport(options.env);
+  push = createPushService({
+    file: options.pushFile ?? (settings.otaDir ? path.join(settings.otaDir, "push-tokens.json") : ""),
+    sender: transport.sender,
+    now: options.now,
+    configured: () => transport.configured(),
+  });
   const server = http.createServer((req, res) => {
     const url = String(req.url || "").split("?")[0];
     if (url === "/health" || url === "/") {
@@ -506,6 +568,8 @@ export function createClub(options = {}) {
         names: names.size,
         ota_upload: Boolean(settings.uploadToken),
         ota_durable: Boolean(settings.otaDir && fs.existsSync(settings.otaDir)),
+        push_fcm: push.configured().fcm,
+        push_apns: push.configured().apns,
       });
       return;
     }
@@ -581,7 +645,40 @@ export function createClub(options = {}) {
       } else if (type === "invite") {
         invitePlayer(ws, msg.to, msg.options);
       } else if (type === "leave") {
-        leaveTable(ws);
+        leaveTable(ws, true);
+      } else if (type === "push_register") {
+        const seat = playerOf(ws);
+        if (!seat) {
+          send(ws, { type: "error", error: "no_hello" });
+        } else {
+          const result = push.register(seat.key, seat.name, msg.token, msg.platform, msg.enabled !== false);
+          send(ws, result.ok ? { type: "push_ok" } : { type: "error", error: result.error || "bad_token" });
+        }
+      } else if (type === "push_prefs") {
+        const seat = playerOf(ws);
+        if (!seat) {
+          send(ws, { type: "error", error: "no_hello" });
+        } else {
+          push.setPrefs(seat.key, msg.enabled === true);
+          send(ws, { type: "push_ok" });
+        }
+      } else if (type === "presence") {
+        const seat = playerOf(ws);
+        if (seat) {
+          push.setPresence(seat.key, msg.foreground !== false);
+        }
+      } else if (type === "match_over") {
+        const found = seatOf(ws);
+        const other = found?.role === "host" ? found.table?.guest : found?.table?.host;
+        if (other?.name) {
+          push.enqueue(nameKey(other.name), "match_finished", {
+            code: found.code,
+            from: playerOf(ws)?.name || "",
+            summary: msg.summary,
+            online: Boolean(other.ws && other.ws.readyState === 1),
+          });
+        }
+        send(ws, { type: "match_noted" });
       } else if (type === "host") {
         hostTable(ws, msg.code, msg.name);
       } else if (type === "join") {
@@ -593,6 +690,16 @@ export function createClub(options = {}) {
         if (found?.table) {
           found.table.touched = now();
           relay(ws, found.table, { type: "relay", from: found.role, payload: msg.payload });
+          const other = found.role === "host" ? found.table.guest : found.table.host;
+          const kind = String(msg.payload && typeof msg.payload === "object" ? msg.payload.kind : "");
+          if (other?.name && (kind === "shot" || kind === "skip")) {
+            const me = found.role === "host" ? found.table.host : found.table.guest;
+            push.enqueue(nameKey(other.name), "your_turn", {
+              code: found.code,
+              from: me?.name || "",
+              online: Boolean(other.ws && other.ws.readyState === 1),
+            });
+          }
         }
       } else {
         send(ws, { type: "error", error: "unknown_type" });
@@ -601,7 +708,7 @@ export function createClub(options = {}) {
     ws.on("close", () => drop(ws));
     ws.on("error", () => drop(ws));
   });
-  return { server, wss, settings };
+  return { server, wss, settings, push };
 }
 
 const invokedDirectly =

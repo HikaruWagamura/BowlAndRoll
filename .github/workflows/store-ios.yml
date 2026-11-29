@@ -135,6 +135,21 @@ jobs:
           "$GODOT" --headless --path . --import --quit
           "$GODOT" --headless --export-release "iOS" build/ios/BowlAndRoll.ipa
 
+      - name: Add the Firebase iOS plist when the secret exists
+        env:
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          set -eu
+          mkdir -p native/firebase
+          if [ -n "${GOOGLE_SERVICE_INFO_PLIST}" ]; then
+            printf '%s\n' "$GOOGLE_SERVICE_INFO_PLIST" > native/firebase/GoogleService-Info.plist
+          else
+            echo "GOOGLE_SERVICE_INFO_PLIST is not set. The build continues. iOS delivery uses APNs, described in docs/NOTIFICATIONS.md."
+          fi
+
+      - name: Compile push into the Xcode project
+        run: python3 tools/ios_push_xcode.py build/ios
+
       - name: Archive and export an ipa
         run: |
           set -eu
