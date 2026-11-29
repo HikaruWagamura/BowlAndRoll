@@ -48,6 +48,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest"):
 		_play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
 		return
+	if OS.get_cmdline_user_args().has("--livespin"):
+		_livespin()
+		return
 	if OS.get_cmdline_user_args().has("--livetest"):
 		_play({
 			"rink": "lawn",
@@ -416,6 +419,50 @@ func _menutest() -> void:
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_setup_after_board")
 	print("MENUTEST done")
+	get_tree().quit(0)
+
+
+func _livespin() -> void:
+	Engine.max_fps = 60
+	OS.delta_smoothing = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu.has_method("open_screen"):
+		menu.open_screen("home")
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	if not menu.has_method("_launch_live"):
+		push_error("livespin: menu cannot search")
+		get_tree().quit(1)
+		return
+	menu._launch_live()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("live_spin_start")
+	await get_tree().create_timer(1.45).timeout
+	await RenderingServer.frame_post_draw
+	_dump_menu("live_spin_fast")
+	if menu.has_method("_begin_live_land"):
+		menu.live_found_name = "Vesper"
+		if menu.live_rival_tag != null:
+			menu.live_rival_tag.text = "CLUB AI  ·  MEDIUM"
+		if menu.live_body != null:
+			menu.live_body.text = "No live player in the club.\nVesper will play you now."
+		menu._begin_live_land(false, "Vesper", Color("#1C6CFF"), "VE", "CLUB AI  ·  MEDIUM", 1, false)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("live_spin_above")
+		await get_tree().create_timer(0.62).timeout
+		await RenderingServer.frame_post_draw
+		_dump_menu("live_spin_slowing")
+		while str(menu.live_spin_phase) == "land":
+			await get_tree().process_frame
+		await get_tree().create_timer(0.12).timeout
+		await RenderingServer.frame_post_draw
+		_dump_menu("live_spin_landed")
+	print("LIVESPIN done")
 	get_tree().quit(0)
 
 

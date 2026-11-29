@@ -129,6 +129,13 @@ var live_searching := false
 var live_reel_x := 0.0
 var live_reel_y := 0.0
 var live_card_step := 176.0
+var live_spin_speed := 0.0
+var live_spin_phase := "idle"
+var live_land_from := 0.0
+var live_land_to := 0.0
+var live_land_t := 0.0
+var live_land_secs := 1.1
+var live_win_card: Control
 var live_panel: Control
 var live_you_chip: Panel
 var live_you_tag: Label
@@ -164,6 +171,10 @@ var face_layer: Control
 var profile_live: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const LIVE_SEARCH_WAIT := 12.0
+const LIVE_SPIN_CARDS := 120.0
+const LIVE_SPIN_ACCEL := 960.0
+const LIVE_LAND_LEAD := 40
+const LIVE_HOLD_SECS := 0.55
 var lobby_race := 2
 var lobby_guide := 0
 var lobby_ditch := true
@@ -366,9 +377,12 @@ func _show(next: String) -> void:
 	var hub := next == "home" or next == "profile" or next == "customise" or next == "shop" or next == "settings"
 	nav.visible = hub
 	var keep_live := next == "friends" or next == "lobby"
-	if live_searching and not keep_live:
+	var wheel_up := live_layer != null and live_layer.visible and (
+		live_searching or live_spin_phase == "spin" or live_spin_phase == "land" or live_spin_phase == "locked"
+	)
+	if live_searching and not keep_live and not wheel_up:
 		_cancel_live_search()
-	elif live_layer != null and not live_searching:
+	elif live_layer != null and not live_searching and not wheel_up:
 		live_layer.visible = false
 	backdrop.visible = true
 	choice_layer.visible = false
@@ -649,8 +663,8 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 			live_reel.visible = true
 			live_reel.position = Vector2.ZERO
 			live_reel.size = Vector2(reel_w, reel_h)
-		live_card_step = clampf(reel_h / 3.05, 168.0, 320.0)
-		var focus_h := live_card_step
+		live_card_step = clampf(reel_h / 2.35, 200.0, 360.0)
+		var focus_h := live_card_step - 8.0
 		var focus_y := (reel_h - focus_h) * 0.5
 		if live_focus != null:
 			live_focus.visible = true
@@ -704,22 +718,9 @@ func _process(delta: float) -> void:
 	if screen == "lobby" and lobby_quick != null and lobby_quick.visible:
 		_quick_glow += delta
 		_paint_quick_glow()
-	if live_searching and live_mode == "open" and live_strip != null and live_reel != null and live_reel.visible:
-		live_reel_y += 96.0 * delta
-		var span := float(LiveFaces.RIVALS.size()) * live_card_step
-		if span < 8.0:
-			return
-		live_strip.position.x = 0.0
-		live_strip.position.y = -fmod(live_reel_y, span)
-		_light_live_cards()
-		if live_rival_name != null:
-			var n := LiveFaces.RIVALS.size()
-			var world := live_reel.size.y * 0.5 - live_strip.position.y
-			var idx := int(floor(world / live_card_step)) % n
-			if idx < 0:
-				idx += n
-			live_rival_name.text = str(LiveFaces.RIVALS[idx]["name"]).to_upper()
-			live_rival_name.modulate.a = 1.0
+	if live_mode == "open" and live_reel != null and live_reel.visible and live_strip != null:
+		if live_spin_phase == "spin" or live_spin_phase == "land":
+			_tick_live_reel(delta)
 
 
 func _arm_splash() -> void:
@@ -1744,40 +1745,47 @@ func _build_live_layer() -> void:
 	live_focus = Panel.new()
 	live_focus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var focus_style := StyleBoxFlat.new()
-	focus_style.bg_color = Color(0.96, 0.78, 0.22, 0.10)
+	focus_style.bg_color = Color(0.96, 0.78, 0.22, 0.0)
 	focus_style.border_color = GOLD
-	focus_style.set_border_width_all(2)
-	focus_style.set_corner_radius_all(26)
-	focus_style.shadow_color = Color(0.96, 0.72, 0.12, 0.45)
-	focus_style.shadow_size = 18
+	focus_style.set_border_width_all(3)
+	focus_style.set_corner_radius_all(28)
+	focus_style.shadow_color = Color(0.96, 0.72, 0.12, 0.28)
+	focus_style.shadow_size = 6
 	live_focus.add_theme_stylebox_override("panel", focus_style)
-	live_reel_frame.add_child(live_focus)
 	live_reel = Control.new()
 	live_reel.clip_contents = true
 	live_reel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_reel.z_index = 1
 	live_reel_frame.add_child(live_reel)
+	live_focus.z_index = 2
+	live_reel_frame.add_child(live_focus)
 	live_strip = Control.new()
 	live_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_strip.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	live_reel.add_child(live_strip)
 	live_fade_top = TextureRect.new()
 	live_fade_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	live_fade_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	live_fade_top.stretch_mode = TextureRect.STRETCH_SCALE
+	live_fade_top.z_index = 3
 	live_fade_top.texture = _v_fade_tex(Color(0.05, 0.07, 0.14, 0.72), Color(0.05, 0.07, 0.14, 0.0))
 	live_reel_frame.add_child(live_fade_top)
 	live_fade_bot = TextureRect.new()
 	live_fade_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	live_fade_bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	live_fade_bot.stretch_mode = TextureRect.STRETCH_SCALE
+	live_fade_bot.z_index = 3
 	live_fade_bot.texture = _v_fade_tex(Color(0.05, 0.07, 0.14, 0.0), Color(0.05, 0.07, 0.14, 0.78))
 	live_reel_frame.add_child(live_fade_bot)
 	live_sight_top = ColorRect.new()
 	live_sight_top.color = GOLD
 	live_sight_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_sight_top.z_index = 4
 	live_reel_frame.add_child(live_sight_top)
 	live_sight_bot = ColorRect.new()
 	live_sight_bot.color = GOLD
 	live_sight_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_sight_bot.z_index = 4
 	live_reel_frame.add_child(live_sight_bot)
 	live_rival_name = _label("SEARCHING", 28, CREAM, title_font)
 	live_rival_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2131,6 +2139,7 @@ func _lobby_search() -> void:
 
 func _lobby_play_now() -> void:
 	live_options = _lobby_options()
+	_open_live_board("Finding you a club player.", false)
 	var rival: Dictionary = LiveFaces.random_rival()
 	_lock_live_rival(false, str(rival["name"]), rival, true)
 
@@ -2452,33 +2461,37 @@ func _launch_crazy() -> void:
 
 func _launch_live() -> void:
 	_tap()
+	var token := _open_live_board("Searching the club for a live player.", true)
+	_ensure_live_net()
+	live_net.start_search(profile.player_name if profile != null else "Flicker", room_code)
+	_wait_for_live(token)
+
+
+func _open_live_board(line: String, hunt: bool) -> int:
 	live_mode = "open"
 	live_table_code = room_code
 	live_token += 1
-	var token := live_token
 	live_found_live = false
 	live_found_name = ""
 	live_hosting = true
-	live_searching = true
-	live_reel_x = 0.0
-	live_reel_y = 0.0
+	live_searching = hunt
+	_reset_live_spin()
+	live_spin_phase = "spin"
 	_paint_player_face()
 	if live_layer != null:
 		live_layer.visible = true
 	if live_title != null:
 		live_title.text = "LIVE GAME"
 	if live_body != null:
-		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
+		live_body.text = "%s\n%s" % [line, _live_rules_line()]
 	if live_rival_name != null:
 		live_rival_name.text = "SEARCHING"
 		live_rival_name.modulate.a = 1.0
 	if live_rival_tag != null:
-		live_rival_tag.text = "WAITING FOR A LIVE PLAYER"
+		live_rival_tag.text = "SPINNING THE CLUB"
 	_paint_live_stage()
-	_ensure_live_net()
 	_ask_for_notifications()
-	live_net.start_search(profile.player_name if profile != null else "Flicker", room_code)
-	_wait_for_live(token)
+	return live_token
 
 
 func _wait_for_live(token: int) -> void:
@@ -2496,6 +2509,8 @@ func _wait_for_live(token: int) -> void:
 func _on_live_pulse(_code: String) -> void:
 	if not live_searching or live_body == null or live_layer == null or not live_layer.visible:
 		return
+	if live_spin_phase == "land" or live_spin_phase == "locked":
+		return
 	if live_mode == "host":
 		live_body.text = "Waiting for your friend.\n%s" % _live_rules_line()
 	elif live_mode == "join":
@@ -2505,7 +2520,13 @@ func _on_live_pulse(_code: String) -> void:
 
 
 func _on_live_found(hosting: bool, peer_name: String) -> void:
-	if not live_searching:
+	if live_mode != "open":
+		return
+	if live_spin_phase == "locked":
+		return
+	if not live_searching and live_spin_phase != "spin" and live_spin_phase != "land":
+		return
+	if live_found_live and live_spin_phase == "land":
 		return
 	live_hosting = hosting
 	live_found_live = true
@@ -2535,21 +2556,39 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	var skill: int = int(rival.get("skill", 1))
 	var fill := GOLD
 	var mark := _initial_of(rival_name)
+	var tag := "LIVE PLAYER"
 	if not is_live:
 		fill = LiveFaces.color_at(int(rival.get("color", 0)))
 		mark = str(rival.get("mark", mark))
-		if live_rival_tag != null:
-			live_rival_tag.text = "CLUB AI  ·  %s" % ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]
+		tag = "CLUB AI  ·  %s" % ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]
 		if live_body != null:
 			live_body.text = "No live player in the club.\n%s will play you now." % rival_name
 	else:
-		if live_rival_tag != null:
-			live_rival_tag.text = "LIVE PLAYER"
 		if live_body != null:
 			live_body.text = "Matched with %s.\n%s" % [rival_name, _live_rules_line()]
+	if live_rival_tag != null:
+		live_rival_tag.text = tag
 	if live_friend_button != null:
 		live_friend_button.visible = false
+	if live_cancel_button != null:
+		live_cancel_button.visible = true
+	if live_layer != null:
+		live_layer.visible = true
 	_layout_live(_view_size(), _safe_pad())
+	var can_spin := live_mode == "open" and live_reel != null and live_reel.visible and live_strip != null
+	if can_spin:
+		_begin_live_land(is_live, rival_name, fill, mark, tag, skill, not start_match)
+		if not start_match:
+			return
+		while live_spin_phase == "land":
+			await get_tree().process_frame
+			if token != live_token:
+				return
+		await get_tree().create_timer(LIVE_HOLD_SECS).timeout
+		if token != live_token:
+			return
+		_start_live_table(is_live, rival_name, skill)
+		return
 	_show_locked_face(fill, mark)
 	if not start_match:
 		return
@@ -2565,6 +2604,7 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 	if live_layer != null:
 		live_layer.visible = false
 	live_searching = false
+	_reset_live_spin()
 	var opt := live_options
 	var ends := int(opt.get("ends", 0))
 	var points := int(opt.get("points", 7))
@@ -2593,6 +2633,7 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 func _cancel_live_search() -> void:
 	live_token += 1
 	live_searching = false
+	_reset_live_spin()
 	if live_net != null:
 		live_net.close_table()
 	if live_layer != null:
@@ -2637,36 +2678,182 @@ func _paint_live_stage() -> void:
 		_fill_live_reel()
 
 
+func _reset_live_spin() -> void:
+	live_spin_phase = "idle"
+	live_spin_speed = 0.0
+	live_reel_y = 0.0
+	live_land_t = 0.0
+	live_win_card = null
+
+
+func _tick_live_reel(delta: float) -> void:
+	if live_spin_phase == "spin":
+		var cruise := live_card_step * LIVE_SPIN_CARDS
+		live_spin_speed = move_toward(live_spin_speed, cruise, live_card_step * LIVE_SPIN_ACCEL * delta)
+		live_reel_y += live_spin_speed * (1.0 + 0.028 * sin(live_reel_y * 0.01)) * delta
+		_apply_live_spin_wrap()
+		_light_live_cards()
+	elif live_spin_phase == "land":
+		live_land_t += delta
+		if live_land_t < 0.0:
+			if live_strip != null:
+				live_strip.position = Vector2(0.0, live_land_from)
+			_light_live_cards()
+			return
+		var u := clampf(live_land_t / maxf(live_land_secs, 0.05), 0.0, 1.0)
+		var eased := 1.0 - pow(1.0 - u, 3.0)
+		live_reel_y = lerpf(live_land_from, live_land_to, eased)
+		if live_strip != null:
+			live_strip.position = Vector2(0.0, live_reel_y)
+		_light_live_cards()
+		if u >= 1.0:
+			live_spin_phase = "locked"
+			live_spin_speed = 0.0
+			_pulse_live_winner()
+
+
+func _apply_live_spin_wrap() -> void:
+	if live_strip == null:
+		return
+	var span := float(LiveFaces.RIVALS.size()) * live_card_step
+	if span < 8.0:
+		return
+	var off := fmod(live_reel_y, span)
+	if off < 0.0:
+		off += span
+	live_strip.position = Vector2(0.0, off - span)
+
+
 func _fill_live_reel() -> void:
+	if live_strip == null or live_reel == null:
+		return
+	var rows: Array = []
+	for _loop in 6:
+		var pool: Array = LiveFaces.RIVALS.duplicate()
+		pool.shuffle()
+		for rival in pool:
+			rows.append(rival)
+	_rebuild_live_strip(rows)
+	_apply_live_spin_wrap()
+	_light_live_cards()
+
+
+func _begin_live_land(is_live: bool, who: String, fill: Color, mark: String, tag: String, skill: int, snap: bool) -> void:
+	if live_strip == null or live_reel == null:
+		return
+	var step := live_card_step
+	var pool: Array = LiveFaces.RIVALS.duplicate()
+	pool.shuffle()
+	var rows: Array = []
+	for _loop in 2:
+		var mix: Array = pool.duplicate()
+		mix.shuffle()
+		for rival in mix:
+			if str(rival.get("name", "")) == who:
+				continue
+			rows.append(rival)
+	var win_idx := rows.size()
+	rows.append({
+		"name": who,
+		"mark": mark,
+		"skill": skill,
+		"fill": fill,
+		"live": is_live,
+		"tag": tag,
+	})
+	# Cards under the winner fill the window now; they roll off the bottom
+	# as the winner drops in from above.
+	var last := who
+	var extra := 0
+	while extra < LIVE_LAND_LEAD + 4:
+		var row: Dictionary = pool[extra % pool.size()]
+		var nm := str(row.get("name", ""))
+		if nm == last:
+			row = pool[(extra + 3) % pool.size()]
+			nm = str(row.get("name", ""))
+		rows.append(row)
+		last = nm
+		extra += 1
+	_rebuild_live_strip(rows)
+	var card_mid := float(win_idx) * step + step * 0.5
+	live_land_to = live_reel.size.y * 0.5 - card_mid
+	live_land_from = live_land_to - float(LIVE_LAND_LEAD) * step
+	live_land_secs = 3.0 * float(LIVE_LAND_LEAD) / LIVE_SPIN_CARDS
+	live_land_t = -0.03
+	live_reel_y = live_land_from
+	live_strip.position = Vector2(0.0, live_land_from)
+	if live_friend_button != null:
+		live_friend_button.visible = false
+	if snap:
+		live_reel_y = live_land_to
+		live_strip.position.y = live_land_to
+		live_spin_phase = "locked"
+		live_spin_speed = 0.0
+		_light_live_cards()
+		_pulse_live_winner()
+	else:
+		live_spin_phase = "land"
+		live_spin_speed = live_card_step * LIVE_SPIN_CARDS
+		_light_live_cards()
+
+
+func _rebuild_live_strip(rows: Array) -> void:
 	if live_strip == null or live_reel == null:
 		return
 	for child in live_strip.get_children():
 		live_strip.remove_child(child)
 		child.queue_free()
-	live_strip.position = Vector2.ZERO
+	live_win_card = null
 	var wide := maxf(160.0, live_reel.size.x)
 	var step := live_card_step
 	var pad_x := 18.0
 	var card_w := maxf(120.0, wide - pad_x * 2.0)
 	var y := 0.0
-	for _loop in 4:
-		for rival in LiveFaces.RIVALS:
-			var skill: int = int(rival.get("skill", 1))
-			var tag := "CLUB  ·  %s" % ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]
-			var card := _live_rival_card(
-				card_w,
-				step - 16.0,
-				LiveFaces.color_at(int(rival["color"])),
-				str(rival["mark"]),
-				str(rival["name"]),
-				tag,
-				skill
-			)
-			card.position = Vector2(pad_x, y + 8.0)
-			live_strip.add_child(card)
-			y += step
+	for row in rows:
+		var item: Dictionary = row
+		var skill: int = int(item.get("skill", 1))
+		var fill: Color = item.get("fill", LiveFaces.color_at(int(item.get("color", 0))))
+		var tag := str(item.get("tag", "CLUB  ·  %s" % ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]))
+		var card := _live_rival_card(
+			card_w,
+			step - 8.0,
+			fill,
+			str(item.get("mark", _initial_of(str(item.get("name", "?"))))),
+			str(item.get("name", "Club")),
+			tag,
+			skill,
+			bool(item.get("live", false))
+		)
+		card.position = Vector2(pad_x, y + 4.0)
+		live_strip.add_child(card)
+		if live_found_name != "" and str(item.get("name", "")) == live_found_name:
+			live_win_card = card
+		y += step
 	live_strip.size = Vector2(wide, y)
+
+
+func _pulse_live_winner() -> void:
 	_light_live_cards()
+	var card := live_win_card
+	if card == null and live_strip != null:
+		var center := live_reel.size.y * 0.5 if live_reel != null else 0.0
+		var best: Control = null
+		var best_d := 9999.0
+		for child in live_strip.get_children():
+			if child is Control:
+				var row := child as Control
+				var mid := row.position.y + row.size.y * 0.5 + live_strip.position.y
+				var dist := absf(mid - center)
+				if dist < best_d:
+					best_d = dist
+					best = row
+		card = best
+	if card == null or not is_instance_valid(card):
+		return
+	card.pivot_offset = card.size * 0.5
+	var tween := create_tween()
+	tween.tween_property(card, "scale", Vector2(1.06, 1.06), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(card, "scale", Vector2(1.0, 1.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _show_locked_face(fill: Color, mark: String) -> void:
@@ -2699,22 +2886,22 @@ func _light_live_cards() -> void:
 			var row := child as Control
 			var mid := row.position.y + row.size.y * 0.5 + live_strip.position.y
 			var dist := absf(mid - center)
-			var t := clampf(1.0 - dist / maxf(row.size.y * 1.05, 1.0), 0.0, 1.0)
+			var t := clampf(1.0 - dist / maxf(row.size.y * 1.25, 1.0), 0.0, 1.0)
 			row.pivot_offset = row.size * 0.5
-			row.modulate = Color(1, 1, 1, 0.28 + 0.72 * t)
-			var s := 0.90 + 0.10 * t
+			row.modulate = Color(1, 1, 1, 0.38 + 0.62 * t)
+			var s := 0.94 + 0.06 * t
 			row.scale = Vector2(s, s)
 
 
-func _live_rival_card(wide: float, tall: float, fill: Color, mark: String, who: String, tag: String, skill: int = 1) -> Panel:
+func _live_rival_card(wide: float, tall: float, fill: Color, mark: String, who: String, tag: String, skill: int = 1, is_live: bool = false) -> Panel:
 	var card := Panel.new()
 	card.size = Vector2(wide, tall)
 	card.custom_minimum_size = Vector2(wide, tall)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.05, 0.09, 0.20, 0.82)
-	plate.border_color = Color(0.96, 0.78, 0.28, 0.22)
-	plate.set_border_width_all(1)
+	plate.border_color = Color(0.96, 0.78, 0.28, 0.55) if is_live else Color(0.96, 0.78, 0.28, 0.22)
+	plate.set_border_width_all(2 if is_live else 1)
 	plate.set_corner_radius_all(24)
 	plate.content_margin_left = 0
 	plate.content_margin_right = 0
@@ -2795,28 +2982,34 @@ func _skill_stars(skill: int) -> int:
 
 func _place_live_sights(reel_w: float, reel_h: float, focus_y: float, focus_h: float) -> void:
 	_show_live_sights(true)
-	var fade_h := clampf(reel_h * 0.14, 36.0, 88.0)
+	var fade_h := clampf(reel_h * 0.18, 42.0, 96.0)
 	if live_fade_top != null:
-		live_fade_top.visible = false
+		live_fade_top.visible = true
+		live_fade_top.position = Vector2(0.0, 0.0)
+		live_fade_top.size = Vector2(reel_w, fade_h)
 	if live_fade_bot != null:
 		live_fade_bot.visible = true
 		live_fade_bot.position = Vector2(0.0, reel_h - fade_h)
 		live_fade_bot.size = Vector2(reel_w, fade_h)
 	if live_sight_top != null:
-		live_sight_top.visible = false
+		live_sight_top.visible = true
+		live_sight_top.position = Vector2(22.0, focus_y)
+		live_sight_top.size = Vector2(reel_w - 44.0, 2.0)
 	if live_sight_bot != null:
-		live_sight_bot.visible = false
+		live_sight_bot.visible = true
+		live_sight_bot.position = Vector2(22.0, focus_y + focus_h - 2.0)
+		live_sight_bot.size = Vector2(reel_w - 44.0, 2.0)
 
 
 func _show_live_sights(on: bool) -> void:
 	if live_fade_top != null:
-		live_fade_top.visible = false
+		live_fade_top.visible = on
 	if live_fade_bot != null:
 		live_fade_bot.visible = on
 	if live_sight_top != null:
-		live_sight_top.visible = false
+		live_sight_top.visible = on
 	if live_sight_bot != null:
-		live_sight_bot.visible = false
+		live_sight_bot.visible = on
 
 
 func _v_fade_tex(top: Color, bot: Color) -> Texture2D:
