@@ -126,9 +126,10 @@ func _setup_view() -> void:
 	camera.far = 24.0
 	camera.current = true
 	add_child(camera)
-	# Behind the south quadrant, looking down the shot line to the hole.
-	camera.position = Vector3(0.0, 1.58, 2.18)
-	camera.look_at(Vector3(0.0, 0.02, 0.22), Vector3.UP)
+	# Sit further back and look at the shooting line so the disc sits
+	# up the phone, with empty table below it to pull for full weight.
+	camera.position = Vector3(0.0, 1.86, 2.62)
+	camera.look_at(Vector3(0.0, 0.02, 0.78), Vector3.UP)
 
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
@@ -365,19 +366,22 @@ func _wire_shot() -> void:
 	gesture = shot
 	gesture.direct = true
 	gesture.direct_runup = 0.16
+	# Full weight on a shorter pull so the finger never runs off the phone.
+	gesture.direct_pull_px = 168.0
 	fan = preload("res://scripts/shot_fan.gd").new()
 	fan.name = "ShotFan"
 	ui.add_child(fan)
 	cue = preload("res://scripts/aim_cue.gd").new()
 	cue.name = "AimCue"
-	cue.set_heads(5)
+	cue.set_heads(3)
 	cue.set_style(0)
-	# Start in front of the disc so the five bars sit on the shot line,
-	# not inside the button or back in the ditch.
-	cue.set_path_start(0.22)
-	# Five chevrons, table-sized. Lawn bars are metres; the round board
-	# is not, so keep the same 5-bar design at a locked board scale.
-	cue.set_size_scale(0.26)
+	# Start just in front of the disc. Three arrows sit as a short
+	# pace cue; four and five stretch further up the line.
+	cue.set_path_start(0.16)
+	cue.set_path_end(0.48)
+	# Chevrons, table-sized. Lawn bars are metres; the round board
+	# is not, so keep them at a locked board scale.
+	cue.set_size_scale(0.34)
 	add_child(cue)
 
 
@@ -490,28 +494,18 @@ func _sync_fan() -> void:
 		active_puck.rotation.y = 0.0
 		disc.global_position = active_puck.global_position
 		if pulling:
-			disc.preview_take(_aim_from(0.0), maxf(power, 0.12))
 			ui.show_aiming(power)
 			ui.show_power(power)
 			if feel != null:
 				feel.aim(power)
 		else:
-			disc.show_aim_line(Vector3.ZERO, false)
 			ui.show_power(0.0)
 	var live_pos: Vector3 = placed
 	if active_puck != null:
 		live_pos = active_puck.global_position
 	var cursor_at := camera.unproject_position(live_pos + Vector3(0.0, 0.06, 0.0))
 	fan.present(cursor_at, power, 0.0, false, -PI * 0.5, 80.0)
-	if cue != null:
-		if live and pulling:
-			var path: PackedVector3Array = disc.cue_points(power)
-			if path.size() >= 2:
-				cue.present(path, power)
-			else:
-				cue.clear()
-		else:
-			cue.clear()
+	_paint_cue(live, pulling, power, _aim_from(0.0))
 	fan.set_dots(PackedVector2Array(), false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
@@ -528,12 +522,11 @@ func _sync_direct() -> void:
 	if live:
 		if pulling:
 			# Stay on the start arc in the middle of the south quadrant.
-			# Pull only aims and colours the five bars; it must not drag
+			# Pull only aims and colours the pace arrows; it must not drag
 			# the disc into the ditch.
 			active_puck.set_flat(_rest_flat())
 			active_puck.rotation.y = 0.0
 			disc.global_position = active_puck.global_position
-			disc.preview_take(gesture.direct_aim, maxf(power, 0.12))
 			ui.show_aiming(power)
 			ui.show_power(power)
 			if feel != null:
@@ -542,26 +535,58 @@ func _sync_direct() -> void:
 			active_puck.set_flat(_rest_flat())
 			active_puck.rotation.y = 0.0
 			disc.global_position = active_puck.global_position
-			disc.show_aim_line(Vector3.ZERO, false)
 			ui.show_power(0.0)
 	var live_pos: Vector3 = placed
 	if active_puck != null:
 		live_pos = active_puck.global_position
 	var cursor_at := camera.unproject_position(live_pos + Vector3(0.0, 0.06, 0.0))
 	fan.present(cursor_at, power, 0.0, false, -PI * 0.5, 80.0)
-	if cue != null:
-		if pulling:
-			var path: PackedVector3Array = disc.cue_points(power)
-			if path.size() >= 2:
-				cue.present(path, power)
-			else:
-				cue.clear()
-		else:
-			cue.clear()
+	var aim: Vector3 = gesture.direct_aim if pulling else _aim_from(0.0)
+	_paint_cue(live, pulling, power, aim)
 	fan.set_dots(PackedVector2Array(), false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_disc(cursor_at, false)
+
+
+func _pace_heads(power: float) -> int:
+	# Three arrows is the starting pace. Four then five as the pull
+	# asks for a faster shot.
+	if power >= 0.76:
+		return 5
+	if power >= 0.46:
+		return 4
+	return 3
+
+
+func _layout_pace_cue(heads: int) -> void:
+	if cue == null:
+		return
+	cue.set_heads(heads)
+	cue.set_path_start(0.16)
+	if heads <= 3:
+		cue.set_path_end(0.48)
+	elif heads == 4:
+		cue.set_path_end(0.68)
+	else:
+		cue.set_path_end(0.84)
+
+
+func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
+	if cue == null:
+		return
+	if not live:
+		cue.clear()
+		return
+	var shown := power if pulling else 0.22
+	_layout_pace_cue(_pace_heads(power if pulling else 0.0))
+	if disc != null:
+		disc.preview_take(aim, maxf(shown, 0.12))
+		var path: PackedVector3Array = disc.cue_points(shown)
+		if path.size() >= 2:
+			cue.present(path, shown)
+			return
+	cue.clear()
 
 
 func _clear_pucks() -> void:
@@ -985,29 +1010,38 @@ func _crokshot() -> void:
 		_arm_next_disc()
 	_snap_disc()
 	await RenderingServer.frame_post_draw
+	if camera != null and active_puck != null:
+		var disc_y := camera.unproject_position(active_puck.global_position).y
+		var view_h := get_viewport().get_visible_rect().size.y
+		print("CROKSHOT disc_y=%.1f view=%.0f room=%.1f" % [disc_y, view_h, view_h - disc_y])
 	await _dump_cue_shot("crok_hole_open")
-	if gesture != null and active_puck != null:
-		gesture.direct = true
-		gesture.anchor = active_puck.global_position
-		gesture.direct_aim = Vector3(0.0, 0.0, -1.0)
-		gesture.direct_power = 0.92
-		gesture.direct_hold = active_puck.global_position
-		gesture._raw_aim = Vector3(0.0, 0.0, -1.0)
-		gesture._raw_power = 0.92
-		gesture._raw_hold = active_puck.global_position
-		gesture.phase = "pull"
-	_snap_disc()
-	disc.preview_take(Vector3(0.0, 0.0, -1.0), 0.92)
-	if cue != null:
-		cue.set_heads(5)
-		cue.set_path_start(0.22)
-		cue.present(disc.cue_points(0.92), 0.92)
-	ui.show_power(0.92)
-	ui.show_aiming(0.92)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	await _dump_cue_shot("crok_pull_room")
+	for step in [
+		{"power": 0.28, "file": "crok_pace_3"},
+		{"power": 0.58, "file": "crok_pace_4"},
+		{"power": 0.92, "file": "crok_pull_room"},
+	]:
+		var power: float = step["power"]
+		if gesture != null and active_puck != null:
+			gesture.direct = true
+			gesture.anchor = active_puck.global_position
+			gesture.direct_aim = Vector3(0.0, 0.0, -1.0)
+			gesture.direct_power = power
+			gesture.direct_hold = active_puck.global_position
+			gesture._raw_aim = Vector3(0.0, 0.0, -1.0)
+			gesture._raw_power = power
+			gesture._raw_hold = active_puck.global_position
+			gesture.phase = "pull"
+		_snap_disc()
+		disc.preview_take(Vector3(0.0, 0.0, -1.0), power)
+		if cue != null:
+			_layout_pace_cue(_pace_heads(power))
+			cue.present(disc.cue_points(power), power)
+		ui.show_power(power)
+		ui.show_aiming(power)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		await _dump_cue_shot(str(step["file"]))
 	_test_hold_turns = true
 	if gesture != null:
 		gesture.busy()
@@ -1127,9 +1161,11 @@ func _cuetest() -> void:
 	]
 	for step in steps:
 		var aim: Vector3 = step["aim"]
-		disc.preview_take(aim.normalized(), float(step["power"]))
+		var power: float = float(step["power"])
+		disc.preview_take(aim.normalized(), power)
 		if cue != null:
-			cue.present(disc.cue_points(float(step["power"])), float(step["power"]))
+			_layout_pace_cue(_pace_heads(power))
+			cue.present(disc.cue_points(power), power)
 		ui.status_label.text = str(step["title"])
 		await get_tree().create_timer(1.4).timeout
 		await _dump_cue_shot(str(step["file"]))

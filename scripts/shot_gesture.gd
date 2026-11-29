@@ -24,6 +24,7 @@ var _raw_hold := Vector3.ZERO
 const DIRECT_METRES := 0.78
 var direct_runup := DIRECT_METRES
 const DIRECT_PULL_PX := 278.0
+var direct_pull_px := DIRECT_PULL_PX
 ## Widest send is about 50° so a right drag still fires up the green.
 const DIRECT_MAX_SIDE := 1.15
 const AIM_SMOOTH := 11.0
@@ -334,7 +335,7 @@ func _apply_direct(screen: Vector2) -> void:
 		send = Vector3(0.0, 0.0, -1.0)
 	else:
 		send = send.normalized()
-	var travel := clampf(dist / DIRECT_PULL_PX, 0.0, 1.0)
+	var travel := clampf(dist / maxf(direct_pull_px, 48.0), 0.0, 1.0)
 	_raw_aim = send
 	_raw_power = pow(travel, 0.92)
 	_raw_hold = anchor + Vector3(-send.x, 0.0, -send.z) * (travel * direct_runup)

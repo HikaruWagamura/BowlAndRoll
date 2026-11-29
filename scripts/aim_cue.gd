@@ -36,6 +36,7 @@ var style := STYLE_BLOCKS
 var size_scale := 1.0
 var head_count := MAX_ARROWS
 var path_start := T_START
+var path_end := T_END
 var _material: ShaderMaterial
 var _chevron: ArrayMesh
 var _local_centre := Vector3.ZERO
@@ -122,6 +123,14 @@ func set_heads(count: int) -> void:
 
 func set_path_start(t: float) -> void:
 	path_start = clampf(t, 0.0, 0.6)
+	if _showing:
+		_place()
+
+
+func set_path_end(t: float) -> void:
+	path_end = clampf(t, 0.28, 1.0)
+	if path_end <= path_start + 0.08:
+		path_end = path_start + 0.08
 	if _showing:
 		_place()
 
@@ -345,7 +354,7 @@ func _place_blocks() -> void:
 		mi.visible = true
 		var t := start_t
 		if total > 1:
-			t = lerpf(start_t, T_END, float(i) / float(total - 1))
+			t = lerpf(start_t, path_end, float(i) / float(total - 1))
 		var taper := 0.70
 		if i < TAPER.size():
 			taper = float(TAPER[i])
