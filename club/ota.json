@@ -1,10 +1,10 @@
 {
-  "version": "1.5.61",
-  "version_code": 70,
+  "version": "1.5.62",
+  "version_code": 71,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.61.pck",
-  "pck_sha256": "545196358129d92992456c75387433db241a1a66a527d250b3a48cd0b80ad677",
-  "notes": "Centred match scoreboard, camera overview, smaller follow.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.62.pck",
+  "pck_sha256": "4469a811bf20922856be96b6b2f5a2766eb6defed33913761b99cdec7cdc5d38",
+  "notes": "Live opponent wheel at half speed.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
