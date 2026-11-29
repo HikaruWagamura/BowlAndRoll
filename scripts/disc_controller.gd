@@ -98,6 +98,10 @@ var _mark_mat: StandardMaterial3D
 var _impact_speed := 0.0
 var _impact_jack := false
 var _impact_bank := false
+var _touching := {}
+var _still_touching := {}
+var _bank_touching := false
+var _pair_hits: Array = []
 var touched_jack := false
 
 var _visual: Node3D
@@ -139,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	_impact_speed = 0.0
 	_impact_jack = false
 	_impact_bank = false
+	_pair_hits.clear()
+	_still_touching.clear()
 	var substeps := 6
 	var step := delta / float(substeps)
 	for _sub in substeps:
@@ -155,14 +161,26 @@ func _physics_process(delta: float) -> void:
 			elif body.moving:
 				_advance(body, step, false)
 		_resolve_pairs()
+	var leftover: Array = []
+	for key in _touching.keys():
+		if not bool(_still_touching.get(key, false)):
+			leftover.append(key)
+	for key in leftover:
+		_touching.erase(key)
 	_settle_frame(delta)
 	_apply_visual(velocity.length())
 	for body in obstacles:
 		if body.has_method("present"):
 			body.travel = body.velocity
 			body.present(body.velocity.length())
-	if _impact_speed > 0.45:
-		impacted.emit(_impact_speed, _impact_jack, _impact_bank)
+	for hit in _pair_hits:
+		impacted.emit(float(hit["speed"]), bool(hit["jack"]), false)
+	if _impact_bank:
+		if not _bank_touching and _impact_speed > 0.45:
+			impacted.emit(_impact_speed, false, true)
+		_bank_touching = true
+	else:
+		_bank_touching = false
 
 
 func visual_bottom() -> float:
@@ -356,6 +374,10 @@ func launch() -> void:
 	stop_timer = 0.0
 	rest_lean = 0.0
 	touched_jack = false
+	_touching.clear()
+	_still_touching.clear()
+	_bank_touching = false
+	_pair_hits.clear()
 	shot_started.emit()
 
 
@@ -527,6 +549,9 @@ func _resolve_pairs() -> void:
 func _bounce(a, b) -> void:
 	if a.in_ditch or b.in_ditch:
 		return
+	var key := _pair_key(a, b)
+	var reach: float = float(a.radius) + float(b.radius)
+	var overlap: bool = a.global_position.distance_to(b.global_position) <= reach + 0.004
 	var jack_hit: bool = a.is_jack or b.is_jack
 	var resolved: Dictionary = BowlScript.resolve(
 		a.global_position, a.velocity, a.radius, a.mass,
@@ -538,6 +563,8 @@ func _bounce(a, b) -> void:
 	b.global_position = resolved["b_pos"]
 	b.velocity = resolved["b_vel"]
 	var impact: float = resolved["impact"]
+	if overlap or impact > 0.2:
+		_still_touching[key] = true
 	if impact <= 0.2:
 		return
 	if a != self:
@@ -546,15 +573,24 @@ func _bounce(a, b) -> void:
 	if b != self:
 		b.moving = true
 		b.stop_timer = 0.0
-	if impact > _impact_speed:
-		_impact_speed = impact
-		_impact_jack = jack_hit
-		_impact_bank = false
 	if jack_hit and (a == self or b == self):
 		touched_jack = true
 	var hit_punch := clampf(impact / 6.0, 0.35, 1.0)
 	_punch(a, hit_punch)
 	_punch(b, hit_punch)
+	if not bool(_touching.get(key, false)) and impact > 0.45:
+		_pair_hits.append({"speed": impact, "jack": jack_hit})
+	_touching[key] = true
+
+
+func _pair_key(a, b) -> String:
+	var ia: int = int(a.get_instance_id())
+	var ib: int = int(b.get_instance_id())
+	if ia > ib:
+		var swap: int = ia
+		ia = ib
+		ib = swap
+	return "%d-%d" % [ia, ib]
 
 
 func _punch(body, amount: float) -> void:

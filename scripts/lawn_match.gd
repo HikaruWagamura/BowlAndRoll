@@ -76,6 +76,7 @@ var _compare_power := 0.85
 var _compare_aim := Vector3(0.10, 0.0, -1.0)
 var _overview_held := false
 var _overview_last := Vector2.ZERO
+var _bowl_knocks := 0
 var _shout_toucher := false
 var _tension_said := false
 var _last_score_announced := ""
@@ -736,7 +737,6 @@ func _apply_guide(kind: int) -> void:
 
 
 func _on_overview_requested() -> void:
-	feel.tap()
 	if ui != null and ui.summary != null and ui.summary.visible:
 		if rink.reveal:
 			_enter_overview()
@@ -750,6 +750,7 @@ func _on_overview_requested() -> void:
 
 
 func _enter_overview() -> void:
+	feel.ding()
 	var at := Vector3(0.0, 0.0, rink.tee_z())
 	if jack != null and jack.visible:
 		at = jack.global_position
@@ -1140,6 +1141,8 @@ func _on_disc_shot_started() -> void:
 
 
 func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
+	if not hit_jack and not hit_bank:
+		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
@@ -3484,6 +3487,7 @@ func _bowltest() -> void:
 	var first_rest := Vector3.ZERO
 	var knock := 0.0
 	var rolled := false
+	_bowl_knocks = 0
 	for n in BOWLS_PER_END:
 		if delivering_jack or disc.shot_in_progress or not disc.visible:
 			_fail_test("not ready for bowl %d" % n)
@@ -3537,8 +3541,8 @@ func _bowltest() -> void:
 	end_number = saved_end
 	match_index = saved_index
 	var formats_ok := to10 and short10 and tied10 and to21 and one_end
-	var ok := black == 4 and red == 4 and match_complete and rolled and knock > 0.05 and formats_ok
-	print("BOWLTEST jack=%.2f black=%d red=%d you=%d them=%d over=%s rolled=%s knock=%.3f" % [jack_length, black, red, you_points, them_points, match_complete, rolled, knock])
+	var ok := black == 4 and red == 4 and match_complete and rolled and knock > 0.05 and formats_ok and _bowl_knocks < 80
+	print("BOWLTEST jack=%.2f black=%d red=%d you=%d them=%d over=%s rolled=%s knock=%.3f knocks=%d hit_wav=%s" % [jack_length, black, red, you_points, them_points, match_complete, rolled, knock, _bowl_knocks, "1" if feel != null and feel.has_real("hit") else "0"])
 	get_tree().quit(0 if ok else 2)
 
 

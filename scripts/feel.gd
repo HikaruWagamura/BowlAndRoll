@@ -43,13 +43,16 @@ func _ready() -> void:
 	# A long buffer so the end-of-shot hitch cannot underrun into a buff click.
 	generator.buffer_length = 1.2
 	_roll.stream = generator
-	_roll.volume_db = -16.0
+	# Very quiet grass. The old bed was loud enough to sit on the knocks.
+	_roll.volume_db = -24.0
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
 	_streams["hit"] = _make_hit(210.0, 0.09, 36.0)
+	_streams["ding"] = _make_ding()
 	_streams["jack"] = _make_bell()
 	_streams["bank"] = _make_hit(120.0, 0.07, 28.0)
 	_streams["tick"] = _make_hit(1480.0, 0.035, 70.0)
+	_streams["aim"] = _make_aim_tick()
 	_streams["settle"] = _make_hit(240.0, 0.14, 12.0)
 	_streams["chime"] = _make_chime()
 	_streams["clap"] = _make_clap()
@@ -67,17 +70,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not _unlocked or _roll == null:
 		return
-	# Never restart the generator on a dead bowl. That restart is the overhead doof.
-	if roll_amount < 0.02:
-		if _roll.playing:
-			var hush := _roll.get_stream_playback()
-			if hush != null:
-				var drain: int = hush.get_frames_available()
-				while drain > 0:
-					hush.push_frame(Vector2.ZERO)
-					drain -= 1
-			_roll.stop()
-		return
+	# Keep the generator running. Stop/start was the overhead doof, and
+	# after a stop the grass bed often never came back.
 	if not _roll.playing:
 		_roll.play()
 	var playback := _roll.get_stream_playback()
@@ -86,14 +80,18 @@ func _process(_delta: float) -> void:
 	var frames: int = playback.get_frames_available()
 	var target := roll_amount
 	while frames > 0:
+		if target < 0.012:
+			playback.push_frame(Vector2.ZERO)
+			frames -= 1
+			continue
 		var noise := randf() * 2.0 - 1.0
 		# Brown rumble, then two slow low-passes so the green is a hush, not grit.
-		_roll_state = clampf(_roll_state + noise * 0.014, -1.0, 1.0)
-		_roll_low = lerpf(_roll_low, _roll_state, 0.034)
-		_roll_soft = lerpf(_roll_soft, _roll_low, 0.060)
-		_roll_phase += TAU * lerpf(32.0, 78.0, target) / 22050.0
-		var grain := _roll_soft * 0.82 + sin(_roll_phase) * _roll_soft * 0.12
-		var sample := grain * target * 0.55
+		_roll_state = clampf(_roll_state + noise * 0.020, -1.0, 1.0)
+		_roll_low = lerpf(_roll_low, _roll_state, 0.040)
+		_roll_soft = lerpf(_roll_soft, _roll_low, 0.068)
+		_roll_phase += TAU * lerpf(26.0, 58.0, target) / 22050.0
+		var grain := _roll_soft * 0.90 + sin(_roll_phase) * _roll_soft * 0.08
+		var sample := grain * target * 0.36
 		playback.push_frame(Vector2(sample, sample))
 		frames -= 1
 
@@ -102,19 +100,28 @@ func unlock() -> void:
 	if _unlocked or not _allows_sound():
 		return
 	_unlocked = true
-	_roll.play()
 
 
 func set_roll(speed_ratio: float) -> void:
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
-	# Keep a real grass hush on a running bowl. The old curve died to silence.
-	roll_amount = pow(ratio, 1.12) * 0.78
+	if ratio < 0.018:
+		roll_amount = 0.0
+		return
+	# Quiet grass on a running bowl. Audible, not sitting on the knocks.
+	roll_amount = lerpf(0.10, 0.34, pow(ratio, 0.72))
+	unlock()
 
 
 func tap() -> void:
 	unlock()
 	_play("tick", 1.0, -8.0)
 	_vibrate(12)
+
+
+func ding() -> void:
+	unlock()
+	_play("ding", 1.0, -11.0)
+	_vibrate(10)
 
 
 func aim(power_ratio: float) -> void:
@@ -125,15 +132,15 @@ func aim(power_ratio: float) -> void:
 	if bucket <= 0:
 		return
 	unlock()
-	_play("tick", lerpf(1.15, 0.75, power_ratio), -14.0)
-	_vibrate(8 + bucket * 4)
+	_play("aim", lerpf(1.06, 0.88, power_ratio), -20.0)
+	_vibrate(6 + bucket * 2)
 
 
 func release(power_ratio: float) -> void:
 	unlock()
 	_last_aim_bucket = -1
-	_play("release", lerpf(1.15, 0.82, power_ratio), -4.0)
-	_vibrate(int(round(lerpf(16.0, 36.0, power_ratio))))
+	_play("release", lerpf(1.08, 0.88, power_ratio), -10.0)
+	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
 func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
@@ -146,16 +153,10 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		_play("bank", lerpf(1.2, 0.8, amount), -12.0)
 		_vibrate(int(round(lerpf(10.0, 22.0, amount))))
 	else:
-		if has_real("hit"):
-			_play("hit", lerpf(1.03, 0.97, amount), -3.5)
-		else:
-			_play("hit", lerpf(1.35, 0.78, amount), -9.0)
+		# Keep the tiny synth knock. The recorded hit.wav plus crowd on
+		# contact stacked into a jangle while bowls stayed touching.
+		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
-		if crowd != null:
-			if speed > 3.6:
-				crowd.play("clap")
-			elif speed > 1.4:
-				crowd.play("polite")
 
 
 func toucher() -> String:
@@ -337,7 +338,7 @@ func _try_sfx(folder: String, file_name: String) -> void:
 	if ext != "wav" and ext != "ogg" and ext != "mp3":
 		return
 	var key := _sfx_key(file_name.get_basename())
-	if key == "" or not _streams.has(key) or bool(_real.get(key, false)):
+	if key == "" or key == "hit" or not _streams.has(key) or bool(_real.get(key, false)):
 		return
 	var path := "%s/%s" % [folder, file_name]
 	if not ResourceLoader.exists(path):
@@ -424,17 +425,49 @@ func _pulse_later(duration_ms: int, delay_ms: int) -> void:
 
 func _make_whoosh() -> AudioStreamWAV:
 	var rate := 22050
-	var count := int(rate * 0.22)
+	var seconds := 0.12
+	var count := int(rate * seconds)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var phase := 0.0
 	for i in count:
 		var t := float(i) / float(rate)
-		var env := exp(-t * 10.0) * sin(PI * clampf(t / 0.22, 0.0, 1.0))
-		var freq := lerpf(480.0, 140.0, t / 0.22)
+		var env := exp(-t * 18.0) * sin(PI * clampf(t / seconds, 0.0, 1.0))
+		var freq := lerpf(280.0, 90.0, t / seconds)
 		phase += TAU * freq / float(rate)
+		var breath := (randf() * 2.0 - 1.0) * 0.05 * (1.0 - t / seconds)
+		samples[i] = (sin(phase) * 0.34 + breath) * env
+	return _wav(samples, rate)
+
+
+func _make_aim_tick() -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(rate * 0.045)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / float(rate)
+		var env := exp(-t * 48.0)
+		phase += TAU * 920.0 / float(rate)
 		var noise := randf() * 2.0 - 1.0
-		samples[i] = (sin(phase) * 0.62 + noise * 0.28) * env * 0.72
+		samples[i] = (sin(phase) * 0.62 + noise * 0.10) * env
+	return _wav(samples, rate)
+
+
+func _make_ding() -> AudioStreamWAV:
+	var rate := 22050
+	var count := int(rate * 0.16)
+	var samples := PackedFloat32Array()
+	samples.resize(count)
+	var p1 := 0.0
+	var p2 := 0.0
+	for i in count:
+		var t := float(i) / float(rate)
+		var env := exp(-t * 16.0)
+		p1 += TAU * 1046.5 / float(rate)
+		p2 += TAU * 1568.0 / float(rate)
+		samples[i] = (sin(p1) * 0.55 + sin(p2) * 0.22) * env
 	return _wav(samples, rate)
 
 
