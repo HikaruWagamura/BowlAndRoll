@@ -62,6 +62,11 @@ var game_volume_slider: HSlider
 var music_volume_slider: HSlider
 var cue_button: Button
 var pause_layer: Control
+var board: Panel
+var board_you: Label
+var board_score: Label
+var board_them: Label
+var _emoji_font: Font
 var callout: Control
 var callout_title: Label
 var callout_detail: Label
@@ -86,15 +91,15 @@ func _ready() -> void:
 	scrim.material = scrim_mat
 	add_child(scrim)
 
-	menu_button = _make_button("MENU", Vector2(16.0, 24.0), Vector2(96.0, 40.0))
-	menu_button.add_theme_font_size_override("font_size", 14)
+	menu_button = _make_button("MENU", Vector2(10.0, 24.0), Vector2(62.0, 36.0))
+	menu_button.add_theme_font_size_override("font_size", 12)
 	_paint_sync(menu_button, true)
 	menu_button.pressed.connect(_open_pause)
 
-	level_label = _make_label(Vector2(340.0, 28.0), Vector2(180.0, 26.0), 16, Color(0.96, 0.99, 0.97))
-	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	throws_label = _make_label(Vector2(340.0, 54.0), Vector2(180.0, 22.0), 13, Color(0.55, 0.86, 0.9))
-	throws_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	level_label = _make_label(Vector2(16.0, 88.0), Vector2(200.0, 20.0), 12, Color(0.96, 0.99, 0.97))
+	level_label.visible = false
+	throws_label = _make_label(Vector2(16.0, 88.0), Vector2(200.0, 20.0), 12, Color(0.55, 0.86, 0.9))
+	throws_label.visible = false
 
 	ditch_button = _make_button("REBOUND", Vector2(280.0, 72.0), Vector2(148.0, 40.0))
 	ditch_button.add_theme_font_size_override("font_size", 13)
@@ -102,25 +107,26 @@ func _ready() -> void:
 	ditch_button.pressed.connect(func() -> void: ditch_option_requested.emit())
 	ditch_button.visible = false
 
-	match_button = _make_button("4 ENDS", Vector2(16.0, 72.0), Vector2(118.0, 40.0))
-	match_button.add_theme_font_size_override("font_size", 13)
+	match_button = _make_button("TO 7", Vector2(12.0, 72.0), Vector2(78.0, 30.0))
+	match_button.add_theme_font_size_override("font_size", 12)
 	_paint_sync(match_button, false)
 	match_button.pressed.connect(func() -> void: match_cycle_requested.emit())
 
-	camera_button = _make_button("FOLLOW", Vector2(144.0, 72.0), Vector2(124.0, 40.0))
-	camera_button.add_theme_font_size_override("font_size", 13)
+	camera_button = _make_button("FOLLOW", Vector2(96.0, 72.0), Vector2(70.0, 30.0))
+	camera_button.add_theme_font_size_override("font_size", 11)
 	camera_button.pressed.connect(func() -> void: camera_requested.emit())
 	show_camera_mode(true)
+	_build_board()
 	_build_summary()
 	_build_callout()
-	sound_button = _make_button("SOUND", Vector2(428.0, 4.0), Vector2(96.0, 40.0))
-	sound_button.add_theme_font_size_override("font_size", 13)
+	sound_button = _make_button("SOUND", Vector2(432.0, 4.0), Vector2(92.0, 36.0))
+	sound_button.add_theme_font_size_override("font_size", 12)
 	sound_button.z_index = 24
 	_paint_sync(sound_button, true)
 	sound_button.pressed.connect(_toggle_sound_sheet)
 
-	status_label = _make_label(Vector2(18.0, 126.0), Vector2(504.0, 22.0), 14, Color(0.95, 0.99, 0.96))
-	score_label = _make_label(Vector2(18.0, 150.0), Vector2(504.0, 20.0), 13, Color(0.78, 0.92, 0.86))
+	status_label = _make_label(Vector2(16.0, 88.0), Vector2(470.0, 20.0), 13, Color(0.95, 0.99, 0.96))
+	score_label = _make_label(Vector2(16.0, 108.0), Vector2(470.0, 18.0), 12, Color(0.78, 0.92, 0.86))
 
 	_build_aim_dial()
 	_build_power_meter()
@@ -129,13 +135,14 @@ func _ready() -> void:
 	_build_pause()
 	_build_sound_sheet()
 
-	reset_button = _make_button("RESET", Vector2(122.0, 24.0), Vector2(96.0, 40.0))
-	reset_button.add_theme_font_size_override("font_size", 14)
+	reset_button = _make_button("RESET", Vector2(76.0, 24.0), Vector2(62.0, 36.0))
+	reset_button.add_theme_font_size_override("font_size", 12)
 	_paint_sync(reset_button, false)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
 
-	overview_button = _make_button("OVERVIEW", Vector2(224.0, 24.0), Vector2(110.0, 40.0))
-	overview_button.add_theme_font_size_override("font_size", 13)
+	overview_button = _make_button("📷", Vector2(390.0, 4.0), Vector2(38.0, 36.0))
+	overview_button.add_theme_font_override("font", _camera_font())
+	overview_button.add_theme_font_size_override("font_size", 18)
 	_paint_sync(overview_button, false)
 	overview_button.pressed.connect(func() -> void: overview_requested.emit())
 
@@ -200,10 +207,8 @@ func set_power_ratio(power_ratio: float) -> void:
 
 
 func show_jack_prompt(end_number: int, match_label: String, score_line: String) -> void:
-	level_label.text = "END %d" % end_number
-	throws_label.text = "4 EACH"
 	status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
-	score_label.text = "%s  •  %s" % [match_label, score_line]
+	score_label.text = "END %d  •  %s" % [end_number, match_label]
 	reset_button.visible = true
 	next_button.visible = false
 	show_bowl_controls(false)
@@ -212,26 +217,21 @@ func show_jack_prompt(end_number: int, match_label: String, score_line: String) 
 
 
 func show_match(match_label: String) -> void:
-	match_button.text = match_label
+	if match_button != null:
+		match_button.text = match_label
 
 
 func show_live_ai(rival: String, score_line: String) -> void:
-	level_label.text = "TO 7"
-	throws_label.text = "CLUB AI"
-	throws_label.add_theme_color_override("font_color", Color("#F5C84B"))
-	status_label.text = "%s  •  CLUB AI TO BOWL" % rival.to_upper()
-	score_label.text = "FIRST TO 7  •  %s" % score_line
+	status_label.text = "%s  •  AI TO BOWL" % rival
+	score_label.text = ""
 	reset_button.visible = true
 	next_button.visible = false
 	show_bowl_controls(false)
 
 
 func show_live_wait(rival: String, score_line: String) -> void:
-	level_label.text = "TO 7"
-	throws_label.text = "WAIT"
-	throws_label.add_theme_color_override("font_color", Color("#F5C84B"))
-	status_label.text = "%s  •  TO BOWL" % rival.to_upper()
-	score_label.text = "FIRST TO 7  •  %s" % score_line
+	status_label.text = "%s  •  TO BOWL" % rival
+	score_label.text = ""
 	reset_button.visible = true
 	next_button.visible = false
 	show_bowl_controls(false)
@@ -239,17 +239,15 @@ func show_live_wait(rival: String, score_line: String) -> void:
 
 func show_live_clock(seconds: float, side_name: String, score_line: String, jack: bool) -> void:
 	var secs := int(ceil(seconds))
-	level_label.text = "TO 7"
-	throws_label.text = "%ds" % secs
-	var heat := Color(0.96, 0.99, 0.97)
-	if secs <= 8:
-		heat = Color(1.0, 0.32, 0.28)
-	throws_label.add_theme_color_override("font_color", heat)
 	if jack:
 		status_label.text = "JACK  •  %ds  •  TAKE YOUR SHOT" % secs
 	else:
 		status_label.text = "%s TO BOWL  •  %ds" % [side_name, secs]
-	score_label.text = "FIRST TO 7  •  %s" % score_line
+	if secs <= 8:
+		status_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.28))
+	else:
+		status_label.add_theme_color_override("font_color", Color(0.95, 0.99, 0.96))
+	score_label.text = ""
 	reset_button.visible = true
 	next_button.visible = false
 
@@ -272,7 +270,8 @@ func show_cue_kind(kind: int) -> void:
 func show_overview_mode(on: bool) -> void:
 	if overview_button == null:
 		return
-	overview_button.text = "OVERVIEW"
+	overview_button.text = "📷"
+	overview_button.add_theme_font_override("font", _camera_font())
 	if on:
 		_paint_selected(overview_button)
 	else:
@@ -283,7 +282,7 @@ func show_camera_mode(chase: bool) -> void:
 	camera_chase = chase
 	if camera_button == null:
 		return
-	camera_button.text = "FOLLOWING" if chase else "BEHIND"
+	camera_button.text = "FOLLOW" if chase else "BEHIND"
 	if chase:
 		_paint_selected(camera_button)
 	else:
@@ -340,7 +339,6 @@ func show_jack_illegal(reason: String, travelled: float, detail: String) -> void
 
 
 func show_jack_set(travelled: float, bowl_name: String, side_name: String, note: String = "") -> void:
-	throws_label.text = "4 EACH"
 	if note != "":
 		status_label.text = note
 	else:
@@ -355,8 +353,7 @@ func show_aiming(_power_ratio: float) -> void:
 
 
 func show_drive_prompt(left: int, longest: float, best_miss: float) -> void:
-	level_label.text = "LONG GREEN"
-	throws_label.text = "%d BOWLS" % left
+	show_board_title("LONG GREEN")
 	status_label.text = "DRAG BACK  •  FIND THE MARK"
 	var far := "NO DRIVE YET" if longest < 1.0 else "LONGEST  %d m" % int(round(longest))
 	var near := "MARK IS OUT THERE" if best_miss > 500.0 else "BEST MARK  %.1f m" % best_miss
@@ -389,8 +386,7 @@ func show_drive_done(longest: float, best_miss: float) -> void:
 
 
 func show_crazy_prompt(hole: Dictionary, to_par: int, strokes: int) -> void:
-	level_label.text = "HOLE %d / 18" % int(hole["number"])
-	throws_label.text = "PAR %d" % int(hole["par"])
+	show_board_title("HOLE %d" % int(hole["number"]))
 	status_label.text = str(hole["name"]).to_upper()
 	score_label.text = "STROKE %d  •  %s" % [maxi(strokes, 1), _crazy_par_line(to_par)]
 	hide_summary()
@@ -474,8 +470,7 @@ func _crazy_card_line(card: Array) -> String:
 
 
 func show_solo_prompt(end_number: int, end_count: int, end_name: String, blurb: String) -> void:
-	level_label.text = "END %d / %d" % [end_number, end_count]
-	throws_label.text = "ONE BOWL"
+	show_board_title("END %d / %d" % [end_number, end_count])
 	status_label.text = end_name
 	score_label.text = blurb
 	hide_summary()
@@ -504,16 +499,14 @@ func show_solo_result(won: bool, end_name: String, miss: float, in_ditch: bool) 
 
 
 func show_in_motion(side_name: String, bowl_name: String, forehand: bool, score_line: String) -> void:
-	throws_label.text = score_line
 	status_label.text = "%s  •  %s  •  %s" % [side_name, bowl_name, "FOREHAND" if forehand else "BACKHAND"]
-	score_label.text = "FOLLOWING THE BOWL" if camera_chase else "DOWN THE LINE"
+	score_label.text = ""
 	show_bowl_controls(false)
 
 
 func show_computer(side_name: String, left: int) -> void:
-	throws_label.text = "%s %d LEFT" % [side_name, left]
-	status_label.text = "COMPUTER  •  %s BOWL" % side_name
-	score_label.text = "DRAWING TO THE JACK"
+	status_label.text = "COMPUTER  •  %s  •  %d LEFT" % [side_name, left]
+	score_label.text = ""
 	show_bowl_controls(false)
 
 
@@ -568,7 +561,6 @@ func hide_shout() -> void:
 
 
 func show_throw_result(disc_distance: float, closest: float, next_side: String, jack_moved: bool, in_ditch: bool, respotted: bool, spares: int, score_line: String) -> void:
-	throws_label.text = score_line
 	if in_ditch:
 		status_label.text = "IN THE DITCH"
 	else:
@@ -808,33 +800,35 @@ func _layout_hud() -> void:
 	var top := pad.x
 	var bottom := pad.y
 	if menu_button != null:
-		menu_button.position = Vector2(16.0, 4.0 + top)
+		menu_button.position = Vector2(10.0, 4.0 + top)
 	if reset_button != null:
-		reset_button.position = Vector2(122.0, 4.0 + top)
+		reset_button.position = Vector2(76.0, 4.0 + top)
+	if board != null:
+		board.position = Vector2(146.0, 2.0 + top)
 	if overview_button != null:
-		overview_button.position = Vector2(224.0, 4.0 + top)
+		overview_button.position = Vector2(390.0, 4.0 + top)
 	if sound_button != null:
-		sound_button.position = Vector2(428.0, 4.0 + top)
+		sound_button.position = Vector2(432.0, 4.0 + top)
 	if cue_button != null:
 		cue_button.visible = false
 		cue_button.position = Vector2(228.0, 4.0 + top)
 	if level_label != null:
-		level_label.position = Vector2(330.0, 96.0 + top)
-		level_label.size = Vector2(194.0, 26.0)
+		level_label.visible = false
 	if throws_label != null:
-		throws_label.position = Vector2(330.0, 122.0 + top)
-		throws_label.size = Vector2(194.0, 22.0)
+		throws_label.visible = false
 	if match_button != null:
-		match_button.position = Vector2(16.0, 52.0 + top)
+		match_button.position = Vector2(12.0, 46.0 + top)
 	if camera_button != null:
-		camera_button.position = Vector2(144.0, 52.0 + top)
+		camera_button.position = Vector2(96.0, 46.0 + top)
 	if ditch_button != null:
 		ditch_button.visible = false
-		ditch_button.position = Vector2(280.0, 52.0 + top)
+		ditch_button.position = Vector2(172.0, 46.0 + top)
 	if status_label != null:
-		status_label.position = Vector2(18.0, 106.0 + top)
+		status_label.position = Vector2(16.0, 82.0 + top)
+		status_label.size = Vector2(470.0, 20.0)
 	if score_label != null:
-		score_label.position = Vector2(18.0, 130.0 + top)
+		score_label.position = Vector2(16.0, 102.0 + top)
+		score_label.size = Vector2(470.0, 18.0)
 	if power_track != null:
 		_power_home = Vector2(502.0, 88.0 + top)
 		power_track.position = _power_home
@@ -991,6 +985,103 @@ func _resume_game() -> void:
 func _leave_to_hub() -> void:
 	_resume_game()
 	leave_requested.emit()
+
+
+func _camera_font() -> Font:
+	if _emoji_font != null:
+		return _emoji_font
+	var emoji := SystemFont.new()
+	emoji.font_names = PackedStringArray([
+		"Noto Color Emoji",
+		"Apple Color Emoji",
+		"Segoe UI Emoji",
+		"Noto Sans Symbols2",
+		"DejaVu Sans",
+	])
+	_emoji_font = emoji
+	return _emoji_font
+
+
+func _build_board() -> void:
+	board = Panel.new()
+	board.position = Vector2(146.0, 2.0)
+	board.size = Vector2(244.0, 44.0)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.z_index = 22
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.07, 0.10, 0.20, 0.94)
+	box.border_color = Color("#F5C84B")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(16)
+	box.shadow_color = Color(0.96, 0.74, 0.22, 0.42)
+	box.shadow_size = 10
+	board.add_theme_stylebox_override("panel", box)
+	add_child(board)
+	board_you = _board_label(Vector2(8.0, 4.0), Vector2(68.0, 36.0), 14, Color("#F5C84B"))
+	board_you.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	board_you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	board_score = _board_label(Vector2(76.0, 0.0), Vector2(92.0, 44.0), 26, Color("#FFF6E8"))
+	board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	board_score.add_theme_font_override("font", SHOUT_FONT)
+	board_score.add_theme_color_override("font_outline_color", Color(0.10, 0.04, 0.02, 0.88))
+	board_score.add_theme_constant_override("outline_size", 6)
+	board_them = _board_label(Vector2(168.0, 4.0), Vector2(68.0, 36.0), 14, Color("#9BE7FF"))
+	board_them.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	board_them.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	show_board("You", 0, "AI", 0)
+
+
+func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.position = pos
+	label.size = box
+	label.add_theme_font_override("font", HUD_FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.12, 0.8))
+	label.add_theme_constant_override("outline_size", 3)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.clip_text = true
+	board.add_child(label)
+	return label
+
+
+func show_board(you_name: String, you_score: int, them_name: String, them_score: int) -> void:
+	if board == null:
+		return
+	board.visible = true
+	if board_you != null:
+		board_you.text = _clip_name(you_name)
+	if board_them != null:
+		board_them.text = _clip_name(them_name)
+	if board_score != null:
+		board_score.text = "%d – %d" % [you_score, them_score]
+		board_score.add_theme_font_override("font", SHOUT_FONT)
+		board_score.add_theme_font_size_override("font_size", 26)
+
+
+func show_board_title(title: String) -> void:
+	if board == null:
+		return
+	board.visible = true
+	if board_you != null:
+		board_you.text = ""
+	if board_them != null:
+		board_them.text = ""
+	if board_score != null:
+		board_score.text = title
+		board_score.add_theme_font_override("font", HUD_FONT)
+		board_score.add_theme_font_size_override("font_size", 15)
+
+
+func _clip_name(value: String) -> String:
+	var name := value.strip_edges()
+	if name == "":
+		return "You"
+	if name.length() <= 8:
+		return name
+	return name.substr(0, 8)
 
 
 func _build_sound_sheet() -> void:

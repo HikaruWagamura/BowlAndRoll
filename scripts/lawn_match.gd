@@ -1448,14 +1448,44 @@ func _side() -> int:
 
 
 func _side_name(side: int) -> String:
+	if side == _you_side():
+		return _you_label()
+	return _them_label()
+
+
+func _you_label() -> String:
+	var named := _profile_name()
+	if named != "":
+		return named
+	return "You"
+
+
+func _them_label() -> String:
 	if live_play:
-		var mine: int = 0 if live_host or opponent != "live" else 1
-		if side == mine:
-			return "YOU"
 		if live_rival != "":
-			return live_rival.to_upper()
-		return "LIVE" if opponent == "live" else "CLUB AI"
-	return "RED" if side == 0 else "BLUE"
+			return live_rival
+		return "Live" if opponent == "live" else "AI"
+	if opponent == "ai":
+		return "AI"
+	return "Blue"
+
+
+func _profile_name() -> String:
+	if not is_inside_tree():
+		return ""
+	var tree_root := get_tree().root
+	if not tree_root.has_meta("flickdisc_profile"):
+		return ""
+	var profile = tree_root.get_meta("flickdisc_profile")
+	if profile == null:
+		return ""
+	return str(profile.get("player_name")).strip_edges()
+
+
+func _paint_scoreboard() -> void:
+	if ui == null:
+		return
+	ui.show_board(_you_label(), _your_points(), _them_label(), _their_points())
 
 
 func _bowls_left(side: int) -> int:
@@ -1467,11 +1497,8 @@ func _bowls_left(side: int) -> int:
 
 
 func _score_line() -> String:
-	if live_play:
-		if opponent == "live" and not live_host:
-			return "%s %d   %s %d" % [_side_name(1), them_points, _side_name(0), you_points]
-		return "%s %d   %s %d" % [_side_name(0), you_points, _side_name(1), them_points]
-	return "RED %d   BLUE %d" % [you_points, them_points]
+	_paint_scoreboard()
+	return "%s %d – %s %d" % [_you_label(), _your_points(), _them_label(), _their_points()]
 
 
 func _computer_turn() -> bool:
