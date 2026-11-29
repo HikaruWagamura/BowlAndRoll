@@ -67,8 +67,9 @@ def main() -> int:
         shutil.copy(classes_jar, out_dir / "classes.jar")
         shutil.copy(SRC / "proguard.txt", out_dir / "proguard.txt")
         (out_dir / "R.txt").write_text("", encoding="utf-8")
-        with zipfile.ZipFile(apk) as bundle:
-            (out_dir / "AndroidManifest.xml").write_bytes(bundle.read("AndroidManifest.xml"))
+        # Gradle merges this as text XML. aapt2's compiled manifest is binary
+        # and fails with "Content is not allowed in prolog".
+        shutil.copy(SRC / "AndroidManifest.xml", out_dir / "AndroidManifest.xml")
         dest = ROOT / "android" / "plugins" / "BowlPush.aar"
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists():
