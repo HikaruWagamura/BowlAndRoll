@@ -422,10 +422,12 @@ func _view_size() -> Vector2:
 
 
 func _safe_pad() -> Vector2:
-	# Only the real system inset, plus a few pixels of glass. A forced
-	# 15px on top of the layout left a dead strip at the bottom.
+	# Notch and home-indicator only. A desktop or dump display can report a
+	# huge "safe" hole; never let that lift the tab bar over the home tiles.
 	var min_top := 8.0
 	var min_bottom := 8.0
+	var max_top := 56.0
+	var max_bottom := 40.0
 	var safe := DisplayServer.get_display_safe_area()
 	var win := DisplayServer.window_get_size()
 	if win.x < 1 or win.y < 1:
@@ -436,7 +438,7 @@ func _safe_pad() -> Vector2:
 	var top := maxf(min_top, float(safe.position.y) / scale)
 	var bottom_px := float(win.y) - float(safe.position.y + safe.size.y)
 	var bottom := maxf(min_bottom, bottom_px / scale)
-	return Vector2(top, bottom)
+	return Vector2(clampf(top, min_top, max_top), clampf(bottom, min_bottom, max_bottom))
 
 
 func _layout_shell() -> void:
@@ -447,24 +449,32 @@ func _layout_shell() -> void:
 	var wide := view.x
 	var tall := view.y
 	if splash_mark != null:
-		var mark_h := minf(320.0, tall * 0.34)
+		var mark_h := minf(280.0, tall * 0.30)
 		var dial_d := 112.0
-		var stack := mark_h + 18.0 + dial_d + 8.0 + 22.0 + 8.0 + 36.0
-		var y := pad.x + maxf(24.0, (tall - pad.x - pad.y - stack) * 0.28)
-		splash_mark.position = Vector2(40.0, y)
+		var gap := 20.0
+		var usable_top := pad.x
+		var usable_bot := tall - pad.y
+		var mid := (usable_top + usable_bot) * 0.5
+		var dial_y := mid - dial_d * 0.5
+		var mark_y := dial_y - gap - mark_h
+		if mark_y < usable_top + 8.0:
+			var shift := usable_top + 8.0 - mark_y
+			mark_y += shift
+			dial_y += shift
+		splash_mark.position = Vector2(40.0, mark_y)
 		splash_mark.size = Vector2(wide - 80.0, mark_h)
-		y += mark_h + 18.0
 		if splash_dial != null:
-			splash_dial.position = Vector2((wide - dial_d) * 0.5, y)
+			splash_dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
 			splash_dial.size = Vector2(dial_d, dial_d)
-		y += dial_d + 8.0
+		var below := dial_y + dial_d + 10.0
 		if splash_load != null:
-			splash_load.position = Vector2(30.0, y)
+			splash_load.position = Vector2(30.0, below)
 			splash_load.size = Vector2(wide - 60.0, 22.0)
-		y += 30.0
 		if splash_line != null:
-			splash_line.position = Vector2(30.0, y)
+			splash_line.position = Vector2(30.0, below + 28.0)
 			splash_line.size = Vector2(wide - 60.0, 36.0)
+	if starting != null:
+		_layout_starting(view, pad)
 	if nav != null:
 		nav.size = Vector2(wide - 28.0, 104.0)
 		nav.position = Vector2(14.0, tall - pad.y - 104.0)
@@ -515,6 +525,39 @@ func _layout_shell() -> void:
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
 	_layout_invite(view, pad)
+
+
+func _layout_starting(view: Vector2, pad: Vector2) -> void:
+	if starting == null:
+		return
+	var wide := view.x
+	var tall := view.y
+	var mark := starting.get_node_or_null("StartingMark") as TextureRect
+	var brand := starting.get_node_or_null("StartingBrand") as Label
+	var load := starting.get_node_or_null("StartingLoad") as Label
+	var mark_h := minf(280.0, tall * 0.30)
+	var dial_d := 112.0
+	var gap := 20.0
+	var mid := (pad.x + tall - pad.y) * 0.5
+	var dial_y := mid - dial_d * 0.5
+	var mark_y := dial_y - gap - mark_h
+	if mark_y < pad.x + 8.0:
+		var shift := pad.x + 8.0 - mark_y
+		mark_y += shift
+		dial_y += shift
+	if mark != null:
+		mark.position = Vector2((wide - (wide - 80.0)) * 0.5, mark_y)
+		mark.size = Vector2(wide - 80.0, mark_h)
+	if starting_dial != null:
+		starting_dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
+		starting_dial.size = Vector2(dial_d, dial_d)
+	var below := dial_y + dial_d + 10.0
+	if load != null:
+		load.position = Vector2(20.0, below)
+		load.size = Vector2(wide - 40.0, 28.0)
+	if brand != null:
+		brand.position = Vector2(20.0, below + 28.0)
+		brand.size = Vector2(wide - 40.0, 36.0)
 
 
 func _layout_home(view: Vector2, pad: Vector2) -> void:
@@ -3309,14 +3352,17 @@ func _build_starting() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	starting.add_child(dim)
 	var mark := _mark_rect()
+	mark.name = "StartingMark"
 	_place(starting, mark, Vector2(80, 220), Vector2(380, 280))
 	starting_dial = SplashDial.new()
 	starting_dial.spinning = true
 	_place(starting, starting_dial, Vector2(214, 520), Vector2(112, 112))
 	var brand := _label("BOWL & ROLL", 28, CREAM, title_font)
+	brand.name = "StartingBrand"
 	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(starting, brand, Vector2(20, 628), Vector2(500, 40))
 	var label := _label("LOADING", 16, GOLD, bold_font)
+	label.name = "StartingLoad"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_place(starting, label, Vector2(20, 668), Vector2(500, 32))

@@ -256,6 +256,12 @@ func _hubshot() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_home")
+	if menu.nav != null and menu.home_cards.size() >= 4:
+		print("HUB_NAV y=%.0f view=%.0f c0=%.0f h=%.0f c2=%.0f" % [
+			menu.nav.position.y, menu._view_size().y,
+			menu.home_cards[0].position.y, menu.home_cards[0].size.y,
+			menu.home_cards[2].position.y,
+		])
 	print("HUBSHOT done")
 	get_tree().quit(0)
 

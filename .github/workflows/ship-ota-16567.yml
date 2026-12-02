@@ -1,0 +1,159 @@
+# One-shot upload of OTA 1.5.67. Does not deploy the club or restart machines.
+name: Ship OTA 1.5.67
+
+on:
+  push:
+    branches:
+      - cursor/splash-dial-home-chrome-67eb
+
+concurrency:
+  group: ship-ota-16567
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Export the pack
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 90
+    env:
+      VERSION: "1.5.67"
+      CODE: "76"
+      NOTES: "Centered splash and the tab bar pinned to the bottom."
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Make sure Python is available in the Godot image
+        run: |
+          if ! command -v python3 >/dev/null 2>&1; then
+            apt-get update
+            apt-get install -y python3
+          fi
+
+      - name: Refuse an incompatible pack before it is built
+        shell: bash
+        run: python3 tools/bowl_release.py check
+
+      - name: Export the Godot pack
+        shell: bash
+        run: |
+          set -eu
+          python3 tools/bowl_release.py export-pack --godot godot --dest "build/ota/BowlAndRoll-${VERSION}.pck"
+          python3 tools/bowl_release.py assert-pack "build/ota/BowlAndRoll-${VERSION}.pck"
+
+      - name: Write ota.json
+        shell: bash
+        run: |
+          set -eu
+          LIVE_JSON="$(curl -fsS --max-time 20 https://bowl-roll-club.fly.dev/ota.json || true)"
+          LIVE_ARGS=()
+          if [ -n "$LIVE_JSON" ]; then
+            LIVE_CODE="$(LIVE_JSON="$LIVE_JSON" python3 -c 'import json,os; print(int(json.loads(os.environ["LIVE_JSON"]).get("version_code") or 0))')"
+            BINARY="$(python3 -c 'import pathlib,re; print(re.search(r"VERSION_CODE := (\d+)", pathlib.Path("scripts/ota.gd").read_text()).group(1))')"
+            if [ "$LIVE_CODE" -gt "$BINARY" ]; then
+              LIVE_ARGS=(--live-code "$LIVE_CODE")
+            fi
+          fi
+          PACK="build/ota/BowlAndRoll-${VERSION}.pck"
+          SHA="$(PACK="$PACK" python3 -c 'import hashlib,os,pathlib; print(hashlib.sha256(pathlib.Path(os.environ["PACK"]).read_bytes()).hexdigest())')"
+          python3 tools/bowl_release.py manifest \
+            --version "$VERSION" \
+            --code "$CODE" \
+            --sha "$SHA" \
+            --notes "$NOTES" \
+            "${LIVE_ARGS[@]}" \
+            --out club/ota.json \
+            --out ota/latest.json \
+            --out build/ota/ota.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for p in [Path("club/ota.json"), Path("ota/latest.json"), Path("build/ota/ota.json")]:
+              data = json.loads(p.read_text())
+              data["min_apk"] = 61
+              p.write_text(json.dumps(data, indent=2) + "\n")
+              print(p, data["version"], data["version_code"], data["min_apk"], data["pck_sha256"])
+          PY
+          mkdir -p build/ota-publish club/packs
+          cp "$PACK" "club/packs/BowlAndRoll-${VERSION}.pck"
+          cp club/ota.json build/ota-publish/ota.json
+          cp "$PACK" "build/ota-publish/BowlAndRoll-${VERSION}.pck"
+
+      - name: Upload the pack and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-pack
+          path: build/ota-publish/
+          if-no-files-found: error
+
+  publish:
+    name: Put the pack on the club volume
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Download the pack
+        uses: actions/download-artifact@v4
+        with:
+          name: ota-pack
+          path: club-upload
+
+      - name: Install flyctl
+        run: |
+          set -eu
+          curl -L https://fly.io/install.sh | sh
+          echo "$HOME/.fly/bin" >> "$GITHUB_PATH"
+
+      - name: Require the Fly token
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "Add GitHub secret FLY_API_TOKEN."
+            exit 1
+          fi
+
+      - name: Upload pack and manifest over SSH
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eu
+          MANIFEST="$(find club-upload -name ota.json -print -quit)"
+          PACK="$(find club-upload -name '*.pck' -print -quit)"
+          test -n "$MANIFEST"
+          test -n "$PACK"
+          PACK_NAME="$(basename "$PACK")"
+          MACHINE="$(fly machines list -a bowl-roll-club --json | python3 -c 'import json,sys; ms=json.load(sys.stdin); print(next(m["id"] for m in ms if m.get("state") in ("started","created") or True))')"
+          echo "Using machine $MACHINE"
+          fly ssh console --machine "$MACHINE" -a bowl-roll-club --command "mkdir -p /data/packs"
+          fly ssh sftp put --machine "$MACHINE" -a bowl-roll-club "$PACK" "/data/packs/$PACK_NAME"
+          fly ssh console --machine "$MACHINE" -a bowl-roll-club --command "rm -f /data/ota.json"
+          fly ssh sftp put --machine "$MACHINE" -a bowl-roll-club "$MANIFEST" /data/ota.json
+
+      - name: Confirm the live manifest matches the pack
+        run: |
+          set -eu
+          MANIFEST="$(find club-upload -name ota.json -print -quit)"
+          PACK="$(find club-upload -name '*.pck' -print -quit)"
+          curl -fsS --max-time 20 https://bowl-roll-club.fly.dev/ota.json -o /tmp/live-ota.json
+          python3 - "$MANIFEST" "$PACK" <<'PY'
+          import hashlib, json, pathlib, sys, urllib.request
+          built = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          live = json.loads(pathlib.Path("/tmp/live-ota.json").read_text())
+          for key in ("version", "version_code", "min_apk", "pck_sha256"):
+              if live.get(key) != built.get(key):
+                  raise SystemExit(f"Live {key} is {live.get(key)!r}, built {built.get(key)!r}")
+          print("Live ota.json matches this pack.")
+          print(json.dumps({key: live[key] for key in ("version", "version_code", "min_apk", "pck_url")}, indent=2))
+          PY
+          curl -fsS --max-time 60 "$(python3 -c 'import json; print(json.load(open("/tmp/live-ota.json"))["pck_url"])')" -o /tmp/live.pck
+          python3 - "$PACK" <<'PY'
+          import hashlib, pathlib, sys
+          local = hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest()
+          live = hashlib.sha256(pathlib.Path("/tmp/live.pck").read_bytes()).hexdigest()
+          if local != live:
+              raise SystemExit(f"Live pack sha {live} != built {local}")
+          print("Live pack bytes match.")
+          PY
