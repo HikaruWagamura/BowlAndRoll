@@ -31,6 +31,9 @@ func _ready() -> void:
 
 
 func _apply_host() -> void:
+	if OS.get_cmdline_user_args().has("--hubshot"):
+		_hubshot()
+		return
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
@@ -232,12 +235,75 @@ func _otadump() -> void:
 	get_tree().quit(0)
 
 
+func _quiet_chrome() -> void:
+	if menu == null:
+		return
+	if menu.ota_banner != null:
+		menu.ota_banner.visible = false
+	if menu.toast != null:
+		menu.toast.visible = false
+
+
+func _hubshot() -> void:
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu != null and menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	_quiet_chrome()
+	if menu != null and menu.splash_dial != null:
+		menu.splash_dial.progress = 0.68
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_splash")
+	if menu.splash_mark != null and menu.splash_dial != null:
+		print("SPLASH mark_y=%.0f dial_y=%.0f view=%.0f" % [
+			menu.splash_mark.position.y, menu.splash_dial.position.y, menu._view_size().y,
+		])
+	menu.open_screen("home")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_home")
+	if menu.nav != null and menu.home_cards.size() >= 4:
+		print("HUB_NAV y=%.0f view=%.0f c0=%.0f h=%.0f c2=%.0f" % [
+			menu.nav.position.y, menu._view_size().y,
+			menu.home_cards[0].position.y, menu.home_cards[0].size.y,
+			menu.home_cards[2].position.y,
+		])
+	menu._open_live_board("Searching the club for a live player.", true)
+	_quiet_chrome()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_live_search")
+	menu.live_ai_button.visible = true
+	menu.live_body.text = "Still looking. Wait, or play a club player now.\n%s" % menu._live_rules_line()
+	menu._layout_live(menu._view_size(), menu._safe_pad())
+	_quiet_chrome()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_live_keep_search")
+	print("HUBSHOT done")
+	get_tree().quit(0)
+
+
 func _menutest() -> void:
 	_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if menu != null and menu.has_method("_layout_shell"):
 		menu._layout_shell()
+	if menu != null and menu.splash_dial != null:
+		menu.splash_dial.progress = 0.68
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_splash")

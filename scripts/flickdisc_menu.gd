@@ -55,7 +55,10 @@ var home_gear: Button
 var home_cards: Array = []
 var splash_mark: TextureRect
 var splash_line: Label
+var splash_dial: SplashDial
+var splash_load: Label
 var starting: Control
+var starting_dial: SplashDial
 var home_xp: ColorRect
 var chip_wins: Label
 var chip_losses: Label
@@ -152,6 +155,7 @@ var live_table_code := ""
 var live_friend_button: Button
 var live_copy_button: Button
 var live_cancel_button: Button
+var live_ai_button: Button
 var live_reel_frame: Control
 var live_fade_top: TextureRect
 var live_fade_bot: TextureRect
@@ -173,7 +177,7 @@ var home_avatar: Panel
 var face_layer: Control
 var profile_live: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
-const LIVE_SEARCH_WAIT := 5.0
+const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
 const LIVE_LAND_LEAD := 40
@@ -215,7 +219,6 @@ var invite_code := ""
 var live_options := {"guide": 0, "ditch": true, "race": 2, "points": 7, "ends": 0}
 var toast: Control
 var toast_label: Label
-var splash_bar: ColorRect
 var challenge_trails := {}
 var swatch_buttons: Array = []
 var kit_tab := "bowl"
@@ -420,10 +423,12 @@ func _view_size() -> Vector2:
 
 
 func _safe_pad() -> Vector2:
-	# Only the real system inset, plus a few pixels of glass. A forced
-	# 15px on top of the layout left a dead strip at the bottom.
+	# Notch and home-indicator only. A desktop or dump display can report a
+	# huge "safe" hole; never let that lift the tab bar over the home tiles.
 	var min_top := 8.0
 	var min_bottom := 8.0
+	var max_top := 56.0
+	var max_bottom := 40.0
 	var safe := DisplayServer.get_display_safe_area()
 	var win := DisplayServer.window_get_size()
 	if win.x < 1 or win.y < 1:
@@ -434,7 +439,7 @@ func _safe_pad() -> Vector2:
 	var top := maxf(min_top, float(safe.position.y) / scale)
 	var bottom_px := float(win.y) - float(safe.position.y + safe.size.y)
 	var bottom := maxf(min_bottom, bottom_px / scale)
-	return Vector2(top, bottom)
+	return Vector2(clampf(top, min_top, max_top), clampf(bottom, min_bottom, max_bottom))
 
 
 func _layout_shell() -> void:
@@ -444,15 +449,10 @@ func _layout_shell() -> void:
 	var pad := _safe_pad()
 	var wide := view.x
 	var tall := view.y
-	if splash_bar != null:
-		splash_bar.position = Vector2(0, pad.x)
 	if splash_mark != null:
-		var mark_h := minf(360.0, tall * 0.38)
-		splash_mark.position = Vector2(40.0, pad.x + (tall - pad.x - pad.y - mark_h) * 0.28)
-		splash_mark.size = Vector2(wide - 80.0, mark_h)
-	if splash_line != null and splash_mark != null:
-		splash_line.position = Vector2(30.0, splash_mark.position.y + splash_mark.size.y + 8.0)
-		splash_line.size = Vector2(wide - 60.0, 36.0)
+		_place_splash_pair(splash_mark, splash_dial, splash_load, splash_line, view, pad)
+	if starting != null:
+		_layout_starting(view, pad)
 	if nav != null:
 		nav.size = Vector2(wide - 28.0, 104.0)
 		nav.position = Vector2(14.0, tall - pad.y - 104.0)
@@ -503,6 +503,45 @@ func _layout_shell() -> void:
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
 	_layout_invite(view, pad)
+
+
+func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
+	var wide := view.x
+	var tall := view.y
+	var mark_h := minf(236.0, tall * 0.22)
+	var dial_d := 112.0
+	var gap := 16.0
+	var usable_top := pad.x
+	var usable_bot := tall - pad.y
+	var mid := (usable_top + usable_bot) * 0.5
+	var dial_y := mid - dial_d * 0.5
+	var mark_y := dial_y - gap - mark_h
+	if mark_y < usable_top + 12.0:
+		var shift := usable_top + 12.0 - mark_y
+		mark_y += shift
+		dial_y += shift
+	if mark != null:
+		mark.position = Vector2(40.0, mark_y)
+		mark.size = Vector2(wide - 80.0, mark_h)
+	if dial != null:
+		dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
+		dial.size = Vector2(dial_d, dial_d)
+	var below := dial_y + dial_d + 12.0
+	if load != null:
+		load.position = Vector2(20.0, below)
+		load.size = Vector2(wide - 40.0, 24.0)
+	if line != null:
+		line.position = Vector2(20.0, below + 28.0)
+		line.size = Vector2(wide - 40.0, 36.0)
+
+
+func _layout_starting(view: Vector2, pad: Vector2) -> void:
+	if starting == null:
+		return
+	var mark := starting.get_node_or_null("StartingMark") as TextureRect
+	var brand := starting.get_node_or_null("StartingBrand") as Label
+	var load := starting.get_node_or_null("StartingLoad") as Label
+	_place_splash_pair(mark, starting_dial, load, brand, view, pad)
 
 
 func _layout_home(view: Vector2, pad: Vector2) -> void:
@@ -583,7 +622,11 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 	live_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	live_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var top := pad.x + 10.0
+	if ota_banner != null and ota_banner.visible:
+		top = maxf(top, ota_banner.position.y + ota_banner.size.y + 8.0)
 	var bottom := tall - pad.y - 14.0
+	if toast != null and toast.visible:
+		bottom = minf(bottom, toast.position.y - 10.0)
 	var friend := live_mode == "host" or live_mode == "join"
 	var btn_h := 54.0
 	var btn_gap := 10.0
@@ -597,6 +640,10 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		stack -= btn_gap + btn_h
 		live_friend_button.position = Vector2(btn_x, stack)
 		live_friend_button.size = Vector2(btn_w, btn_h)
+	if live_ai_button != null and live_ai_button.visible:
+		stack -= btn_gap + btn_h
+		live_ai_button.position = Vector2(btn_x, stack)
+		live_ai_button.size = Vector2(btn_w, btn_h)
 	if live_copy_button != null and live_copy_button.visible:
 		stack -= btn_gap + btn_h
 		live_copy_button.position = Vector2(btn_x, stack)
@@ -686,7 +733,7 @@ func _place_home_card(card: Button, pos: Vector2, box: Vector2) -> void:
 	var detail_h := clampf(22.0 * s, 20.0, 28.0)
 	var heading := card.get_node_or_null("Heading") as Label
 	if heading != null:
-		heading.position = Vector2(inset, 10.0)
+		heading.position = Vector2(inset, 12.0)
 		heading.size = Vector2(box.x - inset * 2.0, title_h)
 		heading.add_theme_font_size_override("font_size", int(round(clampf(26.0 * s, 26.0, 34.0))))
 		heading.add_theme_color_override("font_color", GOLD)
@@ -696,7 +743,7 @@ func _place_home_card(card: Button, pos: Vector2, box: Vector2) -> void:
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var detail := card.get_node_or_null("Detail") as Label
 	if detail != null:
-		detail.position = Vector2(inset, 8.0 + title_h)
+		detail.position = Vector2(inset, 10.0 + title_h)
 		detail.size = Vector2(box.x - inset * 2.0, detail_h)
 		detail.add_theme_font_size_override("font_size", int(round(clampf(15.0 * s, 15.0, 19.0))))
 		detail.add_theme_color_override("font_color", CREAM)
@@ -705,13 +752,32 @@ func _place_home_card(card: Button, pos: Vector2, box: Vector2) -> void:
 		detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var shine := card.get_node_or_null("Shine") as ColorRect
 	if shine != null:
-		shine.position = Vector2(18.0, 3.0)
-		shine.size = Vector2(box.x - 36.0, 3.0)
+		shine.position = Vector2(16.0, 5.0)
+		shine.size = Vector2(box.x - 32.0, 5.0)
+	var shade := card.get_node_or_null("Shade") as ColorRect
+	if shade != null:
+		shade.position = Vector2(16.0, box.y - 10.0)
+		shade.size = Vector2(box.x - 32.0, 5.0)
+	var rim := card.get_node_or_null("Rim") as Panel
+	if rim != null:
+		rim.position = Vector2(5.0, 5.0)
+		rim.size = Vector2(box.x - 10.0, box.y - 10.0)
+	var well := card.get_node_or_null("Well") as Panel
+	var copy_bottom := 12.0 + title_h + detail_h
+	var well_h := maxf(58.0, box.y - copy_bottom - 14.0)
+	if well != null:
+		well.position = Vector2(12.0, copy_bottom)
+		well.size = Vector2(box.x - 24.0, well_h)
 	var art := card.get_node_or_null("Art") as TextureRect
-	var copy_bottom := 10.0 + title_h + detail_h
+	if art == null and well != null:
+		art = well.get_node_or_null("Art") as TextureRect
 	if art != null:
-		art.position = Vector2(12.0, copy_bottom)
-		art.size = Vector2(box.x - 24.0, maxf(64.0, box.y - copy_bottom - 10.0))
+		if well != null and art.get_parent() == well:
+			art.position = Vector2(6.0, 4.0)
+			art.size = Vector2(well.size.x - 12.0, well.size.y - 8.0)
+		else:
+			art.position = Vector2(12.0, copy_bottom)
+			art.size = Vector2(box.x - 24.0, well_h)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -729,9 +795,11 @@ func _process(delta: float) -> void:
 func _arm_splash() -> void:
 	splash_token += 1
 	var token := splash_token
-	splash_bar.size = Vector2(0, 3)
-	var tween := create_tween()
-	tween.tween_property(splash_bar, "size:x", _view_size().x, 2.05)
+	if splash_dial != null:
+		splash_dial.spinning = false
+		splash_dial.progress = 0.0
+		var tween := create_tween()
+		tween.tween_property(splash_dial, "progress", 1.0, 2.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	get_tree().create_timer(2.15).timeout.connect(func() -> void:
 		if screen == "splash" and token == splash_token:
 			_show("home")
@@ -761,17 +829,20 @@ func _build_splash() -> void:
 	splash_mark.position = Vector2(40, 150)
 	splash_mark.size = Vector2(460, 360)
 	page.add_child(splash_mark)
+	splash_dial = SplashDial.new()
+	splash_dial.position = Vector2(214, 530)
+	splash_dial.size = Vector2(112, 112)
+	page.add_child(splash_dial)
+	splash_load = _label("LOADING", 13, GOLD, bold_font)
+	splash_load.position = Vector2(30, 632)
+	splash_load.size = Vector2(480, 22)
+	splash_load.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(splash_load)
 	splash_line = _label("Pick the table. Then bowl.", 22, CREAM, script_font)
-	splash_line.position = Vector2(30, 530)
+	splash_line.position = Vector2(30, 662)
 	splash_line.size = Vector2(480, 36)
 	splash_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(splash_line)
-	splash_bar = ColorRect.new()
-	splash_bar.position = Vector2(0, 0)
-	splash_bar.size = Vector2(0, 3)
-	splash_bar.color = GOLD
-	splash_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_child(splash_bar)
 
 
 func _build_home() -> void:
@@ -889,23 +960,42 @@ func _home_card(page: Control, rect: Rect2, title: String, body: String, art_tex
 	button.text = ""
 	button.clip_contents = false
 	_place(page, button, rect.position, rect.size)
-	var fill := Color(0.42, 0.08, 0.12, 0.94) if warm else Color(0.07, 0.16, 0.46, 0.94)
-	var shade := Color(0.55, 0.08, 0.10, 0.38) if warm else Color(0.08, 0.16, 0.55, 0.38)
-	button.add_theme_stylebox_override("normal", _chrome(fill, GOLD, 2, 22, 8, 1.8, shade))
-	button.add_theme_stylebox_override("hover", _chrome(fill.lightened(0.08), GOLD_GLOW, 2, 22, 8, 2.0, shade))
-	button.add_theme_stylebox_override("pressed", _chrome(fill.darkened(0.08), GOLD, 2, 22, 8, 1.1, shade))
+	var fill := Color(0.38, 0.07, 0.12, 0.97) if warm else Color(0.06, 0.14, 0.42, 0.97)
+	var shade := Color(0.12, 0.04, 0.06, 0.62) if warm else Color(0.04, 0.08, 0.22, 0.62)
+	button.add_theme_stylebox_override("normal", _chrome(fill, GOLD_GLOW, 4, 20, 8, 2.8, shade))
+	button.add_theme_stylebox_override("hover", _chrome(fill.lightened(0.08), Color("#FFF3B0"), 4, 20, 8, 3.1, shade))
+	button.add_theme_stylebox_override("pressed", _chrome(fill.darkened(0.10), GOLD, 4, 20, 8, 1.1, Color(0, 0, 0, 0.35)))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	button.add_theme_color_override("font_color", CREAM)
+	var rim := Panel.new()
+	rim.name = "Rim"
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rim.position = Vector2(5, 5)
+	rim.size = Vector2(rect.size.x - 10, rect.size.y - 10)
+	var rim_style := StyleBoxFlat.new()
+	rim_style.bg_color = Color(0, 0, 0, 0)
+	rim_style.border_color = GOLD_DEEP
+	rim_style.set_border_width_all(1)
+	rim_style.set_corner_radius_all(16)
+	rim.add_theme_stylebox_override("panel", rim_style)
+	button.add_child(rim)
 	var shine := ColorRect.new()
 	shine.name = "Shine"
-	shine.color = Color(1, 0.9, 0.45, 0.38)
+	shine.color = Color(1, 0.94, 0.62, 0.42)
 	shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shine.position = Vector2(18, 3)
-	shine.size = Vector2(rect.size.x - 36, 3)
+	shine.position = Vector2(16, 5)
+	shine.size = Vector2(rect.size.x - 32, 5)
 	button.add_child(shine)
+	var shade_bar := ColorRect.new()
+	shade_bar.name = "Shade"
+	shade_bar.color = Color(0, 0, 0, 0.28)
+	shade_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade_bar.position = Vector2(16, rect.size.y - 10)
+	shade_bar.size = Vector2(rect.size.x - 32, 5)
+	button.add_child(shade_bar)
 	var heading := _label(title, 26, GOLD, title_font)
 	heading.name = "Heading"
-	heading.position = Vector2(14, 10)
+	heading.position = Vector2(14, 12)
 	heading.size = Vector2(rect.size.x - 28, 32)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -917,6 +1007,14 @@ func _home_card(page: Control, rect: Rect2, title: String, body: String, art_tex
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(detail)
+	var well := Panel.new()
+	well.name = "Well"
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	well.position = Vector2(12, 64)
+	well.size = Vector2(rect.size.x - 24, rect.size.y - 78)
+	var well_fill := Color(0.18, 0.04, 0.07, 0.42) if warm else Color(0.04, 0.08, 0.22, 0.42)
+	well.add_theme_stylebox_override("panel", _chrome(well_fill, Color(1, 1, 1, 0.10), 1, 14, 0, 0.0, Color(0, 0, 0, 0)))
+	button.add_child(well)
 	var art := TextureRect.new()
 	art.name = "Art"
 	art.texture = art_tex
@@ -924,9 +1022,9 @@ func _home_card(page: Control, rect: Rect2, title: String, body: String, art_tex
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.position = Vector2(12, 64)
-	art.size = Vector2(rect.size.x - 24, rect.size.y - 74)
-	button.add_child(art)
+	art.position = Vector2(6, 4)
+	art.size = Vector2(well.size.x - 12, well.size.y - 8)
+	well.add_child(art)
 	button.pressed.connect(func() -> void:
 		if target == "solo":
 			_launch_solo()
@@ -1125,7 +1223,7 @@ func _build_lobby() -> void:
 	_place(page, lobby_kit_btn, Vector2(20, 800), Vector2(500, 52))
 	lobby_search_btn = _primary("SEARCH AND PLAY", _lobby_search)
 	_place(page, lobby_search_btn, Vector2(20, 860), Vector2(500, 58))
-	lobby_play_btn = _row_button("PLAY", _lobby_play_now)
+	lobby_play_btn = _row_button("PLAY A CLUB PLAYER", _lobby_play_now)
 	_place(page, lobby_play_btn, Vector2(20, 926), Vector2(500, 52))
 	lobby_invite_btn = _row_button("INVITE A FRIEND", _open_friends.bind("lobby"))
 	_place(page, lobby_invite_btn, Vector2(20, 986), Vector2(500, 52))
@@ -1815,6 +1913,13 @@ func _build_live_layer() -> void:
 	live_friend_button.add_theme_color_override("font_pressed_color", Color("#1A1208"))
 	live_friend_button.pressed.connect(_open_friends.bind("lobby"))
 	live_panel.add_child(live_friend_button)
+	live_ai_button = _button("Play a club player", 16)
+	_paint_button(live_ai_button, GOLD, Color("#FFE9A0"), Color("#1A1208"), 16, 12, 2)
+	live_ai_button.add_theme_color_override("font_hover_color", Color("#1A1208"))
+	live_ai_button.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+	live_ai_button.pressed.connect(_play_club_ai)
+	live_ai_button.visible = false
+	live_panel.add_child(live_ai_button)
 	live_cancel_button = _button("Cancel search", 16)
 	_paint_button(live_cancel_button, Color(0.06, 0.12, 0.24, 0.88), GOLD, CREAM, 16, 12, 2)
 	live_cancel_button.pressed.connect(_cancel_live_search)
@@ -1916,6 +2021,8 @@ func _paint_ota() -> void:
 			ota_banner_button.text = "Restart" if restart else "Wait"
 			ota_banner_button.disabled = not restart
 		_layout_ota_banner()
+		if live_layer != null and live_layer.visible:
+			_layout_live(_view_size(), _safe_pad())
 
 
 func _layout_ota_banner() -> void:
@@ -2499,6 +2606,8 @@ func _open_live_board(line: String, hunt: bool) -> int:
 		live_rival_name.modulate.a = 1.0
 	if live_rival_tag != null:
 		live_rival_tag.text = "SPINNING THE CLUB"
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	_paint_live_stage()
 	_ask_for_notifications()
 	return live_token
@@ -2512,6 +2621,19 @@ func _wait_for_live(token: int) -> void:
 		return
 	if live_mode != "open":
 		return
+	if live_body != null:
+		live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
+	if live_ai_button != null:
+		live_ai_button.visible = true
+		_layout_live(_view_size(), _safe_pad())
+
+
+func _play_club_ai() -> void:
+	if live_mode != "open" or live_found_live:
+		return
+	if live_spin_phase == "land" or live_spin_phase == "locked":
+		return
+	_tap()
 	var rival: Dictionary = LiveFaces.random_rival()
 	_lock_live_rival(false, str(rival["name"]), rival, true)
 
@@ -2526,7 +2648,10 @@ func _on_live_pulse(_code: String) -> void:
 	elif live_mode == "join":
 		live_body.text = "Joining %s in the club.\n%s" % [live_table_code, _live_rules_line()]
 	else:
-		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
+		if live_ai_button != null and live_ai_button.visible:
+			live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
+		else:
+			live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
 
 
 func _on_live_found(hosting: bool, peer_name: String) -> void:
@@ -2580,6 +2705,8 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 		live_rival_tag.text = tag
 	if live_friend_button != null:
 		live_friend_button.visible = false
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	if live_cancel_button != null:
 		live_cancel_button.visible = true
 	if live_layer != null:
@@ -2679,6 +2806,8 @@ func _paint_live_stage() -> void:
 		live_copy_button.visible = live_mode == "host"
 	if live_friend_button != null:
 		live_friend_button.visible = live_mode == "open"
+	if live_ai_button != null and live_mode != "open":
+		live_ai_button.visible = false
 	if live_cancel_button != null:
 		live_cancel_button.text = "Cancel search" if live_mode == "open" else "Cancel"
 	if live_reel_frame != null:
@@ -2794,6 +2923,8 @@ func _begin_live_land(is_live: bool, who: String, fill: Color, mark: String, tag
 	live_strip.position = Vector2(0.0, live_land_from)
 	if live_friend_button != null:
 		live_friend_button.visible = false
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	if snap:
 		live_reel_y = live_land_to
 		live_strip.position.y = live_land_to
@@ -3227,6 +3358,9 @@ func _emit_play(setup: Dictionary) -> void:
 	# does not look like it missed while the green loads.
 	if starting != null:
 		starting.visible = true
+	if starting_dial != null:
+		starting_dial.spinning = true
+		starting_dial.progress = 0.28
 	await get_tree().process_frame
 	play_requested.emit(setup)
 
@@ -3243,14 +3377,20 @@ func _build_starting() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	starting.add_child(dim)
 	var mark := _mark_rect()
-	_place(starting, mark, Vector2(120, 280), Vector2(300, 240))
+	mark.name = "StartingMark"
+	_place(starting, mark, Vector2(80, 220), Vector2(380, 280))
+	starting_dial = SplashDial.new()
+	starting_dial.spinning = true
+	_place(starting, starting_dial, Vector2(214, 520), Vector2(112, 112))
 	var brand := _label("BOWL & ROLL", 28, CREAM, title_font)
+	brand.name = "StartingBrand"
 	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place(starting, brand, Vector2(20, 530), Vector2(500, 40))
+	_place(starting, brand, Vector2(20, 628), Vector2(500, 40))
 	var label := _label("LOADING", 16, GOLD, bold_font)
+	label.name = "StartingLoad"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_place(starting, label, Vector2(20, 578), Vector2(500, 32))
+	_place(starting, label, Vector2(20, 668), Vector2(500, 32))
 
 
 func _launch(channel: String) -> void:
@@ -3707,9 +3847,13 @@ func _toast(message: String) -> void:
 	var token := toast_token
 	toast_label.text = message
 	toast.visible = true
+	if live_layer != null and live_layer.visible:
+		_layout_live(_view_size(), _safe_pad())
 	get_tree().create_timer(2.3).timeout.connect(func() -> void:
 		if token == toast_token:
 			toast.visible = false
+			if live_layer != null and live_layer.visible:
+				_layout_live(_view_size(), _safe_pad())
 	)
 
 
