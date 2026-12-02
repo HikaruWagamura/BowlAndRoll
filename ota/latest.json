@@ -3,7 +3,7 @@
   "version_code": 74,
   "min_apk": 61,
   "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.65.pck",
-  "pck_sha256": "ed7b05dcda3b77347122b60ddde7ecaefae02c294c73571e43ba8e970b42e9c8",
+  "pck_sha256": "928cfcc9a5d1228389e74f3532863629fe46b8324683b8d0ddb791580f0e533c",
   "notes": "Shorter live search and a slower opponent wheel.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",

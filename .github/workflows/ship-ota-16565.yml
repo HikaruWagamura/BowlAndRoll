@@ -2,9 +2,7 @@
 name: Ship OTA 1.5.65
 
 on:
-  push:
-    branches:
-      - cursor/live-search-pace-67eb
+  workflow_dispatch:
 
 concurrency:
   group: ship-ota-16565
