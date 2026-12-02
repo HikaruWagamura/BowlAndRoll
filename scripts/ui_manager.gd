@@ -1178,7 +1178,7 @@ func _sync_sound_sheet() -> void:
 	var game_on := true
 	var music_on := true
 	var game_vol := 1.0
-	var music_vol := 0.38
+	var music_vol := 0.22
 	if profile != null:
 		game_on = bool(profile.get("sound"))
 		music_on = bool(profile.get("music"))

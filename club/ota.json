@@ -1,10 +1,10 @@
 {
-  "version": "1.5.63",
-  "version_code": 72,
+  "version": "1.5.64",
+  "version_code": 73,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.63.pck",
-  "pck_sha256": "b5c74f562671f6477b958b9f4f91c8dcf39548c2a2a717dcf971f42745587936",
-  "notes": "Crock & Hole pull room and 3-5 pace arrows.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.64.pck",
+  "pck_sha256": "4b64c847431b4fae32f8c8023639825132a2021296625fadada0b7a992401ce1",
+  "notes": "Announcer clips on the phone, quieter BGM.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66

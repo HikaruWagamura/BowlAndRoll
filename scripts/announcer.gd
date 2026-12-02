@@ -6,7 +6,40 @@ extends Node
 ## same gag does not fire twice in a row.
 
 const FOLDER := "res://assets/audio/announcer"
-const MIN_GAP := 8.5
+const MIN_GAP := 4.0
+# Named files, not a directory walk. Exported packs list .import/.remap
+# entries, and skipping those left the phone with an empty bank.
+const FILES := [
+	"01_ooh-thats-gotta-hurt.mp3",
+	"02_somebody-call-a-doctor.mp3",
+	"03_how-embarrassing.mp3",
+	"04_ha-ha-clean-up-on-aisle-4.mp3",
+	"05_that-definitely-shouldnt-bend-that-way.mp3",
+	"06_thats-gonna-leave-a-mark.mp3",
+	"07_hope-you-got-insurance-for-that-face.mp3",
+	"08_holy-crap-what-a-beating.mp3",
+	"09_are-you-not-entertained.mp3",
+	"10_one-way-ticket-to-the-nursing-home.mp3",
+	"11_desensitized-as-a-corpse.mp3",
+	"12_human-anatomy-101-chapter-1.mp3",
+	"13_the-human-body-is-a-fragile-thing.mp3",
+	"14_viewer-discretion-is-advised.mp3",
+	"15_well-thats-unfortunate.mp3",
+	"16_what-a-snoozefest.mp3",
+	"17_come-on-do-something.mp3",
+	"18_and-i-call-that-move-the-feeding-tube.mp3",
+	"19_and-thats-why-i-love-my-job.mp3",
+	"20_that-looks-painful.mp3",
+	"21_instant-vegetable.mp3",
+	"22_i-definitely-heard-a-crack.mp3",
+	"23_fist-acquainted-with-that-face.mp3",
+	"24_the-cleanup-crew-will-be-getting-a-raise.mp3",
+	"25_sticks-and-stones-but-also-fists.mp3",
+	"26_more-resistance-from-a-used-tissue.mp3",
+	"27_honestly-what-are-we-even-doing-here.mp3",
+	"28_that-is-what-we-call-some-weak-sauce.mp3",
+	"29_boo.mp3",
+]
 # Keepers from the PR #23 bank. Gore / medical / old-age lines stay on
 # disk and are never listed here. 05 is left/right ditch only. 13 is a
 # bowl that barely leaves the mat.
@@ -67,7 +100,7 @@ var _last_pool := ""
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.bus = "Master"
-	_player.volume_db = -4.0
+	_player.volume_db = -1.0
 	add_child(_player)
 	_load_bank()
 
@@ -131,7 +164,7 @@ func _can_talk(force: bool) -> bool:
 
 func apply_gain(db: float) -> void:
 	if _player != null:
-		_player.volume_db = -4.0 + db
+		_player.volume_db = -1.0 + db
 
 
 func _play_key(key: String, force: bool) -> bool:
@@ -156,21 +189,15 @@ func _play_key(key: String, force: bool) -> bool:
 
 func _load_bank() -> void:
 	_clips.clear()
-	var dir := DirAccess.open(FOLDER)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir():
-			_try_add(file_name)
-		file_name = dir.get_next()
-	dir.list_dir_end()
+	for name in FILES:
+		_try_add(str(name))
 
 
 func _try_add(file_name: String) -> void:
+	if file_name.ends_with(".remap"):
+		file_name = file_name.trim_suffix(".remap")
 	if file_name.ends_with(".import"):
-		return
+		file_name = file_name.trim_suffix(".import")
 	var ext := file_name.get_extension().to_lower()
 	if ext != "mp3" and ext != "wav" and ext != "ogg":
 		return
@@ -182,6 +209,9 @@ func _try_add(file_name: String) -> void:
 	var path := "%s/%s" % [FOLDER, file_name]
 	if not ResourceLoader.exists(path):
 		return
+	for existing in _clips[key]:
+		if existing is AudioStream and (existing as AudioStream).resource_path == path:
+			return
 	var stream: Resource = load(path)
 	if stream is AudioStream:
 		_clips[key].append(stream)

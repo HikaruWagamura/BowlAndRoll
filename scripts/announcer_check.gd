@@ -71,12 +71,14 @@ func _report(voice: Node) -> void:
 	for name in PackedStringArray(["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]):
 		if ResourceLoader.exists("res://assets/audio/music/%s" % name):
 			music_n += 1
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d" % [
-		loaded, missing.size(), leaked.size(), music_n,
+	var said := str(voice.say("ditch", true))
+	var file_n := int(voice.FILES.size())
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d said=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
 	if not leaked.is_empty():
 		print("LEAKED %s" % ",".join(leaked))
-	var ok := missing.is_empty() and leaked.is_empty() and loaded >= KEEP.size() and music_n == 3
+	var ok: bool = missing.is_empty() and leaked.is_empty() and loaded >= KEEP.size() and music_n == 3 and said != "" and file_n == 29
 	quit(0 if ok else 2)
