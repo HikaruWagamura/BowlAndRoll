@@ -173,9 +173,9 @@ var home_avatar: Panel
 var face_layer: Control
 var profile_live: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
-const LIVE_SEARCH_WAIT := 12.0
-const LIVE_SPIN_CARDS := 60.0
-const LIVE_SPIN_ACCEL := 480.0
+const LIVE_SEARCH_WAIT := 5.0
+const LIVE_SPIN_CARDS := 30.0
+const LIVE_SPIN_ACCEL := 240.0
 const LIVE_LAND_LEAD := 40
 const LIVE_HOLD_SECS := 0.55
 var lobby_race := 2
