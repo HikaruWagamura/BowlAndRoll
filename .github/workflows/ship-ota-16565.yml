@@ -32,15 +32,18 @@ jobs:
           fi
 
       - name: Refuse an incompatible pack before it is built
+        shell: bash
         run: python3 tools/bowl_release.py check
 
       - name: Export the Godot pack
+        shell: bash
         run: |
           set -eu
           python3 tools/bowl_release.py export-pack --godot godot --dest "build/ota/BowlAndRoll-${VERSION}.pck"
           python3 tools/bowl_release.py assert-pack "build/ota/BowlAndRoll-${VERSION}.pck"
 
       - name: Write ota.json
+        shell: bash
         run: |
           set -eu
           LIVE_JSON="$(curl -fsS --max-time 20 https://bowl-roll-club.fly.dev/ota.json || true)"
