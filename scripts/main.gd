@@ -31,6 +31,9 @@ func _ready() -> void:
 
 
 func _apply_host() -> void:
+	if OS.get_cmdline_user_args().has("--hubshot"):
+		_hubshot()
+		return
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
@@ -232,12 +235,39 @@ func _otadump() -> void:
 	get_tree().quit(0)
 
 
+func _hubshot() -> void:
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu != null and menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	if menu != null and menu.splash_dial != null:
+		menu.splash_dial.progress = 0.68
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("menu_splash")
+	menu.open_screen("home")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("menu_home")
+	print("HUBSHOT done")
+	get_tree().quit(0)
+
+
 func _menutest() -> void:
 	_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if menu != null and menu.has_method("_layout_shell"):
 		menu._layout_shell()
+	if menu != null and menu.splash_dial != null:
+		menu.splash_dial.progress = 0.68
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_splash")
