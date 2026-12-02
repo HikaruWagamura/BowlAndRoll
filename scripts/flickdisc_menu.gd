@@ -155,6 +155,7 @@ var live_table_code := ""
 var live_friend_button: Button
 var live_copy_button: Button
 var live_cancel_button: Button
+var live_ai_button: Button
 var live_reel_frame: Control
 var live_fade_top: TextureRect
 var live_fade_bot: TextureRect
@@ -176,7 +177,7 @@ var home_avatar: Panel
 var face_layer: Control
 var profile_live: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
-const LIVE_SEARCH_WAIT := 5.0
+const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
 const LIVE_LAND_LEAD := 40
@@ -449,30 +450,7 @@ func _layout_shell() -> void:
 	var wide := view.x
 	var tall := view.y
 	if splash_mark != null:
-		var mark_h := minf(280.0, tall * 0.30)
-		var dial_d := 112.0
-		var gap := 20.0
-		var usable_top := pad.x
-		var usable_bot := tall - pad.y
-		var mid := (usable_top + usable_bot) * 0.5
-		var dial_y := mid - dial_d * 0.5
-		var mark_y := dial_y - gap - mark_h
-		if mark_y < usable_top + 8.0:
-			var shift := usable_top + 8.0 - mark_y
-			mark_y += shift
-			dial_y += shift
-		splash_mark.position = Vector2(40.0, mark_y)
-		splash_mark.size = Vector2(wide - 80.0, mark_h)
-		if splash_dial != null:
-			splash_dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
-			splash_dial.size = Vector2(dial_d, dial_d)
-		var below := dial_y + dial_d + 10.0
-		if splash_load != null:
-			splash_load.position = Vector2(30.0, below)
-			splash_load.size = Vector2(wide - 60.0, 22.0)
-		if splash_line != null:
-			splash_line.position = Vector2(30.0, below + 28.0)
-			splash_line.size = Vector2(wide - 60.0, 36.0)
+		_place_splash_pair(splash_mark, splash_dial, splash_load, splash_line, view, pad)
 	if starting != null:
 		_layout_starting(view, pad)
 	if nav != null:
@@ -527,37 +505,43 @@ func _layout_shell() -> void:
 	_layout_invite(view, pad)
 
 
-func _layout_starting(view: Vector2, pad: Vector2) -> void:
-	if starting == null:
-		return
+func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
 	var wide := view.x
 	var tall := view.y
-	var mark := starting.get_node_or_null("StartingMark") as TextureRect
-	var brand := starting.get_node_or_null("StartingBrand") as Label
-	var load := starting.get_node_or_null("StartingLoad") as Label
-	var mark_h := minf(280.0, tall * 0.30)
+	var mark_h := minf(236.0, tall * 0.22)
 	var dial_d := 112.0
-	var gap := 20.0
-	var mid := (pad.x + tall - pad.y) * 0.5
+	var gap := 16.0
+	var usable_top := pad.x
+	var usable_bot := tall - pad.y
+	var mid := (usable_top + usable_bot) * 0.5
 	var dial_y := mid - dial_d * 0.5
 	var mark_y := dial_y - gap - mark_h
-	if mark_y < pad.x + 8.0:
-		var shift := pad.x + 8.0 - mark_y
+	if mark_y < usable_top + 12.0:
+		var shift := usable_top + 12.0 - mark_y
 		mark_y += shift
 		dial_y += shift
 	if mark != null:
-		mark.position = Vector2((wide - (wide - 80.0)) * 0.5, mark_y)
+		mark.position = Vector2(40.0, mark_y)
 		mark.size = Vector2(wide - 80.0, mark_h)
-	if starting_dial != null:
-		starting_dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
-		starting_dial.size = Vector2(dial_d, dial_d)
-	var below := dial_y + dial_d + 10.0
+	if dial != null:
+		dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
+		dial.size = Vector2(dial_d, dial_d)
+	var below := dial_y + dial_d + 12.0
 	if load != null:
 		load.position = Vector2(20.0, below)
-		load.size = Vector2(wide - 40.0, 28.0)
-	if brand != null:
-		brand.position = Vector2(20.0, below + 28.0)
-		brand.size = Vector2(wide - 40.0, 36.0)
+		load.size = Vector2(wide - 40.0, 24.0)
+	if line != null:
+		line.position = Vector2(20.0, below + 28.0)
+		line.size = Vector2(wide - 40.0, 36.0)
+
+
+func _layout_starting(view: Vector2, pad: Vector2) -> void:
+	if starting == null:
+		return
+	var mark := starting.get_node_or_null("StartingMark") as TextureRect
+	var brand := starting.get_node_or_null("StartingBrand") as Label
+	var load := starting.get_node_or_null("StartingLoad") as Label
+	_place_splash_pair(mark, starting_dial, load, brand, view, pad)
 
 
 func _layout_home(view: Vector2, pad: Vector2) -> void:
@@ -638,7 +622,11 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 	live_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	live_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var top := pad.x + 10.0
+	if ota_banner != null and ota_banner.visible:
+		top = maxf(top, ota_banner.position.y + ota_banner.size.y + 8.0)
 	var bottom := tall - pad.y - 14.0
+	if toast != null and toast.visible:
+		bottom = minf(bottom, toast.position.y - 10.0)
 	var friend := live_mode == "host" or live_mode == "join"
 	var btn_h := 54.0
 	var btn_gap := 10.0
@@ -652,6 +640,10 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		stack -= btn_gap + btn_h
 		live_friend_button.position = Vector2(btn_x, stack)
 		live_friend_button.size = Vector2(btn_w, btn_h)
+	if live_ai_button != null and live_ai_button.visible:
+		stack -= btn_gap + btn_h
+		live_ai_button.position = Vector2(btn_x, stack)
+		live_ai_button.size = Vector2(btn_w, btn_h)
 	if live_copy_button != null and live_copy_button.visible:
 		stack -= btn_gap + btn_h
 		live_copy_button.position = Vector2(btn_x, stack)
@@ -1231,7 +1223,7 @@ func _build_lobby() -> void:
 	_place(page, lobby_kit_btn, Vector2(20, 800), Vector2(500, 52))
 	lobby_search_btn = _primary("SEARCH AND PLAY", _lobby_search)
 	_place(page, lobby_search_btn, Vector2(20, 860), Vector2(500, 58))
-	lobby_play_btn = _row_button("PLAY", _lobby_play_now)
+	lobby_play_btn = _row_button("PLAY A CLUB PLAYER", _lobby_play_now)
 	_place(page, lobby_play_btn, Vector2(20, 926), Vector2(500, 52))
 	lobby_invite_btn = _row_button("INVITE A FRIEND", _open_friends.bind("lobby"))
 	_place(page, lobby_invite_btn, Vector2(20, 986), Vector2(500, 52))
@@ -1921,6 +1913,13 @@ func _build_live_layer() -> void:
 	live_friend_button.add_theme_color_override("font_pressed_color", Color("#1A1208"))
 	live_friend_button.pressed.connect(_open_friends.bind("lobby"))
 	live_panel.add_child(live_friend_button)
+	live_ai_button = _button("Play a club player", 16)
+	_paint_button(live_ai_button, GOLD, Color("#FFE9A0"), Color("#1A1208"), 16, 12, 2)
+	live_ai_button.add_theme_color_override("font_hover_color", Color("#1A1208"))
+	live_ai_button.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+	live_ai_button.pressed.connect(_play_club_ai)
+	live_ai_button.visible = false
+	live_panel.add_child(live_ai_button)
 	live_cancel_button = _button("Cancel search", 16)
 	_paint_button(live_cancel_button, Color(0.06, 0.12, 0.24, 0.88), GOLD, CREAM, 16, 12, 2)
 	live_cancel_button.pressed.connect(_cancel_live_search)
@@ -2022,6 +2021,8 @@ func _paint_ota() -> void:
 			ota_banner_button.text = "Restart" if restart else "Wait"
 			ota_banner_button.disabled = not restart
 		_layout_ota_banner()
+		if live_layer != null and live_layer.visible:
+			_layout_live(_view_size(), _safe_pad())
 
 
 func _layout_ota_banner() -> void:
@@ -2605,6 +2606,8 @@ func _open_live_board(line: String, hunt: bool) -> int:
 		live_rival_name.modulate.a = 1.0
 	if live_rival_tag != null:
 		live_rival_tag.text = "SPINNING THE CLUB"
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	_paint_live_stage()
 	_ask_for_notifications()
 	return live_token
@@ -2618,6 +2621,19 @@ func _wait_for_live(token: int) -> void:
 		return
 	if live_mode != "open":
 		return
+	if live_body != null:
+		live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
+	if live_ai_button != null:
+		live_ai_button.visible = true
+		_layout_live(_view_size(), _safe_pad())
+
+
+func _play_club_ai() -> void:
+	if live_mode != "open" or live_found_live:
+		return
+	if live_spin_phase == "land" or live_spin_phase == "locked":
+		return
+	_tap()
 	var rival: Dictionary = LiveFaces.random_rival()
 	_lock_live_rival(false, str(rival["name"]), rival, true)
 
@@ -2632,7 +2648,10 @@ func _on_live_pulse(_code: String) -> void:
 	elif live_mode == "join":
 		live_body.text = "Joining %s in the club.\n%s" % [live_table_code, _live_rules_line()]
 	else:
-		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
+		if live_ai_button != null and live_ai_button.visible:
+			live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
+		else:
+			live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
 
 
 func _on_live_found(hosting: bool, peer_name: String) -> void:
@@ -2686,6 +2705,8 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 		live_rival_tag.text = tag
 	if live_friend_button != null:
 		live_friend_button.visible = false
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	if live_cancel_button != null:
 		live_cancel_button.visible = true
 	if live_layer != null:
@@ -2785,6 +2806,8 @@ func _paint_live_stage() -> void:
 		live_copy_button.visible = live_mode == "host"
 	if live_friend_button != null:
 		live_friend_button.visible = live_mode == "open"
+	if live_ai_button != null and live_mode != "open":
+		live_ai_button.visible = false
 	if live_cancel_button != null:
 		live_cancel_button.text = "Cancel search" if live_mode == "open" else "Cancel"
 	if live_reel_frame != null:
@@ -2900,6 +2923,8 @@ func _begin_live_land(is_live: bool, who: String, fill: Color, mark: String, tag
 	live_strip.position = Vector2(0.0, live_land_from)
 	if live_friend_button != null:
 		live_friend_button.visible = false
+	if live_ai_button != null:
+		live_ai_button.visible = false
 	if snap:
 		live_reel_y = live_land_to
 		live_strip.position.y = live_land_to
@@ -3822,9 +3847,13 @@ func _toast(message: String) -> void:
 	var token := toast_token
 	toast_label.text = message
 	toast.visible = true
+	if live_layer != null and live_layer.visible:
+		_layout_live(_view_size(), _safe_pad())
 	get_tree().create_timer(2.3).timeout.connect(func() -> void:
 		if token == toast_token:
 			toast.visible = false
+			if live_layer != null and live_layer.visible:
+				_layout_live(_view_size(), _safe_pad())
 	)
 
 

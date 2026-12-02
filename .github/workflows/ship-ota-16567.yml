@@ -2,9 +2,7 @@
 name: Ship OTA 1.5.67
 
 on:
-  push:
-    branches:
-      - cursor/splash-dial-home-chrome-67eb
+  workflow_dispatch:
 
 concurrency:
   group: ship-ota-16567
