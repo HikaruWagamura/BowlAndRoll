@@ -1,10 +1,10 @@
 {
-  "version": "1.5.66",
-  "version_code": 75,
+  "version": "1.5.68",
+  "version_code": 77,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.66.pck",
-  "pck_sha256": "c6cd2ed2a494300316ef13abb46af87c6744be14326f0c5b7f613261ec05744a",
-  "notes": "Premium splash dial and home tiles that read as buttons.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.68.pck",
+  "pck_sha256": "bd71af5540baa55f039f5fb3fe14e5e9480cffe47c2bdf1eb1cc084e718f6bce",
+  "notes": "Splash dial in the middle of the page. Live hunt waits until you match, tap Play a club player, or cancel.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
