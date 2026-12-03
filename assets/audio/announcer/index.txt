@@ -1,0 +1,39 @@
+Sports announcer sound-effect clips
+Source: original combined MP3 (2:07.66, 256 kb/s, 44.1 kHz stereo)
+Times are in seconds from the start of the source, and include ~80 ms of padding
+where the adjoining silence allows it.
+Splits follow the ~2 s gaps between takes. Mid-line dramatic pauses were kept
+together, except where two complete standalone phrases sat back-to-back
+(clips 12-13, 26-27, and 28-29).
+
+file                                                    start      end     dur  transcription
+------------------------------------------------------------------------------------------------------------------------
+01_ooh-thats-gotta-hurt.mp3                             0.491    2.420   1.929  Ooh, that's gotta hurt!
+02_somebody-call-a-doctor.mp3                           4.251    6.681   2.430  Somebody call a doctor!
+03_how-embarrassing.mp3                                 8.486   10.439   1.953  How embarrassing!
+04_ha-ha-clean-up-on-aisle-4.mp3                       12.249   15.515   3.266  Ha ha ha! Clean up on aisle 4!
+05_that-definitely-shouldnt-bend-that-way.mp3          17.342   20.837   3.495  Oh my god, that definitely shouldn't bend that way.
+06_thats-gonna-leave-a-mark.mp3                        22.627   24.735   2.108  Now that's gonna leave a mark.
+07_hope-you-got-insurance-for-that-face.mp3            26.559   31.011   4.452  Oh damn, I really hope you got insurance for that face.
+08_holy-crap-what-a-beating.mp3                        32.817   34.817   2.000  Holy crap, what a beating!
+09_are-you-not-entertained.mp3                         36.688   39.972   3.284  Ladies and gentlemen, are you not entertained?
+10_one-way-ticket-to-the-nursing-home.mp3              41.770   45.035   3.265  That looks like a one-way ticket to the nursing home.
+11_desensitized-as-a-corpse.mp3                        46.746   51.372   4.626  I'm about as desensitized as a corpse, but god damn I felt that one.
+12_human-anatomy-101-chapter-1.mp3                     53.145   56.243   3.098  Human Anatomy 101, Chapter 1
+13_the-human-body-is-a-fragile-thing.mp3               56.383   59.260   2.877  The human body is a fragile thing.
+14_viewer-discretion-is-advised.mp3                    61.047   65.072   4.025  I know it's a little late, folks, but viewer discretion is advised.
+15_well-thats-unfortunate.mp3                          66.878   68.641   1.763  Well, that's unfortunate.
+16_what-a-snoozefest.mp3                               70.523   72.308   1.785  What a snoozefest!
+17_come-on-do-something.mp3                            74.084   75.900   1.816  Come on! Do something!
+18_and-i-call-that-move-the-feeding-tube.mp3           77.676   80.500   2.824  And I call that move the feeding tube.
+19_and-thats-why-i-love-my-job.mp3                     82.287   85.290   3.003  And that's why I love my job.
+20_that-looks-painful.mp3                              87.136   88.966   1.830  That looks painful!
+21_instant-vegetable.mp3                               90.841   92.476   1.635  Instant vegetable!
+22_i-definitely-heard-a-crack.mp3                      94.283   96.345   2.062  I definitely heard a crack!
+23_fist-acquainted-with-that-face.mp3                  98.234  102.868   4.634  I gotta say, that fist is getting very well acquainted with that face.
+24_the-cleanup-crew-will-be-getting-a-raise.mp3       104.666  110.366   5.700  This just in! The cleanup crew will be getting a raise after this absolute blood bath!
+25_sticks-and-stones-but-also-fists.mp3               112.261  115.376   3.115  Sticks and stones, but also fists apparently.
+26_more-resistance-from-a-used-tissue.mp3             117.256  119.793   2.537  I've seen more resistance from a used tissue.
+27_honestly-what-are-we-even-doing-here.mp3           119.857  121.848   1.991  Honestly, what are we even doing here?
+28_that-is-what-we-call-some-weak-sauce.mp3           123.809  126.118   2.309  That is what we call some weak sauce.
+29_boo.mp3                                            126.270  127.660   1.390  Boo!
