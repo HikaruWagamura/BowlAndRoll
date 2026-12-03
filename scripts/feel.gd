@@ -251,6 +251,7 @@ func crowd_toucher() -> String:
 	unlock()
 	crowd.play("gasp", true)
 	crowd.play("cheer", true)
+	crowd.play("roar", true)
 	return "gasp"
 
 
@@ -263,8 +264,9 @@ func crowd_score(key: String) -> String:
 		"you_win_match", "you_win":
 			crowd.play("roar", true)
 			kind = "applause"
-		"you_win_end", "winner":
+		"you_win_end", "winner", "stolen":
 			kind = "applause"
+			crowd.play("roar", true)
 		"they_win_match", "they_win_end", "tied_end":
 			kind = "ooh"
 		"showtime", "last_end", "match_point":

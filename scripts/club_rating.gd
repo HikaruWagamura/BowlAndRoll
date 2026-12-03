@@ -1,0 +1,56 @@
+class_name ClubRating
+extends RefCounted
+
+## Elo for live and club bowls. Divisions step like a ranked ladder.
+
+const START := 1000
+const FLOOR := 100
+const LIVE_K := 32.0
+const CLUB_K := 16.0
+const AI_RATING := [880, 1080, 1280]
+
+const DIVISIONS := [
+	{"min": 0, "name": "Lead", "tag": "X"},
+	{"min": 800, "name": "Second", "tag": "IX"},
+	{"min": 1000, "name": "Vice", "tag": "VIII"},
+	{"min": 1150, "name": "Skip", "tag": "VII"},
+	{"min": 1300, "name": "Club Skip", "tag": "VI"},
+	{"min": 1450, "name": "County", "tag": "V"},
+	{"min": 1600, "name": "National", "tag": "IV"},
+	{"min": 1800, "name": "International", "tag": "III"},
+	{"min": 2000, "name": "Champion", "tag": "II"},
+	{"min": 2200, "name": "Club Legend", "tag": "I"},
+]
+
+
+static func expected(you: int, them: int) -> float:
+	return 1.0 / (1.0 + pow(10.0, float(them - you) / 400.0))
+
+
+static func apply(you: int, them: int, won: bool, live: bool) -> int:
+	var k := LIVE_K if live else CLUB_K
+	var score := 1.0 if won else 0.0
+	var next := float(you) + k * (score - expected(you, them))
+	return maxi(FLOOR, int(round(next)))
+
+
+static func ai_rating(skill: int) -> int:
+	return int(AI_RATING[clampi(skill, 0, 2)])
+
+
+static func division_at(rating: int) -> Dictionary:
+	var found: Dictionary = DIVISIONS[0]
+	for row in DIVISIONS:
+		if rating >= int(row["min"]):
+			found = row
+	return found
+
+
+static func division_name(rating: int) -> String:
+	return str(division_at(rating)["name"])
+
+
+static func line(rating: int, games: int) -> String:
+	if games <= 0:
+		return "UNRANKED  ·  %s" % division_name(START)
+	return "%s  ·  %d" % [division_name(rating), rating]

@@ -8,6 +8,7 @@ const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
 const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
 const Kit := preload("res://scripts/kit.gd")
+const ClubRating := preload("res://scripts/club_rating.gd")
 
 var profile
 var menu
@@ -151,6 +152,10 @@ func _play(setup: Dictionary) -> void:
 			current.live_points = int(setup.get("live_points", 7))
 		if current.get("live_ends") != null:
 			current.live_ends = int(setup.get("live_ends", 0))
+		if current.get("player_count") != null:
+			current.player_count = int(setup.get("players", 2))
+		if current.get("coop_play") != null:
+			current.coop_play = bool(setup.get("coop", false))
 		if menu != null:
 			current.live_net = menu.live_net
 	get_tree().root.set_meta("flickdisc_profile", profile)
@@ -238,6 +243,7 @@ func _otadump() -> void:
 func _quiet_chrome() -> void:
 	if menu == null:
 		return
+	menu.dump_quiet = true
 	if menu.ota_banner != null:
 		menu.ota_banner.visible = false
 	if menu.toast != null:
@@ -245,6 +251,7 @@ func _quiet_chrome() -> void:
 
 
 func _hubshot() -> void:
+	_quiet_chrome()
 	_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -272,6 +279,57 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_home")
+	menu.player_count_index = 1
+	menu.coop_on = true
+	menu._open_setup("classic")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_setup_pairs")
+	menu.player_count_index = 2
+	menu.coop_on = false
+	menu._sync_setup()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_setup_triples")
+	menu.player_count_index = 3
+	menu._sync_setup()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_setup_fours")
+	menu.player_count_index = 1
+	menu.coop_on = true
+	menu._open_lobby()
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_lobby_formats")
+	if menu.profile != null:
+		menu.profile.club_games = maxi(menu.profile.club_games, 4)
+		menu.profile.club_rating = maxi(menu.profile.club_rating, 1180)
+		menu.profile.grant_honour("toucher")
+		menu.profile.grant_honour("stolen")
+	menu.open_screen("profile")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_profile_honours")
+	menu.open_screen("rankings")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_board_rating")
 	if menu.nav != null and menu.home_cards.size() >= 4:
 		print("HUB_NAV y=%.0f view=%.0f c0=%.0f h=%.0f c2=%.0f" % [
 			menu.nav.position.y, menu._view_size().y,
@@ -562,7 +620,20 @@ func _on_match(you_won: bool) -> void:
 		var rival := str(current.get("live_rival"))
 		if rival == "":
 			rival = "Club AI" if str(current.get("opponent")) == "ai" else "a live player"
-		profile.record_live(you_won, rival)
+		var live := str(current.get("opponent")) == "live"
+		var skill := _obj_int(current, "difficulty", 1)
+		var them := ClubRating.ai_rating(skill)
+		if live:
+			them = ClubRating.START
+		profile.record_live(you_won, rival, them, live)
+		var players := _obj_int(current, "player_count", 2)
+		if you_won:
+			if players == 4:
+				profile.grant_honour("pairs")
+			elif players == 6:
+				profile.grant_honour("triples")
+			elif players == 8:
+				profile.grant_honour("fours")
 		if str(current.get("opponent")) == "live" and menu != null and menu.live_net != null and menu.live_net.has_method("send_match_over"):
 			var host_points := int(current.get("you_points"))
 			var guest_points := int(current.get("them_points"))
@@ -574,7 +645,12 @@ func _on_match(you_won: bool) -> void:
 				summary = "%s won %d-%d" % [winner, maxi(host_points, guest_points), mini(host_points, guest_points)]
 			menu.live_net.send_match_over(summary)
 	else:
-		profile.record_match(you_won)
+		var players := 2
+		var skill := 1
+		if current != null:
+			players = _obj_int(current, "player_count", 2)
+			skill = _obj_int(current, "difficulty", 1)
+		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
 
 
 func _on_drive(metres: float, miss: float) -> void:
@@ -587,6 +663,13 @@ func _on_solo(end_number: int) -> void:
 
 func _on_crazy(strokes: int, par: int) -> void:
 	profile.note_crazy(strokes, par)
+
+
+func _obj_int(obj: Object, key: String, fallback: int) -> int:
+	var value = obj.get(key)
+	if value == null:
+		return fallback
+	return int(value)
 
 
 func _close_game() -> void:
