@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Headless: the 300 pack clips load, old gore bank is gone.
-##   godot --headless --path . --script res://scripts/announcer_check.gd
+##   godot --headless --path . --script res://scripts/announcer_check.gd -- --menutest
+## --menutest keeps OTA from downloading a live pack over the clips.
 
 const KEEP := [
 	"oh_dear_hes_bowled_that_like_hes_never_seen_a",
@@ -16,7 +17,7 @@ const KEEP := [
 const NEED_POOLS := [
 	"ditch", "side_ditch", "miss", "knock", "smash", "show", "come_on",
 	"fragile", "near", "jack", "tactical", "unexpected", "tension",
-	"roast", "colour", "aim",
+	"roast", "colour", "finish", "aim",
 ]
 
 const GONE := [
@@ -64,13 +65,29 @@ func _report(voice: Node) -> void:
 	var said := str(voice.say("ditch", true))
 	var show_said := str(voice.say("show", true))
 	var jack_said := str(voice.say("jack", true))
+	var finish_said := str(voice.say("finish", true))
 	var file_n := int(voice.FILES.size())
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d said=%s show=%s jack=%s" % [
-		loaded, missing.size(), leaked.size(), music_n, file_n, said, show_said, jack_said,
+	var scott := 0
+	for name in PackedStringArray(["showtime.wav", "winner.wav", "you_win.wav", "great.wav"]):
+		if ResourceLoader.exists("res://assets/audio/commentary/%s" % name):
+			scott += 1
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
 	if not leaked.is_empty():
 		print("LEAKED %s" % ",".join(leaked))
-	var ok: bool = missing.is_empty() and leaked.is_empty() and loaded == 300 and music_n == 3 and said != "" and show_said != "" and jack_said != "" and file_n == 300
+	var ok: bool = (
+		missing.is_empty()
+		and leaked.is_empty()
+		and loaded == 300
+		and music_n == 3
+		and said != ""
+		and show_said != ""
+		and jack_said != ""
+		and finish_said != ""
+		and file_n == 300
+		and scott == 0
+	)
 	quit(0 if ok else 2)

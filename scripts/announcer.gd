@@ -3,13 +3,13 @@ extends Node
 
 ## Colour commentary from the 300 pack clips in assets/audio/announcer.
 ## Rotate within a pool so the same gag does not fire twice in a row.
-## bank.json is the explicit file list so an exported pck is never empty.
+## The file list is compiled into AnnouncerBank so an exported pck cannot
+## lose bank.json and go silent.
 
 const FOLDER := "res://assets/audio/announcer"
 const BANK_PATH := "res://assets/audio/announcer/bank.json"
-const MIN_GAP := 4.0
-# Named files, not a directory walk. Exported packs list .import/.remap
-# entries, and skipping those left the phone with an empty bank.
+const Bank := preload("res://scripts/announcer_bank.gd")
+const MIN_GAP := 2.0
 var FILES: PackedStringArray = PackedStringArray()
 var POOLS := {}
 
@@ -100,7 +100,7 @@ func _play_key(key: String, force: bool) -> bool:
 	if not force and key == _last_key and now - _last_at < 18.0:
 		return false
 	var clip: AudioStream = takes[randi() % takes.size()]
-	if clip == null:
+	if clip == null or clip.get_length() < 0.2:
 		return false
 	_player.stop()
 	_player.stream = clip
@@ -118,16 +118,20 @@ func _load_bank() -> void:
 
 
 func _apply_bank() -> void:
-	FILES = PackedStringArray()
+	FILES = Bank.files()
 	POOLS = {}
-	if not FileAccess.file_exists(BANK_PATH):
-		return
-	var raw := FileAccess.get_file_as_string(BANK_PATH)
-	var data = JSON.parse_string(raw)
+	var baked: Dictionary = Bank.pools()
+	for pool_name in baked.keys():
+		var keys: Array = []
+		for key in baked[pool_name]:
+			keys.append(str(key))
+		POOLS[str(pool_name)] = keys
+	var data = _read_json_bank()
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	var listed = data.get("files", [])
-	if typeof(listed) == TYPE_ARRAY:
+	if typeof(listed) == TYPE_ARRAY and listed.size() >= 300:
+		FILES = PackedStringArray()
 		for name in listed:
 			FILES.append(str(name))
 	var raw_pools = data.get("pools", {})
@@ -141,6 +145,20 @@ func _apply_bank() -> void:
 		for key in listed_keys:
 			keys.append(str(key))
 		POOLS[str(pool_name)] = keys
+
+
+func _read_json_bank():
+	if FileAccess.file_exists(BANK_PATH):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(BANK_PATH))
+		if typeof(parsed) == TYPE_DICTIONARY:
+			return parsed
+	if ResourceLoader.exists(BANK_PATH):
+		var res = load(BANK_PATH)
+		if res is JSON:
+			return (res as JSON).data
+		if typeof(res) == TYPE_DICTIONARY:
+			return res
+	return null
 
 
 func _try_add(file_name: String) -> void:
@@ -160,21 +178,30 @@ func _try_add(file_name: String) -> void:
 	for existing in _clips[key]:
 		if existing is AudioStream and (existing as AudioStream).resource_path == path:
 			return
-	var stream: Resource = null
-	# Raw ogg load first: editor import sidecars are empty until the
-	# project is opened, and ResourceLoader.load then errors 300 times.
-	if ext == "ogg":
-		stream = AudioStreamOggVorbis.load_from_file(path)
-	if stream == null and ResourceLoader.exists(path):
-		stream = load(path)
-	if stream == null:
-		stream = _load_raw(path, ext)
-	if stream is AudioStream:
+	var stream := _load_clip(path, ext)
+	if stream is AudioStream and stream.get_length() >= 0.2:
 		_clips[key].append(stream)
+
+
+func _load_clip(path: String, ext: String) -> Resource:
+	# Raw OggS bytes first (editor, and packs that keep the originals).
+	# ResourceLoader.load of a remap is what the phone uses after import.
+	if ext == "ogg":
+		var raw := _load_raw(path, ext)
+		if raw is AudioStream and (raw as AudioStream).get_length() >= 0.2:
+			return raw
+	if ResourceLoader.exists(path):
+		var loaded: Resource = load(path)
+		if loaded is AudioStream and (loaded as AudioStream).get_length() >= 0.2:
+			return loaded
+	return _load_raw(path, ext)
 
 
 func _load_raw(path: String, ext: String) -> Resource:
 	if ext == "ogg":
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.size() < 4 or bytes[0] != 79 or bytes[1] != 103 or bytes[2] != 103 or bytes[3] != 83:
+			return null
 		return AudioStreamOggVorbis.load_from_file(path)
 	if ext == "mp3":
 		var bytes := FileAccess.get_file_as_bytes(path)

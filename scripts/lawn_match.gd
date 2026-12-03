@@ -930,7 +930,7 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 		feel.rib("fragile", true)
 		return true
 	if yours and feel != null and travelled < 12.0:
-		feel.rib("come_on")
+		feel.rib("come_on", true)
 		return true
 	if yours and jack_moved and feel != null:
 		if feel.rib("jack") != "":
@@ -944,7 +944,7 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if level < 0:
 		if yours and feel != null:
 			if distance >= 6.0:
-				feel.rib("miss")
+				feel.rib("miss", true)
 				return true
 			if feel.rib("near") != "":
 				return true
@@ -1089,10 +1089,10 @@ func _maybe_tension_voice() -> void:
 		return
 	if end_number == 1 and throw_index == 0:
 		feel.crowd_score("showtime")
-	if feel.rib("tension") != "":
+	if feel.rib("tension", true) != "":
 		_tension_said = true
 		return
-	if feel.rib("aim") != "":
+	if feel.rib("aim", true) != "":
 		_tension_said = true
 
 
@@ -1301,8 +1301,8 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		_touchers_this_match += 1
 		_grant_honour("toucher")
 		var said := ""
-		if feel != null and feel.voice != null:
-			said = str(feel.voice.last_said())
+		if feel != null and feel.announcer != null:
+			said = str(feel.announcer.last_said())
 		if said == "":
 			said = "toucher"
 		# Keep the Toucher banner even when Wow is the clip we have.
@@ -3421,10 +3421,11 @@ func _callouttest() -> void:
 	for _i in 28:
 		await get_tree().process_frame
 	var loaded: PackedStringArray = PackedStringArray()
-	if feel != null and feel.voice != null:
-		for key in ["okay", "not_bad", "great", "amazing", "perfect", "outstanding", "wow", "my_god", "that_was_close", "showtime", "winner", "you_win"]:
-			if feel.voice.has_line(key):
-				loaded.append(key)
+	if feel != null and feel.announcer != null:
+		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
+		for key in ["ditch", "miss", "show", "jack", "near", "tension", "aim", "knock", "come_on", "finish"]:
+			if feel.announcer.POOLS.has(key):
+				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
 	if feel != null and feel.crowd != null:
 		print("CROWD loaded=%s" % ",".join(feel.crowd.loaded_kinds()))

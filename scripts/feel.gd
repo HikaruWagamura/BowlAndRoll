@@ -2,10 +2,9 @@ class_name Feel
 extends Node
 
 ## Short synthesized cues. Match colour is the 300-clip announcer bank.
-## Scott's leftover commentary files cover you-win / winner only.
+## Scott's commentary files are gone. HUD shouts stay on screen.
 ## Haptics use the device vibrator and, on the web, navigator.vibrate.
 
-const CommentaryScript := preload("res://scripts/commentary.gd")
 const CrowdScript := preload("res://scripts/crowd.gd")
 const AnnouncerScript := preload("res://scripts/announcer.gd")
 const MUSIC_FOLDER := "res://assets/audio/music"
@@ -42,7 +41,7 @@ func _ready() -> void:
 	var generator := AudioStreamGenerator.new()
 	generator.mix_rate = 22050
 	# A long buffer so the end-of-shot hitch cannot underrun into a buff click.
-	generator.buffer_length = 1.2
+	generator.buffer_length = 2.4
 	_roll.stream = generator
 	# Very quiet grass. The old bed was loud enough to sit on the knocks.
 	_roll.volume_db = -24.0
@@ -60,9 +59,7 @@ func _ready() -> void:
 	_streams["sparkle"] = _make_sparkle()
 	_streams["cheer"] = _make_cheer()
 	_load_sfx()
-	voice = CommentaryScript.new()
-	voice.name = "Commentary"
-	add_child(voice)
+	voice = null
 	crowd = CrowdScript.new()
 	crowd.name = "Crowd"
 	add_child(crowd)
@@ -87,6 +84,9 @@ func _process(_delta: float) -> void:
 	var target := roll_amount
 	while frames > 0:
 		if target < 0.012:
+			_roll_state = 0.0
+			_roll_low = 0.0
+			_roll_soft = 0.0
 			playback.push_frame(Vector2.ZERO)
 			frames -= 1
 			continue
@@ -164,12 +164,12 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
 		if speed > 5.4:
-			rib("smash")
+			rib("smash", true)
 		elif speed > 2.8:
 			if randf() < 0.45:
-				rib("unexpected")
+				rib("unexpected", true)
 			else:
-				rib("knock")
+				rib("knock", true)
 
 
 func toucher() -> String:
@@ -197,7 +197,7 @@ func praise(level: int, skippable: bool = false) -> String:
 		pool = "near"
 	elif randf() < 0.28:
 		pool = "tactical"
-	rib(pool)
+	rib(pool, level >= 3 or level <= 0)
 	if level >= 4:
 		_play("cheer", 1.0, -8.0)
 		_play("sparkle", 1.12, -12.0)
@@ -276,16 +276,11 @@ func crowd_score(key: String) -> String:
 
 
 func line(key: String, force: bool = false) -> bool:
-	if not _allows_sound() or voice == null:
-		return false
-	unlock()
-	return voice.say(key, force)
+	return rib(_pool_for_score(key), force) != ""
 
 
 func rib(kind: String, force: bool = false) -> String:
 	if not _allows_sound() or announcer == null:
-		return ""
-	if voice != null and voice.is_talking() and not force:
 		return ""
 	unlock()
 	return announcer.say(kind, force)
@@ -294,10 +289,18 @@ func rib(kind: String, force: bool = false) -> String:
 func rib_clip(key: String, force: bool = false) -> String:
 	if not _allows_sound() or announcer == null:
 		return ""
-	if voice != null and voice.is_talking() and not force:
-		return ""
 	unlock()
 	return announcer.say_clip(key, force)
+
+
+func _pool_for_score(key: String) -> String:
+	match key:
+		"you_win_match", "you_win", "you_win_end", "winner", "stolen":
+			return "finish"
+		"showtime", "last_end", "match_point":
+			return "tension"
+		_:
+			return "colour"
 
 
 func mark_found(miss_m: float) -> void:
@@ -381,8 +384,6 @@ func _sfx_key(stem: String) -> String:
 
 func apply_mix() -> void:
 	var game_db := _game_gain_db()
-	if voice != null and voice._player != null:
-		voice._player.volume_db = -3.0 + game_db
 	if announcer != null:
 		announcer.apply_gain(game_db)
 	var host := _music_host()
