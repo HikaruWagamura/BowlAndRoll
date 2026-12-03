@@ -309,3 +309,6 @@ Notes:
   pack 2 line 12 (that_bowl_has_landed_in_the_perfect_spot_absolutely_surgical.ogg): Extended to include 'Absolutely surgical,' which followed after a short pause.
   pack 4 line 3 (hes_got_a_big_decision_to_make_here_no_pressure.ogg): lower ASR confidence; named from the script.
   pack 4 line 4 (everyones_watching_the_jacks_nervous_im_nervous.ogg): ASR missed 'The jack\'s nervous' in the middle, but the clip times cover all three phrases.
+
+
+Also in this folder: match/ and random/ — 139 further clips from a later recording (100 match-commentary lines and random banter lines 1–39). See index_mat_random.txt. These clips are not wired into gameplay.
