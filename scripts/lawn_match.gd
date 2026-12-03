@@ -333,7 +333,7 @@ func _begin_ready() -> void:
 		if gesture != null:
 			gesture.busy()
 		disc.set_palette(_side())
-		ui.show_computer(_player_label(), _bowls_left(_side()))
+		ui.show_computer(_player_label(), _player_bowls_left())
 		if live_play:
 			ui.show_live_ai(_player_label(), _score_line())
 		clock_live = false
@@ -359,6 +359,8 @@ func _begin_ready() -> void:
 		ui.show_bias(bias_index, _side())
 		ui.show_hand(hand_sign < 0.0, _bowl_name(bias_index))
 	ui.show_place_line(delivering_jack)
+	if not delivering_jack:
+		ui.show_your_turn(_player_label(), _player_bowls_left())
 	_arm_live_clock()
 	_maybe_tension_voice()
 
@@ -658,19 +660,63 @@ func _fill_team_names() -> void:
 
 
 func _team_slot() -> int:
+	# World Bowls order: both leads bowl all their bowls, then both seconds,
+	# then vice, then skips. Inside a set the sides still alternate.
 	var span := bowls_each * 2
 	if span < 1:
 		return 0
 	return mini(int(throw_index / span), _team_size() - 1)
 
 
+func _position_name() -> String:
+	var size := _team_size()
+	if size <= 1:
+		return ""
+	var names := PackedStringArray(["LEAD", "SECOND", "VICE", "SKIP"])
+	if size == 2:
+		names = PackedStringArray(["LEAD", "SKIP"])
+	elif size == 3:
+		names = PackedStringArray(["LEAD", "SECOND", "SKIP"])
+	var slot := _team_slot()
+	if slot >= 0 and slot < names.size():
+		return str(names[slot])
+	return "PLAYER %d" % (slot + 1)
+
+
+func _format_name() -> String:
+	if player_count == 8:
+		return "FOURS"
+	if player_count == 6:
+		return "TRIPLES"
+	if player_count == 4:
+		return "PAIRS"
+	return ""
+
+
+func _player_bowls_left() -> int:
+	if delivering_jack:
+		return bowls_each
+	var span := bowls_each * 2
+	var start := _team_slot() * span
+	var side := _side()
+	var thrown := 0
+	for i in range(start, mini(throw_index, start + span)):
+		if i % 2 == side:
+			thrown += 1
+	return maxi(bowls_each - thrown, 0)
+
+
 func _player_label() -> String:
 	var slot := _team_slot()
 	var side := _side()
 	var index := slot if side == 0 else _team_size() + slot
+	var who := _side_name(side)
 	if index >= 0 and index < team_names.size():
-		return str(team_names[index])
-	return _side_name(side)
+		who = str(team_names[index])
+	var pos := _position_name()
+	if pos != "":
+		return "%s  ·  %s" % [pos, who]
+	return who
 
 
 func _build_rack() -> void:
@@ -684,7 +730,7 @@ func _build_rack() -> void:
 
 func _place_rack() -> void:
 	var side := 0 if delivering_jack else _side()
-	var left := bowls_each if delivering_jack else _bowls_left(side)
+	var left := bowls_each if delivering_jack else _player_bowls_left()
 	if distance_play or solo_play:
 		side = 0
 		left = 1
@@ -699,11 +745,18 @@ func _place_rack() -> void:
 
 
 func _match_label() -> String:
+	var race := ""
 	if live_play:
 		if live_ends > 0:
-			return "1 END" if live_ends == 1 else "%d ENDS" % live_ends
-		return "TO %d" % maxi(live_points, 1)
-	return str(MATCHES[match_index]["label"])
+			race = "1 END" if live_ends == 1 else "%d ENDS" % live_ends
+		else:
+			race = "TO %d" % maxi(live_points, 1)
+	else:
+		race = str(MATCHES[match_index]["label"])
+	var fmt := _format_name()
+	if fmt != "":
+		return "%s  ·  %s" % [fmt, race]
+	return race
 
 
 func _is_match_over() -> bool:
@@ -1706,7 +1759,7 @@ func _tick_live_clock(delta: float) -> void:
 func _paint_live_clock() -> void:
 	if ui == null:
 		return
-	var side := "JACK" if delivering_jack else _side_name(_side())
+	var side := "JACK" if delivering_jack else _player_label()
 	ui.show_live_clock(shot_clock, side, _score_line(), delivering_jack)
 
 

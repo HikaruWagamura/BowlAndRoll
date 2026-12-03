@@ -183,7 +183,8 @@ var profile_avatar: Panel
 var home_avatar: Panel
 var face_layer: Control
 var profile_live: Label
-var profile_honours: VBoxContainer
+var profile_honours: GridContainer
+var board_elo_note: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const Honours := preload("res://scripts/honours.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
@@ -1409,10 +1410,12 @@ func _build_rankings() -> void:
 	board_solo = solo_row.get_node("Trail") as Label
 	solo_row.disabled = true
 	box.add_child(solo_row)
-	var drive_row := _wide_card("CLUB RATING", "Division and Elo on this device", "UNRANKED")
+	var drive_row := _wide_card("CLUB RATING", "Beat stronger, take more", "UNRANKED")
 	board_drive = drive_row.get_node("Trail") as Label
 	drive_row.disabled = true
 	box.add_child(drive_row)
+	board_elo_note = _wrapped(ClubRating.note())
+	box.add_child(board_elo_note)
 	var mark_row := _wide_card("NEAREST MARK", "How close on a match rink", "MARK NOT FOUND")
 	board_mark = mark_row.get_node("Trail") as Label
 	mark_row.disabled = true
@@ -1485,8 +1488,12 @@ func _build_profile() -> void:
 	box.add_child(profile_live)
 	box.add_child(_gap(12))
 	box.add_child(_kicker("HONOURS"))
-	profile_honours = VBoxContainer.new()
-	profile_honours.add_theme_constant_override("separation", 8)
+	box.add_child(_wrapped("Cups for the wins. Medals for the green."))
+	profile_honours = GridContainer.new()
+	profile_honours.columns = 2
+	profile_honours.add_theme_constant_override("h_separation", 10)
+	profile_honours.add_theme_constant_override("v_separation", 10)
+	profile_honours.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(profile_honours)
 	profile_rounds = _label("0 rounds", 14, MUTED, body_font)
 	profile_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -4058,6 +4065,8 @@ func _sync_identity() -> void:
 		board_solo.text = "%d / 8" % profile.solo_cleared
 	if board_drive != null:
 		board_drive.text = profile.rating_line()
+	if board_elo_note != null:
+		board_elo_note.text = profile.rating_detail()
 	if board_mark != null:
 		board_mark.text = profile.mark_text()
 	if board_recent != null:
@@ -4075,13 +4084,46 @@ func _paint_honours() -> void:
 	for child in profile_honours.get_children():
 		child.queue_free()
 	for row in Honours.LIST:
-		var ident := str(row["id"])
-		var on: bool = bool(profile.has_honour(ident))
-		var ink: Color = GOLD if on else MUTED
-		var face: Font = bold_font if on else body_font
-		var line := _label("%s  ·  %s" % [row["title"], row["body"]], 13, ink, face)
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		profile_honours.add_child(line)
+		profile_honours.add_child(_honour_tile(row))
+
+
+func _honour_tile(row: Dictionary) -> Control:
+	var ident := str(row["id"])
+	var on: bool = bool(profile.has_honour(ident))
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(0, 214)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fill := Color(0.06, 0.10, 0.22, 0.96) if on else Color(0.05, 0.08, 0.16, 0.78)
+	var border := GOLD if on else Color(0.32, 0.38, 0.52, 0.55)
+	var lift := 1.6 if on else 0.0
+	var shade := Color(0.96, 0.72, 0.12, 0.32) if on else Color(0, 0, 0, 0)
+	card.add_theme_stylebox_override("panel", _chrome(fill, border, 2 if on else 1, 16, 10, lift, shade))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var art := TextureRect.new()
+	art.custom_minimum_size = Vector2(0, 112)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture = Honours.texture_of(ident)
+	art.modulate = Color.WHITE if on else Color(0.40, 0.44, 0.52, 0.62)
+	col.add_child(art)
+	var title := _label(str(row["title"]), 13, GOLD if on else MUTED, bold_font)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var body := _label(str(row["body"]), 11, MUTED, body_font)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(body)
+	if not on:
+		var prog: Vector2i = Honours.progress_of(ident, int(profile.wins), int(profile.losses))
+		if prog.y > 0:
+			var have := clampi(prog.x, 0, prog.y)
+			var bar := _label("%d / %d" % [have, prog.y], 11, GOLD_DEEP, bold_font)
+			bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(bar)
+	return card
 
 
 func _sync_settings() -> void:

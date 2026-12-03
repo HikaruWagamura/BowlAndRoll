@@ -47,6 +47,8 @@ var live_wins := 0
 var live_losses := 0
 var club_rating := ClubRating.START
 var club_games := 0
+var last_rating_delta := 0
+var last_rating_vs := 0
 var honours: PackedStringArray = PackedStringArray()
 var face_id := 0
 var face_photo := false
@@ -170,6 +172,8 @@ func load_profile() -> void:
 	live_losses = int(cfg.get_value("player", "live_losses", 0))
 	club_rating = int(cfg.get_value("player", "club_rating", ClubRating.START))
 	club_games = int(cfg.get_value("player", "club_games", 0))
+	last_rating_delta = int(cfg.get_value("player", "last_rating_delta", 0))
+	last_rating_vs = int(cfg.get_value("player", "last_rating_vs", 0))
 	honours = PackedStringArray()
 	var medals := str(cfg.get_value("player", "honours", ""))
 	if medals != "":
@@ -202,6 +206,7 @@ func load_profile() -> void:
 			var ident := str(part).strip_edges()
 			if ident != "":
 				friends.append(ident)
+	check_tally_honours()
 
 
 func save_profile() -> void:
@@ -236,6 +241,8 @@ func save_profile() -> void:
 	cfg.set_value("player", "live_losses", live_losses)
 	cfg.set_value("player", "club_rating", club_rating)
 	cfg.set_value("player", "club_games", club_games)
+	cfg.set_value("player", "last_rating_delta", last_rating_delta)
+	cfg.set_value("player", "last_rating_vs", last_rating_vs)
 	cfg.set_value("player", "honours", ",".join(honours))
 	cfg.set_value("player", "face_id", face_id)
 	cfg.set_value("player", "face_photo", face_photo)
@@ -265,6 +272,7 @@ func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> voi
 	xp += 8
 	if them_rating > 0:
 		apply_rating(you_won, them_rating, false)
+	check_tally_honours()
 	save_profile()
 
 
@@ -320,7 +328,17 @@ func live_text() -> String:
 
 func rating_line() -> String:
 	var record := "%d-%d" % [live_wins, live_losses] if live_wins + live_losses > 0 else "0-0"
+	if last_rating_delta != 0:
+		return "%s  ·  %+d" % [live_text(), last_rating_delta]
 	return "%s  ·  %s" % [live_text(), record]
+
+
+func rating_detail() -> String:
+	if club_games <= 0:
+		return ClubRating.note()
+	var last := "even" if last_rating_delta == 0 else "%+d" % last_rating_delta
+	var vs := last_rating_vs if last_rating_vs > 0 else ClubRating.START
+	return "Last game %s vs %d. %s" % [last, vs, ClubRating.note()]
 
 
 func has_honour(ident: String) -> bool:
@@ -337,12 +355,27 @@ func grant_honour(ident: String) -> bool:
 	return true
 
 
+func check_tally_honours() -> void:
+	if wins >= 25:
+		grant_honour("wins_25")
+	if wins >= 50:
+		grant_honour("wins_50")
+	if wins >= 100:
+		grant_honour("wins_100")
+	if wins - losses >= 100:
+		grant_honour("margin_100")
+
+
 func apply_rating(you_won: bool, them_rating: int, live: bool) -> bool:
-	var before := ClubRating.division_name(club_rating)
-	club_rating = ClubRating.apply(club_rating, them_rating, you_won, live)
+	var before_div := ClubRating.division_name(club_rating)
+	var before := club_rating
+	var opp := them_rating if them_rating > 0 else ClubRating.START
+	club_rating = ClubRating.apply(club_rating, opp, you_won, live)
+	last_rating_delta = club_rating - before
+	last_rating_vs = opp
 	club_games += 1
-	var after := ClubRating.division_name(club_rating)
-	var promoted := after != before and you_won
+	var after_div := ClubRating.division_name(club_rating)
+	var promoted := after_div != before_div and you_won
 	if promoted:
 		grant_honour("promoted")
 	save_profile()
@@ -366,6 +399,7 @@ func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live:
 	xp += 10
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	apply_rating(you_won, opp, live)
+	check_tally_honours()
 	save_profile()
 
 

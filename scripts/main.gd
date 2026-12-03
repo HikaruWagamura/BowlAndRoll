@@ -313,10 +313,19 @@ func _hubshot() -> void:
 	_quiet_chrome()
 	_dump_menu("menu_lobby_formats")
 	if menu.profile != null:
-		menu.profile.club_games = maxi(menu.profile.club_games, 4)
+		menu.profile.wins = maxi(menu.profile.wins, 50)
+		menu.profile.losses = maxi(menu.profile.losses, 10)
+		menu.profile.club_games = maxi(menu.profile.club_games, 12)
 		menu.profile.club_rating = maxi(menu.profile.club_rating, 1180)
+		menu.profile.last_rating_delta = 16
+		menu.profile.last_rating_vs = 1080
+		menu.profile.check_tally_honours()
 		menu.profile.grant_honour("toucher")
 		menu.profile.grant_honour("stolen")
+		menu.profile.grant_honour("drive")
+		print("ELO even live win %+d loss %+d" % [ClubRating.delta(1000, 1000, true, true), ClubRating.delta(1000, 1000, false, true)])
+		print("ELO 1000v2000 live win %+d loss %+d" % [ClubRating.delta(1000, 2000, true, true), ClubRating.delta(1000, 2000, false, true)])
+		print("ELO 1000v880 club win %+d loss %+d" % [ClubRating.delta(1000, 880, true, false), ClubRating.delta(1000, 880, false, false)])
 	menu.open_screen("profile")
 	await get_tree().process_frame
 	if menu.has_method("_layout_shell"):

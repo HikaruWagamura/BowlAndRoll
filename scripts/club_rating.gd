@@ -28,10 +28,17 @@ static func expected(you: int, them: int) -> float:
 
 
 static func apply(you: int, them: int, won: bool, live: bool) -> int:
+	return maxi(FLOOR, you + delta(you, them, won, live))
+
+
+static func delta(you: int, them: int, won: bool, live: bool) -> int:
 	var k := LIVE_K if live else CLUB_K
 	var score := 1.0 if won else 0.0
-	var next := float(you) + k * (score - expected(you, them))
-	return maxi(FLOOR, int(round(next)))
+	return int(round(k * (score - expected(you, them))))
+
+
+static func note() -> String:
+	return "Beat a stronger player, take more. Lose to a weaker player, drop more. Live games move up to 32. Club AI moves up to 16."
 
 
 static func ai_rating(skill: int) -> int:

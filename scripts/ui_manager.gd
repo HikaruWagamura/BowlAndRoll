@@ -296,6 +296,10 @@ func show_place_line(jack: bool) -> void:
 		status_label.text = "DRAG THE BOWL BACK  •  LET GO TO BOWL"
 
 
+func show_your_turn(who: String, left: int) -> void:
+	status_label.text = "%s  •  %d LEFT  •  DRAG BACK" % [who, left]
+
+
 func show_sliding(jack: bool) -> void:
 	show_place_line(jack)
 
