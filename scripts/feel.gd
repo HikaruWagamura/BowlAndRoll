@@ -1,8 +1,8 @@
 class_name Feel
 extends Node
 
-## Short synthesized cues, plus Scott's voice when files sit in
-## res://assets/audio/commentary. Missing clips fall back to the synth.
+## Short synthesized cues. Match colour is the 300-clip announcer bank.
+## Scott's leftover commentary files cover you-win / winner only.
 ## Haptics use the device vibrator and, on the web, navigator.vibrate.
 
 const CommentaryScript := preload("res://scripts/commentary.gd")
@@ -10,13 +10,6 @@ const CrowdScript := preload("res://scripts/crowd.gd")
 const AnnouncerScript := preload("res://scripts/announcer.gd")
 const MUSIC_FOLDER := "res://assets/audio/music"
 const MUSIC_FILES := ["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]
-const PRAISE_POOL := {
-	0: ["not_bad", "good", "okay"],
-	1: ["good", "great", "nice"],
-	2: ["great", "good", "fantastic"],
-	3: ["amazing", "wow", "excellent"],
-	4: ["outstanding", "perfect", "my_god", "incredible"],
-}
 
 var roll_amount := 0.0
 var _unlocked := false
@@ -173,19 +166,21 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		if speed > 5.4:
 			rib("smash")
 		elif speed > 2.8:
-			rib("knock")
+			if randf() < 0.45:
+				rib("unexpected")
+			else:
+				rib("knock")
 
 
 func toucher() -> String:
 	unlock()
 	crowd_toucher()
-	if line("toucher", true):
-		_vibrate_pattern(16, 36, 22)
-		return _last_line()
+	# Commentator is the 300-clip bank. HUD still says TOUCHER.
+	var extra := rib("jack", true)
 	_play("clap", 1.0, -11.0)
 	_play("sparkle", 1.08, -10.0)
 	_vibrate_pattern(16, 36, 22)
-	return ""
+	return extra if extra != "" else "toucher"
 
 
 func praise(level: int, skippable: bool = false) -> String:
@@ -194,30 +189,32 @@ func praise(level: int, skippable: bool = false) -> String:
 	# Quiet bowls still get a crowd, but not a line every time.
 	if skippable and level <= 1 and randf() < 0.38:
 		return ""
-	var said := _say_from(_pool_for(level))
-	var shown := said
-	if shown == "":
-		var pool := _pool_for(level)
-		shown = str(pool[0]) if not pool.is_empty() else "great"
-	if said != "":
-		if level >= 4:
-			rib("show")
-		if level >= 3:
-			_vibrate_pattern(18, 48, 26)
-		else:
-			_vibrate(18)
-		return shown
+	# Voice is the 300-clip commentator only. HUD still uses Great / Amazing.
+	var pool := "colour"
+	if level >= 3:
+		pool = "show"
+	elif level <= 0:
+		pool = "near"
+	elif randf() < 0.28:
+		pool = "tactical"
+	rib(pool)
+	if level >= 4:
+		_play("cheer", 1.0, -8.0)
+		_play("sparkle", 1.12, -12.0)
+		_vibrate_pattern(18, 48, 26)
+		return "amazing"
 	if level >= 3:
 		_play("cheer", 1.0, -8.0)
 		_play("sparkle", 1.12, -12.0)
 		_vibrate_pattern(18, 48, 26)
-	elif level >= 1:
+		return "great"
+	if level >= 1:
 		_play("chime", 1.04, -9.0)
 		_vibrate(18)
-	else:
-		_play("sparkle", 1.0, -11.0)
-		_vibrate(12)
-	return shown
+		return "great" if level >= 2 else "good"
+	_play("sparkle", 1.0, -11.0)
+	_vibrate(12)
+	return "not_bad"
 
 
 func crowd_for(level: int) -> String:
@@ -275,34 +272,6 @@ func crowd_score(key: String) -> String:
 		return kind
 	if kind == "applause" and crowd.play("roar", true):
 		return "roar"
-	return ""
-
-
-func _pool_for(level: int) -> Array:
-	var clamped := clampi(level, 0, 4)
-	if PRAISE_POOL.has(clamped):
-		return PRAISE_POOL[clamped]
-	return ["great"]
-
-
-func _say_from(keys: Array) -> String:
-	if keys.is_empty():
-		return ""
-	var order: Array = keys.duplicate()
-	for i in range(order.size() - 1, 0, -1):
-		var j := randi() % (i + 1)
-		var tmp: String = str(order[i])
-		order[i] = order[j]
-		order[j] = tmp
-	for key in order:
-		if line(key):
-			return _last_line()
-	return ""
-
-
-func _last_line() -> String:
-	if voice != null:
-		return voice.last_said()
 	return ""
 
 

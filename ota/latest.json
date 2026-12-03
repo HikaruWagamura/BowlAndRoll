@@ -1,10 +1,10 @@
 {
-  "version": "1.5.69",
-  "version_code": 78,
+  "version": "1.5.70",
+  "version_code": 79,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.69.pck",
-  "pck_sha256": "aa14b1154c1a69de168b06e7f5f2d72ede3f3a5050e6a3afe8b78fba8df3aba1",
-  "notes": "Club rating with divisions, honours, louder crowd, and 2/4/6/8 player bowls.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.70.pck",
+  "pck_sha256": "0265f61aa0f3fa1b1e0d30edca1fdd11a4013622f50e290f8c4e12bebcf4da3c",
+  "notes": "Premium honour trophies, proper fours turn order, and Elo that pays more for beating a stronger player.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66

@@ -911,7 +911,7 @@ func _leave_overview() -> void:
 		ui.show_in_motion(_side_name(_side()), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
 
 
-func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO) -> bool:
+func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO, jack_moved: bool = false) -> bool:
 	if delivering_jack or _shout_toucher:
 		return _shout_toucher
 	var travelled := _distance(rest_pos, disc.start_position)
@@ -919,6 +919,9 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 		if yours and feel != null:
 			if _is_side_ditch(rest_pos):
 				if feel.rib("side_ditch", true) == "":
+					feel.rib("ditch", true)
+			elif randf() < 0.32:
+				if feel.rib("roast", true) == "":
 					feel.rib("ditch", true)
 			else:
 				feel.rib("ditch", true)
@@ -929,6 +932,9 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if yours and feel != null and travelled < 12.0:
 		feel.rib("come_on")
 		return true
+	if yours and jack_moved and feel != null:
+		if feel.rib("jack") != "":
+			return true
 	var level := _praise_level(distance)
 	var through := _went_through_jack(rest_pos)
 	if yours and _just_stole_shot(distance):
@@ -940,18 +946,16 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 			if distance >= 6.0:
 				feel.rib("miss")
 				return true
+			if feel.rib("near") != "":
+				return true
 			if distance < 7.0:
 				feel.crowd_for(-1)
-				if randf() < 0.42:
-					return true
-				var key := "that_was_close" if through else "okay"
-				if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
-					_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
-					return true
-				return true
+			return true
 		return false
 	# Opponent bowls only get the big lines so it does not talk all match.
 	if not yours and level < 3:
+		if feel != null and randf() < 0.22:
+			return feel.rib("colour") != ""
 		return false
 	var played := ""
 	if feel != null:
@@ -1081,22 +1085,15 @@ func _maybe_tension_voice() -> void:
 		return
 	if _bowls_you_sent() > 0:
 		return
-	if end_number == 1 and throw_index == 0:
-		if feel != null:
-			feel.crowd_score("showtime")
-			if feel.line("showtime"):
-				_tension_said = true
-				_shout_from_key("showtime", "")
-				return
-	var key := _tension_key()
-	if key == "" or key == _last_score_announced:
+	if feel == null:
 		return
-	if feel != null:
-		feel.crowd_score(key)
-		if feel.line(key):
-			_tension_said = true
-			_last_score_announced = key
-			_shout_from_key(key if key != "last_end" and key != "match_point" else "showtime", "")
+	if end_number == 1 and throw_index == 0:
+		feel.crowd_score("showtime")
+	if feel.rib("tension") != "":
+		_tension_said = true
+		return
+	if feel.rib("aim") != "":
+		_tension_said = true
 
 
 func _you_side() -> int:
@@ -1388,7 +1385,7 @@ func _finish_shot(token: int) -> void:
 	if throws_left > 0:
 		rink.focus_head(jack_pos)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
-		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos):
+		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
 		ui.show_throw_result(disc_distance, closest, _player_label(), jack_moved, bowl_ditched, respotted, spares, _score_line())
 		_holder_mid = int(_count_end().get("side", _holder_mid))
@@ -1408,7 +1405,7 @@ func _finish_shot(token: int) -> void:
 		return
 	else:
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
-		var cheered := _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos)
+		var cheered := _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved)
 		var count := _count_end()
 		var shots: int = count["shots"]
 		var holder: int = count["side"]

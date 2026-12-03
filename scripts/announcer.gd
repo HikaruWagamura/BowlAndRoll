@@ -1,94 +1,17 @@
 class_name Announcer
 extends Node
 
-## Colour commentary from assets/audio/announcer. Gore-coded lines stay
-## on disk but are not in the match pools. Rotate within a pool so the
-## same gag does not fire twice in a row.
+## Colour commentary from the 300 pack clips in assets/audio/announcer.
+## Rotate within a pool so the same gag does not fire twice in a row.
+## bank.json is the explicit file list so an exported pck is never empty.
 
 const FOLDER := "res://assets/audio/announcer"
+const BANK_PATH := "res://assets/audio/announcer/bank.json"
 const MIN_GAP := 4.0
 # Named files, not a directory walk. Exported packs list .import/.remap
 # entries, and skipping those left the phone with an empty bank.
-const FILES := [
-	"01_ooh-thats-gotta-hurt.mp3",
-	"02_somebody-call-a-doctor.mp3",
-	"03_how-embarrassing.mp3",
-	"04_ha-ha-clean-up-on-aisle-4.mp3",
-	"05_that-definitely-shouldnt-bend-that-way.mp3",
-	"06_thats-gonna-leave-a-mark.mp3",
-	"07_hope-you-got-insurance-for-that-face.mp3",
-	"08_holy-crap-what-a-beating.mp3",
-	"09_are-you-not-entertained.mp3",
-	"10_one-way-ticket-to-the-nursing-home.mp3",
-	"11_desensitized-as-a-corpse.mp3",
-	"12_human-anatomy-101-chapter-1.mp3",
-	"13_the-human-body-is-a-fragile-thing.mp3",
-	"14_viewer-discretion-is-advised.mp3",
-	"15_well-thats-unfortunate.mp3",
-	"16_what-a-snoozefest.mp3",
-	"17_come-on-do-something.mp3",
-	"18_and-i-call-that-move-the-feeding-tube.mp3",
-	"19_and-thats-why-i-love-my-job.mp3",
-	"20_that-looks-painful.mp3",
-	"21_instant-vegetable.mp3",
-	"22_i-definitely-heard-a-crack.mp3",
-	"23_fist-acquainted-with-that-face.mp3",
-	"24_the-cleanup-crew-will-be-getting-a-raise.mp3",
-	"25_sticks-and-stones-but-also-fists.mp3",
-	"26_more-resistance-from-a-used-tissue.mp3",
-	"27_honestly-what-are-we-even-doing-here.mp3",
-	"28_that-is-what-we-call-some-weak-sauce.mp3",
-	"29_boo.mp3",
-]
-# Keepers from the PR #23 bank. Gore / medical / old-age lines stay on
-# disk and are never listed here. 05 is left/right ditch only. 13 is a
-# bowl that barely leaves the mat.
-const POOLS := {
-	"ditch": [
-		"how_embarrassing",
-		"ha_ha_clean_up_on_aisle_4",
-		"ha_ha_clean_up_on_aisle_4",
-		"well_thats_unfortunate",
-		"honestly_what_are_we_even_doing_here",
-		"boo",
-	],
-	"side_ditch": [
-		"that_definitely_shouldnt_bend_that_way",
-	],
-	"miss": [
-		"well_thats_unfortunate",
-		"what_a_snoozefest",
-		"more_resistance_from_a_used_tissue",
-		"honestly_what_are_we_even_doing_here",
-		"that_is_what_we_call_some_weak_sauce",
-		"how_embarrassing",
-	],
-	"knock": [
-		"ooh_thats_gotta_hurt",
-		"thats_gonna_leave_a_mark",
-		"that_looks_painful",
-		"i_definitely_heard_a_crack",
-	],
-	"smash": [
-		"holy_crap_what_a_beating",
-		"somebody_call_a_doctor",
-		"are_you_not_entertained",
-		"and_thats_why_i_love_my_job",
-	],
-	"show": [
-		"are_you_not_entertained",
-		"and_thats_why_i_love_my_job",
-	],
-	"come_on": [
-		"come_on_do_something",
-		"what_a_snoozefest",
-		"honestly_what_are_we_even_doing_here",
-		"that_is_what_we_call_some_weak_sauce",
-	],
-	"fragile": [
-		"the_human_body_is_a_fragile_thing",
-	],
-}
+var FILES: PackedStringArray = PackedStringArray()
+var POOLS := {}
 
 var _clips := {}
 var _player: AudioStreamPlayer
@@ -189,8 +112,35 @@ func _play_key(key: String, force: bool) -> bool:
 
 func _load_bank() -> void:
 	_clips.clear()
+	_apply_bank()
 	for name in FILES:
 		_try_add(str(name))
+
+
+func _apply_bank() -> void:
+	FILES = PackedStringArray()
+	POOLS = {}
+	if not FileAccess.file_exists(BANK_PATH):
+		return
+	var raw := FileAccess.get_file_as_string(BANK_PATH)
+	var data = JSON.parse_string(raw)
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var listed = data.get("files", [])
+	if typeof(listed) == TYPE_ARRAY:
+		for name in listed:
+			FILES.append(str(name))
+	var raw_pools = data.get("pools", {})
+	if typeof(raw_pools) != TYPE_DICTIONARY:
+		return
+	for pool_name in raw_pools.keys():
+		var keys: Array = []
+		var listed_keys = raw_pools[pool_name]
+		if typeof(listed_keys) != TYPE_ARRAY:
+			continue
+		for key in listed_keys:
+			keys.append(str(key))
+		POOLS[str(pool_name)] = keys
 
 
 func _try_add(file_name: String) -> void:
@@ -207,14 +157,33 @@ func _try_add(file_name: String) -> void:
 	if not _clips.has(key):
 		_clips[key] = []
 	var path := "%s/%s" % [FOLDER, file_name]
-	if not ResourceLoader.exists(path):
-		return
 	for existing in _clips[key]:
 		if existing is AudioStream and (existing as AudioStream).resource_path == path:
 			return
-	var stream: Resource = load(path)
+	var stream: Resource = null
+	# Raw ogg load first: editor import sidecars are empty until the
+	# project is opened, and ResourceLoader.load then errors 300 times.
+	if ext == "ogg":
+		stream = AudioStreamOggVorbis.load_from_file(path)
+	if stream == null and ResourceLoader.exists(path):
+		stream = load(path)
+	if stream == null:
+		stream = _load_raw(path, ext)
 	if stream is AudioStream:
 		_clips[key].append(stream)
+
+
+func _load_raw(path: String, ext: String) -> Resource:
+	if ext == "ogg":
+		return AudioStreamOggVorbis.load_from_file(path)
+	if ext == "mp3":
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.is_empty():
+			return null
+		var mp3 := AudioStreamMP3.new()
+		mp3.data = bytes
+		return mp3
+	return null
 
 
 func _key_for(stem: String) -> String:

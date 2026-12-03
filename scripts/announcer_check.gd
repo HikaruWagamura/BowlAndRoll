@@ -1,41 +1,30 @@
 extends SceneTree
 
-## Headless: announcer keepers load, gore keys stay out of pools.
+## Headless: the 300 pack clips load, old gore bank is gone.
 ##   godot --headless --path . --script res://scripts/announcer_check.gd
 
 const KEEP := [
-	"ooh_thats_gotta_hurt",
-	"somebody_call_a_doctor",
-	"how_embarrassing",
-	"ha_ha_clean_up_on_aisle_4",
-	"that_definitely_shouldnt_bend_that_way",
-	"thats_gonna_leave_a_mark",
-	"holy_crap_what_a_beating",
-	"are_you_not_entertained",
-	"the_human_body_is_a_fragile_thing",
-	"well_thats_unfortunate",
-	"what_a_snoozefest",
-	"come_on_do_something",
-	"and_thats_why_i_love_my_job",
-	"that_looks_painful",
-	"i_definitely_heard_a_crack",
-	"more_resistance_from_a_used_tissue",
-	"honestly_what_are_we_even_doing_here",
-	"that_is_what_we_call_some_weak_sauce",
-	"boo",
+	"oh_dear_hes_bowled_that_like_hes_never_seen_a",
+	"oh_what_a_shot_what_an_absolutely_outrageous_piece_of",
+	"oh_hes_so_close_so_close_and_yet_so_painfully",
+	"thats_a_proper_jack_attack",
+	"a_big_moment_on_the_green_lets_see_if_he",
+	"a_lovely_smooth_approach_the_bowl_is_on_its_way",
+	"oh_thats_a_lovely_effort_just_a_little_holiday_for",
 ]
 
-const SKIP := [
+const NEED_POOLS := [
+	"ditch", "side_ditch", "miss", "knock", "smash", "show", "come_on",
+	"fragile", "near", "jack", "tactical", "unexpected", "tension",
+	"roast", "colour", "aim",
+]
+
+const GONE := [
+	"ooh_thats_gotta_hurt",
 	"hope_you_got_insurance_for_that_face",
 	"one_way_ticket_to_the_nursing_home",
-	"desensitized_as_a_corpse",
-	"human_anatomy_101_chapter_1",
-	"viewer_discretion_is_advised",
-	"and_i_call_that_move_the_feeding_tube",
 	"instant_vegetable",
-	"fist_acquainted_with_that_face",
-	"the_cleanup_crew_will_be_getting_a_raise",
-	"sticks_and_stones_but_also_fists",
+	"and_i_call_that_move_the_feeding_tube",
 ]
 
 
@@ -57,28 +46,31 @@ func _report(voice: Node) -> void:
 	for pool_name in pools.keys():
 		for key in pools[pool_name]:
 			listed[str(key)] = true
-	if not bool(listed.get("that_definitely_shouldnt_bend_that_way", false)):
-		missing.append("side_ditch_pool")
-	if not bool(listed.get("the_human_body_is_a_fragile_thing", false)):
-		missing.append("fragile_pool")
-	var leaked: PackedStringArray = PackedStringArray()
-	for key in SKIP:
-		if key == "that_definitely_shouldnt_bend_that_way":
+	for pool_name in NEED_POOLS:
+		if not pools.has(pool_name):
+			missing.append("%s_pool" % pool_name)
 			continue
-		if bool(listed.get(key, false)):
+		var keys: Array = pools[pool_name]
+		if keys.is_empty():
+			missing.append("%s_pool" % pool_name)
+	var leaked: PackedStringArray = PackedStringArray()
+	for key in GONE:
+		if bool(voice.has_clip(key)) or bool(listed.get(key, false)):
 			leaked.append(key)
 	var music_n := 0
 	for name in PackedStringArray(["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]):
 		if ResourceLoader.exists("res://assets/audio/music/%s" % name):
 			music_n += 1
 	var said := str(voice.say("ditch", true))
+	var show_said := str(voice.say("show", true))
+	var jack_said := str(voice.say("jack", true))
 	var file_n := int(voice.FILES.size())
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d said=%s" % [
-		loaded, missing.size(), leaked.size(), music_n, file_n, said,
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d said=%s show=%s jack=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, said, show_said, jack_said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
 	if not leaked.is_empty():
 		print("LEAKED %s" % ",".join(leaked))
-	var ok: bool = missing.is_empty() and leaked.is_empty() and loaded >= KEEP.size() and music_n == 3 and said != "" and file_n == 29
+	var ok: bool = missing.is_empty() and leaked.is_empty() and loaded == 300 and music_n == 3 and said != "" and show_said != "" and jack_said != "" and file_n == 300
 	quit(0 if ok else 2)

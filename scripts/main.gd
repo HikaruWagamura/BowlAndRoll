@@ -359,6 +359,20 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_live_keep_search")
+	var announcer_script: Script = load("res://scripts/announcer.gd")
+	var voice: Node = announcer_script.new()
+	add_child(voice)
+	await get_tree().process_frame
+	print("ANNOUNCER files=%d clips=%d" % [int(voice.FILES.size()), int(voice.clip_count())])
+	for pool_name in PackedStringArray(["ditch", "miss", "show", "jack", "near", "tension", "aim", "roast", "colour", "come_on"]):
+		var keys: Array = voice.POOLS.get(pool_name, [])
+		print("ANNOUNCER pool %s %d" % [pool_name, keys.size()])
+	print("ANNOUNCER said show=%s jack=%s tension=%s" % [
+		str(voice.say("show", true)),
+		str(voice.say("jack", true)),
+		str(voice.say("tension", true)),
+	])
+	voice.queue_free()
 	print("HUBSHOT done")
 	get_tree().quit(0)
 
