@@ -477,6 +477,25 @@ def assert_pack(path: Path) -> None:
         )
     if not any(name.endswith("main.gdc") or name.endswith("main.gd.remap") or name.endswith("main.gd") for name in names):
         raise ReleaseError("This pack does not contain the game script scripts/main.gd. The export did not include the project.")
+    ogg_stems = {
+        Path(name).name.split(".ogg")[0]
+        for name in names
+        if ".ogg" in Path(name).name.replace("\\", "/")
+    }
+    if len(ogg_stems) < 522:
+        raise ReleaseError(
+            f"This pack has {len(ogg_stems)} announcer ogg files, need 522. "
+            "The phone would stay silent."
+        )
+    if not any("announcer_bank.gdc" in name or "announcer_bank.gd" in name for name in names):
+        raise ReleaseError("This pack is missing scripts/announcer_bank.gd, so the clip list cannot load.")
+    scott = [
+        name
+        for name in names
+        if "showtime.wav" in name or "you_win.wav" in name or name.endswith("/great.wav.import")
+    ]
+    if scott:
+        raise ReleaseError("This pack still contains Scott commentary files:\n" + "\n".join(scott))
 
 
 def export_pack(root: Path, godot: str, dest: Path) -> None:

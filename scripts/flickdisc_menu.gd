@@ -89,6 +89,7 @@ var update_label: Label
 var ota_banner: PanelContainer
 var ota_banner_label: Label
 var ota_banner_button: Button
+var dump_quiet := false
 var profile_letter: Label
 var profile_name: Label
 var profile_level: Label
@@ -114,6 +115,12 @@ var match_chips: Array = []
 var skill_chips: Array = []
 var match_kicker: Label
 var skill_kicker: Label
+var player_count_index := 0
+var coop_on := false
+var player_chips: Array = []
+var coop_chips: Array = []
+var player_kicker: Label
+var coop_kicker: Label
 var emoji_font: Font
 var choice_layer: Control
 var choice_box: VBoxContainer
@@ -176,7 +183,11 @@ var profile_avatar: Panel
 var home_avatar: Panel
 var face_layer: Control
 var profile_live: Label
+var profile_honours: GridContainer
+var board_elo_note: Label
 const LiveFaces := preload("res://scripts/live_faces.gd")
+const Honours := preload("res://scripts/honours.gd")
+const ClubRating := preload("res://scripts/club_rating.gd")
 const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
@@ -188,6 +199,10 @@ var lobby_ditch := true
 var lobby_guide_chips: Array = []
 var lobby_ditch_chips: Array = []
 var lobby_match_chips: Array = []
+var lobby_player_chips: Array = []
+var lobby_coop_chips: Array = []
+var lobby_player_kicker: Label
+var lobby_coop_kicker: Label
 var lobby_title: Label
 var lobby_sub: Label
 var lobby_note: Label
@@ -1122,6 +1137,20 @@ func _build_setup() -> void:
 		difficulty = i
 		_sync_setup()
 	)
+	player_kicker = _kicker("PLAYERS")
+	_place(page, player_kicker, Vector2(28, 754), Vector2(240, 16))
+	player_chips = _chip_row(page, Vector2(20, 774), PackedStringArray(["2", "4", "6", "8"]), func(i: int) -> void:
+		player_count_index = i
+		if _selected_players() < 4:
+			coop_on = false
+		_sync_setup()
+	)
+	coop_kicker = _kicker("YOUR RINK")
+	_place(page, coop_kicker, Vector2(28, 836), Vector2(240, 16))
+	coop_chips = _chip_row(page, Vector2(20, 856), PackedStringArray(["YOU", "CO-OP"]), func(i: int) -> void:
+		coop_on = i == 1
+		_sync_setup()
+	)
 
 	big_play = _primary("▶  PLAY VERSUS AI", func() -> void: _launch("ai"))
 	_place(page, big_play, Vector2(20, 770), Vector2(500, 64))
@@ -1215,6 +1244,20 @@ func _build_lobby() -> void:
 	_place(page, lobby_match_kicker, Vector2(28, 716), Vector2(200, 16))
 	lobby_match_chips = _chip_row(page, Vector2(20, 736), PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), func(i: int) -> void:
 		lobby_race = i
+		_sync_lobby()
+	)
+	lobby_player_kicker = _kicker("PLAYERS")
+	_place(page, lobby_player_kicker, Vector2(28, 800), Vector2(200, 16))
+	lobby_player_chips = _chip_row(page, Vector2(20, 820), PackedStringArray(["2", "4", "6", "8"]), func(i: int) -> void:
+		player_count_index = i
+		if _selected_players() < 4:
+			coop_on = false
+		_sync_lobby()
+	)
+	lobby_coop_kicker = _kicker("YOUR RINK")
+	_place(page, lobby_coop_kicker, Vector2(28, 884), Vector2(200, 16))
+	lobby_coop_chips = _chip_row(page, Vector2(20, 904), PackedStringArray(["YOU", "CO-OP"]), func(i: int) -> void:
+		coop_on = i == 1
 		_sync_lobby()
 	)
 	lobby_kit_btn = _row_button("CUSTOMIZE BOWLS", func() -> void:
@@ -1367,10 +1410,12 @@ func _build_rankings() -> void:
 	board_solo = solo_row.get_node("Trail") as Label
 	solo_row.disabled = true
 	box.add_child(solo_row)
-	var drive_row := _wide_card("LIVE GAME", "Ranked first to 7", "UNRANKED")
+	var drive_row := _wide_card("CLUB RATING", "Beat stronger, take more", "UNRANKED")
 	board_drive = drive_row.get_node("Trail") as Label
 	drive_row.disabled = true
 	box.add_child(drive_row)
+	board_elo_note = _wrapped(ClubRating.note())
+	box.add_child(board_elo_note)
 	var mark_row := _wide_card("NEAREST MARK", "How close on a match rink", "MARK NOT FOUND")
 	board_mark = mark_row.get_node("Trail") as Label
 	mark_row.disabled = true
@@ -1441,6 +1486,15 @@ func _build_profile() -> void:
 	profile_live = _label("LIVE  UNRANKED", 14, GOLD, bold_font)
 	profile_live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_live)
+	box.add_child(_gap(12))
+	box.add_child(_kicker("HONOURS"))
+	box.add_child(_wrapped("Cups for the wins. Medals for the green."))
+	profile_honours = GridContainer.new()
+	profile_honours.columns = 2
+	profile_honours.add_theme_constant_override("h_separation", 10)
+	profile_honours.add_theme_constant_override("v_separation", 10)
+	profile_honours.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(profile_honours)
 	profile_rounds = _label("0 rounds", 14, MUTED, body_font)
 	profile_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_rounds)
@@ -1993,6 +2047,12 @@ func _run_update() -> void:
 
 
 func _paint_ota() -> void:
+	if dump_quiet:
+		if ota_banner != null:
+			ota_banner.visible = false
+		if toast != null:
+			toast.visible = false
+		return
 	var ota := get_node_or_null("/root/Ota")
 	var text := "This copy can take game updates over the air."
 	var restart := false
@@ -2056,6 +2116,18 @@ func _open_lobby() -> void:
 	_ask_for_notifications()
 
 
+func _selected_players() -> int:
+	return [2, 4, 6, 8][clampi(player_count_index, 0, 3)]
+
+
+func _bowls_each_for(players: int) -> int:
+	if players == 8:
+		return 2
+	if players == 6:
+		return 3
+	return 4
+
+
 func _lobby_options() -> Dictionary:
 	var points := 7
 	var ends := 0
@@ -2077,16 +2149,21 @@ func _lobby_options() -> Dictionary:
 		"race": lobby_race,
 		"points": points,
 		"ends": ends,
+		"players": _selected_players(),
+		"coop": coop_on and _selected_players() >= 4,
 	}
 
 
 func _live_rules_line() -> String:
 	var ends := int(live_options.get("ends", 0))
 	var points := int(live_options.get("points", 7))
+	var players := int(live_options.get("players", 2))
+	var bowls := _bowls_each_for(players)
+	var people := "%d-up · %d bowls" % [players, bowls]
 	if ends > 0:
 		var end_text := "1 end" if ends == 1 else "%d ends" % ends
-		return "%s  ·  30s a shot." % end_text
-	return "First to %d  ·  30s a shot." % maxi(points, 1)
+		return "%s  ·  %s  ·  30s a shot." % [end_text, people]
+	return "First to %d  ·  %s  ·  30s a shot." % [maxi(points, 1), people]
 
 
 func _sync_lobby() -> void:
@@ -2096,6 +2173,14 @@ func _sync_lobby() -> void:
 	_paint_chips(lobby_guide_chips, lobby_guide)
 	_paint_chips(lobby_ditch_chips, 0 if lobby_ditch else 1)
 	_paint_chips(lobby_match_chips, lobby_race)
+	_paint_chips(lobby_player_chips, player_count_index)
+	var show_coop := _selected_players() >= 4
+	if lobby_coop_kicker != null:
+		lobby_coop_kicker.visible = show_coop
+	for chip in lobby_coop_chips:
+		chip.visible = show_coop
+	_paint_chips(lobby_coop_chips, 1 if coop_on else 0)
+	_layout_lobby(_view_size(), _safe_pad())
 
 
 func _quick_live() -> void:
@@ -2112,7 +2197,10 @@ func _quick_live() -> void:
 func _lobby_used(logo_h: float, after_logo: float, quick_h: float, after_quick: float, title_h: float, after_title: float, sub_h: float, after_sub: float, note_h: float, after_note: float, kicker: float, chip_h: float, chip_gap: float, kit_gap: float, btn_h: float, search_h: float, btn_gap: float) -> float:
 	var used := logo_h + after_logo + quick_h + after_quick
 	used += title_h + after_title + sub_h + after_sub + note_h + after_note
-	used += 3.0 * (kicker + chip_h) + 2.0 * chip_gap + kit_gap
+	var rows := 4.0
+	if _selected_players() >= 4:
+		rows += 1.0
+	used += rows * (kicker + chip_h) + (rows - 1.0) * chip_gap + kit_gap
 	used += btn_h + btn_gap + search_h + btn_gap + btn_h + btn_gap + btn_h
 	return used
 
@@ -2229,7 +2317,24 @@ func _layout_lobby(view: Vector2, pad: Vector2) -> void:
 		lobby_match_kicker.add_theme_font_size_override("font_size", 13)
 		_set_box(lobby_match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
 	_layout_chips(lobby_match_chips, PackedStringArray(["1 END", "4 ENDS", "TO 7", "TO 10", "TO 21"]), Vector2(x, y + kicker + tight_pad), w)
-	y += kicker + tight_pad + chip_h + kit_gap
+	y += kicker + tight_pad + chip_h + chip_gap
+	if lobby_player_kicker != null:
+		lobby_player_kicker.add_theme_font_size_override("font_size", 13)
+		_set_box(lobby_player_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+	_layout_chips(lobby_player_chips, PackedStringArray(["2", "4", "6", "8"]), Vector2(x, y + kicker + tight_pad), w)
+	y += kicker + tight_pad + chip_h + chip_gap
+	var show_coop := _selected_players() >= 4
+	if lobby_coop_kicker != null:
+		lobby_coop_kicker.visible = show_coop
+		lobby_coop_kicker.add_theme_font_size_override("font_size", 13)
+		_set_box(lobby_coop_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
+	for chip in lobby_coop_chips:
+		chip.visible = show_coop
+	if show_coop:
+		_layout_chips(lobby_coop_chips, PackedStringArray(["YOU", "CO-OP"]), Vector2(x, y + kicker + tight_pad), w)
+		y += kicker + tight_pad + chip_h + kit_gap
+	else:
+		y += kit_gap
 	_set_box(lobby_kit_btn, Vector2(x, y), Vector2(w, btn_h))
 	y += btn_h + btn_gap
 	_set_box(lobby_search_btn, Vector2(x, y), Vector2(w, search_h))
@@ -2251,6 +2356,8 @@ func _layout_invite(view: Vector2, _pad: Vector2) -> void:
 
 func _lobby_search() -> void:
 	live_options = _lobby_options()
+	live_options["players"] = 2
+	live_options["coop"] = false
 	_launch_live()
 
 
@@ -2266,8 +2373,30 @@ func _sync_setup() -> void:
 		return
 	var classic := kind == "classic"
 	title_label.text = "PLAY" if classic else "2 v 2"
-	sub_label.text = "Pick the table. Then bowl." if classic else "Two teams. Pass the phone each shot."
-	big_play.text = "▶  PLAY VERSUS AI" if classic else "▶  PLAY LOCAL"
+	var players := _selected_players()
+	if not classic:
+		sub_label.text = "Two teams. Pass the phone each shot."
+		big_play.text = "▶  PLAY LOCAL"
+	elif coop_on and players >= 4:
+		if players == 8:
+			sub_label.text = "You and three partners. Pass the phone. Two bowls each."
+		elif players == 6:
+			sub_label.text = "You and two partners. Pass the phone. Three bowls each."
+		else:
+			sub_label.text = "You and a partner. Pass the phone. Two club players against you."
+		big_play.text = "▶  PLAY CO-OP"
+	elif players == 4:
+		sub_label.text = "Pairs. Four bowls each. You plus a club mate versus two."
+		big_play.text = "▶  PLAY PAIRS"
+	elif players == 6:
+		sub_label.text = "Triples. Live bowls rules. Three bowls each."
+		big_play.text = "▶  PLAY TRIPLES"
+	elif players == 8:
+		sub_label.text = "Fours. Two bowls each. A full rink of eight."
+		big_play.text = "▶  PLAY FOURS"
+	else:
+		sub_label.text = "Pick the table. Then bowl."
+		big_play.text = "▶  PLAY VERSUS AI"
 	online_box.visible = false
 	duo_note.visible = not classic
 	if friend_button != null:
@@ -2326,6 +2455,9 @@ func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringA
 	if classic:
 		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), skill_chips[0].position if skill_chips.size() > 0 else Vector2(20, 692), _view_size().x - 40.0)
 		_paint_chips(skill_chips, difficulty)
+	if lawn:
+		_paint_chips(player_chips, player_count_index)
+		_paint_chips(coop_chips, 1 if coop_on else 0)
 
 
 func _setup_used(logo_h: float, gap_logo: float, title_h: float, gap_title: float, sub_h: float, gap_sub: float, card_h: float, gap_card: float, rows: int, kicker: float, chip_h: float, chip_gap: float, gap_play: float, play_h: float, btn_gap: float, tail_h: float) -> float:
@@ -2366,7 +2498,9 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	var btn_gap := 14.0
 	var rows := 1
 	if lawn:
-		rows += 2
+		rows += 3
+		if _selected_players() >= 4:
+			rows += 1
 	if classic:
 		rows += 1
 	var tail_h := friend_h if classic else 40.0
@@ -2447,6 +2581,34 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		_set_box(match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
 	_layout_chips(match_chips, match_captions, Vector2(x, y + kicker + kicker_pad), w)
 	y += kicker + kicker_pad + chip_h + chip_gap
+	if lawn:
+		if player_kicker != null:
+			player_kicker.visible = true
+			player_kicker.add_theme_font_size_override("font_size", 13)
+			_set_box(player_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
+		for chip in player_chips:
+			chip.visible = true
+		_layout_chips(player_chips, PackedStringArray(["2", "4", "6", "8"]), Vector2(x, y + kicker + kicker_pad), w)
+		y += kicker + kicker_pad + chip_h + chip_gap
+		var show_coop := classic and _selected_players() >= 4
+		if coop_kicker != null:
+			coop_kicker.visible = show_coop
+			coop_kicker.add_theme_font_size_override("font_size", 13)
+			_set_box(coop_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
+		for chip in coop_chips:
+			chip.visible = show_coop
+		if show_coop:
+			_layout_chips(coop_chips, PackedStringArray(["YOU", "CO-OP"]), Vector2(x, y + kicker + kicker_pad), w)
+			y += kicker + kicker_pad + chip_h + chip_gap
+	else:
+		if player_kicker != null:
+			player_kicker.visible = false
+		if coop_kicker != null:
+			coop_kicker.visible = false
+		for chip in player_chips:
+			chip.visible = false
+		for chip in coop_chips:
+			chip.visible = false
 	if classic:
 		if skill_kicker != null:
 			skill_kicker.add_theme_font_size_override("font_size", 13)
@@ -2764,6 +2926,8 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 		"level": 0,
 		"target": points if points > 0 else 7,
 		"guide": int(opt.get("guide", guide)),
+		"players": 2 if is_live else int(opt.get("players", 2)),
+		"coop": bool(opt.get("coop", false)) and not is_live,
 	})
 
 
@@ -3411,6 +3575,8 @@ func _launch(channel: String) -> void:
 		setup["difficulty"] = difficulty
 		setup["ditch"] = ditch_on
 		setup["guide"] = guide
+		setup["players"] = _selected_players()
+		setup["coop"] = coop_on and _selected_players() >= 4 and channel == "ai"
 	else:
 		setup["target"] = [50, 100, 150][mini(race, 2)]
 		setup["level"] = [0, 1, 4][mini(difficulty, 2)]
@@ -3843,6 +4009,8 @@ func _friend_row(who: String) -> Control:
 
 
 func _toast(message: String) -> void:
+	if dump_quiet:
+		return
 	toast_token += 1
 	var token := toast_token
 	toast_label.text = message
@@ -3874,7 +4042,7 @@ func _sync_identity() -> void:
 	home_letter.text = initial
 	home_record.text = profile.record_text()
 	if home_tally != null:
-		home_tally.text = "ENDS %d / 8   ·   LIVE %s" % [profile.solo_cleared, profile.live_text()]
+		home_tally.text = "ENDS %d / 8   ·   %s" % [profile.solo_cleared, profile.live_text()]
 	chip_wins.text = str(profile.wins)
 	chip_losses.text = str(profile.losses)
 	home_xp.size.x = 150.0 * profile.xp_ratio()
@@ -3884,7 +4052,7 @@ func _sync_identity() -> void:
 		profile_letter.text = initial
 		profile_record.text = profile.record_text()
 		if profile_live != null:
-			profile_live.text = "LIVE  %s" % profile.live_text()
+			profile_live.text = "CLUB  %s" % profile.rating_line()
 		profile_rounds.text = "%d rounds on this device" % profile.rounds
 		profile_disc.text = "Disc  ·  %s" % profile.disc_name()
 		profile_xp.size.x = 220.0 * profile.xp_ratio()
@@ -3896,7 +4064,9 @@ func _sync_identity() -> void:
 	if board_solo != null:
 		board_solo.text = "%d / 8" % profile.solo_cleared
 	if board_drive != null:
-		board_drive.text = profile.live_text()
+		board_drive.text = profile.rating_line()
+	if board_elo_note != null:
+		board_elo_note.text = profile.rating_detail()
 	if board_mark != null:
 		board_mark.text = profile.mark_text()
 	if board_recent != null:
@@ -3905,6 +4075,55 @@ func _sync_identity() -> void:
 		friend_code.text = room_code
 	_paint_friends()
 	_paint_player_face()
+	_paint_honours()
+
+
+func _paint_honours() -> void:
+	if profile_honours == null or profile == null:
+		return
+	for child in profile_honours.get_children():
+		child.queue_free()
+	for row in Honours.LIST:
+		profile_honours.add_child(_honour_tile(row))
+
+
+func _honour_tile(row: Dictionary) -> Control:
+	var ident := str(row["id"])
+	var on: bool = bool(profile.has_honour(ident))
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(0, 214)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fill := Color(0.06, 0.10, 0.22, 0.96) if on else Color(0.05, 0.08, 0.16, 0.78)
+	var border := GOLD if on else Color(0.32, 0.38, 0.52, 0.55)
+	var lift := 1.6 if on else 0.0
+	var shade := Color(0.96, 0.72, 0.12, 0.32) if on else Color(0, 0, 0, 0)
+	card.add_theme_stylebox_override("panel", _chrome(fill, border, 2 if on else 1, 16, 10, lift, shade))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	var art := TextureRect.new()
+	art.custom_minimum_size = Vector2(0, 112)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture = Honours.texture_of(ident)
+	art.modulate = Color.WHITE if on else Color(0.40, 0.44, 0.52, 0.62)
+	col.add_child(art)
+	var title := _label(str(row["title"]), 13, GOLD if on else MUTED, bold_font)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var body := _label(str(row["body"]), 11, MUTED, body_font)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(body)
+	if not on:
+		var prog: Vector2i = Honours.progress_of(ident, int(profile.wins), int(profile.losses))
+		if prog.y > 0:
+			var have := clampi(prog.x, 0, prog.y)
+			var bar := _label("%d / %d" % [have, prog.y], 11, GOLD_DEEP, bold_font)
+			bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(bar)
+	return card
 
 
 func _sync_settings() -> void:

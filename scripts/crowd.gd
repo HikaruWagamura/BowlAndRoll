@@ -52,7 +52,7 @@ var _last_at := -99.0
 
 
 func _ready() -> void:
-	for i in 3:
+	for i in 4:
 		var player := AudioStreamPlayer.new()
 		player.bus = "Master"
 		add_child(player)

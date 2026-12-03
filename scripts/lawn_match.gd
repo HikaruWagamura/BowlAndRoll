@@ -12,6 +12,8 @@ const ScoreScript := preload("res://scripts/score_manager.gd")
 const BowlScript := preload("res://scripts/bowl.gd")
 const FeelScript := preload("res://scripts/feel.gd")
 const Kit := preload("res://scripts/kit.gd")
+const LiveFaces := preload("res://scripts/live_faces.gd")
+const Honours := preload("res://scripts/honours.gd")
 
 var disc
 var ui
@@ -33,6 +35,13 @@ const MATCHES := [
 
 var throws_left := BOWLS_PER_END
 var throw_index := 0
+var player_count := 2
+var bowls_each := 4
+var coop_play := false
+var team_names := PackedStringArray()
+var _holder_mid := -1
+var _ends_won_run := 0
+var _touchers_this_match := 0
 var shot_token := 0
 var delivering_jack := true
 var hand_sign := -1.0
@@ -79,6 +88,7 @@ var _overview_last := Vector2.ZERO
 var _bowl_knocks := 0
 var _shout_toucher := false
 var _tension_said := false
+var _head_said := false
 var _last_score_announced := ""
 var distance_play := false
 var solo_play := false
@@ -170,6 +180,7 @@ func _ready() -> void:
 			opponent = "ai"
 		if live_rival == "":
 			live_rival = "Vesper" if opponent == "ai" else "Live player"
+	_apply_format()
 	_build_rack()
 	_new_match()
 	if fast_play:
@@ -322,10 +333,10 @@ func _begin_ready() -> void:
 	if _computer_turn():
 		if gesture != null:
 			gesture.busy()
-		disc.set_palette(1)
-		ui.show_computer(_side_name(1), _bowls_left(1))
+		disc.set_palette(_side())
+		ui.show_computer(_player_label(), _player_bowls_left())
 		if live_play:
-			ui.show_live_ai(_side_name(1), _score_line())
+			ui.show_live_ai(_player_label(), _score_line())
 		clock_live = false
 		_ai_token += 1
 		_play_computer(_ai_token)
@@ -349,7 +360,11 @@ func _begin_ready() -> void:
 		ui.show_bias(bias_index, _side())
 		ui.show_hand(hand_sign < 0.0, _bowl_name(bias_index))
 	ui.show_place_line(delivering_jack)
+	if not delivering_jack:
+		ui.show_your_turn(_player_label(), _player_bowls_left())
 	_arm_live_clock()
+	_head_said = false
+	_maybe_head_voice()
 	_maybe_tension_voice()
 
 
@@ -546,6 +561,9 @@ func _new_match() -> void:
 	them_points = 0
 	match_complete = false
 	match_reported = false
+	_ends_won_run = 0
+	_touchers_this_match = 0
+	_holder_mid = -1
 	player_hand = -1.0
 	player_bias = 0
 	hand_sign = player_hand
@@ -574,8 +592,9 @@ func _begin_end() -> void:
 	jack.velocity = Vector3.ZERO
 	jack.moving = false
 	jack.in_ditch = false
-	throws_left = BOWLS_PER_END
+	throws_left = _bowls_per_end()
 	throw_index = 0
+	_holder_mid = -1
 	score_manager.reset()
 	disc.start_position = Vector3(0.0, 0.0, RinkScript.DISC_Z - 2.4)
 	disc.ditch_mode = ditch_mode
@@ -594,11 +613,118 @@ func _begin_end() -> void:
 	ui.show_match(_match_label())
 	ui.show_jack_prompt(end_number, _match_label(), _score_line())
 	_tension_said = false
+	_head_said = false
 	_begin_ready()
 
 
+func _apply_format() -> void:
+	if player_count != 4 and player_count != 6 and player_count != 8:
+		player_count = 2
+	if player_count == 8:
+		bowls_each = 2
+	elif player_count == 6:
+		bowls_each = 3
+	else:
+		bowls_each = 4
+	if player_count < 4:
+		coop_play = false
+	_fill_team_names()
+
+
+func _bowls_per_end() -> int:
+	return bowls_each * player_count
+
+
+func _team_size() -> int:
+	return maxi(int(player_count / 2), 1)
+
+
+func _fill_team_names() -> void:
+	team_names = PackedStringArray()
+	var you := _profile_name()
+	if you == "":
+		you = "You"
+	team_names.append(you)
+	var used := PackedStringArray([you.to_upper()])
+	var need := player_count - 1
+	var extra := 0
+	while team_names.size() < player_count and extra < 24:
+		var row: Dictionary = LiveFaces.rival_at(extra % LiveFaces.RIVALS.size())
+		var nm := str(row.get("name", "Club"))
+		if nm.to_upper() in used:
+			extra += 1
+			continue
+		used.append(nm.to_upper())
+		team_names.append(nm)
+		extra += 1
+	while team_names.size() < player_count:
+		team_names.append("Club %d" % team_names.size())
+	if live_rival != "" and team_names.size() > _team_size():
+		team_names[_team_size()] = live_rival
+
+
+func _team_slot() -> int:
+	# World Bowls order: both leads bowl all their bowls, then both seconds,
+	# then vice, then skips. Inside a set the sides still alternate.
+	var span := bowls_each * 2
+	if span < 1:
+		return 0
+	return mini(int(throw_index / span), _team_size() - 1)
+
+
+func _position_name() -> String:
+	var size := _team_size()
+	if size <= 1:
+		return ""
+	var names := PackedStringArray(["LEAD", "SECOND", "VICE", "SKIP"])
+	if size == 2:
+		names = PackedStringArray(["LEAD", "SKIP"])
+	elif size == 3:
+		names = PackedStringArray(["LEAD", "SECOND", "SKIP"])
+	var slot := _team_slot()
+	if slot >= 0 and slot < names.size():
+		return str(names[slot])
+	return "PLAYER %d" % (slot + 1)
+
+
+func _format_name() -> String:
+	if player_count == 8:
+		return "FOURS"
+	if player_count == 6:
+		return "TRIPLES"
+	if player_count == 4:
+		return "PAIRS"
+	return ""
+
+
+func _player_bowls_left() -> int:
+	if delivering_jack:
+		return bowls_each
+	var span := bowls_each * 2
+	var start := _team_slot() * span
+	var side := _side()
+	var thrown := 0
+	for i in range(start, mini(throw_index, start + span)):
+		if i % 2 == side:
+			thrown += 1
+	return maxi(bowls_each - thrown, 0)
+
+
+func _player_label() -> String:
+	var slot := _team_slot()
+	var side := _side()
+	var index := slot if side == 0 else _team_size() + slot
+	var who := _side_name(side)
+	if index >= 0 and index < team_names.size():
+		who = str(team_names[index])
+	var pos := _position_name()
+	if pos != "":
+		return "%s  ·  %s" % [pos, who]
+	return who
+
+
 func _build_rack() -> void:
-	for i in BOWLS_EACH:
+	for i in bowls_each:
 		var bowl = BowlScript.new()
 		bowl.name = "Rack%d" % (i + 1)
 		bowl.setup_disc(0, hand_sign, player_bias)
@@ -608,7 +734,7 @@ func _build_rack() -> void:
 
 func _place_rack() -> void:
 	var side := 0 if delivering_jack else _side()
-	var left := BOWLS_EACH if delivering_jack else _bowls_left(side)
+	var left := bowls_each if delivering_jack else _player_bowls_left()
 	if distance_play or solo_play:
 		side = 0
 		left = 1
@@ -623,11 +749,18 @@ func _place_rack() -> void:
 
 
 func _match_label() -> String:
+	var race := ""
 	if live_play:
 		if live_ends > 0:
-			return "1 END" if live_ends == 1 else "%d ENDS" % live_ends
-		return "TO %d" % maxi(live_points, 1)
-	return str(MATCHES[match_index]["label"])
+			race = "1 END" if live_ends == 1 else "%d ENDS" % live_ends
+		else:
+			race = "TO %d" % maxi(live_points, 1)
+	else:
+		race = str(MATCHES[match_index]["label"])
+	var fmt := _format_name()
+	if fmt != "":
+		return "%s  ·  %s" % [fmt, race]
+	return race
 
 
 func _is_match_over() -> bool:
@@ -782,7 +915,7 @@ func _leave_overview() -> void:
 		ui.show_in_motion(_side_name(_side()), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
 
 
-func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO) -> bool:
+func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 = Vector3.ZERO, jack_moved: bool = false) -> bool:
 	if delivering_jack or _shout_toucher:
 		return _shout_toucher
 	var travelled := _distance(rest_pos, disc.start_position)
@@ -791,6 +924,9 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 			if _is_side_ditch(rest_pos):
 				if feel.rib("side_ditch", true) == "":
 					feel.rib("ditch", true)
+			elif randf() < 0.32:
+				if feel.rib("roast", true) == "":
+					feel.rib("ditch", true)
 			else:
 				feel.rib("ditch", true)
 		return true
@@ -798,8 +934,11 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 		feel.rib("fragile", true)
 		return true
 	if yours and feel != null and travelled < 12.0:
-		feel.rib("come_on")
+		feel.rib("come_on", true)
 		return true
+	if yours and jack_moved and feel != null:
+		if feel.rib("jack") != "":
+			return true
 	var level := _praise_level(distance)
 	var through := _went_through_jack(rest_pos)
 	if yours and _just_stole_shot(distance):
@@ -809,20 +948,18 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	if level < 0:
 		if yours and feel != null:
 			if distance >= 6.0:
-				feel.rib("miss")
+				feel.rib("miss", true)
+				return true
+			if feel.rib("near") != "":
 				return true
 			if distance < 7.0:
 				feel.crowd_for(-1)
-				if randf() < 0.42:
-					return true
-				var key := "that_was_close" if through else "okay"
-				if feel.line(key) or feel.line("that_was_close") or feel.line("okay") or feel.line("not_bad"):
-					_shout_from_key(feel.voice.last_said() if feel.voice != null else key, "%.2f m" % distance)
-					return true
-				return true
+			return true
 		return false
 	# Opponent bowls only get the big lines so it does not talk all match.
 	if not yours and level < 3:
+		if feel != null and randf() < 0.22:
+			return feel.rib("colour") != ""
 		return false
 	var played := ""
 	if feel != null:
@@ -895,6 +1032,10 @@ func _call_score_voice(shots: int, holder: int) -> void:
 		return
 	var key := _score_voice_key(shots, holder)
 	feel.crowd_score(key)
+	var pool := _end_of_end_pool(shots, holder)
+	if pool != "" and feel.rib(pool, true) != "":
+		_last_score_announced = key
+		return
 	if feel.line(key, true):
 		_last_score_announced = key
 
@@ -908,10 +1049,60 @@ func _bowls_you_sent() -> int:
 	return sent
 
 
-func _is_last_end_now() -> bool:
+func _ends_target() -> int:
 	if live_play and live_ends > 0:
-		return end_number >= live_ends
-	var ends_target := int(MATCHES[match_index].get("ends", 0))
+		return live_ends
+	if live_play:
+		return 0
+	return int(MATCHES[match_index].get("ends", 0))
+
+
+func _is_early_match() -> bool:
+	var ends_target := _ends_target()
+	if ends_target == 1:
+		return false
+	if ends_target > 0:
+		return end_number <= maxi(1, ceili(ends_target * 0.34))
+	var need := _points_needed()
+	if need > 0:
+		return maxi(_your_points(), _their_points()) < ceili(need * 0.34)
+	return end_number <= 2
+
+
+func _is_business_end() -> bool:
+	if _is_last_end_now() or _is_match_point_now():
+		return true
+	var ends_target := _ends_target()
+	if ends_target > 0:
+		return end_number >= maxi(1, ends_target - 1)
+	var need := _points_needed()
+	if need > 0:
+		return (need - maxi(_your_points(), _their_points())) <= 2
+	return false
+
+
+func _end_of_end_pool(shots: int, holder: int) -> String:
+	# Dedicated end-of-end banks. Match-over clips are not recorded yet.
+	if match_complete:
+		return "finish" if _live_you_won() else "colour"
+	if randf() < 0.22:
+		return "end_general"
+	if shots <= 0:
+		return "end_close"
+	var close := absi(_your_points() - _their_points()) <= 1
+	if close and randf() < 0.5:
+		return "end_close"
+	if _is_early_match() and randf() < 0.4:
+		return "end_early"
+	if _is_business_end() and randf() < 0.4:
+		return "end_business"
+	if holder == _you_side():
+		return "end_win"
+	return "end_lose"
+
+
+func _is_last_end_now() -> bool:
+	var ends_target := _ends_target()
 	return ends_target > 0 and end_number >= ends_target
 
 
@@ -944,7 +1135,7 @@ func _tension_key() -> String:
 
 
 func _maybe_tension_voice() -> void:
-	if delivering_jack or _tension_said or match_complete:
+	if delivering_jack or _tension_said or _head_said or match_complete:
 		return
 	if _computer_turn() or _waiting_live():
 		return
@@ -952,22 +1143,59 @@ func _maybe_tension_voice() -> void:
 		return
 	if _bowls_you_sent() > 0:
 		return
-	if end_number == 1 and throw_index == 0:
-		if feel != null:
-			feel.crowd_score("showtime")
-			if feel.line("showtime"):
-				_tension_said = true
-				_shout_from_key("showtime", "")
-				return
-	var key := _tension_key()
-	if key == "" or key == _last_score_announced:
+	if feel == null:
 		return
-	if feel != null:
-		feel.crowd_score(key)
-		if feel.line(key):
-			_tension_said = true
-			_last_score_announced = key
-			_shout_from_key(key if key != "last_end" and key != "match_point" else "showtime", "")
+	if feel.announcer != null and feel.announcer.is_talking():
+		return
+	if end_number == 1 and throw_index == 0:
+		feel.crowd_score("showtime")
+	if feel.rib("tension", true) != "":
+		_tension_said = true
+		return
+	if feel.rib("aim", true) != "":
+		_tension_said = true
+
+
+func _is_last_bowl_of_end() -> bool:
+	return not delivering_jack and throws_left <= 1
+
+
+func _mat_voice_pool() -> String:
+	if _is_last_bowl_of_end():
+		return "last_bowl"
+	if _is_match_point_now():
+		return "match_point"
+	var gap := _your_points() - _their_points()
+	if gap >= 2:
+		return "lead_2"
+	if gap == 1:
+		return "lead_1"
+	if gap == -1:
+		return "trail_1"
+	if gap <= -2:
+		return "trail_2"
+	if throw_index >= 2:
+		return "pressure"
+	if _tension_said and randf() < 0.45:
+		return "banter"
+	return ""
+
+
+func _maybe_head_voice() -> void:
+	# On the mat: last bowl, match point, score gap, then pressure or banter.
+	if delivering_jack or _head_said or match_complete or feel == null:
+		return
+	if _computer_turn() or _waiting_live():
+		return
+	if _side() != _you_side():
+		return
+	if feel.announcer != null and feel.announcer.is_talking():
+		return
+	var pool := _mat_voice_pool()
+	if pool == "":
+		return
+	if feel.rib(pool) != "":
+		_head_said = true
 
 
 func _you_side() -> int:
@@ -1162,7 +1390,7 @@ func _on_disc_shot_started() -> void:
 	else:
 		throws_left -= 1
 		ui.set_power_ratio(0.0)
-		ui.show_in_motion(_side_name(_side()), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
+		ui.show_in_motion(_player_label(), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
 	feel.release(disc.power_ratio)
 
 
@@ -1172,9 +1400,11 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	feel.contact(speed, hit_jack, hit_bank)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
+		_touchers_this_match += 1
+		_grant_honour("toucher")
 		var said := ""
-		if feel != null and feel.voice != null:
-			said = str(feel.voice.last_said())
+		if feel != null and feel.announcer != null:
+			said = str(feel.announcer.last_said())
 		if said == "":
 			said = "toucher"
 		# Keep the Toucher banner even when Wow is the clip we have.
@@ -1254,12 +1484,17 @@ func _finish_shot(token: int) -> void:
 	var closest: float = score_manager.get_closest_distance()
 	var jack_moved: bool = jack_pos.distance_to(jack_home) > 0.2
 	ui.set_power_ratio(0.0)
+	if feel != null:
+		feel.set_roll(0.0)
 	if throws_left > 0:
 		rink.focus_head(jack_pos)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
-		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos):
+		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
-		ui.show_throw_result(disc_distance, closest, _side_name(_side()), jack_moved, bowl_ditched, respotted, spares, _score_line())
+		if feel != null:
+			feel.result_ting(0 if bowl_ditched else _praise_level(disc_distance))
+		ui.show_throw_result(disc_distance, closest, _player_label(), jack_moved, bowl_ditched, respotted, spares, _score_line())
+		_holder_mid = int(_count_end().get("side", _holder_mid))
 		if gesture != null:
 			gesture.busy()
 		if fast_play:
@@ -1276,7 +1511,7 @@ func _finish_shot(token: int) -> void:
 		return
 	else:
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
-		var cheered := _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos)
+		var cheered := _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved)
 		var count := _count_end()
 		var shots: int = count["shots"]
 		var holder: int = count["side"]
@@ -1290,8 +1525,14 @@ func _finish_shot(token: int) -> void:
 			match_decided.emit(_live_you_won())
 		disc.visible = false
 		_place_rack()
+		var jack_shift := jack != null and jack_home.distance_to(jack.global_position) > 1.0
+		_note_end_honours(shots, holder, jack_shift)
+		if feel != null:
+			feel.set_roll(0.0)
 		if not cheered:
 			feel.settled(0.2 if shots > 0 else 9.0)
+		if feel != null:
+			feel.result_ting(3 if shots > 0 else 1)
 		var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 		ui.show_end_summary(end_number, holder_name, shots, closest, _score_line(), match_complete)
 		_open_end_reveal()
@@ -1448,6 +1689,10 @@ func _side() -> int:
 
 
 func _side_name(side: int) -> String:
+	if player_count >= 4:
+		if side == _you_side():
+			return "%s's rink" % _you_label()
+		return "%s's rink" % _them_label()
 	if side == _you_side():
 		return _you_label()
 	return _them_label()
@@ -1465,6 +1710,8 @@ func _them_label() -> String:
 		if live_rival != "":
 			return live_rival
 		return "Live" if opponent == "live" else "AI"
+	if team_names.size() > _team_size():
+		return str(team_names[_team_size()])
 	if opponent == "ai":
 		return "AI"
 	return "Blue"
@@ -1482,6 +1729,44 @@ func _profile_name() -> String:
 	return str(profile.get("player_name")).strip_edges()
 
 
+func _grant_honour(ident: String) -> void:
+	if not is_inside_tree():
+		return
+	var tree_root := get_tree().root
+	if not tree_root.has_meta("flickdisc_profile"):
+		return
+	var profile = tree_root.get_meta("flickdisc_profile")
+	if profile == null or not profile.has_method("grant_honour"):
+		return
+	if not profile.grant_honour(ident):
+		return
+	if ident == "toucher":
+		return
+	if ui != null:
+		ui.show_shout(Honours.title_of(ident), Honours.body_of(ident))
+
+
+func _note_end_honours(shots: int, holder: int, jack_moved: bool) -> void:
+	var mine := _you_side()
+	if holder == mine and shots > 0:
+		_ends_won_run += 1
+		if _holder_mid == 1 - mine:
+			_grant_honour("stolen")
+			if feel != null:
+				feel.crowd_score("you_win_end")
+		if shots >= 4:
+			_grant_honour("count_four")
+		if shots >= bowls_each * _team_size():
+			_grant_honour("full_house")
+		if _ends_won_run >= 3:
+			_grant_honour("hat_trick")
+	else:
+		_ends_won_run = 0
+	if jack_moved:
+		_grant_honour("drive")
+	_holder_mid = -1
+
+
 func _paint_scoreboard() -> void:
 	if ui == null:
 		return
@@ -1490,7 +1775,7 @@ func _paint_scoreboard() -> void:
 
 func _bowls_left(side: int) -> int:
 	var left := 0
-	for i in range(throw_index, BOWLS_PER_END):
+	for i in range(throw_index, _bowls_per_end()):
 		if i % 2 == side:
 			left += 1
 	return left
@@ -1502,7 +1787,13 @@ func _score_line() -> String:
 
 
 func _computer_turn() -> bool:
-	return opponent == "ai" and not delivering_jack and _side() == 1
+	if delivering_jack or opponent == "live" or opponent == "local":
+		return false
+	if opponent != "ai":
+		return false
+	if _side() == 1:
+		return true
+	return not coop_play and _team_slot() != 0
 
 
 func _my_live_turn() -> bool:
@@ -1575,7 +1866,7 @@ func _tick_live_clock(delta: float) -> void:
 func _paint_live_clock() -> void:
 	if ui == null:
 		return
-	var side := "JACK" if delivering_jack else _side_name(_side())
+	var side := "JACK" if delivering_jack else _player_label()
 	ui.show_live_clock(shot_clock, side, _score_line(), delivering_jack)
 
 
@@ -1632,6 +1923,7 @@ func _apply_live_skip() -> void:
 		match_decided.emit(_live_you_won())
 	disc.visible = false
 	_place_rack()
+	_note_end_honours(shots, holder, false)
 	if feel != null:
 		feel.settled(0.2 if shots > 0 else 9.0)
 	_call_score_voice(shots, holder)
@@ -1646,9 +1938,9 @@ func _play_computer(token: int) -> void:
 		return
 	var pick: Dictionary = _ai_pick()
 	disc.configure_bowl(int(pick["bias"]), float(pick["hand"]))
-	disc.set_palette(1)
+	disc.set_palette(_side())
 	ui.show_hand(float(pick["hand"]) < 0.0, _bowl_name(int(pick["bias"])))
-	ui.show_bias(int(pick["bias"]), 1)
+	ui.show_bias(int(pick["bias"]), _side())
 	disc.fire_taken(pick["aim"], float(pick["power"]))
 
 
@@ -1706,7 +1998,7 @@ func _ai_pick() -> Dictionary:
 	var lip: float = float(rink.HALF_WIDTH) - 0.72
 	var far_lip: float = rink.FAR_Z + 0.65
 	var near_lip: float = rink.NEAR_Z - 0.35
-	var they := _ai_nearest(0)
+	var they := _ai_nearest(1 - _side())
 	var best_aim := Vector3(0.0, 0.0, -1.0)
 	var best_power := 0.55
 	var best_hand := -1.0
@@ -3239,10 +3531,11 @@ func _callouttest() -> void:
 	for _i in 28:
 		await get_tree().process_frame
 	var loaded: PackedStringArray = PackedStringArray()
-	if feel != null and feel.voice != null:
-		for key in ["okay", "not_bad", "great", "amazing", "perfect", "outstanding", "wow", "my_god", "that_was_close", "showtime", "winner", "you_win"]:
-			if feel.voice.has_line(key):
-				loaded.append(key)
+	if feel != null and feel.announcer != null:
+		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
+		for key in ["ditch", "miss", "show", "jack", "near", "tension", "aim", "knock", "come_on", "finish"]:
+			if feel.announcer.POOLS.has(key):
+				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
 	if feel != null and feel.crowd != null:
 		print("CROWD loaded=%s" % ",".join(feel.crowd.loaded_kinds()))
@@ -3541,7 +3834,7 @@ func _bowltest() -> void:
 	var knock := 0.0
 	var rolled := false
 	_bowl_knocks = 0
-	for n in BOWLS_PER_END:
+	for n in _bowls_per_end():
 		if delivering_jack or disc.shot_in_progress or not disc.visible:
 			_fail_test("not ready for bowl %d" % n)
 			return

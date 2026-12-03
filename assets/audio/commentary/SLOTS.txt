@@ -1,20 +1,9 @@
-Name the file the exact words said. Extra takes: Great 2.wav.
-Crowd beds play under the line. Voice does not fire on every bowl.
+Scott's commentary wavs are retired.
 
-Distance from the jack
-  outstanding / perfect     gold, under 0.34 m
-  amazing                   pink, under 0.70 m
-  great / good              in the rings, under 1.32 m
-  good / great              a real draw, under 3.20 m
-  not bad / good            further out, still a result, under 6 m
-  okay / that was close     ran past the jack, or 6–7 m
-  toucher / wow             on the jack
+Match voice is the 300 pack in assets/audio/announcer.
+HUD still flashes GREAT / AMAZING / TOUCHER / YOU WIN.
+The old showtime / winner / great / wow files are not loaded.
 
-Other moments
-  took the shot             good / great, even if you are a few metres out
-  bowl into bowl            real hit clip + crowd clap, no line
-  jack a fair length        polite crowd
-  first bowl / last end     showtime
-  you take the end          winner + round of applause
-  you win the match         you win + roar and applause
-  gold draw                 outstanding / perfect + roar and applause
+Drop extra "ahead of the head" / "behind on the mat" lines into
+assets/audio/announcer and add their stems to the ahead and behind
+pools in bank.json. The mat already rotates those pools.

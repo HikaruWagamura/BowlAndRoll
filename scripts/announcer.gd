@@ -1,94 +1,17 @@
 class_name Announcer
 extends Node
 
-## Colour commentary from assets/audio/announcer. Gore-coded lines stay
-## on disk but are not in the match pools. Rotate within a pool so the
-## same gag does not fire twice in a row.
+## Colour commentary from the pack clips in assets/audio/announcer.
+## Rotate within a pool so the same gag does not fire twice in a row.
+## The file list is compiled into AnnouncerBank so an exported pck cannot
+## lose bank.json and go silent.
 
 const FOLDER := "res://assets/audio/announcer"
-const MIN_GAP := 4.0
-# Named files, not a directory walk. Exported packs list .import/.remap
-# entries, and skipping those left the phone with an empty bank.
-const FILES := [
-	"01_ooh-thats-gotta-hurt.mp3",
-	"02_somebody-call-a-doctor.mp3",
-	"03_how-embarrassing.mp3",
-	"04_ha-ha-clean-up-on-aisle-4.mp3",
-	"05_that-definitely-shouldnt-bend-that-way.mp3",
-	"06_thats-gonna-leave-a-mark.mp3",
-	"07_hope-you-got-insurance-for-that-face.mp3",
-	"08_holy-crap-what-a-beating.mp3",
-	"09_are-you-not-entertained.mp3",
-	"10_one-way-ticket-to-the-nursing-home.mp3",
-	"11_desensitized-as-a-corpse.mp3",
-	"12_human-anatomy-101-chapter-1.mp3",
-	"13_the-human-body-is-a-fragile-thing.mp3",
-	"14_viewer-discretion-is-advised.mp3",
-	"15_well-thats-unfortunate.mp3",
-	"16_what-a-snoozefest.mp3",
-	"17_come-on-do-something.mp3",
-	"18_and-i-call-that-move-the-feeding-tube.mp3",
-	"19_and-thats-why-i-love-my-job.mp3",
-	"20_that-looks-painful.mp3",
-	"21_instant-vegetable.mp3",
-	"22_i-definitely-heard-a-crack.mp3",
-	"23_fist-acquainted-with-that-face.mp3",
-	"24_the-cleanup-crew-will-be-getting-a-raise.mp3",
-	"25_sticks-and-stones-but-also-fists.mp3",
-	"26_more-resistance-from-a-used-tissue.mp3",
-	"27_honestly-what-are-we-even-doing-here.mp3",
-	"28_that-is-what-we-call-some-weak-sauce.mp3",
-	"29_boo.mp3",
-]
-# Keepers from the PR #23 bank. Gore / medical / old-age lines stay on
-# disk and are never listed here. 05 is left/right ditch only. 13 is a
-# bowl that barely leaves the mat.
-const POOLS := {
-	"ditch": [
-		"how_embarrassing",
-		"ha_ha_clean_up_on_aisle_4",
-		"ha_ha_clean_up_on_aisle_4",
-		"well_thats_unfortunate",
-		"honestly_what_are_we_even_doing_here",
-		"boo",
-	],
-	"side_ditch": [
-		"that_definitely_shouldnt_bend_that_way",
-	],
-	"miss": [
-		"well_thats_unfortunate",
-		"what_a_snoozefest",
-		"more_resistance_from_a_used_tissue",
-		"honestly_what_are_we_even_doing_here",
-		"that_is_what_we_call_some_weak_sauce",
-		"how_embarrassing",
-	],
-	"knock": [
-		"ooh_thats_gotta_hurt",
-		"thats_gonna_leave_a_mark",
-		"that_looks_painful",
-		"i_definitely_heard_a_crack",
-	],
-	"smash": [
-		"holy_crap_what_a_beating",
-		"somebody_call_a_doctor",
-		"are_you_not_entertained",
-		"and_thats_why_i_love_my_job",
-	],
-	"show": [
-		"are_you_not_entertained",
-		"and_thats_why_i_love_my_job",
-	],
-	"come_on": [
-		"come_on_do_something",
-		"what_a_snoozefest",
-		"honestly_what_are_we_even_doing_here",
-		"that_is_what_we_call_some_weak_sauce",
-	],
-	"fragile": [
-		"the_human_body_is_a_fragile_thing",
-	],
-}
+const BANK_PATH := "res://assets/audio/announcer/bank.json"
+const Bank := preload("res://scripts/announcer_bank.gd")
+const MIN_GAP := 2.0
+var FILES: PackedStringArray = PackedStringArray()
+var POOLS := {}
 
 var _clips := {}
 var _player: AudioStreamPlayer
@@ -177,7 +100,7 @@ func _play_key(key: String, force: bool) -> bool:
 	if not force and key == _last_key and now - _last_at < 18.0:
 		return false
 	var clip: AudioStream = takes[randi() % takes.size()]
-	if clip == null:
+	if clip == null or clip.get_length() < 0.2:
 		return false
 	_player.stop()
 	_player.stream = clip
@@ -189,8 +112,53 @@ func _play_key(key: String, force: bool) -> bool:
 
 func _load_bank() -> void:
 	_clips.clear()
+	_apply_bank()
 	for name in FILES:
 		_try_add(str(name))
+
+
+func _apply_bank() -> void:
+	FILES = Bank.files()
+	POOLS = {}
+	var baked: Dictionary = Bank.pools()
+	for pool_name in baked.keys():
+		var keys: Array = []
+		for key in baked[pool_name]:
+			keys.append(str(key))
+		POOLS[str(pool_name)] = keys
+	var data = _read_json_bank()
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var listed = data.get("files", [])
+	if typeof(listed) == TYPE_ARRAY and listed.size() >= 300:
+		FILES = PackedStringArray()
+		for name in listed:
+			FILES.append(str(name))
+	var raw_pools = data.get("pools", {})
+	if typeof(raw_pools) != TYPE_DICTIONARY:
+		return
+	for pool_name in raw_pools.keys():
+		var keys: Array = []
+		var listed_keys = raw_pools[pool_name]
+		if typeof(listed_keys) != TYPE_ARRAY:
+			continue
+		for key in listed_keys:
+			keys.append(str(key))
+		POOLS[str(pool_name)] = keys
+
+
+func _read_json_bank():
+	if FileAccess.file_exists(BANK_PATH):
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(BANK_PATH))
+		if typeof(parsed) == TYPE_DICTIONARY:
+			return parsed
+	if ResourceLoader.exists(BANK_PATH):
+		var res = load(BANK_PATH)
+		if res is JSON:
+			return (res as JSON).data
+		if typeof(res) == TYPE_DICTIONARY:
+			return res
+	return null
 
 
 func _try_add(file_name: String) -> void:
@@ -201,20 +169,48 @@ func _try_add(file_name: String) -> void:
 	var ext := file_name.get_extension().to_lower()
 	if ext != "mp3" and ext != "wav" and ext != "ogg":
 		return
-	var key := _key_for(file_name.get_basename())
+	var key := _key_for(file_name.get_file().get_basename())
 	if key == "":
 		return
 	if not _clips.has(key):
 		_clips[key] = []
 	var path := "%s/%s" % [FOLDER, file_name]
-	if not ResourceLoader.exists(path):
-		return
 	for existing in _clips[key]:
 		if existing is AudioStream and (existing as AudioStream).resource_path == path:
 			return
-	var stream: Resource = load(path)
-	if stream is AudioStream:
+	var stream := _load_clip(path, ext)
+	if stream is AudioStream and stream.get_length() >= 0.2:
 		_clips[key].append(stream)
+
+
+func _load_clip(path: String, ext: String) -> Resource:
+	# Raw OggS bytes first (editor, and packs that keep the originals).
+	# ResourceLoader.load of a remap is what the phone uses after import.
+	if ext == "ogg":
+		var raw := _load_raw(path, ext)
+		if raw is AudioStream and (raw as AudioStream).get_length() >= 0.2:
+			return raw
+	if ResourceLoader.exists(path):
+		var loaded: Resource = load(path)
+		if loaded is AudioStream and (loaded as AudioStream).get_length() >= 0.2:
+			return loaded
+	return _load_raw(path, ext)
+
+
+func _load_raw(path: String, ext: String) -> Resource:
+	if ext == "ogg":
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.size() < 4 or bytes[0] != 79 or bytes[1] != 103 or bytes[2] != 103 or bytes[3] != 83:
+			return null
+		return AudioStreamOggVorbis.load_from_file(path)
+	if ext == "mp3":
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if bytes.is_empty():
+			return null
+		var mp3 := AudioStreamMP3.new()
+		mp3.data = bytes
+		return mp3
+	return null
 
 
 func _key_for(stem: String) -> String:

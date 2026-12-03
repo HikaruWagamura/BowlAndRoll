@@ -144,6 +144,64 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("min_apk", ota)
         self.assertIn("assert-pack", ota)
 
+    def test_announcer_bank_lists_all_522_and_scott_is_gone(self) -> None:
+        bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
+        files = bank["files"]
+        self.assertEqual(len(files), 522)
+        self.assertEqual(len(set(files)), 522)
+        self.assertTrue(any(name.startswith("match/") for name in files))
+        self.assertTrue(any(name.startswith("random/") for name in files))
+        self.assertTrue(any(name.startswith("end_of_end/") for name in files))
+        compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
+        for name in files:
+            self.assertIn(f'"{name}"', compiled)
+        self.assertIn('"finish":', compiled)
+        self.assertIn('"ahead":', compiled)
+        self.assertIn('"behind":', compiled)
+        self.assertIn('"lead_1":', compiled)
+        self.assertIn('"trail_2":', compiled)
+        self.assertIn('"last_bowl":', compiled)
+        self.assertIn('"match_point":', compiled)
+        self.assertIn('"pressure":', compiled)
+        self.assertIn('"banter":', compiled)
+        self.assertIn('"end_win":', compiled)
+        self.assertIn('"end_lose":', compiled)
+        self.assertIn('"end_close":', compiled)
+        self.assertIn('"end_early":', compiled)
+        self.assertIn('"end_business":', compiled)
+        self.assertIn('"end_general":', compiled)
+        self.assertEqual(len(bank["pools"]["end_win"]), 15)
+        self.assertEqual(len(bank["pools"]["end_lose"]), 15)
+        self.assertEqual(len(bank["pools"]["end_close"]), 9)
+        self.assertEqual(len(bank["pools"]["end_early"]), 4)
+        self.assertEqual(len(bank["pools"]["end_business"]), 5)
+        self.assertEqual(len(bank["pools"]["end_general"]), 32)
+        held_out = json.dumps(bank["pools"])
+        for stem in (
+            "hes_got_some_catching_up_to_do",
+            "i_wonder_how_many_people_are_currently_pretending_to_understand",
+            "thats_the_end_of_that_one_the_next_end_could",
+            "you_wouldnt_want_to_call_this_one_just_yet",
+            "plenty_of_ends_remain_and_theres_a_lot_of_bowls",
+        ):
+            self.assertNotIn(stem, held_out)
+        self.assertIn("static func files()", compiled)
+        self.assertIn("static func pools()", compiled)
+        commentary = ROOT / "assets" / "audio" / "commentary"
+        leftover = [
+            path.name
+            for path in commentary.iterdir()
+            if path.suffix.lower() in {".wav", ".ogg", ".mp3"} or path.name.endswith(".wav.import")
+        ]
+        self.assertEqual(leftover, [])
+        ship = (ROOT / ".github/workflows/ship-ota-16578.yml").read_text(encoding="utf-8")
+        self.assertIn("rm -f /data/packs/*.pck", ship)
+        self.assertIn("1.5.78", ship)
+        presets = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
+        self.assertIn("assets/audio/announcer/match/*.ogg", presets)
+        self.assertIn("assets/audio/announcer/random/*.ogg", presets)
+        self.assertIn("assets/audio/announcer/end_of_end/*.ogg", presets)
+
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")
         if not pack.is_file():
