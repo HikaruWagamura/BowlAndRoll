@@ -2,9 +2,7 @@
 name: Ship OTA 1.5.75
 
 on:
-  push:
-    branches:
-      - cursor/club-formats-rating-67eb
+  workflow_dispatch:
 
 concurrency:
   group: ship-ota-16575
