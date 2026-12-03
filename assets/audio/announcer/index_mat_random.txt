@@ -8,7 +8,7 @@ Format: Ogg Vorbis, q4, mono, 48 kHz. Times are seconds into the source recordin
 Spoken cue numbers were trimmed from 96 of 100 match clips. Four were already clean.
 Random lines 24–25 were re-split so “Exciting times” sits on line 24, not the next clip.
 These clips are wired into the match: last bowl, match point, lead/trail, pressure, and banter.
-Match line 54 restarts mid-clip, so it is in the pack but not in the trail_2 pool.
+Cut-off clips stay in the pack but not in rotation: match line 54 (restart) and banter 39 (truncated).
 
 file	pack	category	line	source	start	end	duration	script text	notes
 match/hes_got_a_narrow_lead_here_can_he_protect_it.ogg	mat	Leading by 1	1	dd7da7c2e63af0921ea844472c6c532cb6eb4a2a1d6a51185be919a19ad21f3a.wav	8.37	11.2	2.83s	He's got a narrow lead here. Can he protect it?	

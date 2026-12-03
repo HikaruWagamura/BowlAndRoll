@@ -172,19 +172,19 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('"end_general":', compiled)
         self.assertEqual(len(bank["pools"]["end_win"]), 15)
         self.assertEqual(len(bank["pools"]["end_lose"]), 15)
-        self.assertEqual(len(bank["pools"]["end_close"]), 10)
-        self.assertEqual(len(bank["pools"]["end_early"]), 5)
+        self.assertEqual(len(bank["pools"]["end_close"]), 9)
+        self.assertEqual(len(bank["pools"]["end_early"]), 4)
         self.assertEqual(len(bank["pools"]["end_business"]), 5)
         self.assertEqual(len(bank["pools"]["end_general"]), 32)
-        self.assertNotIn("hes_got_some_catching_up_to_do", json.dumps(bank["pools"]))
-        self.assertNotIn(
+        held_out = json.dumps(bank["pools"])
+        for stem in (
+            "hes_got_some_catching_up_to_do",
             "i_wonder_how_many_people_are_currently_pretending_to_understand",
-            json.dumps(bank["pools"]["banter"]),
-        )
-        self.assertNotIn(
             "thats_the_end_of_that_one_the_next_end_could",
-            json.dumps(bank["pools"]),
-        )
+            "you_wouldnt_want_to_call_this_one_just_yet",
+            "plenty_of_ends_remain_and_theres_a_lot_of_bowls",
+        ):
+            self.assertNotIn(stem, held_out)
         self.assertIn("static func files()", compiled)
         self.assertIn("static func pools()", compiled)
         commentary = ROOT / "assets" / "audio" / "commentary"
@@ -194,9 +194,9 @@ class ReleaseTests(unittest.TestCase):
             if path.suffix.lower() in {".wav", ".ogg", ".mp3"} or path.name.endswith(".wav.import")
         ]
         self.assertEqual(leftover, [])
-        ship = (ROOT / ".github/workflows/ship-ota-16577.yml").read_text(encoding="utf-8")
+        ship = (ROOT / ".github/workflows/ship-ota-16578.yml").read_text(encoding="utf-8")
         self.assertIn("rm -f /data/packs/*.pck", ship)
-        self.assertIn("1.5.77", ship)
+        self.assertIn("1.5.78", ship)
         presets = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
         self.assertIn("assets/audio/announcer/match/*.ogg", presets)
         self.assertIn("assets/audio/announcer/random/*.ogg", presets)

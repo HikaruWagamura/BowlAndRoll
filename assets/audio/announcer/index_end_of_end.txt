@@ -11,8 +11,8 @@ These clips are wired into the match when an end is counted: winning, losing,
 close, early, business-end, and general. General line 33 is in the pack but not
 in the general pool. End-of-match lines are still missing, so a finished match
 falls back to the older finish / colour banks.
-Two clips trail off a little: “You wouldn't want to call this one just yet”
-and “Plenty of ends remain…”.
+Cut-off clips are in the pack but not in rotation: general 33 (truncated),
+close 5 (“just yet” dies), and early 2 (“be delivered” dies).
 
 file	category	line	source	start	end	duration	script text	notes
 end_of_end/thats_another_good_end_for_them_theyll_be_very_happy.ogg	End of end — winning	1	dd72cbde7bf32d9c10504162b474ebb1ebcbe11d496397223ba83c3c2ff8dc88.wav	7.36	12.26	4.90s	That's another good end for them. They'll be very happy with how things are shaping up.	
