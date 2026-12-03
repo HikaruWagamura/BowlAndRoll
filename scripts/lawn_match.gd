@@ -1032,6 +1032,10 @@ func _call_score_voice(shots: int, holder: int) -> void:
 		return
 	var key := _score_voice_key(shots, holder)
 	feel.crowd_score(key)
+	var pool := _end_of_end_pool(shots, holder)
+	if pool != "" and feel.rib(pool, true) != "":
+		_last_score_announced = key
+		return
 	if feel.line(key, true):
 		_last_score_announced = key
 
@@ -1045,10 +1049,60 @@ func _bowls_you_sent() -> int:
 	return sent
 
 
-func _is_last_end_now() -> bool:
+func _ends_target() -> int:
 	if live_play and live_ends > 0:
-		return end_number >= live_ends
-	var ends_target := int(MATCHES[match_index].get("ends", 0))
+		return live_ends
+	if live_play:
+		return 0
+	return int(MATCHES[match_index].get("ends", 0))
+
+
+func _is_early_match() -> bool:
+	var ends_target := _ends_target()
+	if ends_target == 1:
+		return false
+	if ends_target > 0:
+		return end_number <= maxi(1, ceili(ends_target * 0.34))
+	var need := _points_needed()
+	if need > 0:
+		return maxi(_your_points(), _their_points()) < ceili(need * 0.34)
+	return end_number <= 2
+
+
+func _is_business_end() -> bool:
+	if _is_last_end_now() or _is_match_point_now():
+		return true
+	var ends_target := _ends_target()
+	if ends_target > 0:
+		return end_number >= maxi(1, ends_target - 1)
+	var need := _points_needed()
+	if need > 0:
+		return (need - maxi(_your_points(), _their_points())) <= 2
+	return false
+
+
+func _end_of_end_pool(shots: int, holder: int) -> String:
+	# Dedicated end-of-end banks. Match-over clips are not recorded yet.
+	if match_complete:
+		return "finish" if _live_you_won() else "colour"
+	if randf() < 0.22:
+		return "end_general"
+	if shots <= 0:
+		return "end_close"
+	var close := absi(_your_points() - _their_points()) <= 1
+	if close and randf() < 0.5:
+		return "end_close"
+	if _is_early_match() and randf() < 0.4:
+		return "end_early"
+	if _is_business_end() and randf() < 0.4:
+		return "end_business"
+	if holder == _you_side():
+		return "end_win"
+	return "end_lose"
+
+
+func _is_last_end_now() -> bool:
+	var ends_target := _ends_target()
 	return ends_target > 0 and end_number >= ends_target
 
 
