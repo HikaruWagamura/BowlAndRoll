@@ -177,9 +177,9 @@ class ReleaseTests(unittest.TestCase):
             if path.suffix.lower() in {".wav", ".ogg", ".mp3"} or path.name.endswith(".wav.import")
         ]
         self.assertEqual(leftover, [])
-        ship = (ROOT / ".github/workflows/ship-ota-16574.yml").read_text(encoding="utf-8")
+        ship = (ROOT / ".github/workflows/ship-ota-16575.yml").read_text(encoding="utf-8")
         self.assertIn("rm -f /data/packs/*.pck", ship)
-        self.assertIn("1.5.74", ship)
+        self.assertIn("1.5.75", ship)
         presets = (ROOT / "export_presets.cfg").read_text(encoding="utf-8")
         self.assertIn("assets/audio/announcer/match/*.ogg", presets)
         self.assertIn("assets/audio/announcer/random/*.ogg", presets)

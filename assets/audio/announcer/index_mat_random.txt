@@ -6,6 +6,7 @@ Random lines 40–100 are not in this recording.
 Match lines 12 and 32 share the same wording; their filenames are prefixed with the category to keep them unique.
 Format: Ogg Vorbis, q4, mono, 48 kHz. Times are seconds into the source recording, with ~60 ms padding.
 Match line 54 restarts mid-clip, so it is in the pack but not in the trail_2 pool.
+Spoken cue numbers at the start of each line (sixteen, sixty-one, and so on) were trimmed off so only the bowls line plays.
 These clips are wired into the match: last bowl, match point, lead/trail, pressure, and banter.
 
 file	pack	category	line	source	start	end	duration	script text	notes
