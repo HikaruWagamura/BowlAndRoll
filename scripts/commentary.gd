@@ -2,7 +2,7 @@ class_name Commentary
 extends Node
 
 ## Retired. Scott's showtime / great / winner clips are gone.
-## Match voice is the 300-clip Announcer bank. HUD shouts still flash.
+## Match voice is the Announcer bank. HUD shouts still flash.
 
 
 func has_line(_key: String) -> bool:

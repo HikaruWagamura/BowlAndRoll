@@ -1,7 +1,7 @@
 class_name Announcer
 extends Node
 
-## Colour commentary from the 300 pack clips in assets/audio/announcer.
+## Colour commentary from the pack clips in assets/audio/announcer.
 ## Rotate within a pool so the same gag does not fire twice in a row.
 ## The file list is compiled into AnnouncerBank so an exported pck cannot
 ## lose bank.json and go silent.
@@ -169,7 +169,7 @@ func _try_add(file_name: String) -> void:
 	var ext := file_name.get_extension().to_lower()
 	if ext != "mp3" and ext != "wav" and ext != "ogg":
 		return
-	var key := _key_for(file_name.get_basename())
+	var key := _key_for(file_name.get_file().get_basename())
 	if key == "":
 		return
 	if not _clips.has(key):

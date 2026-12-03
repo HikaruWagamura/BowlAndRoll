@@ -1,7 +1,7 @@
 class_name Feel
 extends Node
 
-## Short synthesized cues. Match colour is the 300-clip announcer bank.
+## Short synthesized cues. Match colour is the announcer bank.
 ## Scott's commentary files are gone. HUD shouts stay on screen.
 ## Haptics use the device vibrator and, on the web, navigator.vibrate.
 
@@ -150,7 +150,7 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 func toucher() -> String:
 	unlock()
 	crowd_toucher()
-	# Commentator is the 300-clip bank. HUD still says TOUCHER.
+	# Commentator is the announcer bank. HUD still says TOUCHER.
 	var extra := rib("jack", true)
 	result_ting(3)
 	_vibrate_pattern(16, 36, 22)
@@ -162,7 +162,7 @@ func praise(level: int, skippable: bool = false) -> String:
 	# Quiet bowls skip a line sometimes. HUD still uses Great / Amazing.
 	if skippable and level <= 1 and randf() < 0.38:
 		return ""
-	# Voice is the 300-clip commentator only. HUD still uses Great / Amazing.
+	# Voice is the announcer bank only. HUD still uses Great / Amazing.
 	var pool := "colour"
 	if level >= 3:
 		pool = "show"
@@ -271,8 +271,10 @@ func _pool_for_score(key: String) -> String:
 	match key:
 		"you_win_match", "you_win", "you_win_end", "winner", "stolen":
 			return "finish"
-		"showtime", "last_end", "match_point":
+		"showtime", "last_end":
 			return "tension"
+		"match_point":
+			return "match_point"
 		_:
 			return "colour"
 

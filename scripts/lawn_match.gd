@@ -363,8 +363,9 @@ func _begin_ready() -> void:
 	if not delivering_jack:
 		ui.show_your_turn(_player_label(), _player_bowls_left())
 	_arm_live_clock()
-	_maybe_tension_voice()
+	_head_said = false
 	_maybe_head_voice()
+	_maybe_tension_voice()
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -1080,7 +1081,7 @@ func _tension_key() -> String:
 
 
 func _maybe_tension_voice() -> void:
-	if delivering_jack or _tension_said or match_complete:
+	if delivering_jack or _tension_said or _head_said or match_complete:
 		return
 	if _computer_turn() or _waiting_live():
 		return
@@ -1089,6 +1090,8 @@ func _maybe_tension_voice() -> void:
 	if _bowls_you_sent() > 0:
 		return
 	if feel == null:
+		return
+	if feel.announcer != null and feel.announcer.is_talking():
 		return
 	if end_number == 1 and throw_index == 0:
 		feel.crowd_score("showtime")
@@ -1099,27 +1102,42 @@ func _maybe_tension_voice() -> void:
 		_tension_said = true
 
 
+func _is_last_bowl_of_end() -> bool:
+	return not delivering_jack and throws_left <= 1
+
+
+func _mat_voice_pool() -> String:
+	if _is_last_bowl_of_end():
+		return "last_bowl"
+	if _is_match_point_now():
+		return "match_point"
+	var gap := _your_points() - _their_points()
+	if gap >= 2:
+		return "lead_2"
+	if gap == 1:
+		return "lead_1"
+	if gap == -1:
+		return "trail_1"
+	if gap <= -2:
+		return "trail_2"
+	if throw_index >= 2:
+		return "pressure"
+	if _tension_said and randf() < 0.45:
+		return "banter"
+	return ""
+
+
 func _maybe_head_voice() -> void:
-	# On the mat after the head is set: holding vs chasing. More clips
-	# can drop into the ahead/behind pools later without a code change.
+	# On the mat: last bowl, match point, score gap, then pressure or banter.
 	if delivering_jack or _head_said or match_complete or feel == null:
 		return
 	if _computer_turn() or _waiting_live():
 		return
 	if _side() != _you_side():
 		return
-	if throw_index < 2:
-		return
 	if feel.announcer != null and feel.announcer.is_talking():
 		return
-	var holder := _holder_mid
-	if holder < 0:
-		holder = int(_count_end().get("side", -1))
-	var pool := ""
-	if holder == _you_side():
-		pool = "ahead"
-	elif holder >= 0:
-		pool = "behind"
+	var pool := _mat_voice_pool()
 	if pool == "":
 		return
 	if feel.rib(pool) != "":

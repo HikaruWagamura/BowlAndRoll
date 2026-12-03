@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless: the 300 pack clips load, old gore bank is gone.
+## Headless: the 439 pack clips load, old gore bank is gone.
 ##   godot --headless --path . --script res://scripts/announcer_check.gd -- --menutest
 ## --menutest keeps OTA from downloading a live pack over the clips.
 
@@ -18,6 +18,8 @@ const NEED_POOLS := [
 	"ditch", "side_ditch", "miss", "knock", "smash", "show", "come_on",
 	"fragile", "near", "jack", "tactical", "unexpected", "tension",
 	"roast", "colour", "finish", "ahead", "behind", "aim",
+	"lead_1", "trail_1", "lead_2", "trail_2", "last_bowl", "match_point",
+	"pressure", "banter",
 ]
 
 const GONE := [
@@ -68,13 +70,16 @@ func _report(voice: Node) -> void:
 	var finish_said := str(voice.say("finish", true))
 	var ahead_said := str(voice.say("ahead", true))
 	var behind_said := str(voice.say("behind", true))
+	var lead_said := str(voice.say("lead_1", true))
+	var last_said := str(voice.say("last_bowl", true))
+	var banter_said := str(voice.say("banter", true))
 	var file_n := int(voice.FILES.size())
 	var scott := 0
 	for name in PackedStringArray(["showtime.wav", "winner.wav", "you_win.wav", "great.wav"]):
 		if ResourceLoader.exists("res://assets/audio/commentary/%s" % name):
 			scott += 1
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s ahead=%s behind=%s" % [
-		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said, ahead_said, behind_said,
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s ahead=%s behind=%s lead=%s last=%s banter=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said, ahead_said, behind_said, lead_said, last_said, banter_said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
@@ -83,7 +88,7 @@ func _report(voice: Node) -> void:
 	var ok: bool = (
 		missing.is_empty()
 		and leaked.is_empty()
-		and loaded == 300
+		and loaded == 439
 		and music_n == 3
 		and said != ""
 		and show_said != ""
@@ -91,7 +96,10 @@ func _report(voice: Node) -> void:
 		and finish_said != ""
 		and ahead_said != ""
 		and behind_said != ""
-		and file_n == 300
+		and lead_said != ""
+		and last_said != ""
+		and banter_said != ""
+		and file_n == 439
 		and scott == 0
 	)
 	quit(0 if ok else 2)
