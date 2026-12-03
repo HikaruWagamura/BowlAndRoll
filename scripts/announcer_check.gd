@@ -17,7 +17,7 @@ const KEEP := [
 const NEED_POOLS := [
 	"ditch", "side_ditch", "miss", "knock", "smash", "show", "come_on",
 	"fragile", "near", "jack", "tactical", "unexpected", "tension",
-	"roast", "colour", "finish", "aim",
+	"roast", "colour", "finish", "ahead", "behind", "aim",
 ]
 
 const GONE := [
@@ -66,13 +66,15 @@ func _report(voice: Node) -> void:
 	var show_said := str(voice.say("show", true))
 	var jack_said := str(voice.say("jack", true))
 	var finish_said := str(voice.say("finish", true))
+	var ahead_said := str(voice.say("ahead", true))
+	var behind_said := str(voice.say("behind", true))
 	var file_n := int(voice.FILES.size())
 	var scott := 0
 	for name in PackedStringArray(["showtime.wav", "winner.wav", "you_win.wav", "great.wav"]):
 		if ResourceLoader.exists("res://assets/audio/commentary/%s" % name):
 			scott += 1
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s" % [
-		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said,
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s ahead=%s behind=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said, ahead_said, behind_said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
@@ -87,6 +89,8 @@ func _report(voice: Node) -> void:
 		and show_said != ""
 		and jack_said != ""
 		and finish_said != ""
+		and ahead_said != ""
+		and behind_said != ""
 		and file_n == 300
 		and scott == 0
 	)

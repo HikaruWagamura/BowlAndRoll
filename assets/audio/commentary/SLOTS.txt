@@ -3,3 +3,7 @@ Scott's commentary wavs are retired.
 Match voice is the 300 pack in assets/audio/announcer.
 HUD still flashes GREAT / AMAZING / TOUCHER / YOU WIN.
 The old showtime / winner / great / wow files are not loaded.
+
+Drop extra "ahead of the head" / "behind on the mat" lines into
+assets/audio/announcer and add their stems to the ahead and behind
+pools in bank.json. The mat already rotates those pools.

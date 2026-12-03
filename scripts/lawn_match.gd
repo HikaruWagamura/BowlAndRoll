@@ -88,6 +88,7 @@ var _overview_last := Vector2.ZERO
 var _bowl_knocks := 0
 var _shout_toucher := false
 var _tension_said := false
+var _head_said := false
 var _last_score_announced := ""
 var distance_play := false
 var solo_play := false
@@ -363,6 +364,7 @@ func _begin_ready() -> void:
 		ui.show_your_turn(_player_label(), _player_bowls_left())
 	_arm_live_clock()
 	_maybe_tension_voice()
+	_maybe_head_voice()
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -610,6 +612,7 @@ func _begin_end() -> void:
 	ui.show_match(_match_label())
 	ui.show_jack_prompt(end_number, _match_label(), _score_line())
 	_tension_said = false
+	_head_said = false
 	_begin_ready()
 
 
@@ -1096,6 +1099,33 @@ func _maybe_tension_voice() -> void:
 		_tension_said = true
 
 
+func _maybe_head_voice() -> void:
+	# On the mat after the head is set: holding vs chasing. More clips
+	# can drop into the ahead/behind pools later without a code change.
+	if delivering_jack or _head_said or match_complete or feel == null:
+		return
+	if _computer_turn() or _waiting_live():
+		return
+	if _side() != _you_side():
+		return
+	if throw_index < 2:
+		return
+	if feel.announcer != null and feel.announcer.is_talking():
+		return
+	var holder := _holder_mid
+	if holder < 0:
+		holder = int(_count_end().get("side", -1))
+	var pool := ""
+	if holder == _you_side():
+		pool = "ahead"
+	elif holder >= 0:
+		pool = "behind"
+	if pool == "":
+		return
+	if feel.rib(pool) != "":
+		_head_said = true
+
+
 func _you_side() -> int:
 	if live_play and opponent == "live" and not live_host:
 		return 1
@@ -1382,11 +1412,15 @@ func _finish_shot(token: int) -> void:
 	var closest: float = score_manager.get_closest_distance()
 	var jack_moved: bool = jack_pos.distance_to(jack_home) > 0.2
 	ui.set_power_ratio(0.0)
+	if feel != null:
+		feel.set_roll(0.0)
 	if throws_left > 0:
 		rink.focus_head(jack_pos)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
 		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
+		if feel != null:
+			feel.result_ting(0 if bowl_ditched else _praise_level(disc_distance))
 		ui.show_throw_result(disc_distance, closest, _player_label(), jack_moved, bowl_ditched, respotted, spares, _score_line())
 		_holder_mid = int(_count_end().get("side", _holder_mid))
 		if gesture != null:
@@ -1421,8 +1455,12 @@ func _finish_shot(token: int) -> void:
 		_place_rack()
 		var jack_shift := jack != null and jack_home.distance_to(jack.global_position) > 1.0
 		_note_end_honours(shots, holder, jack_shift)
+		if feel != null:
+			feel.set_roll(0.0)
 		if not cheered:
 			feel.settled(0.2 if shots > 0 else 9.0)
+		if feel != null:
+			feel.result_ting(3 if shots > 0 else 1)
 		var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 		ui.show_end_summary(end_number, holder_name, shots, closest, _score_line(), match_complete)
 		_open_end_reveal()

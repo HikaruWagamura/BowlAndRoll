@@ -153,6 +153,8 @@ class ReleaseTests(unittest.TestCase):
         for name in files:
             self.assertIn(f'"{name}"', compiled)
         self.assertIn('"finish":', compiled)
+        self.assertIn('"ahead":', compiled)
+        self.assertIn('"behind":', compiled)
         self.assertIn("static func files()", compiled)
         self.assertIn("static func pools()", compiled)
         commentary = ROOT / "assets" / "audio" / "commentary"
@@ -162,9 +164,9 @@ class ReleaseTests(unittest.TestCase):
             if path.suffix.lower() in {".wav", ".ogg", ".mp3"} or path.name.endswith(".wav.import")
         ]
         self.assertEqual(leftover, [])
-        ship = (ROOT / ".github/workflows/ship-ota-16572.yml").read_text(encoding="utf-8")
+        ship = (ROOT / ".github/workflows/ship-ota-16573.yml").read_text(encoding="utf-8")
         self.assertIn("rm -f /data/packs/*.pck", ship)
-        self.assertIn("1.5.72", ship)
+        self.assertIn("1.5.73", ship)
 
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")

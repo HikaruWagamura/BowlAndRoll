@@ -15,10 +15,6 @@ var _unlocked := false
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
 var _roll: AudioStreamPlayer
-var _roll_state := 0.0
-var _roll_low := 0.0
-var _roll_soft := 0.0
-var _roll_phase := 0.0
 var _streams := {}
 var _real := {}
 var _last_aim_bucket := -1
@@ -38,26 +34,23 @@ func _ready() -> void:
 		add_child(player)
 		_players.append(player)
 	_roll = AudioStreamPlayer.new()
-	var generator := AudioStreamGenerator.new()
-	generator.mix_rate = 22050
-	# A long buffer so the end-of-shot hitch cannot underrun into a buff click.
-	generator.buffer_length = 2.4
-	_roll.stream = generator
-	# Very quiet grass. The old bed was loud enough to sit on the knocks.
-	_roll.volume_db = -24.0
+	# A baked loop, not a live generator. The generator underran into a
+	# crank every time the camera jumped to the head.
+	_roll.stream = _make_grass_loop()
+	_roll.volume_db = -80.0
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
 	_streams["hit"] = _make_hit(210.0, 0.09, 36.0)
-	_streams["ding"] = _make_ding()
+	_streams["ding"] = _make_ting(2093.0, 0.18)
 	_streams["jack"] = _make_bell()
 	_streams["bank"] = _make_hit(120.0, 0.07, 28.0)
 	_streams["tick"] = _make_hit(1480.0, 0.035, 70.0)
 	_streams["aim"] = _make_aim_tick()
-	_streams["settle"] = _make_hit(240.0, 0.14, 12.0)
-	_streams["chime"] = _make_chime()
-	_streams["clap"] = _make_clap()
-	_streams["sparkle"] = _make_sparkle()
-	_streams["cheer"] = _make_cheer()
+	_streams["settle"] = _make_ting(1318.5, 0.16)
+	_streams["chime"] = _make_bing()
+	_streams["clap"] = _make_ting(1760.0, 0.14)
+	_streams["sparkle"] = _make_ting(2349.3, 0.16)
+	_streams["cheer"] = _make_bing()
 	_load_sfx()
 	voice = null
 	crowd = CrowdScript.new()
@@ -70,38 +63,6 @@ func _ready() -> void:
 	apply_mix()
 
 
-func _process(_delta: float) -> void:
-	if not _unlocked or _roll == null:
-		return
-	# Keep the generator running. Stop/start was the overhead doof, and
-	# after a stop the grass bed often never came back.
-	if not _roll.playing:
-		_roll.play()
-	var playback := _roll.get_stream_playback()
-	if playback == null:
-		return
-	var frames: int = playback.get_frames_available()
-	var target := roll_amount
-	while frames > 0:
-		if target < 0.012:
-			_roll_state = 0.0
-			_roll_low = 0.0
-			_roll_soft = 0.0
-			playback.push_frame(Vector2.ZERO)
-			frames -= 1
-			continue
-		var noise := randf() * 2.0 - 1.0
-		# Brown rumble, then two slow low-passes so the green is a hush, not grit.
-		_roll_state = clampf(_roll_state + noise * 0.020, -1.0, 1.0)
-		_roll_low = lerpf(_roll_low, _roll_state, 0.040)
-		_roll_soft = lerpf(_roll_soft, _roll_low, 0.068)
-		_roll_phase += TAU * lerpf(26.0, 58.0, target) / 22050.0
-		var grain := _roll_soft * 0.90 + sin(_roll_phase) * _roll_soft * 0.08
-		var sample := grain * target * 0.36
-		playback.push_frame(Vector2(sample, sample))
-		frames -= 1
-
-
 func unlock() -> void:
 	if _unlocked or not _allows_sound():
 		return
@@ -112,10 +73,24 @@ func set_roll(speed_ratio: float) -> void:
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
 	if ratio < 0.018:
 		roll_amount = 0.0
+		_stop_grass()
 		return
-	# Quiet grass on a running bowl. Audible, not sitting on the knocks.
+	# Quiet grass on a running bowl. A looping wav, never a live generator.
 	roll_amount = lerpf(0.10, 0.34, pow(ratio, 0.72))
 	unlock()
+	if _roll == null:
+		return
+	_roll.volume_db = lerpf(-38.0, -30.0, roll_amount)
+	if not _roll.playing:
+		_roll.play()
+
+
+func _stop_grass() -> void:
+	if _roll == null:
+		return
+	_roll.volume_db = -80.0
+	if _roll.playing:
+		_roll.stop()
 
 
 func tap() -> void:
@@ -177,16 +152,14 @@ func toucher() -> String:
 	crowd_toucher()
 	# Commentator is the 300-clip bank. HUD still says TOUCHER.
 	var extra := rib("jack", true)
-	_play("clap", 1.0, -11.0)
-	_play("sparkle", 1.08, -10.0)
+	result_ting(3)
 	_vibrate_pattern(16, 36, 22)
 	return extra if extra != "" else "toucher"
 
 
 func praise(level: int, skippable: bool = false) -> String:
 	unlock()
-	crowd_for(level)
-	# Quiet bowls still get a crowd, but not a line every time.
+	# Quiet bowls skip a line sometimes. HUD still uses Great / Amazing.
 	if skippable and level <= 1 and randf() < 0.38:
 		return ""
 	# Voice is the 300-clip commentator only. HUD still uses Great / Amazing.
@@ -199,22 +172,28 @@ func praise(level: int, skippable: bool = false) -> String:
 		pool = "tactical"
 	rib(pool, level >= 3 or level <= 0)
 	if level >= 4:
-		_play("cheer", 1.0, -8.0)
-		_play("sparkle", 1.12, -12.0)
 		_vibrate_pattern(18, 48, 26)
 		return "amazing"
 	if level >= 3:
-		_play("cheer", 1.0, -8.0)
-		_play("sparkle", 1.12, -12.0)
 		_vibrate_pattern(18, 48, 26)
 		return "great"
 	if level >= 1:
-		_play("chime", 1.04, -9.0)
 		_vibrate(18)
 		return "great" if level >= 2 else "good"
-	_play("sparkle", 1.0, -11.0)
 	_vibrate(12)
 	return "not_bad"
+
+
+func result_ting(level: int = 1) -> void:
+	# Little bings when the result card comes up. Never the old organ/cheer.
+	unlock()
+	_stop_grass()
+	if level >= 3:
+		_play("chime", 1.0, -12.0)
+	elif level >= 1:
+		_play("ding", lerpf(0.96, 1.06, clampf(float(level) / 3.0, 0.0, 1.0)), -13.0)
+	else:
+		_play("settle", 1.0, -15.0)
 
 
 func crowd_for(level: int) -> String:
@@ -232,12 +211,10 @@ func crowd_for(level: int) -> String:
 		2:
 			kind = "cheer" if randf() > 0.32 else "clap"
 		3:
-			kind = "roar" if randf() > 0.42 else "cheer"
+			kind = "cheer"
 		4:
-			kind = "roar"
+			kind = "cheer"
 	if crowd.play(kind, true):
-		if level >= 4:
-			crowd.play("applause", true)
 		return kind
 	return ""
 
@@ -248,7 +225,6 @@ func crowd_toucher() -> String:
 	unlock()
 	crowd.play("gasp", true)
 	crowd.play("cheer", true)
-	crowd.play("roar", true)
 	return "gasp"
 
 
@@ -259,11 +235,9 @@ func crowd_score(key: String) -> String:
 	var kind := "polite"
 	match key:
 		"you_win_match", "you_win":
-			crowd.play("roar", true)
 			kind = "applause"
 		"you_win_end", "winner", "stolen":
 			kind = "applause"
-			crowd.play("roar", true)
 		"they_win_match", "they_win_end", "tied_end":
 			kind = "ooh"
 		"showtime", "last_end", "match_point":
@@ -306,20 +280,18 @@ func _pool_for_score(key: String) -> String:
 func mark_found(miss_m: float) -> void:
 	unlock()
 	if miss_m < 6.0:
-		_play("chime", 1.0, -5.0)
+		result_ting(3)
 		_vibrate_pattern(18, 60, 28)
 	elif miss_m < 20.0:
-		_play("jack", lerpf(1.1, 0.85, clampf(miss_m / 20.0, 0.0, 1.0)), -4.0)
+		result_ting(1)
 		_vibrate(22)
 	else:
-		_play("settle", 0.9, -7.0)
+		result_ting(0)
 		_vibrate(14)
 
 
 func settled(_closest_m: float) -> void:
-	# The overhead cut is silent. Praise and crowd already fire from the result.
-	# Playing anything here stacked a doof on the camera hitch.
-	set_roll(0.0)
+	_stop_grass()
 
 
 func has_real(key: String) -> bool:
@@ -576,19 +548,20 @@ func _make_aim_tick() -> AudioStreamWAV:
 	return _wav(samples, rate)
 
 
-func _make_ding() -> AudioStreamWAV:
+func _make_ting(freq: float, seconds: float) -> AudioStreamWAV:
 	var rate := 22050
-	var count := int(rate * 0.16)
+	var count := int(rate * seconds)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
 	var p1 := 0.0
 	var p2 := 0.0
 	for i in count:
 		var t := float(i) / float(rate)
-		var env := exp(-t * 16.0)
-		p1 += TAU * 1046.5 / float(rate)
-		p2 += TAU * 1568.0 / float(rate)
-		samples[i] = (sin(p1) * 0.55 + sin(p2) * 0.22) * env
+		var attack := clampf(t / 0.004, 0.0, 1.0)
+		var env := attack * exp(-t * 14.0)
+		p1 += TAU * freq / float(rate)
+		p2 += TAU * freq * 1.498 / float(rate)
+		samples[i] = (sin(p1) * 0.62 + sin(p2) * 0.16) * env
 	return _wav(samples, rate)
 
 
@@ -623,81 +596,48 @@ func _make_bell() -> AudioStreamWAV:
 	return _wav(samples, rate)
 
 
-func _make_chime() -> AudioStreamWAV:
-	var rate := 22050
-	var count := int(rate * 0.42)
-	var samples := PackedFloat32Array()
-	samples.resize(count)
-	var phases := [0.0, 0.0, 0.0]
-	var freqs := [523.25, 659.25, 783.99]
-	for i in count:
-		var t := float(i) / float(rate)
-		var sample := 0.0
-		for n in 3:
-			var start := float(n) * 0.07
-			var env := 0.0 if t < start else exp(-(t - start) * 6.0)
-			phases[n] += TAU * freqs[n] / float(rate)
-			sample += sin(phases[n]) * env
-		samples[i] = sample * 0.42
-	return _wav(samples, rate)
-
-
-func _make_clap() -> AudioStreamWAV:
+func _make_bing() -> AudioStreamWAV:
 	var rate := 22050
 	var count := int(rate * 0.34)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
-	var bursts := [0.0, 0.042, 0.086, 0.15, 0.21]
+	var p1 := 0.0
+	var p2 := 0.0
+	var p3 := 0.0
 	for i in count:
 		var t := float(i) / float(rate)
-		var env := 0.0
-		for n in bursts.size():
-			var start := float(bursts[n])
-			if t >= start:
-				var fall := exp(-(t - start) * 42.0)
-				var amp := 1.0 if n < 3 else 0.62
-				env = maxf(env, fall * amp)
-		var noise := randf() * 2.0 - 1.0
-		samples[i] = noise * env * 0.48
+		var first := clampf(t / 0.004, 0.0, 1.0) * exp(-t * 13.0)
+		var second := 0.0 if t < 0.055 else clampf((t - 0.055) / 0.004, 0.0, 1.0) * exp(-(t - 0.055) * 12.0)
+		p1 += TAU * 1568.0 / float(rate)
+		p2 += TAU * 2093.0 / float(rate)
+		p3 += TAU * 2637.0 / float(rate)
+		samples[i] = (sin(p1) * 0.50 + sin(p2) * 0.18) * first + (sin(p2) * 0.42 + sin(p3) * 0.14) * second
 	return _wav(samples, rate)
 
 
-func _make_sparkle() -> AudioStreamWAV:
+func _make_grass_loop() -> AudioStreamWAV:
 	var rate := 22050
-	var count := int(rate * 0.28)
+	var count := int(rate * 0.90)
 	var samples := PackedFloat32Array()
 	samples.resize(count)
-	var phases := [0.0, 0.0, 0.0]
-	var freqs := [988.0, 1480.0, 1976.0]
+	var brown := 0.0
+	var low := 0.0
+	var soft := 0.0
 	for i in count:
-		var t := float(i) / float(rate)
-		var sample := 0.0
-		for n in 3:
-			var start := float(n) * 0.045
-			var env := 0.0 if t < start else exp(-(t - start) * 9.0)
-			phases[n] += TAU * freqs[n] / float(rate)
-			sample += sin(phases[n]) * env
-		samples[i] = sample * 0.28
-	return _wav(samples, rate)
-
-
-func _make_cheer() -> AudioStreamWAV:
-	var rate := 22050
-	var count := int(rate * 0.55)
-	var samples := PackedFloat32Array()
-	samples.resize(count)
-	var phases := [0.0, 0.0, 0.0, 0.0]
-	var freqs := [523.25, 659.25, 783.99, 1046.5]
-	for i in count:
-		var t := float(i) / float(rate)
-		var sample := 0.0
-		for n in 4:
-			var start := float(n) * 0.055
-			var env := 0.0 if t < start else exp(-(t - start) * 5.2)
-			phases[n] += TAU * freqs[n] / float(rate)
-			sample += sin(phases[n]) * env
-		samples[i] = sample * 0.34
-	return _wav(samples, rate)
+		brown = clampf(brown + (randf() * 2.0 - 1.0) * 0.018, -1.0, 1.0)
+		low = lerpf(low, brown, 0.036)
+		soft = lerpf(soft, low, 0.060)
+		samples[i] = soft * 0.28
+	var fade := mini(int(rate * 0.012), count / 4)
+	for i in fade:
+		var t := float(i) / float(fade)
+		var end_i := count - fade + i
+		samples[end_i] = samples[end_i] * (1.0 - t) + samples[i] * t
+	var wav := _wav(samples, rate)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = count
+	return wav
 
 
 func _wav(samples: PackedFloat32Array, rate: int) -> AudioStreamWAV:
