@@ -3,6 +3,7 @@ extends Node3D
 
 const BowlScript := preload("res://scripts/bowl.gd")
 const Kit := preload("res://scripts/kit.gd")
+const SpecialBowls := preload("res://scripts/specials.gd")
 
 signal aim_changed(direction: Vector2, power_ratio: float)
 signal bias_changed(bias_ratio: float)
@@ -79,6 +80,14 @@ var bowl_finish := 0.0
 var bowl_pace := 1.0
 var hand_sign := -1.0
 var weather = null
+var special := ""
+var special_speed := 1.0
+var special_knock := 1.0
+var special_curl := 1.0
+var explode_armed := false
+var magnet_armed := false
+var freeze_armed := false
+var _exploded := false
 var line_side := 0.0
 var _line_locked := false
 var velocity := Vector3.ZERO
@@ -368,7 +377,8 @@ func launch() -> void:
 		travel_facing = Vector3(0.0, 0.0, -1.0)
 	shot_power = power_ratio
 	shot_bias = 0.0 if delivering_jack else bias_ratio
-	velocity = _delivery_velocity(aim_direction, shot_power)
+	velocity = _delivery_velocity(aim_direction, shot_power) * maxf(special_speed, 1.0)
+	_exploded = false
 	var axis := Vector2(aim_direction.x, aim_direction.z)
 	shot_axis = axis.normalized() if axis.length() > 0.001 else Vector2(0.0, -1.0)
 	shot_in_progress = true
@@ -479,6 +489,9 @@ func set_course(height: Callable, waters: Array, trees: Array) -> void:
 func _advance(body, delta: float, use_shot_bias: bool) -> void:
 	if body.in_ditch:
 		return
+	if bool(body.get("frozen")):
+		body.velocity = Vector3.ZERO
+		return
 	var bias := shot_bias if use_shot_bias else 0.0
 	var length_power := shot_power if use_shot_bias else 0.0
 	var before_pos: Vector3 = body.global_position
@@ -551,6 +564,12 @@ func _resolve_pairs() -> void:
 func _bounce(a, b) -> void:
 	if a.in_ditch or b.in_ditch:
 		return
+	if bool(a.get("frozen")) or bool(b.get("frozen")):
+		if bool(a.get("frozen")):
+			a.velocity = Vector3.ZERO
+		if bool(b.get("frozen")):
+			b.velocity = Vector3.ZERO
+		return
 	var key := _pair_key(a, b)
 	var reach: float = float(a.radius) + float(b.radius)
 	var overlap: bool = a.global_position.distance_to(b.global_position) <= reach + 0.004
@@ -569,6 +588,12 @@ func _bounce(a, b) -> void:
 		_still_touching[key] = true
 	if impact <= 0.2:
 		return
+	if special_knock > 1.01:
+		a.velocity *= special_knock
+		b.velocity *= special_knock
+	if explode_armed and not _exploded and (a == self or b == self) and impact > 0.8:
+		_exploded = true
+		_explode_head(a.global_position if a == self else b.global_position)
 	if a != self:
 		a.moving = true
 		a.stop_timer = 0.0
@@ -583,6 +608,27 @@ func _bounce(a, b) -> void:
 	if not bool(_touching.get(key, false)) and impact > 0.45:
 		_pair_hits.append({"speed": impact, "jack": jack_hit})
 	_touching[key] = true
+
+
+func _explode_head(at: Vector3) -> void:
+	var keep: float = absf(green_max.x) - 0.35
+	for body in obstacles:
+		if body == null or bool(body.get("is_jack")) or bool(body.get("frozen")) or bool(body.get("in_ditch")):
+			continue
+		var delta: Vector3 = body.global_position - at
+		delta.y = 0.0
+		var dist := delta.length()
+		if dist < 0.04 or dist > SpecialBowls.EXPLODE_RADIUS:
+			continue
+		var dir := delta.normalized()
+		var slide := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.0, 1.0) * SpecialBowls.EXPLODE_MAX
+		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * slide
+		next.x = clampf(next.x, -keep, keep)
+		next.z = clampf(next.z, green_min.y + 0.4, green_max.y - 0.2)
+		body.global_position = Vector3(next.x, 0.0, next.z)
+		body.velocity = dir * SpecialBowls.EXPLODE_FORCE * slide
+		body.moving = true
+		body.stop_timer = 0.0
 
 
 func _pair_key(a, b) -> String:
@@ -902,7 +948,7 @@ func _damp(vel: Vector3, bias: float, delta: float, axis: Vector2 = Vector2.ZERO
 		var top := MAX_SPEED * pace_scale * maxf(bowl_pace, 0.4)
 		var take := clampf(1.0 - speed / maxf(top, 0.01), 0.0, 1.0)
 		take *= take
-		var curve := CURL_PER_METRE * (CURL_HOT + (1.0 - CURL_HOT + CURL_DRAW) * take)
+		var curve := CURL_PER_METRE * (CURL_HOT + (1.0 - CURL_HOT + CURL_DRAW) * take) * maxf(special_curl, 1.0)
 		# Turn with the distance run. Negative bias is the forehand
 		# and bends to the player's left. The same bowl takes the same
 		# hand from a centre line or a wide one. This law runs to a stop.
@@ -1303,9 +1349,17 @@ func _sit_with_lean() -> float:
 	return _bowl_sit * (1.0 - 0.18 * tip)
 
 
+func paint_special(ident: String) -> void:
+	special = ident
+	_paint_club_bowl()
+
+
 func _paint_club_bowl() -> void:
 	var holder := _spin.get_node_or_null("ClubBowl") if _spin != null else null
 	if holder == null:
+		return
+	if special != "":
+		BowlScript.apply_special_finish(holder, special)
 		return
 	if palette_index % 2 == 0:
 		var kit := Kit.from_meta(get_tree())

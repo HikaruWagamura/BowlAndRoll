@@ -4,6 +4,8 @@ extends CanvasLayer
 const BowlScript := preload("res://scripts/bowl.gd")
 const BiasChipScript := preload("res://scripts/bias_chip.gd")
 const HandSwitchScript := preload("res://scripts/hand_switch.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
+const SpecialBowls := preload("res://scripts/specials.gd")
 const HUD_FONT := preload("res://assets/fonts/Inter-Bold.ttf")
 const SHOUT_FONT := preload("res://assets/fonts/Anton-Regular.ttf")
 
@@ -21,6 +23,8 @@ signal leave_requested
 signal camera_requested
 signal cue_cycle_requested
 signal overview_requested
+signal special_picked(ident: String)
+signal emoji_sent(ident: String)
 
 var status_label: Label
 var score_label: Label
@@ -80,6 +84,10 @@ var weather_box: Panel
 var weather_arrow: Label
 var weather_mph: Label
 var weather_rain: Label
+var special_box: Control
+var special_buttons: Array = []
+var special_note: Label
+var emoji_box: Control
 
 const POWER_WIDTH := 250.0
 
@@ -122,6 +130,8 @@ func _ready() -> void:
 	show_camera_mode(true)
 	_build_board()
 	_build_weather_dial()
+	_build_specials()
+	_build_emojis()
 	_build_summary()
 	_build_callout()
 	sound_button = _make_button("SOUND", Vector2(432.0, 4.0), Vector2(92.0, 36.0))
@@ -653,6 +663,10 @@ func blocks_shot_at(screen: Vector2) -> bool:
 		for chip in bias_buttons:
 			if _rect_hits(chip, screen, 6.0):
 				return true
+	if special_box != null and special_box.visible and _rect_hits(special_box, screen, 4.0):
+		return true
+	if emoji_box != null and emoji_box.visible and _rect_hits(emoji_box, screen, 4.0):
+		return true
 	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button, sound_button]:
 		if _rect_hits(node, screen, 4.0):
 			return true
@@ -672,6 +686,10 @@ func _rect_hits(node: Control, screen: Vector2, grow: float) -> bool:
 func show_bowl_controls(enabled: bool) -> void:
 	if bias_rail != null:
 		bias_rail.visible = enabled
+	if special_box != null and not enabled:
+		special_box.visible = false
+	if emoji_box != null:
+		emoji_box.visible = enabled
 	if hand_switch != null:
 		hand_switch.visible = enabled
 	if fore_button != null:
@@ -847,6 +865,10 @@ func _layout_hud() -> void:
 		power_label.position = Vector2(478.0, 372.0 + top)
 	if bias_rail != null:
 		bias_rail.position = Vector2(468.0, 410.0 + top)
+	if special_box != null:
+		special_box.position = Vector2(388.0, 410.0 + top)
+	if emoji_box != null:
+		emoji_box.position = Vector2(12.0, 786.0 + top)
 	var tall := 960.0
 	if is_inside_tree():
 		tall = get_viewport().get_visible_rect().size.y
@@ -907,6 +929,95 @@ func _build_bias_row() -> void:
 		bias_rail.add_child(chip)
 		bias_buttons.append(chip)
 	show_bias(0, 0)
+
+
+func _build_specials() -> void:
+	special_box = Control.new()
+	special_box.position = Vector2(388.0, 410.0)
+	special_box.size = Vector2(76.0, 292.0)
+	special_box.visible = false
+	special_box.z_index = 18
+	add_child(special_box)
+	special_note = Label.new()
+	special_note.position = Vector2(0.0, 0.0)
+	special_note.size = Vector2(76.0, 28.0)
+	special_note.text = "SPECIAL"
+	special_note.add_theme_font_override("font", HUD_FONT)
+	special_note.add_theme_font_size_override("font_size", 9)
+	special_note.add_theme_color_override("font_color", Color("#F5C84B"))
+	special_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_box.add_child(special_note)
+	var ids := SpecialBowls.ids()
+	for i in ids.size():
+		var ident := str(ids[i])
+		var row: Dictionary = ClubEconomy.special_of(ident)
+		var chip := Button.new()
+		chip.position = Vector2(4.0, 30.0 + float(i) * 42.0)
+		chip.size = Vector2(68.0, 40.0)
+		chip.text = "%s  0" % ident.substr(0, 3).to_upper()
+		chip.add_theme_font_override("font", HUD_FONT)
+		chip.add_theme_font_size_override("font_size", 9)
+		chip.set_meta("special", ident)
+		chip.pressed.connect(func() -> void: special_picked.emit(ident))
+		_paint_special_chip(chip, row, false)
+		special_box.add_child(chip)
+		special_buttons.append(chip)
+
+
+func _paint_special_chip(chip: Button, row: Dictionary, on: bool) -> void:
+	var fill: Color = row.get("fill", Color("#1C6CFF")) if on else Color(0.07, 0.10, 0.18, 0.94)
+	var ink: Color = row.get("ink", Color.WHITE) if on else Color("#F4F7FF")
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = Color("#F5C84B")
+	box.set_border_width_all(2 if on else 1)
+	box.set_corner_radius_all(8)
+	chip.add_theme_stylebox_override("normal", box)
+	chip.add_theme_color_override("font_color", ink)
+
+
+func show_specials(counts: Dictionary, selected: String, used: bool, enabled: bool) -> void:
+	if special_box == null:
+		return
+	special_box.visible = enabled
+	if special_note != null:
+		if used:
+			special_note.text = "USED"
+		elif selected != "":
+			special_note.text = selected.substr(0, 7).to_upper()
+		else:
+			special_note.text = "SPECIAL"
+	for chip in special_buttons:
+		var ident := str(chip.get_meta("special", ""))
+		var n := int(counts.get(ident, 0))
+		chip.text = "%s %d" % [ident.substr(0, 3).to_upper(), n]
+		chip.disabled = used or n <= 0
+		_paint_special_chip(chip, ClubEconomy.special_of(ident), ident == selected and not used)
+
+
+func _build_emojis() -> void:
+	emoji_box = HBoxContainer.new()
+	emoji_box.position = Vector2(12.0, 786.0)
+	emoji_box.size = Vector2(360.0, 36.0)
+	emoji_box.add_theme_constant_override("separation", 6)
+	emoji_box.visible = false
+	emoji_box.z_index = 16
+	add_child(emoji_box)
+	for row in ClubEconomy.EMOJIS.slice(0, 4):
+		var chip := Button.new()
+		chip.custom_minimum_size = Vector2(0, 36)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.text = str(row["name"])
+		chip.add_theme_font_override("font", HUD_FONT)
+		chip.add_theme_font_size_override("font_size", 9)
+		var ident := str(row["id"])
+		chip.pressed.connect(func() -> void: emoji_sent.emit(ident))
+		emoji_box.add_child(chip)
+
+
+func show_emojis(on: bool) -> void:
+	if emoji_box != null:
+		emoji_box.visible = on
 
 
 func _emit_bias(index: int) -> void:

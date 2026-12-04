@@ -205,6 +205,7 @@ const Honours := preload("res://scripts/honours.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
 const ClubCareer := preload("res://scripts/career.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
 const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
@@ -285,6 +286,15 @@ var hub_page_margins: Array = []
 var hub_scrolls: Array = []
 var hub_scroll_inners: Array = []
 var profile_bowl: TextureRect
+var profile_title: Label
+var profile_purse: Label
+var profile_specials: Label
+var shop_cat := "featured"
+var shop_gold: Label
+var shop_dia: Label
+var shop_list: VBoxContainer
+var shop_chips: Array = []
+var effects_button: Button
 
 
 func setup(player_profile) -> void:
@@ -436,6 +446,8 @@ func _show(next: String) -> void:
 		if studio != null:
 			studio.refresh()
 		_paint_kit()
+	if next == "shop":
+		_paint_shop()
 	if next == "friends":
 		_paint_friends()
 	_sync_identity()
@@ -1728,6 +1740,15 @@ func _build_profile() -> void:
 	profile_level = _label("Level 1", 16, GOLD, bold_font)
 	profile_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_level)
+	profile_title = _label("CLUB MATE", 14, CREAM, bold_font)
+	profile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(profile_title)
+	profile_purse = _label("GOLD 180  ·  DIAMONDS 0", 13, GOLD, bold_font)
+	profile_purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(profile_purse)
+	profile_specials = _label("SPECIALS  2 EACH", 12, MUTED, body_font)
+	profile_specials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(profile_specials)
 	var bar_row := CenterContainer.new()
 	var track := ColorRect.new()
 	track.custom_minimum_size = Vector2(220, 6)
@@ -1891,16 +1912,38 @@ func _build_shop() -> void:
 	coin_row.add_child(coin_mark)
 	var coin_copy := VBoxContainer.new()
 	coin_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	coin_copy.add_child(_label("FLICK COINS", 12, MUTED, bold_font))
-	coin_copy.add_child(_label("0", 28, CREAM, title_font))
+	coin_copy.add_child(_label("CLUB GOLD", 12, MUTED, bold_font))
+	shop_gold = _label("180", 28, CREAM, title_font)
+	coin_copy.add_child(shop_gold)
 	coin_row.add_child(coin_copy)
+	var dia_copy := VBoxContainer.new()
+	dia_copy.add_child(_label("DIAMONDS", 12, MUTED, bold_font))
+	shop_dia = _label("0", 28, GOLD, title_font)
+	dia_copy.add_child(shop_dia)
+	coin_row.add_child(dia_copy)
 	coins.add_child(coin_row)
 	box.add_child(coins)
-	box.add_child(_wrapped("Board colours for Crock and Hole. The match-red disc is yours."))
-	box.add_child(_shop_row("Match red disc", "OWNED", true, 1))
-	box.add_child(_shop_row("Ice rim", "LOCKED", false, 8))
-	box.add_child(_shop_row("Gold centre", "LOCKED", false, 4))
-	box.add_child(_shop_row("Lawn whites", "LOCKED", false, 17))
+	box.add_child(_wrapped("Gold from play. Diamonds from exchange or the store. Every cosmetic has both routes. Elo never reads this shop."))
+	var cats := HBoxContainer.new()
+	cats.add_theme_constant_override("separation", 6)
+	box.add_child(cats)
+	shop_chips.clear()
+	for i in ClubEconomy.CATS.size():
+		if i == 4 or i == 8:
+			cats = HBoxContainer.new()
+			cats.add_theme_constant_override("separation", 6)
+			box.add_child(cats)
+		var ident := str(ClubEconomy.CATS[i])
+		var chip := _button(str(ClubEconomy.CAT_NAMES[i]), 11)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 36)
+		chip.pressed.connect(_set_shop_cat.bind(ident))
+		cats.add_child(chip)
+		shop_chips.append({"id": ident, "chip": chip})
+	shop_list = VBoxContainer.new()
+	shop_list.add_theme_constant_override("separation", 8)
+	box.add_child(shop_list)
+	_paint_shop()
 
 
 func _build_settings() -> void:
@@ -1982,8 +2025,10 @@ func _build_settings() -> void:
 	box.add_child(_slider_card("MUSIC VOLUME", music_volume_slider))
 	haptic_button = _switch_row("Haptics", _toggle_haptics)
 	notify_button = _switch_row("Notifications", _toggle_notifications)
+	effects_button = _switch_row("Match effects", _toggle_effects)
 	box.add_child(haptic_button)
 	box.add_child(notify_button)
+	box.add_child(effects_button)
 	box.add_child(_kicker("GAME UPDATE"))
 	update_button = _switch_row("Check for update", _run_update)
 	box.add_child(update_button)
@@ -4388,6 +4433,19 @@ func _sync_identity() -> void:
 		profile_rounds.text = "%d rounds" % profile.rounds
 		profile_disc.text = profile.disc_name()
 		profile_xp.size.x = 220.0 * profile.xp_ratio()
+		if profile_title != null:
+			profile_title.text = str(ClubEconomy.title_of(str(profile.purse().get("title", "clubmate"))).get("name", "Club mate")).to_upper()
+		if profile_purse != null:
+			var bag: Dictionary = profile.purse()
+			var venue := str(ClubEconomy.arena_of(str(bag.get("arena", "club"))).get("name", "Club green"))
+			if bool(ClubEconomy.arena_of(str(bag.get("arena", "club"))).get("indoor", false)):
+				venue = "%s / %s" % [venue, str(ClubEconomy.carpet_of(str(bag.get("carpet", "carpet_blue"))).get("name", "carpet"))]
+			profile_purse.text = "GOLD %d  ·  DIAMONDS %d  ·  %s" % [profile.gold(), profile.diamonds(), venue.to_upper()]
+		if profile_specials != null:
+			var bits: PackedStringArray = PackedStringArray()
+			for row in ClubEconomy.SPECIALS:
+				bits.append("%s %d" % [row["name"], profile.special_count(str(row["id"]))])
+			profile_specials.text = "  ·  ".join(bits)
 	if profile_bowl != null:
 		profile_bowl.texture = Kit.preview(profile.kit(), false)
 	if rank_name != null:
@@ -4467,6 +4525,7 @@ func _sync_settings() -> void:
 		music_volume_slider.value = profile.music_volume
 	_set_switch(haptic_button, profile.haptics, "ON", "OFF")
 	_set_switch(notify_button, profile.notifications, "ON", "OFF")
+	_set_switch(effects_button, not bool(profile.purse().get("effects_off", false)), "ON", "OFF")
 	if update_button != null:
 		var state := update_button.get_node_or_null("Pill/State") as Label
 		if state != null:
@@ -4514,6 +4573,13 @@ func _toggle_music() -> void:
 	profile.music = not profile.music
 	profile.save_profile()
 	Feel.push_mix(get_tree(), profile)
+	_sync_settings()
+
+
+func _toggle_effects() -> void:
+	var bag: Dictionary = profile.purse()
+	bag["effects_off"] = not bool(bag.get("effects_off", false))
+	profile.save_wallet(bag)
 	_sync_settings()
 
 
@@ -4959,54 +5025,124 @@ func _wide_card(title: String, body: String, trailing: String) -> Button:
 	return button
 
 
-func _shop_row(title: String, trailing: String, owned: bool, pal_index: int = 1) -> Button:
-	var button := Button.new()
-	button.text = ""
-	button.custom_minimum_size = Vector2(0, 96)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_paint_button(button, CARD, GOLD, CREAM, 16, 12, 2)
+func _set_shop_cat(ident: String) -> void:
+	shop_cat = ident
+	_paint_shop()
+
+
+func _paint_shop() -> void:
+	if shop_gold != null and profile != null:
+		shop_gold.text = str(profile.gold())
+	if shop_dia != null and profile != null:
+		shop_dia.text = str(profile.diamonds())
+	for item in shop_chips:
+		var chip: Button = item["chip"]
+		var on: bool = str(item["id"]) == shop_cat
+		_paint_button(chip, GOLD if on else CARD, GOLD, Color("#07101C") if on else CREAM, 12, 8, 1)
+	if shop_list == null:
+		return
+	for child in shop_list.get_children():
+		child.queue_free()
+	for product in ClubEconomy.products():
+		if str(product.get("cat", "")) != shop_cat:
+			continue
+		shop_list.add_child(_product_card(product))
+
+
+func _product_card(product: Dictionary) -> Control:
+	var ident := str(product["id"])
+	var kind := str(product.get("kind", ""))
+	var gold := int(product.get("gold", 0))
+	var diamonds := int(product.get("diamonds", 0))
+	var owned: bool = profile != null and profile.owns_item(ident)
+	var qty := 0
+	if kind == "pack" or kind == "pack3":
+		qty = profile.special_count(str(product.get("payload", ""))) if profile != null else 0
+		owned = false
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(0, 118)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _flat(CARD, GOLD, 1, 16, 12))
 	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 14)
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 12
-	row.offset_right = -12
-	row.offset_top = 10
-	row.offset_bottom = -10
-	var orb := TextureRect.new()
-	orb.custom_minimum_size = Vector2(64, 64)
-	orb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	orb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	orb.texture = Kit.preview({
-		"bowl_skin": "both",
-		"bowl_color": pal_index,
-		"disc_skin": "both",
-		"disc_color": pal_index,
-	}, true)
-	row.add_child(orb)
+	row.add_theme_constant_override("separation", 12)
+	var swatch := ColorRect.new()
+	swatch.custom_minimum_size = Vector2(64, 64)
+	var fill := Color("#1C6CFF")
+	if kind == "pack" or kind == "pack3":
+		fill = ClubEconomy.special_of(str(product.get("payload", ""))).get("fill", fill)
+	elif kind == "grass":
+		fill = ClubEconomy.grass_of(str(product.get("payload", ""))).get("a", fill)
+	elif kind == "carpet":
+		fill = ClubEconomy.carpet_of(str(product.get("payload", ""))).get("a", fill)
+	elif kind == "arena":
+		fill = Color("#5AD4EA") if bool(ClubEconomy.arena_of(str(product.get("payload", ""))).get("indoor", false)) else Color("#2DBE6C")
+	elif kind == "frame":
+		fill = ClubEconomy.frame_of(str(product.get("payload", ""))).get("color", GOLD)
+	swatch.color = fill
+	row.add_child(swatch)
 	var copy := VBoxContainer.new()
-	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	copy.alignment = BoxContainer.ALIGNMENT_CENTER
-	var heading := _label(title, 16, GOLD, bold_font)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copy.add_child(heading)
-	copy.add_child(_label("Round-board colour", 13, MUTED, body_font))
+	copy.add_child(_label(str(product["name"]), 16, GOLD, bold_font))
+	var blurb := str(product.get("blurb", ""))
+	if qty > 0:
+		blurb = "%s  ·  ×%d" % [blurb, qty]
+	copy.add_child(_label(blurb, 12, MUTED, body_font))
 	row.add_child(copy)
-	var badge := _label(trailing, 13, GOLD, bold_font)
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(badge)
-	button.add_child(row)
-	button.pressed.connect(func() -> void:
-		if owned:
-			_toast("Match red is the disc you own.")
-		else:
-			_toast("Locked. Flick coins are not on this build.")
-	)
-	if not owned:
-		button.modulate = Color(1, 1, 1, 0.82)
-	return button
+	var pay := VBoxContainer.new()
+	pay.add_theme_constant_override("separation", 6)
+	if owned and kind not in ["pack", "pack3", "exchange"]:
+		var use := _button("EQUIP", 11)
+		use.custom_minimum_size = Vector2(108, 36)
+		use.pressed.connect(_buy_product.bind(ident, "gold"))
+		pay.add_child(use)
+	else:
+		if gold > 0:
+			var gold_btn := _button("%d GOLD" % gold, 10)
+			gold_btn.custom_minimum_size = Vector2(108, 32)
+			gold_btn.pressed.connect(_buy_product.bind(ident, "gold"))
+			pay.add_child(gold_btn)
+		if diamonds > 0:
+			var dia_btn := _button("%d ◆" % diamonds, 10)
+			dia_btn.custom_minimum_size = Vector2(108, 32)
+			dia_btn.pressed.connect(_buy_product.bind(ident, "diamonds"))
+			pay.add_child(dia_btn)
+		if gold <= 0 and diamonds <= 0:
+			var note := _button("INFO", 10)
+			note.custom_minimum_size = Vector2(108, 32)
+			note.pressed.connect(_buy_product.bind(ident, "gold"))
+			pay.add_child(note)
+	row.add_child(pay)
+	card.add_child(row)
+	if owned:
+		card.modulate = Color(1, 1, 1, 0.9)
+	return card
+
+
+func _buy_product(ident: String, pay: String = "gold") -> void:
+	if profile == null:
+		return
+	var product: Dictionary = ClubEconomy.product_of(ident)
+	var kind := str(product.get("kind", ""))
+	if kind == "info":
+		_toast("Gold from play. Diamonds from exchange or the store.")
+		return
+	if kind == "iap":
+		_toast("Apple and Google diamond packs wait for the store build.")
+		return
+	if ClubEconomy.owns(profile.purse(), ident) and kind not in ["pack", "pack3", "exchange"]:
+		profile.equip_look(kind, str(product.get("payload", "")))
+		_toast("Equipped %s." % product.get("name", ident))
+		_paint_shop()
+		_sync_identity()
+		return
+	var err: String = profile.buy_product(ident, pay)
+	if err != "":
+		_toast(err)
+		return
+	_toast("Bought %s." % product.get("name", ident))
+	_paint_shop()
+	_sync_identity()
 
 
 func _theme_orb(skin_id: String, caption: String) -> Button:

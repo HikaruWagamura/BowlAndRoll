@@ -27,6 +27,7 @@ var mode := "open"
 var peer_name := ""
 var matched := false
 var signed := false
+var last_special := ""
 var _ws: WebSocketPeer
 var _hello := false
 var _join_retry := 0.0
@@ -126,7 +127,7 @@ func has_table() -> bool:
 	return matched and _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
 
 
-func send_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool) -> void:
+func send_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool, special: String = "") -> void:
 	_send({
 		"type": "relay",
 		"payload": {
@@ -140,6 +141,7 @@ func send_shot(px: float, hx: float, hz: float, ax: float, az: float, power: flo
 			"bias": bias,
 			"hand": hand,
 			"jack": jack,
+			"special": special,
 		},
 	})
 
@@ -397,6 +399,7 @@ func _on_relay(msg: Dictionary) -> void:
 		return
 	if kind != "shot":
 		return
+	last_special = str(body.get("special", ""))
 	club_shot.emit(
 		float(body.get("px", 0.0)),
 		float(body.get("hx", 0.0)),
