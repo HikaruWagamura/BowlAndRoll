@@ -289,7 +289,9 @@ var profile_bowl: TextureRect
 var profile_title: Label
 var profile_purse: Label
 var profile_specials: Label
+const RinkPoster := preload("res://scripts/rink_poster.gd")
 var shop_cat := "featured"
+var rink_poster
 var shop_gold: Label
 var shop_dia: Label
 var shop_list: VBoxContainer
@@ -302,6 +304,10 @@ func setup(player_profile) -> void:
 	feel = preload("res://scripts/feel.gd").new()
 	feel.name = "MenuFeel"
 	add_child(feel)
+	rink_poster = RinkPoster.new()
+	rink_poster.name = "RinkPoster"
+	add_child(rink_poster)
+	rink_poster.request_all()
 	room_code = _make_code()
 	_prepare_fonts()
 	logo_tex = _logo_texture()
@@ -5119,6 +5125,28 @@ func _product_card(product: Dictionary) -> Control:
 	return card
 
 
+func _rink_frame(ident: String) -> Control:
+	var frame := TextureRect.new()
+	frame.custom_minimum_size = Vector2(0, 210)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if rink_poster == null:
+		return frame
+	var ready: Texture2D = rink_poster.texture_of(ident) as Texture2D
+	if ready != null:
+		frame.texture = ready
+		return frame
+	rink_poster.request(ident)
+	rink_poster.frame_ready.connect(func(done: String) -> void:
+		if done != ident or not is_instance_valid(frame) or rink_poster == null:
+			return
+		frame.texture = rink_poster.texture_of(ident)
+	)
+	return frame
+
+
 func _product_equipped(product: Dictionary) -> bool:
 	if profile == null:
 		return false
@@ -5149,7 +5177,7 @@ func _product_art(product: Dictionary) -> Control:
 	var kind := str(product.get("kind", ""))
 	var payload := str(product.get("payload", ""))
 	if kind == "arena":
-		return ShopArt.postcard(ClubEconomy.look_of(payload), 168.0)
+		return _rink_frame(payload)
 	if kind == "grass":
 		var grass: Dictionary = ClubEconomy.grass_of(payload)
 		return ShopArt.swatch(grass.get("a", Color(0.3, 0.7, 0.2)), grass.get("b", Color(0.15, 0.4, 0.14)), 48.0)

@@ -173,7 +173,8 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("func look_of(", ECONOMY)
         self.assertIn("A set of four.", ECONOMY)
         self.assertIn("YOUR RINK", MENU)
-        self.assertIn("ShopArt.postcard", MENU)
+        self.assertIn("RinkPoster", MENU)
+        self.assertIn("hold_mat_view", RINK)
         self.assertIn("ShopArt.bowls", MENU)
         self.assertIn("ShopArt.coin", MENU)
 

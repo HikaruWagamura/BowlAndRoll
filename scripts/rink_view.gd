@@ -853,6 +853,29 @@ func view_camera() -> Camera3D:
 	return _camera
 
 
+## The idle mat camera, held still. Same place you stand before a delivery.
+func hold_mat_view() -> void:
+	pose_lock = true
+	overview = false
+	reveal = false
+	_head_hold = false
+	_shot_live = false
+	_aiming = false
+	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
+	_cam_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
+	_cam_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
+	_cam_fov = 42.0
+	_cam_ready = true
+	if _camera == null:
+		return
+	_camera.current = true
+	_camera.position = _cam_pos
+	_camera.fov = _cam_fov
+	var toward := _cam_look - _cam_pos
+	if toward.length() > 0.5:
+		_camera.look_at(_cam_look, Vector3.UP)
+
+
 func focus_head(at: Vector3) -> void:
 	# Rise off the chase so the head, the jack, and the bowl that just finished are in one frame.
 	_head = at

@@ -646,6 +646,13 @@ func _shopshot() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_profile_rinks")
+	if menu.rink_poster != null:
+		menu.rink_poster.request_all()
+		var spins := 0
+		while not menu.rink_poster.idle() and spins < 900:
+			await get_tree().process_frame
+			spins += 1
+		print("POSTERS %d idle=%s" % [spins, menu.rink_poster.idle()])
 	menu._set_shop_cat("featured")
 	menu.open_screen("shop")
 	await get_tree().process_frame
