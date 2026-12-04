@@ -51,6 +51,24 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("func push_name(", WEATHER)
         self.assertIn("WHITE RAIN", WEATHER)
 
+    def test_wind_holds_for_the_shot(self) -> None:
+        disc = (ROOT / "scripts" / "disc_controller.gd").read_text(encoding="utf-8")
+        rink = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
+        self.assertIn("func hold_for_shot(", WEATHER)
+        self.assertIn("func release_shot(", WEATHER)
+        self.assertIn("hold_for_shot", disc)
+        self.assertIn("release_shot", disc)
+        self.assertIn("return 0.32", WEATHER)
+        self.assertIn("return 0.12", WEATHER)
+        self.assertNotIn("return 0.88", WEATHER)
+        self.assertIn("_rain.amount = 180 if wet < 0.7 else 360", rink)
+
+    def test_first_bowl_opens_the_match(self) -> None:
+        self.assertIn('feel.rib("kick_off", true)', LAWN)
+        self.assertIn('feel.rib("end_open", true)', LAWN)
+        self.assertIn("if throw_index == 0:", LAWN)
+        self.assertIn('feel.rib("kick_off", true) != ""', LAWN)
+
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
         self.assertIn("disc.weather = weather", LAWN)

@@ -1,16 +1,18 @@
 class_name GreenWeather
 extends RefCounted
 
-## Match weather. Wind is 0–13 mph and flickers around a true direction.
-## Rain slows the green. Live rated games stay still unless both opt in.
+## Match weather. Wind is 0–13 mph and the flags drift slowly around a
+## true direction. Physics samples that wind once per delivery so the
+## bowl does not jitter mid-roll. Rain slows the green a little.
+## Live rated games stay still unless both opt in.
 
 const RAIN_CLEAR := 0
 const RAIN_FINE := 1
 const RAIN_HEAVY := 2
 const MPH_MAX := 13.0
 ## 13 mph drifts a draw about a metre. 1–4 mph stays a flag.
-const LATERAL := 0.007
-const DRAG_PER_MPH := 0.035
+const LATERAL := 0.0055
+const DRAG_PER_MPH := 0.018
 const JACK_SCALE := 1.55
 
 var rain := RAIN_CLEAR
@@ -19,6 +21,9 @@ var dir := Vector2(1.0, 0.0)
 var _t := 0.0
 var _gust := 0.0
 var _wobble := 0.0
+var _held := false
+var _held_mph := 0.0
+var _held_dir := Vector2(1.0, 0.0)
 
 
 static func roll(mode: String = "random") -> GreenWeather:
@@ -121,18 +126,41 @@ func to_dict() -> Dictionary:
 
 func tick(delta: float) -> void:
 	_t += delta
-	# Stays roughly true: ±14% speed, about ±12° of heading.
-	_gust = 0.09 * sin(_t * 0.73) + 0.05 * sin(_t * 1.61 + 0.8)
-	_wobble = 0.16 * sin(_t * 0.41) + 0.07 * sin(_t * 1.12 + 1.4)
+	# Flags only. About ±6% speed and ±4° of heading, slow enough that
+	# the HUD does not chatter. Physics uses hold_for_shot() instead.
+	_gust = 0.045 * sin(_t * 0.21) + 0.02 * sin(_t * 0.47 + 0.8)
+	_wobble = 0.055 * sin(_t * 0.17) + 0.02 * sin(_t * 0.33 + 1.4)
+
+
+func hold_for_shot() -> void:
+	_held_mph = _raw_mph()
+	_held_dir = _raw_dir()
+	_held = true
+
+
+func release_shot() -> void:
+	_held = false
 
 
 func live_mph() -> float:
+	if _held:
+		return _held_mph
+	return _raw_mph()
+
+
+func live_dir() -> Vector2:
+	if _held:
+		return _held_dir
+	return _raw_dir()
+
+
+func _raw_mph() -> float:
 	if base_mph < 0.15:
 		return 0.0
 	return clampf(base_mph * (1.0 + _gust), 0.0, MPH_MAX)
 
 
-func live_dir() -> Vector2:
+func _raw_dir() -> Vector2:
 	if dir.length() < 0.001:
 		return Vector2(1.0, 0.0)
 	return dir.normalized().rotated(_wobble)
@@ -148,9 +176,9 @@ func rain_name() -> String:
 
 func rain_drag() -> float:
 	if rain >= RAIN_HEAVY:
-		return 0.88
+		return 0.32
 	if rain == RAIN_FINE:
-		return 0.28
+		return 0.12
 	return 0.0
 
 
@@ -163,15 +191,16 @@ func rain_amount() -> float:
 
 
 func extra_drag(vel: Vector2, is_jack: bool) -> float:
+	var wet := rain_drag()
 	var speed := vel.length()
 	if speed < 0.05:
-		return rain_drag()
+		return wet
 	var along := vel.normalized().dot(live_dir())
-	# Headwind (against the bowl) adds resistance. Tailwind takes some off.
+	# Headwind adds resistance. Tailwind never speeds the bowl past dry.
 	var wind := live_mph() * DRAG_PER_MPH * (-along)
 	if is_jack:
 		wind *= JACK_SCALE
-	return rain_drag() + wind
+	return wet + maxf(wind, -wet * 0.25)
 
 
 func accel(vel: Vector2, is_jack: bool) -> Vector2:
