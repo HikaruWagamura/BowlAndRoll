@@ -185,9 +185,26 @@ var face_layer: Control
 var profile_live: Label
 var profile_honours: GridContainer
 var board_elo_note: Label
+var career_week_label: Label
+var career_fixture_title: Label
+var career_fixture_body: Label
+var career_forecast: Label
+var career_table: Label
+var career_play_btn: Button
+var career_mode_row: VBoxContainer
+var career_kind_label: Label
+var career_bulletin: Label
+var career_path_row: HBoxContainer
+var career_pips: HBoxContainer
+var settings_hero_name: Label
+var settings_hero_face: TextureRect
+var settings_hero_letter: Label
+var settings_hero_bowl: TextureRect
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const Honours := preload("res://scripts/honours.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
+const ClubCareer := preload("res://scripts/career.gd")
+const WeatherScript := preload("res://scripts/weather.gd")
 const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
@@ -422,6 +439,10 @@ func _show(next: String) -> void:
 	if next == "friends":
 		_paint_friends()
 	_sync_identity()
+	if next == "career":
+		_sync_career()
+	if next == "settings":
+		_sync_settings()
 	_paint_ota()
 	_layout_shell()
 
@@ -938,7 +959,7 @@ func _build_home() -> void:
 		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
 		_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE", "You and the jack", _home_art.get("practice") as Texture2D, "practice", false),
-		_home_card(page, Rect2(276, 584, 236, 136), "THE BOARD", "Wins · ends · runs", _home_art.get("board") as Texture2D, "rankings", true),
+		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "52 weeks · cups · weather", _home_art.get("board") as Texture2D, "career", true),
 	]
 
 	home_record_box = Panel.new()
@@ -1274,6 +1295,7 @@ func _build_lobby() -> void:
 
 func _build_simple_pages() -> void:
 	_build_chaos()
+	_build_career()
 	_build_practice()
 	_build_challenges()
 	_build_friends()
@@ -1314,13 +1336,250 @@ func _build_chaos() -> void:
 	))
 
 
+func _build_career() -> void:
+	var built: Dictionary = _column_page(122, 28)
+	var page := built["page"] as Control
+	var box := built["box"] as VBoxContainer
+	pages["career"] = page
+	root.add_child(page)
+	_back_on(page, "home")
+	box.add_child(_title("CAREER"))
+	career_week_label = _label("YEAR 1  ·  JANUARY  ·  WEEK 1 / 52", 14, GOLD, bold_font)
+	career_week_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(career_week_label)
+	career_kind_label = _label("LEAGUE", 12, CREAM, bold_font)
+	career_kind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(career_kind_label)
+	box.add_child(_wrapped("A club year. Fourteen league nights, a championship, county if they call, nationals if you are scouted. Practice lives here."))
+	career_path_row = HBoxContainer.new()
+	career_path_row.add_theme_constant_override("separation", 6)
+	for title in ["LEAGUE", "CUP", "COUNTY", "NATS", "COUNTRY"]:
+		var chip := _button(title, 10)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 36)
+		chip.set_meta("career_path", title)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		career_path_row.add_child(chip)
+	box.add_child(career_path_row)
+	career_pips = HBoxContainer.new()
+	career_pips.custom_minimum_size = Vector2(0, 10)
+	career_pips.add_theme_constant_override("separation", 4)
+	for i in 13:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(0, 8)
+		pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pip.color = Color(0.20, 0.28, 0.42, 0.9)
+		pip.set_meta("pip_index", i)
+		career_pips.add_child(pip)
+	box.add_child(career_pips)
+	var fixture := PanelContainer.new()
+	fixture.add_theme_stylebox_override("panel", _chrome(Color(0.10, 0.08, 0.16, 0.96), GOLD, 2, 18, 14, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
+	var fix_col := VBoxContainer.new()
+	fix_col.add_theme_constant_override("separation", 6)
+	fix_col.add_child(_kicker("THIS WEEK"))
+	career_fixture_title = _label("Quinn", 26, CREAM, title_font)
+	fix_col.add_child(career_fixture_title)
+	career_fixture_body = _wrapped("Home. Four ends.")
+	fix_col.add_child(career_fixture_body)
+	career_forecast = _label("CLEAR  ·  3 MPH", 14, GOLD, bold_font)
+	fix_col.add_child(career_forecast)
+	fixture.add_child(fix_col)
+	box.add_child(fixture)
+	career_bulletin = _wrapped("A club year. League nights, a championship, and a call if you earn it.")
+	box.add_child(career_bulletin)
+	career_play_btn = _primary("PLAY THIS WEEK", _play_career_week)
+	box.add_child(career_play_btn)
+	box.add_child(_kicker("CONDITIONS"))
+	box.add_child(_wrapped("Random is the year. Still, max wind, max rain, or ultimate override the green."))
+	var mode_wrap := VBoxContainer.new()
+	career_mode_row = mode_wrap
+	mode_wrap.add_theme_constant_override("separation", 6)
+	var row_a := HBoxContainer.new()
+	row_a.add_theme_constant_override("separation", 6)
+	var row_b := HBoxContainer.new()
+	row_b.add_theme_constant_override("separation", 6)
+	for i in ClubCareer.MODES.size():
+		var ident := str(ClubCareer.MODES[i])
+		var chip := _button(str(ClubCareer.MODE_NAMES[i]), 11)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 40)
+		chip.pressed.connect(_set_career_mode.bind(ident))
+		chip.set_meta("career_mode", ident)
+		if i < 3:
+			row_a.add_child(chip)
+		else:
+			row_b.add_child(chip)
+	mode_wrap.add_child(row_a)
+	mode_wrap.add_child(row_b)
+	box.add_child(mode_wrap)
+	box.add_child(_kicker("THE TABLE"))
+	career_table = _label("1  You  0W-0L", 14, CREAM, bold_font)
+	career_table.autowrap_mode = TextServer.AUTOWRAP_OFF
+	box.add_child(career_table)
+	box.add_child(_gap(8))
+	var practice_card := _wide_card("PRACTICE", "Open green, pegs, draw to the jack. Nothing on the table.", "OPEN")
+	practice_card.pressed.connect(func() -> void:
+		_tap()
+		_show("practice")
+	)
+	box.add_child(practice_card)
+
+
+func _set_career_mode(mode: String) -> void:
+	if profile == null:
+		return
+	var season: Dictionary = profile.season()
+	season["mode"] = mode
+	profile.save_season(season)
+	_sync_career()
+
+
+func _play_career_week() -> void:
+	if profile == null:
+		return
+	var season: Dictionary = profile.season()
+	var fixture: Dictionary = ClubCareer.next_fixture(season)
+	if fixture.is_empty():
+		var fresh: Dictionary = ClubCareer.new_season(int(season.get("year", 1)) + 1)
+		fresh["mode"] = str(season.get("mode", "random"))
+		profile.save_season(fresh)
+		_sync_career()
+		return
+	if not ClubCareer.is_playable(season, fixture):
+		profile.save_season(ClubCareer.advance_week(season, fixture))
+		_toast(str(profile.season().get("bulletin", "The table moved.")))
+		_sync_career()
+		return
+	var them := str(fixture.get("them", "Marlow"))
+	var weather = ClubCareer.fixture_weather(season, fixture)
+	_emit_play({
+		"channel": "career",
+		"back": "career",
+		"rink": "lawn",
+		"opponent": "ai",
+		"rival": them,
+		"difficulty": ClubCareer.ai_difficulty(them),
+		"match_index": int(fixture.get("match_index", 1)),
+		"ditch": true,
+		"guide": 0,
+		"players": 2,
+		"career": true,
+		"career_week": int(fixture.get("week", 0)),
+		"weather": weather.to_dict(),
+		"weather_mode": str(season.get("mode", "random")),
+	})
+
+
+func _sync_career() -> void:
+	if profile == null:
+		return
+	var season: Dictionary = profile.season()
+	var fixture: Dictionary = ClubCareer.next_fixture(season)
+	var week := int(season.get("week", 0))
+	if career_week_label != null:
+		career_week_label.text = "YEAR %d  ·  %s  ·  WEEK %d / 52" % [
+			int(season.get("year", 1)),
+			ClubCareer.month_of(clampi(week, 0, 51)),
+			clampi(week + 1, 1, 52),
+		]
+	if career_bulletin != null:
+		career_bulletin.text = str(season.get("bulletin", ""))
+	_paint_career_path(season)
+	_paint_career_pips(season)
+	if fixture.is_empty():
+		if career_kind_label != null:
+			career_kind_label.text = "YEAR DONE"
+		if career_fixture_title != null:
+			career_fixture_title.text = "Season done"
+		if career_fixture_body != null:
+			career_fixture_body.text = "The table is final. A new year starts when you are ready."
+		if career_forecast != null:
+			career_forecast.text = "STILL"
+		if career_play_btn != null:
+			career_play_btn.text = "NEW YEAR"
+	else:
+		var kind := str(fixture.get("kind", "bye"))
+		var them := str(fixture.get("them", ""))
+		var playable := ClubCareer.is_playable(season, fixture)
+		if career_kind_label != null:
+			career_kind_label.text = ClubCareer.kind_title(kind)
+		if career_fixture_title != null:
+			if playable:
+				career_fixture_title.text = them
+			elif kind == "bye":
+				career_fixture_title.text = "Table week"
+			else:
+				career_fixture_title.text = "Not called"
+		if career_fixture_body != null:
+			career_fixture_body.text = ClubCareer.format_line(fixture)
+		var weather = ClubCareer.fixture_weather(season, fixture)
+		if career_forecast != null:
+			career_forecast.text = weather.line()
+		if career_play_btn != null:
+			if playable:
+				career_play_btn.text = "PLAY %s" % them.to_upper()
+			else:
+				career_play_btn.text = "CONTINUE WEEK"
+	if career_table != null:
+		career_table.text = "\n".join(ClubCareer.standing_lines(season))
+	if career_mode_row != null:
+		var mode := str(season.get("mode", "random"))
+		for row in career_mode_row.get_children():
+			for chip in row.get_children():
+				var ident := str(chip.get_meta("career_mode", ""))
+				var on := ident == mode
+				_paint_button(chip as Button, GOLD if on else PLUM, GOLD, Color("#1A1208") if on else CREAM, 11, 10, 1)
+
+
+func _paint_career_path(season: Dictionary) -> void:
+	if career_path_row == null:
+		return
+	var states := ClubCareer.path_state(season)
+	for i in career_path_row.get_child_count():
+		var chip := career_path_row.get_child(i) as Button
+		var state := str(states[i]) if i < states.size() else "LOCK"
+		var fill := PLUM
+		var ink := CREAM
+		if state == "WON" or state == "LIVE" or state == "OPEN":
+			fill = GOLD
+			ink = Color("#1A1208")
+		elif state == "WAIT":
+			fill = Color(0.12, 0.18, 0.32, 0.96)
+		else:
+			fill = Color(0.08, 0.10, 0.16, 0.9)
+			ink = MUTED
+		_paint_button(chip, fill, GOLD, ink, 10, 8, 1)
+
+
+func _paint_career_pips(season: Dictionary) -> void:
+	if career_pips == null:
+		return
+	var week := int(season.get("week", 0))
+	var quarter := clampi(int(week / 13), 0, 3)
+	var fixtures: Array = season.get("fixtures", [])
+	for i in career_pips.get_child_count():
+		var pip := career_pips.get_child(i) as ColorRect
+		var w := quarter * 13 + i
+		var kind := "bye"
+		if w < fixtures.size():
+			kind = str(fixtures[w].get("kind", "bye"))
+		var fill := Color(0.20, 0.28, 0.42, 0.9)
+		if w < week:
+			fill = GOLD
+		elif w == week:
+			fill = CREAM
+		elif kind == "club_cup" or kind == "county" or kind == "nationals" or kind == "country":
+			fill = Color(0.72, 0.42, 0.18, 0.95)
+		pip.color = fill
+
+
 func _build_practice() -> void:
 	var built: Dictionary = _column_page(122, 28)
 	var page := built["page"] as Control
 	var box := built["box"] as VBoxContainer
 	pages["practice"] = page
 	root.add_child(page)
-	_back_on(page, "home")
+	_back_on(page, "career")
 	box.add_child(_title("PRACTICE"))
 	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
 	box.add_child(_wide_card("SOLO ENDS", "Three bowls are already down. One bowl to be the shot.", "PLAY"))
@@ -1480,34 +1739,35 @@ func _build_profile() -> void:
 	track.add_child(profile_xp)
 	bar_row.add_child(track)
 	box.add_child(bar_row)
-	profile_record = _label("0W  ·  0L", 22, CREAM, bold_font)
-	profile_record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(profile_record)
-	profile_live = _label("LIVE  UNRANKED", 14, GOLD, bold_font)
-	profile_live.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(profile_live)
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", 10)
+	stats.add_theme_constant_override("v_separation", 10)
+	stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_record = _stat_cell(stats, "MATCHES")
+	profile_live = _stat_cell(stats, "CLUB")
+	profile_rounds = _stat_cell(stats, "ROUNDS")
+	profile_disc = _stat_cell(stats, "BOWL")
+	box.add_child(stats)
 	box.add_child(_gap(12))
 	box.add_child(_kicker("HONOURS"))
-	box.add_child(_wrapped("Cups for the wins. Medals for the green."))
+	box.add_child(_wrapped("This is the board. Cups for the wins. Medals for the green."))
 	profile_honours = GridContainer.new()
 	profile_honours.columns = 2
 	profile_honours.add_theme_constant_override("h_separation", 10)
 	profile_honours.add_theme_constant_override("v_separation", 10)
 	profile_honours.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(profile_honours)
-	profile_rounds = _label("0 rounds", 14, MUTED, body_font)
-	profile_rounds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(profile_rounds)
-	profile_disc = _label("Disc  ·  Match red", 14, MUTED, body_font)
-	profile_disc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(profile_disc)
-	box.add_child(_row_button("Change picture", _open_face_sheet))
-	box.add_child(_row_button("Change disc", _show.bind("customise")))
-	box.add_child(_row_button("Settings", _show.bind("settings")))
+	box.add_child(_gap(8))
+	var look := HBoxContainer.new()
+	look.add_theme_constant_override("separation", 10)
+	look.add_child(_look_tile("PICTURE", _home_art.get("board") as Texture2D, _open_face_sheet))
+	look.add_child(_look_tile("YOUR BOWLS", _tex("res://assets/bowls_card.png"), _show.bind("customise")))
+	box.add_child(look)
 	box.add_child(_gap(8))
 	box.add_child(_kicker("FRIENDS"))
 	box.add_child(_wrapped("Search a username. Add them. Invite them from the lobby."))
-	box.add_child(_row_button("Open friends", _open_friends.bind("profile")))
+	box.add_child(_look_tile("OPEN FRIENDS", _home_art.get("crazy") as Texture2D, _open_friends.bind("profile")))
 	box.add_child(_name_add_row("profile"))
 	profile_friend_box = VBoxContainer.new()
 	profile_friend_box.add_theme_constant_override("separation", 8)
@@ -1649,48 +1909,107 @@ func _build_settings() -> void:
 	var box := built["box"] as VBoxContainer
 	pages["settings"] = page
 	root.add_child(page)
-	box.add_child(_title("SETTINGS"))
-	var name_card := PanelContainer.new()
-	name_card.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 16, 14))
-	var name_col := VBoxContainer.new()
-	name_col.add_theme_constant_override("separation", 8)
-	name_col.add_child(_kicker("PLAYER NAME"))
+	var hero := Panel.new()
+	hero.custom_minimum_size = Vector2(0, 176)
+	hero.clip_contents = true
+	hero.add_theme_stylebox_override("panel", _chrome(Color(0.06, 0.10, 0.20, 0.96), GOLD, 2, 18, 0, 1.6, Color(0.96, 0.72, 0.12, 0.28)))
+	var hero_art := TextureRect.new()
+	hero_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hero_art.texture = _tex("res://assets/club_backdrop.png")
+	hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero_art.modulate = Color(1, 1, 1, 0.55)
+	hero_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(hero_art)
+	var hero_logo := TextureRect.new()
+	hero_logo.position = Vector2(16, 10)
+	hero_logo.size = Vector2(160, 52)
+	hero_logo.texture = LOGO
+	hero_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(hero_logo)
+	settings_hero_bowl = TextureRect.new()
+	settings_hero_bowl.position = Vector2(372, 16)
+	settings_hero_bowl.size = Vector2(92, 92)
+	settings_hero_bowl.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	settings_hero_bowl.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	settings_hero_bowl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero.add_child(settings_hero_bowl)
+	var face_chip := Panel.new()
+	face_chip.position = Vector2(20, 78)
+	face_chip.size = Vector2(64, 64)
+	face_chip.clip_children = Control.CLIP_CHILDREN_AND_DRAW
+	face_chip.add_theme_stylebox_override("panel", _flat(GOLD, GOLD, 2, 32, 0))
+	hero.add_child(face_chip)
+	settings_hero_letter = _label("B", 24, Color("#07101C"), bold_font)
+	settings_hero_letter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_hero_letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_hero_letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	face_chip.add_child(settings_hero_letter)
+	settings_hero_face = TextureRect.new()
+	settings_hero_face.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_hero_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	settings_hero_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	settings_hero_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_hero_face.visible = false
+	face_chip.add_child(settings_hero_face)
+	settings_hero_name = _label("Flicker", 22, CREAM, title_font)
+	settings_hero_name.position = Vector2(96, 86)
+	settings_hero_name.size = Vector2(260, 32)
+	hero.add_child(settings_hero_name)
+	var hero_sub := _label("Club profile and match feel", 13, GOLD, bold_font)
+	hero_sub.position = Vector2(96, 118)
+	hero_sub.size = Vector2(260, 20)
+	hero.add_child(hero_sub)
+	box.add_child(hero)
+	box.add_child(_kicker("YOUR NAME"))
 	name_edit = LineEdit.new()
 	name_edit.text = profile.player_name
 	name_edit.max_length = 16
 	name_edit.custom_minimum_size = Vector2(0, 52)
 	_style_edit(name_edit)
 	name_edit.text_changed.connect(_on_name_changed)
-	name_col.add_child(name_edit)
-	name_card.add_child(name_col)
-	box.add_child(name_card)
-	box.add_child(_kicker("SOUND"))
-	sound_button = _row_button("Game sounds on", _toggle_sound)
+	box.add_child(name_edit)
+	box.add_child(_kicker("MATCH FEEL"))
+	sound_button = _switch_row("Game sounds", _toggle_sound)
 	box.add_child(sound_button)
 	game_volume_slider = _volume_slider(profile.game_volume, _on_game_volume)
 	box.add_child(_slider_card("GAME VOLUME", game_volume_slider))
-	music_button = _row_button("Background music on", _toggle_music)
+	music_button = _switch_row("Background music", _toggle_music)
 	box.add_child(music_button)
 	music_volume_slider = _volume_slider(profile.music_volume, _on_music_volume)
 	box.add_child(_slider_card("MUSIC VOLUME", music_volume_slider))
-	haptic_button = _row_button("Haptics on", _toggle_haptics)
-	notify_button = _row_button("Notifications on", _toggle_notifications)
+	haptic_button = _switch_row("Haptics", _toggle_haptics)
+	notify_button = _switch_row("Notifications", _toggle_notifications)
 	box.add_child(haptic_button)
 	box.add_child(notify_button)
 	box.add_child(_kicker("GAME UPDATE"))
-	update_button = _row_button("Check for update", _run_update)
+	update_button = _switch_row("Check for update", _run_update)
 	box.add_child(update_button)
 	update_label = _wrapped("This copy can take game updates over the air. No new APK unless the engine itself changes.")
 	box.add_child(update_label)
-	box.add_child(_kicker("YOUR BOWLS"))
-	box.add_child(_row_button("Customise bowls", _show.bind("customise")))
-	box.add_child(_row_button("Change picture", _open_face_sheet))
+	box.add_child(_kicker("LOOK"))
+	var look_row := HBoxContainer.new()
+	look_row.add_theme_constant_override("separation", 10)
+	var bowls_card := _look_tile("YOUR BOWLS", _tex("res://assets/bowls_card.png"), _show.bind("customise"))
+	var face_card := _look_tile("PICTURE", _home_art.get("board") as Texture2D, _open_face_sheet)
+	look_row.add_child(bowls_card)
+	look_row.add_child(face_card)
+	box.add_child(look_row)
 	var how := PanelContainer.new()
-	how.add_theme_stylebox_override("panel", _flat(CARD, GOLD, 1, 16, 14))
+	how.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.20, 0.96), GOLD, 2, 16, 14, 0.8, Color(0.96, 0.72, 0.12, 0.16)))
 	var how_col := VBoxContainer.new()
 	how_col.add_theme_constant_override("separation", 8)
+	var how_art := TextureRect.new()
+	how_art.custom_minimum_size = Vector2(0, 92)
+	how_art.texture = _tex("res://assets/bowls_card.png")
+	how_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	how_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	how_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	how_col.add_child(how_art)
 	how_col.add_child(_kicker("HOW A ROUND WORKS"))
-	how_col.add_child(_wrapped("Drag the bowl back. The cream line is your finger. The blocks are where it will run. Let go — it leaves your hand and takes its bias as it slows.\n\nA match is four bowls each. Solo ends put three bowls around the jack. You have one bowl, and as many tries as you want, to finish closer than all of them.\n\nLive Game opens a lobby. Set the match, then search the club, invite a friend by username, or just play. Friends are usernames in the club. That works on Wi-Fi or 5G. Wins land in Records. Your username is in Gear.\n\nThis device stores matches won, live wins, ends cleared, and your nearest mark."))
+	how_col.add_child(_wrapped("Drag the bowl back. The cream line is your finger. The blocks are where it will run. Let go — it leaves your hand and takes its bias as it slows.\n\nA match is four bowls each. Career is a 52-week year. Live Game is the club. Honours live on the Me tab."))
 	how.add_child(how_col)
 	box.add_child(how)
 
@@ -3497,6 +3816,13 @@ func _paint_player_face() -> void:
 	if profile_face != null:
 		profile_face.texture = photo
 		profile_face.visible = photo != null
+	if settings_hero_letter != null:
+		settings_hero_letter.add_theme_color_override("font_color", ink)
+		settings_hero_letter.visible = photo == null
+		settings_hero_letter.text = _initial()
+	if settings_hero_face != null:
+		settings_hero_face.texture = photo
+		settings_hero_face.visible = photo != null
 	if live_you_letter != null:
 		var chip := live_you_letter.get_parent() as Panel
 		if chip != null:
@@ -3577,6 +3903,12 @@ func _launch(channel: String) -> void:
 		setup["guide"] = guide
 		setup["players"] = _selected_players()
 		setup["coop"] = coop_on and _selected_players() >= 4 and channel == "ai"
+		var mode := "random"
+		if profile != null:
+			mode = str(profile.season().get("mode", "random"))
+		setup["weather_mode"] = mode
+		if channel == "ai":
+			setup["weather"] = WeatherScript.roll(mode).to_dict()
 	else:
 		setup["target"] = [50, 100, 150][mini(race, 2)]
 		setup["level"] = [0, 1, 4][mini(difficulty, 2)]
@@ -4053,8 +4385,8 @@ func _sync_identity() -> void:
 		profile_record.text = profile.record_text()
 		if profile_live != null:
 			profile_live.text = "CLUB  %s" % profile.rating_line()
-		profile_rounds.text = "%d rounds on this device" % profile.rounds
-		profile_disc.text = "Disc  ·  %s" % profile.disc_name()
+		profile_rounds.text = "%d rounds" % profile.rounds
+		profile_disc.text = profile.disc_name()
 		profile_xp.size.x = 220.0 * profile.xp_ratio()
 	if profile_bowl != null:
 		profile_bowl.texture = Kit.preview(profile.kit(), false)
@@ -4127,21 +4459,37 @@ func _honour_tile(row: Dictionary) -> Control:
 
 
 func _sync_settings() -> void:
-	if sound_button != null:
-		sound_button.text = "Game sounds on" if profile.sound else "Game sounds off"
-	if music_button != null:
-		music_button.text = "Background music on" if profile.music else "Background music off"
+	_set_switch(sound_button, profile.sound, "ON", "OFF")
+	_set_switch(music_button, profile.music, "ON", "OFF")
 	if game_volume_slider != null and absf(game_volume_slider.value - profile.game_volume) > 0.01:
 		game_volume_slider.value = profile.game_volume
 	if music_volume_slider != null and absf(music_volume_slider.value - profile.music_volume) > 0.01:
 		music_volume_slider.value = profile.music_volume
-	if haptic_button != null:
-		haptic_button.text = "Haptics on" if profile.haptics else "Haptics off"
-	if notify_button != null:
-		notify_button.text = "Notifications on" if profile.notifications else "Notifications off"
+	_set_switch(haptic_button, profile.haptics, "ON", "OFF")
+	_set_switch(notify_button, profile.notifications, "ON", "OFF")
+	if update_button != null:
+		var state := update_button.get_node_or_null("Pill/State") as Label
+		if state != null:
+			state.text = "OTA"
 	if name_edit != null and not name_edit.has_focus():
 		name_edit.text = profile.player_name
+	if settings_hero_name != null:
+		settings_hero_name.text = profile.player_name
+	if settings_hero_bowl != null:
+		settings_hero_bowl.texture = Kit.preview(profile.kit(), false)
 	_paint_ota()
+
+
+func _set_switch(button: Button, on: bool, on_text: String, off_text: String) -> void:
+	if button == null:
+		return
+	var state := button.get_node_or_null("Pill/State") as Label
+	var pill := button.get_node_or_null("Pill") as Panel
+	if state != null:
+		state.text = on_text if on else off_text
+		state.add_theme_color_override("font_color", Color("#1A1208") if on else CREAM)
+	if pill != null:
+		pill.add_theme_stylebox_override("panel", _flat(GOLD if on else Color(0.16, 0.20, 0.30, 0.96), GOLD, 1 if on else 1, 12, 0))
 
 
 func _on_name_changed(value: String) -> void:
@@ -4195,7 +4543,7 @@ func _volume_slider(value: float, on_change: Callable) -> HSlider:
 
 func _slider_card(caption: String, slider: HSlider) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 16, 14))
+	card.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.18, 0.94), GOLD, 1, 16, 14, 0.4, Color(0.96, 0.72, 0.12, 0.12)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	col.add_child(_kicker(caption))
@@ -4774,6 +5122,90 @@ func _wrapped(text: String) -> Label:
 
 func _choice_button() -> Button:
 	var button := _row_button("", Callable())
+	return button
+
+
+func _switch_row(title: String, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = ""
+	button.custom_minimum_size = Vector2(0, 64)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_paint_button(button, Color(0.07, 0.10, 0.18, 0.94), GOLD, CREAM, 16, 16, 2)
+	var heading := _label(title, 16, CREAM, bold_font)
+	heading.position = Vector2(16, 18)
+	heading.size = Vector2(280, 28)
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(heading)
+	var pill := Panel.new()
+	pill.name = "Pill"
+	pill.anchor_left = 1.0
+	pill.anchor_right = 1.0
+	pill.offset_left = -86.0
+	pill.offset_right = -14.0
+	pill.offset_top = 16.0
+	pill.offset_bottom = 48.0
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", _flat(GOLD, GOLD, 0, 12, 0))
+	button.add_child(pill)
+	var state := _label("ON", 12, Color("#1A1208"), bold_font)
+	state.name = "State"
+	state.set_anchors_preset(Control.PRESET_FULL_RECT)
+	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(state)
+	button.pressed.connect(_tap)
+	if on_press.is_valid():
+		button.pressed.connect(on_press)
+	return button
+
+
+func _stat_cell(grid: GridContainer, caption: String) -> Label:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.20, 0.96), GOLD, 2, 14, 10, 0.6, Color(0.96, 0.72, 0.12, 0.16)))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	var kicker := _label(caption, 11, GOLD, bold_font)
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(kicker)
+	var value := _label("—", 16, CREAM, bold_font)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(value)
+	card.add_child(col)
+	grid.add_child(card)
+	return value
+
+
+func _look_tile(title: String, art_tex: Texture2D, on_press: Callable) -> Button:
+	var button := Button.new()
+	button.text = ""
+	button.custom_minimum_size = Vector2(0, 120)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_contents = true
+	_paint_button(button, Color(0.07, 0.10, 0.18, 0.96), GOLD, CREAM, 14, 14, 2)
+	var art := TextureRect.new()
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.texture = art_tex
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.modulate = Color(1, 1, 1, 0.72)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(art)
+	var caption := _label(title, 14, CREAM, bold_font)
+	caption.anchor_top = 1.0
+	caption.anchor_bottom = 1.0
+	caption.anchor_right = 1.0
+	caption.offset_left = 10.0
+	caption.offset_right = -10.0
+	caption.offset_top = -32.0
+	caption.offset_bottom = -8.0
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(caption)
+	button.pressed.connect(_tap)
+	if on_press.is_valid():
+		button.pressed.connect(on_press)
 	return button
 
 

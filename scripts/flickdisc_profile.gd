@@ -6,6 +6,7 @@ const Kit := preload("res://scripts/kit.gd")
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
 const Honours := preload("res://scripts/honours.gd")
+const ClubCareer := preload("res://scripts/career.gd")
 
 const COLORS: Array[Color] = [
 	Color("#e12a32"),
@@ -54,6 +55,7 @@ var face_id := 0
 var face_photo := false
 var results: PackedStringArray = PackedStringArray()
 var friends: PackedStringArray = PackedStringArray()
+var career := {}
 
 
 func level() -> int:
@@ -206,6 +208,13 @@ func load_profile() -> void:
 			var ident := str(part).strip_edges()
 			if ident != "":
 				friends.append(ident)
+	var blob := str(cfg.get_value("player", "career", ""))
+	career = {}
+	if blob != "":
+		var parsed = JSON.parse_string(blob)
+		if typeof(parsed) == TYPE_DICTIONARY:
+			career = parsed
+	career = ClubCareer.ensure(career)
 	check_tally_honours()
 
 
@@ -248,12 +257,46 @@ func save_profile() -> void:
 	cfg.set_value("player", "face_photo", face_photo)
 	cfg.set_value("player", "results", "|".join(results))
 	cfg.set_value("player", "friends", ",".join(friends))
+	cfg.set_value("player", "career", JSON.stringify(ClubCareer.ensure(career)))
 	cfg.save("user://flickdisc.cfg")
 
 
 func note_round() -> void:
 	rounds += 1
 	save_profile()
+
+
+func season() -> Dictionary:
+	career = ClubCareer.ensure(career)
+	return career
+
+
+func save_season(data: Dictionary) -> void:
+	career = ClubCareer.ensure(data)
+	_grant_career_honours()
+	save_profile()
+
+
+func note_career(fixture: Dictionary, you_points: int, them_points: int, you_won: bool) -> void:
+	career = ClubCareer.record_player(season(), fixture, you_points, them_points, you_won)
+	_grant_career_honours()
+	save_profile()
+
+
+func _grant_career_honours() -> void:
+	var season: Dictionary = ClubCareer.ensure(career)
+	if bool(season.get("club_champ", false)):
+		grant_honour("career_club")
+	if bool(season.get("county_champ", false)):
+		grant_honour("career_county")
+	if bool(season.get("scouted", false)) or bool(season.get("qualifier_ok", false)):
+		grant_honour("career_scouted")
+	if bool(season.get("national_champ", false)):
+		grant_honour("career_nationals")
+	if bool(season.get("country_champ", false)):
+		grant_honour("career_country")
+	if int(season.get("week", 0)) >= ClubCareer.WEEKS and ClubCareer.table_place(season) == 1:
+		grant_honour("career_table")
 
 
 func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> void:

@@ -156,6 +156,14 @@ func _play(setup: Dictionary) -> void:
 			current.player_count = int(setup.get("players", 2))
 		if current.get("coop_play") != null:
 			current.coop_play = bool(setup.get("coop", false))
+		if current.get("weather_pack") != null:
+			current.weather_pack = setup.get("weather", {})
+		if current.get("weather_mode") != null:
+			current.weather_mode = str(setup.get("weather_mode", "random"))
+		if current.get("career_play") != null:
+			current.career_play = bool(setup.get("career", false))
+		if current.get("career_week") != null:
+			current.career_week = int(setup.get("career_week", -1))
 		if menu != null:
 			current.live_net = menu.live_net
 	get_tree().root.set_meta("flickdisc_profile", profile)
@@ -673,7 +681,24 @@ func _on_match(you_won: bool) -> void:
 		if current != null:
 			players = _obj_int(current, "player_count", 2)
 			skill = _obj_int(current, "difficulty", 1)
+			if bool(current.get("career_play")):
+				_note_career_result(you_won)
 		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
+
+
+func _note_career_result(you_won: bool) -> void:
+	if current == null or profile == null or not profile.has_method("note_career"):
+		return
+	var week := _obj_int(current, "career_week", -1)
+	var season: Dictionary = profile.season()
+	var fixture := {}
+	for row in season.get("fixtures", []):
+		if int(row.get("week", -1)) == week and not bool(row.get("done", false)):
+			fixture = row
+			break
+	if fixture.is_empty():
+		return
+	profile.note_career(fixture, _obj_int(current, "you_points", 0), _obj_int(current, "them_points", 0), you_won)
 
 
 func _on_drive(metres: float, miss: float) -> void:
