@@ -1117,7 +1117,7 @@ func _build_setup() -> void:
 
 	lawn_card = _rink_card("BOWLS", "The long green.", BOWLS_ART)
 	crokin_card = _rink_card("CROCK & HOLE", "The round board.", CROCK_ART)
-	range_card = _rink_card("RANGE", "Six bowls. Rings, ramps, gold.", _home_art.get("practice") as Texture2D)
+	range_card = _rink_card("RANGE", "Six bowls. Rings, water, gold.", _home_art.get("practice") as Texture2D)
 	lawn_tag = lawn_card.get_node("Tag") as Label
 	crokin_tag = crokin_card.get_node("Tag") as Label
 	range_tag = range_card.get_node("Tag") as Label
@@ -1605,7 +1605,7 @@ func _build_practice() -> void:
 	_back_on(page, "career")
 	box.add_child(_title("PRACTICE"))
 	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. The range is six bowls on the long wide green. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
-	box.add_child(_wide_card("BOWL RANGE", "Six bowls. Zones, super holes, water and sand. Gold for the landings.", "PLAY"))
+	box.add_child(_wide_card("BOWL RANGE", "Six bowls. Rings, half-score traps, water and sand. Gold for the landings.", "PLAY"))
 	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_range)
 	box.add_child(_wide_card("SOLO ENDS", "Three bowls are already down. One bowl to be the shot.", "PLAY"))
 	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_solo)

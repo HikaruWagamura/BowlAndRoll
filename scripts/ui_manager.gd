@@ -469,6 +469,10 @@ func show_range_result(scored: Dictionary, left: int, gold_total: int, travelled
 		status_label.text = "IN THE WATER  •  0 GOLD"
 	elif kind == "sand":
 		status_label.text = "IN THE BUNKER  •  0 GOLD"
+	elif kind == "dead":
+		status_label.text = "DEAD RING  •  0 GOLD"
+	elif kind == "half":
+		status_label.text = "%s  •  %d GOLD" % [label, gold]
 	elif kind == "super":
 		status_label.text = "SUPER HOLE  •  %d GOLD" % gold
 	elif gold > 0:

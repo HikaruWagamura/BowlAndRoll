@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bowl Range: Topgolf-style rings, ramps, water, clubhouse, gold."""
+"""Bowl Range: Topgolf-style rings, banks, water, clubhouse, gold."""
 
 from __future__ import annotations
 
@@ -40,34 +40,43 @@ class RangeTests(unittest.TestCase):
         self.assertEqual(const_int(LAYOUT, "BOWLS"), 6)
 
     def test_rings_pay_like_topgolf(self) -> None:
-        for gold in (100, 250, 300, 500, 750, 1000):
+        for gold in (50, 100, 150, 200, 250, 300, 400, 500, 750, 1000):
             self.assertIn(str(gold), LAYOUT)
         self.assertIn("BONUS x2", LAYOUT)
-        self.assertIn('"kind": "bonus"', LAYOUT)
-        self.assertIn('"kind": "super"', LAYOUT)
+        self.assertIn(', "bonus")', LAYOUT)
+        self.assertIn('kind = "super"', LAYOUT)
         self.assertIn("func score_at(", LAYOUT)
         self.assertIn("func score_rest(", LAYOUT)
 
-    def test_water_bunkers_and_ramps_are_on_the_board(self) -> None:
+    def test_half_and_dead_rings_cut_the_score(self) -> None:
+        self.assertIn(', "half")', LAYOUT)
+        self.assertIn(', "dead")', LAYOUT)
+        self.assertIn("½", LAYOUT)
+        self.assertIn("int(gold * 0.5)", LAYOUT)
+        self.assertIn('kind == "dead"', UI)
+        self.assertIn('kind == "half"', UI)
+
+    def test_water_bunkers_and_banks_are_on_the_board(self) -> None:
         self.assertIn('"label": "WATER"', LAYOUT)
         self.assertIn('"label": "BUNKER"', LAYOUT)
-        self.assertIn("func _ramps(", LAYOUT)
-        self.assertIn('"kind": "jump"', LAYOUT)
-        self.assertIn('"kind": "high"', LAYOUT)
-        self.assertIn("func _ramp_height(", GREEN)
-        self.assertIn("func _build_ramps(", GREEN)
+        self.assertIn("func _build_banks(", GREEN)
         self.assertIn("func _build_water(", GREEN)
         self.assertIn("func _build_sand(", GREEN)
         self.assertIn("func _build_clubhouse(", GREEN)
         self.assertIn("BOWL & ROLL", GREEN)
         self.assertIn("in_sand", DISC)
         self.assertIn("func _in_sand(", DISC)
+        self.assertNotIn("func _ramps(", LAYOUT)
+        self.assertNotIn("func _ramp_height(", GREEN)
+        self.assertNotIn("func _build_ramps(", GREEN)
+        self.assertNotIn("HIGH JUMP", GREEN)
 
     def test_default_view_is_overview(self) -> None:
         self.assertIn("var chase := false", GREEN)
         self.assertIn("func _overview_pos(", GREEN)
         self.assertIn("OVERVIEW", MATCH)
         self.assertIn("green.chase = false", MATCH)
+        self.assertGreaterEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 44.0)
 
     def test_hub_opens_range_from_home_and_play_sheet(self) -> None:
         self.assertIn('"RANGE"', MENU)

@@ -442,26 +442,26 @@ func _sync_fan() -> void:
 func _rangetest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.55).timeout
 	await RenderingServer.frame_post_draw
-	_dump("range_hero_tee")
+	_dump("range_hero_overview")
 	if green != null:
 		green.pose_lock = true
 		var cam: Camera3D = green.view_camera()
 		if cam != null:
 			cam.current = true
-			cam.position = Vector3(0.0, 21.5, 9.5)
-			cam.look_at(Vector3(0.0, 0.05, -30.0), Vector3.UP)
-			cam.fov = 36.0
+			cam.position = Vector3(0.0, 8.5, tee_cam_z())
+			cam.look_at(Vector3(0.0, 0.2, -18.0), Vector3.UP)
+			cam.fov = 42.0
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_dump("range_hero_overview")
+	_dump("range_hero_tee")
 	if green != null:
 		var mid_cam: Camera3D = green.view_camera()
 		if mid_cam != null:
-			mid_cam.position = Vector3(0.0, 14.0, -14.0)
-			mid_cam.look_at(Vector3(0.0, 0.2, -28.0), Vector3.UP)
+			mid_cam.position = Vector3(0.0, 16.0, -12.0)
+			mid_cam.look_at(Vector3(0.0, 0.1, -28.0), Vector3.UP)
 			mid_cam.fov = 40.0
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -480,21 +480,21 @@ func _rangetest() -> void:
 		var pond_at: Vector3 = green.water_spots[0]["pos"]
 		var water_cam: Camera3D = green.view_camera()
 		if water_cam != null:
-			water_cam.position = pond_at + Vector3(-6.5, 8.5, 10.0)
-			water_cam.look_at(pond_at + Vector3(0.0, 0.4, 0.0), Vector3.UP)
-			water_cam.fov = 38.0
+			water_cam.position = pond_at + Vector3(-3.4, 9.5, 7.8)
+			water_cam.look_at(pond_at + Vector3(0.0, 0.1, 0.0), Vector3.UP)
+			water_cam.fov = 34.0
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump("range_hero_water")
 	if green != null:
-		var club_cam: Camera3D = green.view_camera()
-		if club_cam != null:
-			club_cam.position = Vector3(6.5, 6.2, green.FAR_Z + 2.0)
-			club_cam.look_at(Vector3(0.0, 2.4, green.FAR_Z - 5.0), Vector3.UP)
-			club_cam.fov = 40.0
+		var edge_cam: Camera3D = green.view_camera()
+		if edge_cam != null:
+			edge_cam.position = Vector3(green.HALF_WIDTH + 6.5, 9.0, -26.0)
+			edge_cam.look_at(Vector3(green.HALF_WIDTH - 1.0, 0.2, -26.0), Vector3.UP)
+			edge_cam.fov = 38.0
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_dump("range_hero_clubhouse")
+	_dump("range_hero_edge")
 	if green != null:
 		green.pose_lock = false
 		green.reset_view()
@@ -511,6 +511,12 @@ func _rangetest() -> void:
 	_dump("range_rest")
 	print("RANGETEST done gold=%d bowls=%d" % [gold_total, bowls_used])
 	get_tree().quit(0)
+
+
+func tee_cam_z() -> float:
+	if green == null:
+		return 6.5
+	return green.tee.z + 6.8
 
 
 func _dump(name: String) -> void:

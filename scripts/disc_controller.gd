@@ -733,8 +733,11 @@ func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, u
 func _in_water(pos: Vector3) -> bool:
 	for pond in water_spots:
 		var at: Vector3 = pond["pos"]
-		var radius: float = float(pond["radius"])
-		if Vector2(pos.x - at.x, pos.z - at.z).length() < radius * 0.82:
+		var rx := float(pond.get("rx", pond["radius"])) * 0.82
+		var rz := float(pond.get("rz", pond["radius"])) * 0.82
+		var dx := (pos.x - at.x) / maxf(rx, 0.2)
+		var dz := (pos.z - at.z) / maxf(rz, 0.2)
+		if dx * dx + dz * dz <= 1.0:
 			return true
 	return false
 

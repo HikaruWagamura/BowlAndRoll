@@ -1,7 +1,7 @@
 class_name RangeGreen
 extends Node3D
 
-## Topgolf-style bowls range. Overview camera, scoring rings, ramps, water.
+## Topgolf-style bowls range. Overview camera, scoring rings, banks, water.
 
 const SURFACE_Y := 0.0
 const NEAR_Z := 2.6
@@ -17,7 +17,6 @@ var water_spots: Array = []
 var sand_spots: Array = []
 var tree_spots: Array = []
 var bumps: Array = []
-var ramps: Array = []
 var patches: Array = []
 var holes: Array = []
 
@@ -53,7 +52,6 @@ func setup_course(next: Dictionary) -> void:
 	water_spots = next["waters"]
 	sand_spots = next["sands"]
 	bumps = next["bumps"]
-	ramps = next.get("ramps", [])
 	tree_spots = next["trees"]
 	_mat = tee
 	_head = Vector3(0.0, 0.0, FAR_Z * 0.55)
@@ -70,14 +68,15 @@ func height_at(x: float, z: float) -> float:
 		if u < 1.0:
 			var w := 1.0 - u * u
 			h += rise * w * w
-	for ramp in ramps:
-		h += _ramp_height(x, z, ramp)
 	for pond in water_spots:
 		var at: Vector3 = pond["pos"]
-		var radius: float = float(pond["radius"])
-		var u := Vector2(x - at.x, z - at.z).length() / maxf(radius, 0.4)
-		if u < 1.0:
-			h -= 0.18 * (1.0 - u * u)
+		var rx := float(pond.get("rx", pond["radius"]))
+		var rz := float(pond.get("rz", pond["radius"]))
+		var dx := (x - at.x) / maxf(rx, 0.4)
+		var dz := (z - at.z) / maxf(rz, 0.4)
+		var u2 := dx * dx + dz * dz
+		if u2 < 1.0:
+			h -= 0.08 * (1.0 - u2)
 	for trap in sand_spots:
 		var at: Vector3 = trap["pos"]
 		var radius: float = float(trap["radius"])
@@ -93,18 +92,6 @@ func height_at(x: float, z: float) -> float:
 		elif cup_u < 1.0:
 			h -= 0.08 * (1.0 - cup_u * cup_u)
 	return h
-
-
-func _ramp_height(x: float, z: float, ramp: Dictionary) -> float:
-	var at: Vector3 = ramp["pos"]
-	var hx: float = float(ramp["hx"])
-	var hz: float = float(ramp["hz"])
-	if absf(x - at.x) > hx or absf(z - at.z) > hz:
-		return 0.0
-	var near_z := at.z + hz
-	var t := clampf((near_z - z) / maxf(hz * 2.0, 0.2), 0.0, 1.0)
-	var edge := 1.0 - clampf((absf(x - at.x) - hx * 0.55) / maxf(hx * 0.45, 0.05), 0.0, 1.0)
-	return float(ramp["height"]) * t * edge
 
 
 func _ready() -> void:
@@ -123,11 +110,11 @@ func _ready() -> void:
 	_build_camera()
 	_build_outfield()
 	_build_fairway()
+	_build_banks()
 	_build_dash()
 	_build_tee()
 	_build_zones()
 	_build_holes()
-	_build_ramps()
 	_build_water()
 	_build_sand()
 	_build_trees()
@@ -167,11 +154,11 @@ func reset_view() -> void:
 
 
 func _overview_pos() -> Vector3:
-	return Vector3(0.0, 20.5, tee.z + 10.5)
+	return Vector3(0.0, 42.0, tee.z + 22.0)
 
 
 func _overview_look() -> Vector3:
-	return Vector3(0.0, 0.05, FAR_Z * 0.58)
+	return Vector3(0.0, 0.0, FAR_Z * 0.52)
 
 
 func _process(delta: float) -> void:
@@ -179,7 +166,7 @@ func _process(delta: float) -> void:
 		return
 	var goal_pos := _overview_pos()
 	var goal_look := _overview_look()
-	var goal_fov := 38.0
+	var goal_fov := 46.0
 	var response := 4.2
 	if _head_hold:
 		goal_pos = _head + Vector3(0.0, 7.2, 9.5)
@@ -252,9 +239,9 @@ func _build_lights() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "GameCamera"
-	_camera.fov = 38.0
+	_camera.fov = 46.0
 	_camera.near = 0.08
-	_camera.far = 220.0
+	_camera.far = 280.0
 	_camera.current = true
 	add_child(_camera)
 
@@ -319,9 +306,6 @@ func _build_fairway() -> void:
 	)
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)
-	var rail := _lit(Color(0.92, 0.86, 0.42), 0.45, 0.12, Color(1.0, 0.9, 0.4), 0.08)
-	_box(self, Vector3(HALF_WIDTH + 0.12, 0.06, -LENGTH * 0.5 + NEAR_Z * 0.5), Vector3(0.22, 0.12, LENGTH + NEAR_Z), rail)
-	_box(self, Vector3(-HALF_WIDTH - 0.12, 0.06, -LENGTH * 0.5 + NEAR_Z * 0.5), Vector3(0.22, 0.12, LENGTH + NEAR_Z), rail)
 
 
 func _build_dash() -> void:
@@ -336,20 +320,53 @@ func _build_tee() -> void:
 	_ring(Vector3(tee.x, 0.035, tee.z), 0.28, 0.08, _white_line)
 
 
+func _build_banks() -> void:
+	var timber: Material = _wood_mat if _wood_mat != null else _lit(Color(0.46, 0.30, 0.14), 0.74)
+	var cap := _lit(Color(0.93, 0.86, 0.62), 0.48, 0.08, Color(1.0, 0.92, 0.55), 0.12)
+	var ditch := _lit(Color(0.16, 0.12, 0.07), 0.94)
+	var inner := _white_line
+	var h := 0.68
+	var w := 1.05
+	var span_z := NEAR_Z - FAR_Z
+	var center_z := (NEAR_Z + FAR_Z) * 0.5
+	_box(self, Vector3(-HALF_WIDTH - w * 0.5, h * 0.5, center_z), Vector3(w, h, span_z + w * 2.0), timber)
+	_box(self, Vector3(HALF_WIDTH + w * 0.5, h * 0.5, center_z), Vector3(w, h, span_z + w * 2.0), timber)
+	_box(self, Vector3(0.0, h * 0.5, NEAR_Z + w * 0.5), Vector3(HALF_WIDTH * 2.0 + w * 2.0, h, w), timber)
+	_box(self, Vector3(0.0, h * 0.5, FAR_Z - w * 0.5), Vector3(HALF_WIDTH * 2.0 + w * 2.0, h, w), timber)
+	_box(self, Vector3(-HALF_WIDTH - w * 0.5, h + 0.04, center_z), Vector3(w * 0.92, 0.08, span_z + w * 1.85), cap)
+	_box(self, Vector3(HALF_WIDTH + w * 0.5, h + 0.04, center_z), Vector3(w * 0.92, 0.08, span_z + w * 1.85), cap)
+	_box(self, Vector3(0.0, h + 0.04, NEAR_Z + w * 0.5), Vector3(HALF_WIDTH * 2.0 + w * 1.85, 0.08, w * 0.92), cap)
+	_box(self, Vector3(0.0, h + 0.04, FAR_Z - w * 0.5), Vector3(HALF_WIDTH * 2.0 + w * 1.85, 0.08, w * 0.92), cap)
+	_box(self, Vector3(-HALF_WIDTH + 0.32, 0.02, center_z), Vector3(0.64, 0.06, span_z - 0.4), ditch)
+	_box(self, Vector3(HALF_WIDTH - 0.32, 0.02, center_z), Vector3(0.64, 0.06, span_z - 0.4), ditch)
+	_box(self, Vector3(0.0, 0.02, NEAR_Z - 0.32), Vector3(HALF_WIDTH * 2.0 - 0.4, 0.06, 0.64), ditch)
+	_box(self, Vector3(0.0, 0.02, FAR_Z + 0.32), Vector3(HALF_WIDTH * 2.0 - 0.4, 0.06, 0.64), ditch)
+	_box(self, Vector3(-HALF_WIDTH + 0.70, 0.045, center_z), Vector3(0.10, 0.04, span_z - 0.9), inner)
+	_box(self, Vector3(HALF_WIDTH - 0.70, 0.045, center_z), Vector3(0.10, 0.04, span_z - 0.9), inner)
+	_box(self, Vector3(0.0, 0.045, NEAR_Z - 0.70), Vector3(HALF_WIDTH * 2.0 - 1.4, 0.04, 0.10), inner)
+	_box(self, Vector3(0.0, 0.045, FAR_Z + 0.70), Vector3(HALF_WIDTH * 2.0 - 1.4, 0.04, 0.10), inner)
+	var post := _lit(Color(0.38, 0.24, 0.12), 0.7)
+	var z := NEAR_Z - 1.5
+	while z > FAR_Z + 1.5:
+		_cylinder(self, Vector3(-HALF_WIDTH - w * 0.15, 1.05, z), 0.07, 2.1, post, Vector3.ZERO, 8, false)
+		_cylinder(self, Vector3(HALF_WIDTH + w * 0.15, 1.05, z), 0.07, 2.1, post, Vector3.ZERO, 8, false)
+		z -= 5.2
+
+
 func _build_zones() -> void:
 	for patch in patches:
-		_paint_ring(patch["pos"], float(patch["radius"]), patch["color"], str(patch["name"]), int(patch["gold"]))
+		_paint_ring(patch["pos"], float(patch["radius"]), patch["color"], str(patch["name"]), int(patch["gold"]), str(patch.get("kind", "zone")))
 
 
 func _build_holes() -> void:
 	for hole in holes:
-		_paint_ring(hole["pos"], float(hole["radius"]), hole["color"], str(hole["name"]), int(hole["gold"]))
+		_paint_ring(hole["pos"], float(hole["radius"]), hole["color"], str(hole["name"]), int(hole["gold"]), "super")
 		var at: Vector3 = hole["pos"]
 		var y := height_at(at.x, at.z)
 		_cylinder(self, Vector3(at.x, y - 0.12, at.z), float(hole["radius"]) * 0.22, 0.28, _lit(Color(0.04, 0.02, 0.01), 0.95), Vector3.ZERO, 18, false, true, true)
 
 
-func _paint_ring(at: Vector3, radius: float, color: Color, caption: String, gold: int) -> void:
+func _paint_ring(at: Vector3, radius: float, color: Color, caption: String, gold: int, kind: String = "zone") -> void:
 	var y := height_at(at.x, at.z) + 0.035
 	var glow := Color(color.r, color.g, color.b, 0.92)
 	var inner := Color(color.r * 0.55, color.g * 0.55, color.b * 0.55, 0.88)
@@ -357,55 +374,29 @@ func _paint_ring(at: Vector3, radius: float, color: Color, caption: String, gold
 	outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mid_mat := _lit(inner, 0.35, 0.08, color * 0.7, 0.45)
 	mid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var core := _lit(Color(color.r, color.g, color.b, 0.55), 0.4, 0.0, color, 0.25)
-	core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_cylinder(self, Vector3(at.x, y, at.z), radius, 0.045, outer_mat, Vector3.ZERO, 36, false)
-	_cylinder(self, Vector3(at.x, y + 0.012, at.z), radius * 0.72, 0.04, mid_mat, Vector3.ZERO, 32, false)
-	_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 0.42, 0.035, core, Vector3.ZERO, 24, false)
-	var tag := _flat_label(caption if caption.begins_with("BONUS") else str(gold), 0.95 if gold >= 500 else 0.78)
+	var trap := kind == "half" or kind == "dead"
+	if trap:
+		_ring(Vector3(at.x, y + 0.02, at.z), radius, radius * 0.62, outer_mat)
+		_ring(Vector3(at.x, y + 0.03, at.z), radius * 0.62, radius * 0.42, mid_mat)
+	else:
+		var core := _lit(Color(color.r, color.g, color.b, 0.55), 0.4, 0.0, color, 0.25)
+		core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_cylinder(self, Vector3(at.x, y, at.z), radius, 0.045, outer_mat, Vector3.ZERO, 36, false)
+		_cylinder(self, Vector3(at.x, y + 0.012, at.z), radius * 0.72, 0.04, mid_mat, Vector3.ZERO, 32, false)
+		_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 0.42, 0.035, core, Vector3.ZERO, 24, false)
+	var text := caption
+	if kind == "zone" or kind == "super":
+		text = str(gold)
+	var size := 0.62
+	if gold >= 500:
+		size = 0.88
+	elif trap:
+		size = 0.70
+	elif gold >= 200:
+		size = 0.72
+	var tag := _flat_label(text, size)
 	tag.position = Vector3(at.x, y + 0.06, at.z)
 	add_child(tag)
-
-
-func _build_ramps() -> void:
-	var deck := _lit(Color(0.18, 0.42, 0.92), 0.42, 0.08, Color(0.35, 0.6, 1.0), 0.35)
-	var rail := _lit(Color(0.12, 0.18, 0.32), 0.55)
-	var arrow := _lit(Color(0.55, 0.85, 1.0), 0.3, 0.0, Color(0.7, 0.95, 1.0), 0.55)
-	for ramp in ramps:
-		var at: Vector3 = ramp["pos"]
-		var hx: float = float(ramp["hx"])
-		var hz: float = float(ramp["hz"])
-		var rise: float = float(ramp["height"])
-		var near_z := at.z + hz
-		var far_z := at.z - hz
-		_wedge(Vector3(at.x, 0.0, at.z), hx * 2.0, hz * 2.0, rise, deck)
-		_box(self, Vector3(at.x - hx, rise * 0.55, at.z), Vector3(0.08, rise + 0.12, hz * 2.0), rail)
-		_box(self, Vector3(at.x + hx, rise * 0.55, at.z), Vector3(0.08, rise + 0.12, hz * 2.0), rail)
-		_box(self, Vector3(at.x, rise + 0.04, far_z + 0.4), Vector3(hx * 1.2, 0.05, 0.7), arrow)
-		var title := "RAMP" if str(ramp.get("kind", "")) == "jump" else "HIGH JUMP"
-		var tag := _flat_label(title, 0.42)
-		tag.position = Vector3(at.x, rise + 0.12, at.z)
-		add_child(tag)
-
-
-func _wedge(at: Vector3, width: float, depth: float, rise: float, mat: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hw := width * 0.5
-	var hd := depth * 0.5
-	var n := Vector3(at.x - hw, 0.02, at.z + hd)
-	var f := Vector3(at.x - hw, rise, at.z - hd)
-	var n2 := Vector3(at.x + hw, 0.02, at.z + hd)
-	var f2 := Vector3(at.x + hw, rise, at.z - hd)
-	_tri(st, n, n2, f2)
-	_tri(st, n, f2, f)
-	_tri(st, n, f, Vector3(n.x, 0.02, f.z))
-	_tri(st, n2, Vector3(n2.x, 0.02, f2.z), f2)
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
 
 
 func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
@@ -420,28 +411,48 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 
 
 func _build_water() -> void:
-	var bank := _lit(Color(0.55, 0.48, 0.28), 0.82)
-	var water := _lit(Color(0.12, 0.42, 0.72, 0.92), 0.08, 0.22, Color(0.25, 0.6, 0.9), 0.4)
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var rock := _lit(Color(0.62, 0.60, 0.56), 0.78)
+	var mud := _lit(Color(0.46, 0.34, 0.16), 0.86)
+	var stone := _lit(Color(0.62, 0.58, 0.50), 0.76)
+	var dark_stone := _lit(Color(0.40, 0.38, 0.34), 0.82)
+	var deep := _lit(Color(0.06, 0.30, 0.52), 0.18, 0.08, Color(0.10, 0.42, 0.66), 0.35)
+	var water := _lit(Color(0.14, 0.58, 0.86), 0.12, 0.06, Color(0.32, 0.78, 1.0), 0.72)
+	var foam := _lit(Color(0.88, 0.96, 1.0), 0.32, 0.0, Color(0.92, 0.98, 1.0), 0.22)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
 	for pond in water_spots:
 		var at: Vector3 = pond["pos"]
-		var radius: float = float(pond["radius"])
-		var y := height_at(at.x, at.z)
-		_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 1.12, 0.12, bank, Vector3.ZERO, 28, false)
-		_cylinder(self, Vector3(at.x, y + 0.07, at.z), radius * 0.96, 0.1, water, Vector3.ZERO, 28, false)
-		_box(self, Vector3(at.x + 0.35, y + 0.28, at.z - 0.2), Vector3(0.7, 0.38, 0.55), rock)
+		var rx: float = float(pond.get("rx", pond["radius"]))
+		var rz: float = float(pond.get("rz", pond["radius"]))
+		var bowl := Node3D.new()
+		bowl.position = Vector3(at.x, 0.0, at.z)
+		bowl.scale = Vector3(rx / maxf(rz, 0.2), 1.0, 1.0)
+		add_child(bowl)
+		_cylinder(bowl, Vector3(0.0, 0.03, 0.0), rz * 1.22, 0.18, mud, Vector3.ZERO, 48, false)
+		_cylinder(bowl, Vector3(0.0, 0.06, 0.0), rz * 1.02, 0.10, deep, Vector3.ZERO, 48, false)
+		_cylinder(bowl, Vector3(0.0, 0.11, 0.0), rz * 0.94, 0.08, water, Vector3.ZERO, 48, false)
+		_ring(Vector3(0.0, 0.16, 0.0), rz * 1.05, rz * 0.88, foam, bowl)
+		for i in 16:
+			var ang := TAU * float(i) / 16.0 + rng.randf_range(-0.06, 0.06)
+			var dist := rng.randf_range(1.05, 1.18)
+			var pebble := dark_stone if i % 2 == 0 else stone
+			var px := cos(ang) * rx * dist
+			var pz := sin(ang) * rz * dist
+			_sphere(self, Vector3(at.x + px, 0.14, at.z + pz), rng.randf_range(0.18, 0.32), pebble, 10, false)
 
 
 func _build_sand() -> void:
 	var sand := _lit(Color(0.90, 0.78, 0.48), 0.92)
 	var lip := _lit(Color(0.62, 0.48, 0.26), 0.8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4412
 	for trap in sand_spots:
 		var at: Vector3 = trap["pos"]
 		var radius: float = float(trap["radius"])
 		var y := height_at(at.x, at.z)
-		_cylinder(self, Vector3(at.x, y + 0.015, at.z), radius * 1.12, 0.1, lip, Vector3.ZERO, 24, false)
-		_cylinder(self, Vector3(at.x, y + 0.045, at.z), radius * 0.96, 0.08, sand, Vector3.ZERO, 24, false)
+		_cylinder(self, Vector3(at.x, y + 0.015, at.z), radius * 1.12, 0.1, lip, Vector3.ZERO, 28, false)
+		_cylinder(self, Vector3(at.x, y + 0.045, at.z), radius * 0.96, 0.08, sand, Vector3.ZERO, 28, false)
+		_cylinder(self, Vector3(at.x + radius * 0.28, y + 0.05, at.z - radius * 0.18), radius * 0.55, 0.07, sand, Vector3.ZERO, 20, false)
+		_sphere(self, Vector3(at.x + rng.randf_range(-0.4, 0.4), y + 0.12, at.z + rng.randf_range(-0.3, 0.3)), 0.18, lip, 8, false)
 
 
 func _build_trees() -> void:
@@ -630,7 +641,7 @@ func _sphere(parent: Node3D, pos: Vector3, radius: float, mat: Material, segment
 	parent.add_child(mi)
 
 
-func _ring(at: Vector3, outer_r: float, inner_r: float, mat: Material) -> void:
+func _ring(at: Vector3, outer_r: float, inner_r: float, mat: Material, parent: Node3D = null) -> void:
 	var mi := MeshInstance3D.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -653,4 +664,7 @@ func _ring(at: Vector3, outer_r: float, inner_r: float, mat: Material) -> void:
 	mi.position = at
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	if parent == null:
+		add_child(mi)
+	else:
+		parent.add_child(mi)
