@@ -434,12 +434,12 @@ func owns_item(ident: String) -> bool:
 	return ClubEconomy.owns(purse(), ident)
 
 
-func buy_product(ident: String) -> String:
+func buy_product(ident: String, pay: String = "gold") -> String:
 	var product: Dictionary = ClubEconomy.product_of(ident)
-	var err := ClubEconomy.can_buy(purse(), product)
+	var err := ClubEconomy.can_buy(purse(), product, pay)
 	if err != "":
 		return err
-	wallet = ClubEconomy.apply_buy(purse(), product)
+	wallet = ClubEconomy.apply_buy(purse(), product, pay)
 	var kind := str(product.get("kind", ""))
 	var payload := str(product.get("payload", ""))
 	if kind == "kit_skin" and payload != "":

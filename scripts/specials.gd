@@ -24,6 +24,24 @@ static func valid(ident: String) -> bool:
 	return ident in ids()
 
 
+static func look(ident: String) -> Dictionary:
+	match ident:
+		"explode":
+			return {"body": Color("#C41018"), "band": Color("#1A1208"), "emit": Color("#E85A12"), "metal": 0.42}
+		"precision":
+			return {"body": Color("#5AD4EA"), "band": Color("#C8D2E0"), "emit": Color("#8EE8FF"), "metal": 0.55}
+		"speed":
+			return {"body": Color("#E85A12"), "band": Color("#E12A32"), "emit": Color("#FFB020"), "metal": 0.38}
+		"phantom":
+			return {"body": Color("#4A1A88"), "band": Color("#7A3DFF"), "emit": Color("#B48CFF"), "metal": 0.62}
+		"magnet":
+			return {"body": Color("#D4A017"), "band": Color("#F4F7FF"), "emit": Color("#FFE08A"), "metal": 0.72}
+		"freeze":
+			return {"body": Color("#9BE7FF"), "band": Color("#F4F7FF"), "emit": Color("#C8F4FF"), "metal": 0.48}
+		_:
+			return {}
+
+
 static func apply_send(disc, ident: String) -> void:
 	if disc == null:
 		return
@@ -34,6 +52,8 @@ static func apply_send(disc, ident: String) -> void:
 	disc.explode_armed = ident == "explode"
 	disc.magnet_armed = ident == "magnet"
 	disc.freeze_armed = ident == "freeze"
+	if disc.has_method("paint_special"):
+		disc.paint_special(ident)
 
 
 static func clear(disc) -> void:
@@ -46,3 +66,5 @@ static func clear(disc) -> void:
 	disc.explode_armed = false
 	disc.magnet_armed = false
 	disc.freeze_armed = false
+	if disc.has_method("paint_special"):
+		disc.paint_special("")

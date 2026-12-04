@@ -33,7 +33,7 @@ class EconomyTests(unittest.TestCase):
     def test_two_currencies_and_starter_gold(self) -> None:
         self.assertIn("STARTER_GOLD", ECONOMY)
         self.assertGreaterEqual(const_int(ECONOMY, "STARTER_GOLD"), 100)
-        self.assertIn('"diamonds": 0', ECONOMY)
+        self.assertIn("STARTER_DIAMONDS", ECONOMY)
         self.assertIn("GOLD_PLAY", ECONOMY)
         self.assertIn("GOLD_WIN", ECONOMY)
         self.assertIn("func note_play(", ECONOMY)
@@ -42,12 +42,17 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("func gold()", PROFILE)
         self.assertIn("func diamonds()", PROFILE)
 
-    def test_diamonds_are_not_minted_on_the_client(self) -> None:
-        self.assertIn("Diamonds need the store build.", ECONOMY)
-        self.assertNotIn("wallet[\"diamonds\"] =", ECONOMY)
-        self.assertNotIn('wallet["diamonds"] =', ECONOMY)
-        self.assertIn("Apple and Google purchases ship with the next store build", ECONOMY)
-        self.assertIn("Diamond packs wait for the store build.", MENU)
+    def test_gold_or_diamonds_unlock_the_same_catalogue(self) -> None:
+        self.assertIn('pay: String = "gold"', ECONOMY)
+        self.assertIn("func spend_diamonds(", ECONOMY)
+        self.assertIn("func grant_diamonds(", ECONOMY)
+        self.assertIn("kind == \"iap\"", ECONOMY)
+        self.assertIn("Needs the store build.", ECONOMY)
+        self.assertIn("Club exchange", ECONOMY)
+        self.assertIn("_buy_product.bind(ident, \"diamonds\")", MENU)
+        self.assertIn("%d ◆", MENU)
+        self.assertIn("Apple and Google diamond packs wait for the store build.", MENU)
+        self.assertNotIn("Diamonds need the store build.", ECONOMY)
 
     def test_special_packs_are_four_known_bowls(self) -> None:
         self.assertEqual(const_int(ECONOMY, "PACK_COUNT"), 4)
@@ -111,13 +116,30 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("effects_off", ECONOMY)
         self.assertIn("effects_off", MENU)
 
+    def test_indoor_carpet_is_a_quicker_still_venue(self) -> None:
+        self.assertIn('"id": "indoor"', ECONOMY)
+        self.assertIn("Light blue carpet", ECONOMY)
+        self.assertIn('"pace": 1.18', ECONOMY)
+        self.assertIn("func apply_arena(", RINK)
+        self.assertIn("func _build_indoor_hall()", RINK)
+        self.assertIn("INDOOR  CARPET", RINK)
+        self.assertIn("arena_indoor", LAWN)
+        self.assertIn("WeatherScript.roll(\"still\")", LAWN)
+        self.assertIn("pattern_mode == 4", SHADER)
+        self.assertIn("Same 68 m rink", ECONOMY)
+
+    def test_specials_have_bomb_bowl_looks(self) -> None:
+        self.assertIn("func look(", SPECIALS)
+        self.assertIn("func apply_special_finish(", BOWL)
+        self.assertIn("func paint_special(", DISC)
+        self.assertIn("BowlScript.apply_special_finish", LAWN)
+
     def test_home_rink_looks_do_not_change_physics(self) -> None:
         self.assertIn("func apply_look(", RINK)
         self.assertIn("pattern_mode", SHADER)
         self.assertIn("func _build_floods()", RINK)
-        self.assertIn("Same 68 m rink", ECONOMY)
-        self.assertIn("Physics unchanged", ECONOMY)
         self.assertIn("_boot_look", LAWN)
+        self.assertIn("live_lock", LAWN)
 
     def test_live_relays_the_special_id(self) -> None:
         self.assertIn("last_special", LIVE)

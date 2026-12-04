@@ -43,6 +43,10 @@ void fragment() {
 	} else if (pattern_mode == 3) {
 		float ring = length(vec2(world_position.x, world_position.z + 34.0)) / max(stripe_width, 0.2);
 		band = abs(fract(ring) - 0.5) * 2.0;
+	} else if (pattern_mode == 4) {
+		float wx = abs(fract(world_position.x / max(stripe_width, 0.08)) - 0.5) * 2.0;
+		float wz = abs(fract(world_position.z / max(stripe_width, 0.08)) - 0.5) * 2.0;
+		band = mix(wx, wz, 0.5);
 	}
 	float stripe = smoothstep(0.12, 0.88, band);
 	vec3 color = mix(stripe_b, stripe_a, stripe);
@@ -53,12 +57,13 @@ void fragment() {
 	color = mix(color, color * vec3(0.72, 0.95, 0.55), edge * 0.35);
 	float depth = clamp((-world_position.z) / 40.0, 0.0, 1.0);
 	color = mix(color, color * vec3(0.86, 1.0, 0.82), depth * depth_fade);
-	if (use_grass_tex) {
+	bool carpet = pattern_mode == 4;
+	if (use_grass_tex && !carpet) {
 		vec2 tile = vec2(world_position.x, world_position.z) / max(grass_tex_scale, 0.05);
 		color = texture(grass_tex, tile).rgb * 0.62;
 	}
 	ALBEDO = color;
-	ROUGHNESS = 0.78;
-	SPECULAR = 0.12;
-	METALLIC = 0.0;
+	ROUGHNESS = carpet ? 0.38 : 0.78;
+	SPECULAR = carpet ? 0.42 : 0.12;
+	METALLIC = carpet ? 0.08 : 0.0;
 }

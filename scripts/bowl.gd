@@ -1,6 +1,8 @@
 class_name Bowl
 extends Node3D
 
+const SpecialBowls := preload("res://scripts/specials.gd")
+
 ## A bowl or the jack on the green. Motion is owned by the table in DiscController.
 ## Settled bowls stay where they stop, and later bowls can knock them.
 ## Red is one side, blue is the other. Each side bowls four in an end.
@@ -125,6 +127,33 @@ static func preset_body_color(team: int, bias: int) -> Color:
 		Color(0.86, 0.68, 0.12),
 	]
 	return colors[bias % 4]
+
+
+static func apply_special_finish(holder: Node3D, ident: String) -> void:
+	if holder == null or ident == "":
+		return
+	var look: Dictionary = SpecialBowls.look(ident)
+	if look.is_empty():
+		return
+	var body: Color = look.get("body", Color("#C41018"))
+	var band: Color = look.get("band", Color("#F4F7FF"))
+	var emit: Color = look.get("emit", body)
+	var metal := float(look.get("metal", 0.45))
+	for child in holder.get_children():
+		var mi := child as MeshInstance3D
+		if mi == null:
+			continue
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = body
+		mat.metallic = metal
+		mat.roughness = 0.28
+		mat.emission_enabled = true
+		mat.emission = emit
+		mat.emission_energy_multiplier = 0.55
+		if str(mi.name).to_lower().contains("band") or str(mi.name).to_lower().contains("rim"):
+			mat.albedo_color = band
+			mat.emission_energy_multiplier = 0.25
+		mi.material_override = mat
 
 
 static func apply_team(mat: StandardMaterial3D, index: int, _wide: bool = false, bias: int = 0) -> void:

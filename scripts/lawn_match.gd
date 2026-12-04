@@ -292,10 +292,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _boot_look() -> void:
 	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
-	if profile == null or rink == null or not profile.has_method("purse"):
-		return
-	var bag: Dictionary = profile.purse()
-	rink.apply_look(ClubEconomy.grass_of(str(bag.get("grass", "championship"))), ClubEconomy.light_of(str(bag.get("light", "day"))))
+	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
+	var live_lock := live_play and opponent == "live"
+	var arena: Dictionary = ClubEconomy.arena_of("club" if live_lock else str(bag.get("arena", "club")))
+	if rink != null:
+		rink.apply_look(ClubEconomy.surface_of(bag if not live_lock else ClubEconomy.default_wallet()), ClubEconomy.light_of(str(bag.get("light", "day"))))
+		rink.apply_arena(arena)
+	if disc != null:
+		disc.set_pace(float(arena.get("pace", 1.0)), DiscScript.DECEL)
 
 
 func _player_profile():
@@ -397,7 +401,8 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 
 
 func _boot_weather() -> void:
-	if live_play and opponent == "live":
+	var indoor := rink != null and rink.arena_indoor
+	if indoor or (live_play and opponent == "live"):
 		weather = WeatherScript.roll("still")
 	elif typeof(weather_pack) == TYPE_DICTIONARY and not weather_pack.is_empty():
 		weather = WeatherScript.from_dict(weather_pack)
@@ -1609,6 +1614,8 @@ func _finish_shot(token: int) -> void:
 	else:
 		thrown.rest_at(rest_pos)
 	thrown.is_toucher = disc.touched_jack
+	if disc.special != "" and thrown._spin != null:
+		BowlScript.apply_special_finish(thrown._spin.get_node_or_null("ClubBowl"), disc.special)
 	if disc.freeze_armed and not bowl_ditched:
 		thrown.frozen = true
 	if disc.magnet_armed and not bowl_ditched:

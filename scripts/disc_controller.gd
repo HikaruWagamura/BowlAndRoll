@@ -1349,9 +1349,17 @@ func _sit_with_lean() -> float:
 	return _bowl_sit * (1.0 - 0.18 * tip)
 
 
+func paint_special(ident: String) -> void:
+	special = ident
+	_paint_club_bowl()
+
+
 func _paint_club_bowl() -> void:
 	var holder := _spin.get_node_or_null("ClubBowl") if _spin != null else null
 	if holder == null:
+		return
+	if special != "":
+		BowlScript.apply_special_finish(holder, special)
 		return
 	if palette_index % 2 == 0:
 		var kit := Kit.from_meta(get_tree())
