@@ -4577,7 +4577,7 @@ func _toggle_music() -> void:
 
 
 func _toggle_effects() -> void:
-	var bag := profile.purse()
+	var bag: Dictionary = profile.purse()
 	bag["effects_off"] = not bool(bag.get("effects_off", false))
 	profile.save_wallet(bag)
 	_sync_settings()
@@ -5054,7 +5054,7 @@ func _product_card(product: Dictionary) -> Control:
 	var kind := str(product.get("kind", ""))
 	var gold := int(product.get("gold", 0))
 	var diamonds := int(product.get("diamonds", 0))
-	var owned := profile != null and profile.owns_item(ident)
+	var owned: bool = profile != null and profile.owns_item(ident)
 	var qty := 0
 	if kind == "pack" or kind == "pack3":
 		qty = profile.special_count(str(product.get("payload", ""))) if profile != null else 0
@@ -5136,7 +5136,7 @@ func _buy_product(ident: String, pay: String = "gold") -> void:
 		_paint_shop()
 		_sync_identity()
 		return
-	var err := profile.buy_product(ident, pay)
+	var err: String = profile.buy_product(ident, pay)
 	if err != "":
 		_toast(err)
 		return

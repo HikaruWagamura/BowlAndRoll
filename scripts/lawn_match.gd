@@ -363,7 +363,9 @@ func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	var best_aim := aim
 	var best_power := power
 	var best := 9999.0
-	var bias := disc.bias_ratio
+	var bias := 0.0
+	if disc != null:
+		bias = float(disc.bias_ratio)
 	for sample in 17:
 		var line := jack_at.x + (float(sample) - 8.0) * 0.22
 		var next := Vector3(line - from.x, 0.0, -along)
@@ -396,12 +398,14 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 		if dist < 0.05 or dist > SpecialBowls.MAGNET_RADIUS:
 			continue
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
-		var next := body.global_position + delta.normalized() * slide
+		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
 		body.rest_at(Vector3(next.x, 0.0, next.z))
 
 
 func _boot_weather() -> void:
-	var indoor := rink != null and rink.arena_indoor
+	var indoor := false
+	if rink != null:
+		indoor = bool(rink.arena_indoor)
 	if indoor or (live_play and opponent == "live"):
 		weather = WeatherScript.roll("still")
 	elif typeof(weather_pack) == TYPE_DICTIONARY and not weather_pack.is_empty():
@@ -2137,7 +2141,7 @@ func _play_computer(token: int) -> void:
 		return
 	var pick: Dictionary = _ai_pick()
 	if weather != null and difficulty >= 1:
-		var lean := weather.live_mph() * (0.008 if difficulty < 2 else 0.016)
+		var lean := float(weather.live_mph()) * (0.008 if difficulty < 2 else 0.016)
 		var d: Vector2 = weather.live_dir()
 		var aim: Vector3 = pick["aim"]
 		aim -= Vector3(d.x, 0.0, d.y) * lean

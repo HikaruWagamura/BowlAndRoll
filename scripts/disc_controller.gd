@@ -622,7 +622,7 @@ func _explode_head(at: Vector3) -> void:
 			continue
 		var dir := delta.normalized()
 		var slide := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.0, 1.0) * SpecialBowls.EXPLODE_MAX
-		var next := body.global_position + dir * slide
+		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * slide
 		next.x = clampf(next.x, -keep, keep)
 		next.z = clampf(next.z, green_min.y + 0.4, green_max.y - 0.2)
 		body.global_position = Vector3(next.x, 0.0, next.z)

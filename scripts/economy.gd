@@ -124,12 +124,8 @@ const EMOJIS := [
 	{"id": "applause", "name": "Applause"},
 ]
 
-const CATS := PackedStringArray([
-	"featured", "specials", "bowls", "rinks", "grass", "carpet", "lights", "frames", "titles", "emojis", "diamonds",
-])
-const CAT_NAMES := PackedStringArray([
-	"FEATURED", "SPECIALS", "BOWLS", "RINKS", "GRASS", "CARPET", "LIGHTS", "FRAMES", "TITLES", "EMOJIS", "DIAMONDS",
-])
+const CATS: PackedStringArray = ["featured", "specials", "bowls", "rinks", "grass", "carpet", "lights", "frames", "titles", "emojis", "diamonds"]
+const CAT_NAMES: PackedStringArray = ["FEATURED", "SPECIALS", "BOWLS", "RINKS", "GRASS", "CARPET", "LIGHTS", "FRAMES", "TITLES", "EMOJIS", "DIAMONDS"]
 
 
 static func default_wallet() -> Dictionary:
