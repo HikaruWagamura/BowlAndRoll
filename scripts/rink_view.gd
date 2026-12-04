@@ -296,20 +296,30 @@ func _build_lights() -> void:
 
 func _build_floods() -> void:
 	_floods.clear()
-	for x in [-5.4, 5.4]:
+	# Towers down both sides. Each one washes the grass in front of it.
+	# Nothing is aimed at the head.
+	var stations: Array[Vector3] = [
+		Vector3(-6.6, 11.5, -8.0),
+		Vector3(6.6, 11.5, -8.0),
+		Vector3(-6.6, 11.5, -30.0),
+		Vector3(6.6, 11.5, -30.0),
+		Vector3(-6.6, 11.5, -52.0),
+		Vector3(6.6, 11.5, -52.0),
+	]
+	for origin in stations:
 		var lamp := SpotLight3D.new()
-		lamp.position = Vector3(x, 7.2, -18.0)
-		lamp.light_color = Color(1.0, 0.96, 0.82)
+		lamp.light_color = Color(1.0, 0.92, 0.72)
 		lamp.light_energy = 0.0
-		lamp.spot_range = 36.0
-		lamp.spot_attenuation = 0.6
-		lamp.spot_angle = 48.0
+		lamp.spot_range = 34.0
+		lamp.spot_attenuation = 0.55
+		lamp.spot_angle = 74.0
 		lamp.shadow_enabled = false
-		_aim_node(lamp, lamp.position, Vector3(0.0, 0.2, -22.0))
+		var aim := Vector3(origin.x * 0.2, 0.04, origin.z - 11.0)
+		_aim_node(lamp, origin, aim)
 		add_child(lamp)
 		_floods.append(lamp)
 		_fixture(lamp)
-		_flood_beams.append(_beam_on(lamp, 2.4, 1.3, 18.0, 0.2))
+		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
@@ -421,6 +431,7 @@ func _paint_indoor_air(theme: String) -> void:
 
 func _paint_outdoor_theme(theme: String) -> void:
 	_hide_theme_props()
+	_set_night_air(false)
 	if _theme_sea != null:
 		_theme_sea.visible = theme == "coast" or theme == "harbour"
 	if _theme_stands != null:
@@ -478,11 +489,17 @@ func _paint_outdoor_theme(theme: String) -> void:
 			_paint_clubhouse(Color(0.18, 0.20, 0.24), Color(0.28, 0.30, 0.34), Color(0.12, 0.12, 0.14), Color(0.10, 0.10, 0.12), "CHAMPIONSHIP")
 			_paint_trim(Color(0.55, 0.48, 0.38), Color(0.38, 0.32, 0.24), Color(0.78, 0.72, 0.58))
 		"night":
-			_sky_mat.sky_top_color = Color(0.04, 0.06, 0.14)
-			_sky_mat.sky_horizon_color = Color(0.16, 0.18, 0.28)
+			_sky_mat.sky_top_color = Color(0.01, 0.02, 0.06)
+			_sky_mat.sky_horizon_color = Color(0.05, 0.07, 0.12)
+			_sky_mat.ground_bottom_color = Color(0.02, 0.03, 0.04)
+			_sky_mat.ground_horizon_color = Color(0.06, 0.08, 0.10)
+			_set_night_air(true)
 			if _sun != null:
-				_sun.light_energy = 0.12
-			_set_floods(6.4)
+				_sun.light_energy = 0.02
+				_sun.light_color = Color(0.35, 0.42, 0.62)
+			if _fill != null:
+				_fill.light_energy = 0.04
+			_set_floods(4.2)
 			_paint_leaves([Color(0.10, 0.28, 0.16), Color(0.06, 0.18, 0.12), Color(0.14, 0.34, 0.18), Color(0.08, 0.22, 0.14)])
 			_paint_hills([Color(0.16, 0.20, 0.28), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.30)])
 			_paint_clubhouse(Color(0.22, 0.24, 0.30), Color(0.32, 0.30, 0.28), Color(0.10, 0.12, 0.18), Color(0.28, 0.16, 0.12), "NIGHT  GREEN")
@@ -529,16 +546,17 @@ func _paint_outdoor_theme(theme: String) -> void:
 			_paint_clubhouse(Color(0.72, 0.42, 0.28), Color(0.86, 0.78, 0.66), Color(0.52, 0.18, 0.14), Color(0.32, 0.18, 0.12), "VILLAGE  GREEN")
 			_paint_trim(Color(0.76, 0.58, 0.36), Color(0.56, 0.40, 0.22), Color(0.90, 0.78, 0.54))
 		"pine_night":
-			_sky_mat.sky_top_color = Color(0.02, 0.03, 0.08)
-			_sky_mat.sky_horizon_color = Color(0.22, 0.14, 0.08)
-			_sky_mat.ground_bottom_color = Color(0.03, 0.05, 0.04)
-			_sky_mat.ground_horizon_color = Color(0.14, 0.10, 0.07)
+			_sky_mat.sky_top_color = Color(0.01, 0.015, 0.04)
+			_sky_mat.sky_horizon_color = Color(0.08, 0.06, 0.04)
+			_sky_mat.ground_bottom_color = Color(0.02, 0.03, 0.03)
+			_sky_mat.ground_horizon_color = Color(0.06, 0.05, 0.04)
+			_set_night_air(true)
 			if _sun != null:
-				_sun.light_energy = 0.05
-				_sun.light_color = Color(0.40, 0.46, 0.70)
+				_sun.light_energy = 0.015
+				_sun.light_color = Color(0.32, 0.38, 0.55)
 			if _fill != null:
-				_fill.light_energy = 0.08
-			_set_floods(7.2)
+				_fill.light_energy = 0.03
+			_set_floods(3.6)
 			_paint_leaves([Color(0.05, 0.20, 0.12), Color(0.04, 0.14, 0.09), Color(0.08, 0.26, 0.14), Color(0.06, 0.18, 0.10)])
 			_paint_hills([Color(0.18, 0.22, 0.28), Color(0.46, 0.50, 0.56), Color(0.12, 0.16, 0.20)])
 			_paint_clubhouse(Color(0.16, 0.18, 0.22), Color(0.28, 0.26, 0.22), Color(0.08, 0.10, 0.12), Color(0.24, 0.14, 0.10), "PINE  NIGHT")
@@ -1492,14 +1510,14 @@ func _flood_tower(parent: Node3D, base: Vector3, aim: Vector3) -> void:
 	var lamp := SpotLight3D.new()
 	lamp.light_color = Color(1.0, 0.95, 0.78)
 	lamp.light_energy = 0.0
-	lamp.spot_range = 26.0
-	lamp.spot_angle = 32.0
-	lamp.spot_attenuation = 0.42
+	lamp.spot_range = 20.0
+	lamp.spot_angle = 62.0
+	lamp.spot_attenuation = 1.5
 	lamp.shadow_enabled = false
 	parent.add_child(lamp)
 	_aim_node(lamp, base + Vector3(0.0, head_y, 0.0), aim)
 	_fixture(lamp)
-	_beam_on(lamp, 2.2, 1.2, 14.0, 0.22)
+	_beam_on(lamp, 0.55, 0.16, 5.5, 0.04)
 	_pylon_lamps.append(lamp)
 
 
@@ -1568,6 +1586,23 @@ func _aim_node(node: Node3D, origin: Vector3, target: Vector3) -> void:
 	node.look_at_from_position(origin, target, up)
 
 
+func _set_night_air(on: bool) -> void:
+	if _env == null:
+		return
+	if on:
+		_env.ambient_light_color = Color(0.07, 0.09, 0.14)
+		_env.ambient_light_energy = 0.22
+		_env.fog_light_color = Color(0.05, 0.06, 0.10)
+		_env.fog_density = 0.0016
+		_env.adjustment_brightness = 0.86
+		return
+	_env.ambient_light_color = Color(0.82, 0.90, 0.98)
+	_env.ambient_light_energy = 0.62
+	_env.fog_light_color = Color(0.76, 0.86, 0.95)
+	_env.fog_density = 0.00048 if LENGTH > 200.0 else 0.0026
+	_env.adjustment_brightness = 1.0
+
+
 func _set_floods(energy: float) -> void:
 	for lamp in _floods:
 		lamp.light_energy = energy
@@ -1580,7 +1615,7 @@ func _set_pylons(on: bool) -> void:
 	if _theme_pylons != null:
 		_theme_pylons.visible = on
 	for lamp in _pylon_lamps:
-		lamp.light_energy = 8.4 if on else 0.0
+		lamp.light_energy = 1.6 if on else 0.0
 		for child in lamp.get_children():
 			if child is MeshInstance3D:
 				child.visible = on
@@ -1589,8 +1624,8 @@ func _set_pylons(on: bool) -> void:
 func _set_glow(strong: bool) -> void:
 	if _env == null:
 		return
-	_env.glow_intensity = 0.38 if strong else 0.06
-	_env.glow_hdr_threshold = 0.78 if strong else 1.45
+	_env.glow_intensity = 0.12 if strong else 0.06
+	_env.glow_hdr_threshold = 1.2 if strong else 1.45
 
 
 func _show_crowns(kind: String) -> void:

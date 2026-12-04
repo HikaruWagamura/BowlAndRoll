@@ -172,10 +172,13 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("func _build_marquee()", RINK)
         self.assertIn("func look_of(", ECONOMY)
         self.assertIn("A set of four.", ECONOMY)
+        self.assertIn("One each end.", ECONOMY)
+        self.assertIn("feat_pack_%s", ECONOMY)
         self.assertIn("YOUR RINK", MENU)
         self.assertIn("RinkPoster", MENU)
         self.assertIn("hold_mat_view", RINK)
         self.assertIn("ShopArt.bowls", MENU)
+        self.assertIn("ShopArt.specials", MENU)
         self.assertIn("ShopArt.coin", MENU)
 
     def test_specials_have_bomb_bowl_looks(self) -> None:

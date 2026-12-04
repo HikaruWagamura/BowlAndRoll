@@ -5190,7 +5190,9 @@ func _product_art(product: Dictionary) -> Control:
 		var top := Color(0.34, 0.60, 0.95).lerp(Color(0.04, 0.06, 0.14), sky)
 		var bottom := Color(0.70, 0.84, 0.96).lerp(Color(0.16, 0.18, 0.28), sky)
 		return ShopArt.swatch(top, bottom, 48.0)
-	if kind == "pack" or kind == "pack3" or kind == "kit_skin" or kind == "kit_pal":
+	if kind == "pack" or kind == "pack3":
+		return ShopArt.specials(payload, 124.0)
+	if kind == "kit_skin" or kind == "kit_pal":
 		var fill := _bowl_fill(kind, payload)
 		return ShopArt.bowls(fill, fill.lightened(0.55), 78.0)
 	if kind == "frame":

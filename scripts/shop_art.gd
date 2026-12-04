@@ -13,6 +13,19 @@ static func postcard(look: Dictionary, height: float = 168.0) -> Control:
 	return node
 
 
+static func specials(ident: String, height: float = 120.0) -> Control:
+	var node := SpecialPack.new()
+	node.kind = ident
+	var look: Dictionary = SpecialBowls.look(ident)
+	node.fill = look.get("body", Color(0.75, 0.12, 0.14))
+	node.band = look.get("band", Color(0.96, 0.94, 0.88))
+	node.emit = look.get("emit", node.fill)
+	node.custom_minimum_size = Vector2(0, height)
+	node.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return node
+
+
 static func bowls(fill: Color, ink: Color, height: float = 72.0) -> Control:
 	var node := BowlFour.new()
 	node.fill = fill
@@ -555,6 +568,73 @@ class BowlFour extends Control:
 			draw_circle(center + Vector2(-radius * 0.32, -radius * 0.34), radius * 0.28, fill.lightened(0.42))
 			draw_circle(center + Vector2(radius * 0.22, radius * 0.08), radius * 0.16, ink)
 			draw_arc(center, radius * 0.92, 0.2, 2.4, 16, Color(1, 1, 1, 0.35), maxf(1.2, radius * 0.08))
+
+
+class SpecialPack extends Control:
+	var kind := "explode"
+	var fill := Color(0.75, 0.12, 0.14)
+	var band := Color(0.96, 0.94, 0.88)
+	var emit := Color(0.95, 0.45, 0.1)
+
+	func _draw() -> void:
+		if size.x < 8.0 or size.y < 8.0:
+			return
+		var radius := minf(size.y * 0.34, size.x / 11.0)
+		var gap := radius * 2.55
+		var origin := size.x * 0.5 - gap * 1.5
+		for i in 4:
+			var center := Vector2(origin + gap * float(i), size.y * 0.56)
+			_bowl(center, radius, i)
+
+	func _bowl(center: Vector2, radius: float, index: int) -> void:
+		match kind:
+			"precision":
+				_body(center, radius, fill)
+				draw_arc(center, radius * 0.72, 0.0, TAU, 28, band, maxf(1.4, radius * 0.08))
+				draw_arc(center, radius * 0.42, 0.0, TAU, 24, emit, maxf(1.2, radius * 0.06))
+				draw_circle(center + Vector2(radius * 0.08, -radius * 0.04), radius * 0.1, Color(1, 1, 1))
+			"speed":
+				for streak in 3:
+					var y := center.y - radius * 0.35 + float(streak) * radius * 0.32
+					draw_line(Vector2(center.x - radius * 1.7, y), Vector2(center.x - radius * 0.7, y), emit, maxf(2.0, radius * 0.1))
+				_body(center, radius, fill)
+				draw_colored_polygon(PackedVector2Array([
+					center + Vector2(radius * 0.15, -radius * 0.35),
+					center + Vector2(radius * 0.72, 0.0),
+					center + Vector2(radius * 0.15, radius * 0.35),
+				]), band)
+			"phantom":
+				draw_arc(center + Vector2(-radius * 0.2, radius * 0.05), radius * 1.15, 2.4, 5.2, 18, emit, maxf(2.0, radius * 0.1))
+				_body(center, radius, fill)
+				draw_arc(center, radius * 0.55, 0.8, 4.6, 16, band, maxf(1.6, radius * 0.1))
+			"magnet":
+				_body(center, radius, fill)
+				draw_circle(center + Vector2(-radius * 0.28, 0.0), radius * 0.16, Color(0.85, 0.12, 0.14))
+				draw_circle(center + Vector2(radius * 0.28, 0.0), radius * 0.16, Color(0.15, 0.35, 0.85))
+				draw_line(center + Vector2(-radius * 0.1, -radius * 0.42), center + Vector2(-radius * 0.1, radius * 0.42), band, maxf(1.5, radius * 0.08))
+			"freeze":
+				_body(center, radius, fill.lightened(0.08))
+				draw_colored_polygon(PackedVector2Array([
+					center + Vector2(0.0, -radius * 0.72),
+					center + Vector2(radius * 0.16, -radius * 0.1),
+					center + Vector2(0.0, radius * 0.15),
+					center + Vector2(-radius * 0.16, -radius * 0.1),
+				]), Color(0.95, 0.98, 1.0, 0.9))
+				draw_circle(center + Vector2(radius * 0.22, radius * 0.2), radius * 0.1, band)
+			_:
+				_body(center, radius, fill)
+				draw_circle(center, radius * 0.28, emit)
+				for ray in 6:
+					var ang := float(ray) / 6.0 * TAU + float(index) * 0.2
+					var dir := Vector2(cos(ang), sin(ang))
+					draw_line(center + dir * radius * 0.34, center + dir * radius * 0.95, Color(1.0, 0.72, 0.28), maxf(1.6, radius * 0.08))
+
+	func _body(center: Vector2, radius: float, color: Color) -> void:
+		draw_circle(center + Vector2(0, radius * 0.12), radius, Color(0, 0, 0, 0.28))
+		draw_circle(center, radius, color.darkened(0.28))
+		draw_circle(center + Vector2(-radius * 0.12, -radius * 0.16), radius * 0.86, color)
+		draw_circle(center + Vector2(-radius * 0.32, -radius * 0.34), radius * 0.26, color.lightened(0.4))
+		draw_arc(center, radius * 0.92, 0.3, 2.2, 14, Color(1, 1, 1, 0.35), maxf(1.2, radius * 0.07))
 
 
 class LawnSwatch extends Control:

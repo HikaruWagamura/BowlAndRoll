@@ -226,6 +226,12 @@ static func ensure_wallet(data) -> Dictionary:
 
 static func products() -> Array:
 	var out: Array = []
+	for row in SPECIALS:
+		out.append(_product(
+			"feat_pack_%s" % row["id"], "featured", "%s pack" % row["name"],
+			"Four bowls. One each end. %s" % row["blurb"],
+			140, 45, "rare", "pack", str(row["id"])
+		))
 	out.append(_product("feat_starter", "featured", "Club starter", "Earn gold in play, or spend diamonds. Same items both ways.", 0, 0, "common", "info"))
 	out.append(_product("arena_indoor", "featured", "Indoor carpet hall", "Light hall, carpet speed, no weather.", 180, 50, "rare", "arena", "indoor"))
 	out.append(_product("carpet_carpet_plush", "featured", "Plush pile carpet", "Thick indoor pile. Slower than felt.", 170, 44, "rare", "carpet", "carpet_plush"))
