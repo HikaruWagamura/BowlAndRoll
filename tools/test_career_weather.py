@@ -70,6 +70,9 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("career_club", HONOURS)
         self.assertIn("career_country", HONOURS)
         self.assertIn("_grant_career_honours", PROFILE)
+        self.assertNotIn("for pass in", CAREER)
+        self.assertIn("for heat in 2:", CAREER)
+        self.assertIn("const MODES: PackedStringArray =", CAREER)
 
     def test_eight_club_circle_is_fourteen_nights(self) -> None:
         n = 8

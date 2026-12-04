@@ -11,12 +11,12 @@ const YOU := "You"
 const VERSION := 2
 const WEEKS := 52
 const LEAGUE_NIGHTS := 14
-const MODES := PackedStringArray(["random", "still", "max_wind", "max_rain", "ultimate"])
-const MODE_NAMES := PackedStringArray(["RANDOM", "STILL", "MAX WIND", "MAX RAIN", "ULTIMATE"])
-const MONTHS := PackedStringArray([
+const MODES: PackedStringArray = ["random", "still", "max_wind", "max_rain", "ultimate"]
+const MODE_NAMES: PackedStringArray = ["RANDOM", "STILL", "MAX WIND", "MAX RAIN", "ULTIMATE"]
+const MONTHS: PackedStringArray = [
 	"JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
 	"JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
-])
+]
 const KIND_LEAGUE := "league"
 const KIND_BYE := "bye"
 const KIND_CUP := "club_cup"
@@ -389,7 +389,7 @@ static func _league_pairs(people: PackedStringArray) -> Array:
 	for i in n:
 		order.append(i)
 	var pairs: Array = []
-	for pass in 2:
+	for heat in 2:
 		var spinning: Array = order.duplicate()
 		for _round in n - 1:
 			for i in int(n / 2):
@@ -397,7 +397,7 @@ static func _league_pairs(people: PackedStringArray) -> Array:
 				var b: int = spinning[n - 1 - i]
 				if a != 0 and b != 0:
 					continue
-				var you_home := (a == 0 and pass == 0) or (b == 0 and pass == 1)
+				var you_home := (a == 0 and heat == 0) or (b == 0 and heat == 1)
 				var them_i := b if a == 0 else a
 				pairs.append({"them": people[them_i], "home": you_home})
 			var keep = spinning[0]
