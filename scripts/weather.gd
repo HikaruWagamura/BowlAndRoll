@@ -8,7 +8,8 @@ const RAIN_CLEAR := 0
 const RAIN_FINE := 1
 const RAIN_HEAVY := 2
 const MPH_MAX := 13.0
-const LATERAL := 0.012
+## 13 mph drifts a draw about a metre. 1–4 mph stays a flag.
+const LATERAL := 0.007
 const DRAG_PER_MPH := 0.035
 const JACK_SCALE := 1.55
 
@@ -26,6 +27,14 @@ static func roll(mode: String = "random") -> GreenWeather:
 	return w
 
 
+static func roll_for_week(week: int, kind: String, mode: String = "random") -> GreenWeather:
+	if mode != "random" and mode != "":
+		return roll(mode)
+	var w := GreenWeather.new()
+	w.apply_week(week, kind)
+	return w
+
+
 static func from_dict(data: Dictionary) -> GreenWeather:
 	var w := GreenWeather.new()
 	w.rain = int(data.get("rain", RAIN_CLEAR))
@@ -35,6 +44,44 @@ static func from_dict(data: Dictionary) -> GreenWeather:
 	var planar := Vector2(dx, dz)
 	w.dir = planar.normalized() if planar.length() > 0.001 else Vector2(1.0, 0.0)
 	return w
+
+
+func apply_week(week: int, kind: String) -> void:
+	var winter := week <= 8 or week >= 48
+	var summer := week >= 21 and week <= 33
+	var cup := kind == "club_cup" or kind == "county" or kind == "nationals" or kind == "country"
+	var pick := randf()
+	if winter:
+		if pick < 0.28:
+			rain = RAIN_CLEAR
+		elif pick < 0.68:
+			rain = RAIN_FINE
+		else:
+			rain = RAIN_HEAVY
+		base_mph = _roll_mph() + 1.4
+	elif summer:
+		if pick < 0.62:
+			rain = RAIN_CLEAR
+		elif pick < 0.90:
+			rain = RAIN_FINE
+		else:
+			rain = RAIN_HEAVY
+		base_mph = _roll_mph() * 0.72
+	else:
+		rain = _roll_rain()
+		base_mph = _roll_mph()
+	if cup:
+		if rain < RAIN_FINE and randf() < 0.45:
+			rain = RAIN_FINE
+		base_mph += 1.2
+	if kind == "nationals" or kind == "country":
+		base_mph = maxf(base_mph, 5.0)
+		if randf() < 0.35:
+			rain = RAIN_HEAVY
+	base_mph = clampf(base_mph, 0.0, MPH_MAX)
+	if base_mph < 0.4:
+		base_mph = 0.0
+	dir = _random_dir()
 
 
 func apply_mode(mode: String) -> void:
@@ -93,7 +140,7 @@ func live_dir() -> Vector2:
 
 func rain_name() -> String:
 	if rain >= RAIN_HEAVY:
-		return "HEAVY RAIN"
+		return "WHITE RAIN"
 	if rain == RAIN_FINE:
 		return "FINE RAIN"
 	return "CLEAR"
@@ -101,9 +148,9 @@ func rain_name() -> String:
 
 func rain_drag() -> float:
 	if rain >= RAIN_HEAVY:
-		return 0.62
+		return 0.88
 	if rain == RAIN_FINE:
-		return 0.26
+		return 0.28
 	return 0.0
 
 
@@ -146,6 +193,23 @@ func compass() -> float:
 	# 0° is down the green (toward −Z, the jack). Clockwise from there.
 	var d := live_dir()
 	return rad_to_deg(atan2(d.x, -d.y))
+
+
+func push_name() -> String:
+	if live_mph() < 0.4:
+		return "STILL"
+	var d := live_dir()
+	var along := d.dot(Vector2(0.0, -1.0))
+	var across := d.x
+	if absf(along) >= absf(across):
+		return "HEADWIND" if along < 0.0 else "TAILWIND"
+	return "FROM LEFT" if across > 0.0 else "FROM RIGHT"
+
+
+func hud_right() -> String:
+	if rain != RAIN_CLEAR:
+		return rain_name()
+	return push_name()
 
 
 func line() -> String:

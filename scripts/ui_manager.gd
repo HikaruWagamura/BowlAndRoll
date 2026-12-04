@@ -1061,7 +1061,7 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 func _build_weather_dial() -> void:
 	weather_box = Panel.new()
 	weather_box.position = Vector2(172.0, 46.0)
-	weather_box.size = Vector2(214.0, 30.0)
+	weather_box.size = Vector2(248.0, 30.0)
 	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.z_index = 22
 	var box := StyleBoxFlat.new()
@@ -1096,7 +1096,7 @@ func _build_weather_dial() -> void:
 	weather_rain = Label.new()
 	weather_rain.text = "CLEAR"
 	weather_rain.position = Vector2(100.0, 0.0)
-	weather_rain.size = Vector2(108.0, 30.0)
+	weather_rain.size = Vector2(140.0, 30.0)
 	weather_rain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	weather_rain.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_rain.add_theme_font_override("font", HUD_FONT)
@@ -1115,7 +1115,7 @@ func show_weather(weather) -> void:
 	weather_box.visible = true
 	var mph := float(weather.live_mph())
 	weather_mph.text = "STILL" if mph < 0.4 else ("%d MPH" % int(round(mph)))
-	weather_rain.text = str(weather.rain_name())
+	weather_rain.text = str(weather.hud_right()) if weather.has_method("hud_right") else str(weather.rain_name())
 	weather_arrow.rotation = deg_to_rad(float(weather.compass()))
 	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#F5C84B")
 

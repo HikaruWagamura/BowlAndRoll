@@ -74,6 +74,9 @@ var _sky_mat: ProceduralSkyMaterial
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
 var _rain: GPUParticles3D
+var _rain_mat: StandardMaterial3D
+var _rain_mesh: BoxMesh
+var _green_mat: ShaderMaterial
 var _world: WorldEnvironment
 
 
@@ -253,11 +256,13 @@ func _build_rain() -> void:
 	rain.position = Vector3(0.0, 14.0, FAR_Z * 0.45)
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(0.012, 0.42, 0.012)
+	_rain_mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(0.78, 0.86, 0.96, 0.42)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mesh.material = mat
+	_rain_mat = mat
 	rain.draw_pass_1 = mesh
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -292,8 +297,16 @@ func apply_weather(weather) -> void:
 		_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.70, 0.74, 0.80), wet)
 	if _fill != null:
 		_fill.light_energy = lerpf(0.48, 0.22, wet)
+	if _green_mat != null:
+		_green_mat.set_shader_parameter("stripe_a", Color(0.40, 0.82, 0.20).lerp(Color(0.16, 0.34, 0.14), wet))
+		_green_mat.set_shader_parameter("stripe_b", Color(0.16, 0.60, 0.16).lerp(Color(0.07, 0.24, 0.10), wet))
 	if _rain != null:
-		_rain.amount = 420 if wet < 0.7 else 1100
+		var heavy := wet >= 0.7
+		if _rain_mesh != null:
+			_rain_mesh.size = Vector3(0.022, 0.78, 0.022) if heavy else Vector3(0.008, 0.28, 0.008)
+		if _rain_mat != null:
+			_rain_mat.albedo_color = Color(0.93, 0.96, 1.0, 0.62) if heavy else Color(0.78, 0.86, 0.96, 0.28)
+		_rain.amount = 520 if wet < 0.7 else 1400
 		_rain.emitting = wet > 0.05
 		tick_weather(weather)
 
@@ -543,7 +556,7 @@ func _build_playing_surface() -> void:
 	plane.size = Vector2(HALF_WIDTH * 2.0, LENGTH + near_extra)
 	surface.mesh = plane
 	surface.position = Vector3(0.0, SURFACE_Y, -LENGTH * 0.5 + near_extra * 0.5)
-	surface.material_override = _grass_material(
+	_green_mat = _grass_material(
 		Color(0.40, 0.82, 0.20),
 		Color(0.16, 0.60, 0.16),
 		0.46,
@@ -552,6 +565,7 @@ func _build_playing_surface() -> void:
 		true,
 		0.85
 	)
+	surface.material_override = _green_mat
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(surface)
 

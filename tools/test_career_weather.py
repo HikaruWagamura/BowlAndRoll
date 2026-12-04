@@ -12,13 +12,14 @@ WEATHER = (ROOT / "scripts" / "weather.gd").read_text(encoding="utf-8")
 CAREER = (ROOT / "scripts" / "career.gd").read_text(encoding="utf-8")
 LAWN = (ROOT / "scripts" / "lawn_match.gd").read_text(encoding="utf-8")
 UI = (ROOT / "scripts" / "ui_manager.gd").read_text(encoding="utf-8")
-SETTINGS = MENU
+HONOURS = (ROOT / "scripts" / "honours.gd").read_text(encoding="utf-8")
+PROFILE = (ROOT / "scripts" / "flickdisc_profile.gd").read_text(encoding="utf-8")
 
 
 class CareerWeatherTests(unittest.TestCase):
     def test_home_board_tile_is_career(self) -> None:
         self.assertIn('"CAREER"', MENU)
-        self.assertIn("Season · weather · table", MENU)
+        self.assertIn("52 weeks · cups · weather", MENU)
         self.assertIn('"career"', MENU)
         self.assertNotIn('"THE BOARD", "Wins · ends · runs"', MENU)
 
@@ -26,6 +27,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn('_back_on(page, "career")', MENU)
         self.assertIn("func _build_career()", MENU)
         self.assertIn("PLAY THIS WEEK", MENU)
+        self.assertIn("CONTINUE WEEK", MENU)
 
     def test_gear_uses_hero_and_switches_not_blue_rows(self) -> None:
         self.assertIn("func _switch_row(", MENU)
@@ -45,6 +47,9 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("_wobble", WEATHER)
         self.assertIn("RAIN_HEAVY", WEATHER)
         self.assertIn("ultimate", WEATHER)
+        self.assertIn("func apply_week(", WEATHER)
+        self.assertIn("func push_name(", WEATHER)
+        self.assertIn("WHITE RAIN", WEATHER)
 
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
@@ -52,12 +57,19 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("rink.apply_weather(weather)", LAWN)
         self.assertIn("ui.show_weather(weather)", LAWN)
         self.assertIn("func show_weather(", UI)
+        self.assertIn("_green_mat", (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8"))
 
-    def test_career_builds_a_fourteen_night_season(self) -> None:
-        self.assertIn("n - 1", CAREER)
-        self.assertIn("for pass in 2:", CAREER)
-        self.assertIn("standing_lines", CAREER)
-        self.assertIn("mini(7, LiveFaces.RIVALS.size())", CAREER)
+    def test_career_is_a_fifty_two_week_year(self) -> None:
+        self.assertIn("const WEEKS := 52", CAREER)
+        self.assertIn("const LEAGUE_NIGHTS := 14", CAREER)
+        self.assertIn("KIND_CUP", CAREER)
+        self.assertIn("KIND_COUNTY", CAREER)
+        self.assertIn("KIND_NATIONALS", CAREER)
+        self.assertIn("KIND_COUNTRY", CAREER)
+        self.assertIn("func path_state(", CAREER)
+        self.assertIn("career_club", HONOURS)
+        self.assertIn("career_country", HONOURS)
+        self.assertIn("_grant_career_honours", PROFILE)
 
     def test_eight_club_circle_is_fourteen_nights(self) -> None:
         n = 8
@@ -84,6 +96,22 @@ class CareerWeatherTests(unittest.TestCase):
                 spinning[0] = keep
         self.assertEqual(week, 14)
         self.assertEqual(fixtures, 14)
+
+    def test_year_layout_has_cups_and_league(self) -> None:
+        reserved = {11, 12, 13, 24, 25, 26, 36, 37, 38, 47, 48, 49, 50, 51}
+        self.assertEqual(len(reserved), 14)
+        open_weeks = [w for w in range(52) if w not in reserved]
+        self.assertEqual(len(open_weeks), 38)
+        used: set[int] = set()
+        picks: list[int] = []
+        for i in range(14):
+            idx = min(int(i * len(open_weeks) / 14), len(open_weeks) - 1)
+            while idx in used:
+                idx = (idx + 1) % len(open_weeks)
+            used.add(idx)
+            picks.append(open_weeks[idx])
+        self.assertEqual(len(set(picks)), 14)
+        self.assertTrue(set(picks).isdisjoint(reserved))
 
 
 if __name__ == "__main__":

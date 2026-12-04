@@ -192,6 +192,10 @@ var career_forecast: Label
 var career_table: Label
 var career_play_btn: Button
 var career_mode_row: VBoxContainer
+var career_kind_label: Label
+var career_bulletin: Label
+var career_path_row: HBoxContainer
+var career_pips: HBoxContainer
 var settings_hero_name: Label
 var settings_hero_face: TextureRect
 var settings_hero_letter: Label
@@ -955,7 +959,7 @@ func _build_home() -> void:
 		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
 		_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE", "You and the jack", _home_art.get("practice") as Texture2D, "practice", false),
-		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "Season · weather · table", _home_art.get("board") as Texture2D, "career", true),
+		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "52 weeks · cups · weather", _home_art.get("board") as Texture2D, "career", true),
 	]
 
 	home_record_box = Panel.new()
@@ -1340,10 +1344,34 @@ func _build_career() -> void:
 	root.add_child(page)
 	_back_on(page, "home")
 	box.add_child(_title("CAREER"))
-	career_week_label = _label("WEEK 1", 14, GOLD, bold_font)
+	career_week_label = _label("YEAR 1  ·  JANUARY  ·  WEEK 1 / 52", 14, GOLD, bold_font)
 	career_week_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(career_week_label)
-	box.add_child(_wrapped("A club season. Fourteen nights, home and away, a table that moves, and weather on every green. Practice lives here."))
+	career_kind_label = _label("LEAGUE", 12, CREAM, bold_font)
+	career_kind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(career_kind_label)
+	box.add_child(_wrapped("A club year. Fourteen league nights, a championship, county if they call, nationals if you are scouted. Practice lives here."))
+	career_path_row = HBoxContainer.new()
+	career_path_row.add_theme_constant_override("separation", 6)
+	for title in ["LEAGUE", "CUP", "COUNTY", "NATS", "COUNTRY"]:
+		var chip := _button(title, 10)
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.custom_minimum_size = Vector2(0, 36)
+		chip.set_meta("career_path", title)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		career_path_row.add_child(chip)
+	box.add_child(career_path_row)
+	career_pips = HBoxContainer.new()
+	career_pips.custom_minimum_size = Vector2(0, 10)
+	career_pips.add_theme_constant_override("separation", 4)
+	for i in 13:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(0, 8)
+		pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pip.color = Color(0.20, 0.28, 0.42, 0.9)
+		pip.set_meta("pip_index", i)
+		career_pips.add_child(pip)
+	box.add_child(career_pips)
 	var fixture := PanelContainer.new()
 	fixture.add_theme_stylebox_override("panel", _chrome(Color(0.10, 0.08, 0.16, 0.96), GOLD, 2, 18, 14, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
 	var fix_col := VBoxContainer.new()
@@ -1357,10 +1385,12 @@ func _build_career() -> void:
 	fix_col.add_child(career_forecast)
 	fixture.add_child(fix_col)
 	box.add_child(fixture)
+	career_bulletin = _wrapped("A club year. League nights, a championship, and a call if you earn it.")
+	box.add_child(career_bulletin)
 	career_play_btn = _primary("PLAY THIS WEEK", _play_career_week)
 	box.add_child(career_play_btn)
 	box.add_child(_kicker("CONDITIONS"))
-	box.add_child(_wrapped("Random is the season. Still, max wind, max rain, or ultimate override the night."))
+	box.add_child(_wrapped("Random is the year. Still, max wind, max rain, or ultimate override the green."))
 	var mode_wrap := VBoxContainer.new()
 	career_mode_row = mode_wrap
 	mode_wrap.add_theme_constant_override("separation", 6)
@@ -1410,18 +1440,26 @@ func _play_career_week() -> void:
 	var season: Dictionary = profile.season()
 	var fixture: Dictionary = ClubCareer.next_fixture(season)
 	if fixture.is_empty():
-		profile.save_season(ClubCareer.new_season())
+		var fresh: Dictionary = ClubCareer.new_season(int(season.get("year", 1)) + 1)
+		fresh["mode"] = str(season.get("mode", "random"))
+		profile.save_season(fresh)
 		_sync_career()
 		return
+	if not ClubCareer.is_playable(season, fixture):
+		profile.save_season(ClubCareer.advance_week(season, fixture))
+		_toast(str(profile.season().get("bulletin", "The table moved.")))
+		_sync_career()
+		return
+	var them := str(fixture.get("them", "Marlow"))
 	var weather = ClubCareer.fixture_weather(season, fixture)
 	_emit_play({
 		"channel": "career",
 		"back": "career",
 		"rink": "lawn",
 		"opponent": "ai",
-		"rival": str(fixture.get("them", "Marlow")),
-		"difficulty": ClubCareer.skill_of(str(fixture.get("them", "Marlow"))),
-		"match_index": 1,
+		"rival": them,
+		"difficulty": ClubCareer.ai_difficulty(them),
+		"match_index": int(fixture.get("match_index", 1)),
 		"ditch": true,
 		"guide": 0,
 		"players": 2,
@@ -1437,30 +1475,51 @@ func _sync_career() -> void:
 		return
 	var season: Dictionary = profile.season()
 	var fixture: Dictionary = ClubCareer.next_fixture(season)
-	var week := int(season.get("week", 0)) + 1
+	var week := int(season.get("week", 0))
 	if career_week_label != null:
-		career_week_label.text = "YEAR %d  ·  WEEK %d / 14" % [int(season.get("year", 1)), clampi(week, 1, 14)]
+		career_week_label.text = "YEAR %d  ·  %s  ·  WEEK %d / 52" % [
+			int(season.get("year", 1)),
+			ClubCareer.month_of(clampi(week, 0, 51)),
+			clampi(week + 1, 1, 52),
+		]
+	if career_bulletin != null:
+		career_bulletin.text = str(season.get("bulletin", ""))
+	_paint_career_path(season)
+	_paint_career_pips(season)
 	if fixture.is_empty():
+		if career_kind_label != null:
+			career_kind_label.text = "YEAR DONE"
 		if career_fixture_title != null:
 			career_fixture_title.text = "Season done"
 		if career_fixture_body != null:
-			career_fixture_body.text = "The table is final. Play again to start a new year."
+			career_fixture_body.text = "The table is final. A new year starts when you are ready."
 		if career_forecast != null:
 			career_forecast.text = "STILL"
 		if career_play_btn != null:
-			career_play_btn.text = "NEW SEASON"
+			career_play_btn.text = "NEW YEAR"
 	else:
-		var them := str(fixture.get("them", "Marlow"))
-		var home := bool(fixture.get("home", true))
-		var weather = ClubCareer.fixture_weather(season, fixture)
+		var kind := str(fixture.get("kind", "bye"))
+		var them := str(fixture.get("them", ""))
+		var playable := ClubCareer.is_playable(season, fixture)
+		if career_kind_label != null:
+			career_kind_label.text = ClubCareer.kind_title(kind)
 		if career_fixture_title != null:
-			career_fixture_title.text = them
+			if playable:
+				career_fixture_title.text = them
+			elif kind == "bye":
+				career_fixture_title.text = "Table week"
+			else:
+				career_fixture_title.text = "Not called"
 		if career_fixture_body != null:
-			career_fixture_body.text = ("%s. Four ends. Skill %d." % ["Home" if home else "Away", ClubCareer.skill_of(them)])
+			career_fixture_body.text = ClubCareer.format_line(fixture)
+		var weather = ClubCareer.fixture_weather(season, fixture)
 		if career_forecast != null:
 			career_forecast.text = weather.line()
 		if career_play_btn != null:
-			career_play_btn.text = "PLAY %s" % them.to_upper()
+			if playable:
+				career_play_btn.text = "PLAY %s" % them.to_upper()
+			else:
+				career_play_btn.text = "CONTINUE WEEK"
 	if career_table != null:
 		career_table.text = "\n".join(ClubCareer.standing_lines(season))
 	if career_mode_row != null:
@@ -1470,6 +1529,48 @@ func _sync_career() -> void:
 				var ident := str(chip.get_meta("career_mode", ""))
 				var on := ident == mode
 				_paint_button(chip as Button, GOLD if on else PLUM, GOLD, Color("#1A1208") if on else CREAM, 11, 10, 1)
+
+
+func _paint_career_path(season: Dictionary) -> void:
+	if career_path_row == null:
+		return
+	var states := ClubCareer.path_state(season)
+	for i in career_path_row.get_child_count():
+		var chip := career_path_row.get_child(i) as Button
+		var state := str(states[i]) if i < states.size() else "LOCK"
+		var fill := PLUM
+		var ink := CREAM
+		if state == "WON" or state == "LIVE" or state == "OPEN":
+			fill = GOLD
+			ink = Color("#1A1208")
+		elif state == "WAIT":
+			fill = Color(0.12, 0.18, 0.32, 0.96)
+		else:
+			fill = Color(0.08, 0.10, 0.16, 0.9)
+			ink = MUTED
+		_paint_button(chip, fill, GOLD, ink, 10, 8, 1)
+
+
+func _paint_career_pips(season: Dictionary) -> void:
+	if career_pips == null:
+		return
+	var week := int(season.get("week", 0))
+	var quarter := clampi(int(week / 13), 0, 3)
+	var fixtures: Array = season.get("fixtures", [])
+	for i in career_pips.get_child_count():
+		var pip := career_pips.get_child(i) as ColorRect
+		var w := quarter * 13 + i
+		var kind := "bye"
+		if w < fixtures.size():
+			kind = str(fixtures[w].get("kind", "bye"))
+		var fill := Color(0.20, 0.28, 0.42, 0.9)
+		if w < week:
+			fill = GOLD
+		elif w == week:
+			fill = CREAM
+		elif kind == "club_cup" or kind == "county" or kind == "nationals" or kind == "country":
+			fill = Color(0.72, 0.42, 0.18, 0.95)
+		pip.color = fill
 
 
 func _build_practice() -> void:
@@ -1908,7 +2009,7 @@ func _build_settings() -> void:
 	how_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	how_col.add_child(how_art)
 	how_col.add_child(_kicker("HOW A ROUND WORKS"))
-	how_col.add_child(_wrapped("Drag the bowl back. The cream line is your finger. The blocks are where it will run. Let go — it leaves your hand and takes its bias as it slows.\n\nA match is four bowls each. Career is the season. Live Game is the club. Honours live on the Me tab."))
+	how_col.add_child(_wrapped("Drag the bowl back. The cream line is your finger. The blocks are where it will run. Let go — it leaves your hand and takes its bias as it slows.\n\nA match is four bowls each. Career is a 52-week year. Live Game is the club. Honours live on the Me tab."))
 	how.add_child(how_col)
 	box.add_child(how)
 

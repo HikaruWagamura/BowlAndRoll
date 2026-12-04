@@ -273,12 +273,30 @@ func season() -> Dictionary:
 
 func save_season(data: Dictionary) -> void:
 	career = ClubCareer.ensure(data)
+	_grant_career_honours()
 	save_profile()
 
 
 func note_career(fixture: Dictionary, you_points: int, them_points: int, you_won: bool) -> void:
 	career = ClubCareer.record_player(season(), fixture, you_points, them_points, you_won)
+	_grant_career_honours()
 	save_profile()
+
+
+func _grant_career_honours() -> void:
+	var season: Dictionary = ClubCareer.ensure(career)
+	if bool(season.get("club_champ", false)):
+		grant_honour("career_club")
+	if bool(season.get("county_champ", false)):
+		grant_honour("career_county")
+	if bool(season.get("scouted", false)) or bool(season.get("qualifier_ok", false)):
+		grant_honour("career_scouted")
+	if bool(season.get("national_champ", false)):
+		grant_honour("career_nationals")
+	if bool(season.get("country_champ", false)):
+		grant_honour("career_country")
+	if int(season.get("week", 0)) >= ClubCareer.WEEKS and ClubCareer.table_place(season) == 1:
+		grant_honour("career_table")
 
 
 func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> void:

@@ -19,6 +19,12 @@ const LIST := [
 	{"id": "fours", "title": "FOURS", "body": "Win an eight-player match.", "art": "medal"},
 	{"id": "first_live", "title": "ON THE GREEN", "body": "Win a live game.", "art": "medal"},
 	{"id": "promoted", "title": "PROMOTION", "body": "Step up a club division.", "art": "medal"},
+	{"id": "career_table", "title": "CLUB TOP", "body": "Finish a career year top of the table.", "art": "gold"},
+	{"id": "career_club", "title": "CLUB CUP", "body": "Win the club championship.", "art": "gold"},
+	{"id": "career_county", "title": "COUNTY", "body": "Get the county call and win it.", "art": "silver"},
+	{"id": "career_scouted", "title": "SCOUTED", "body": "The country is watching.", "art": "medal"},
+	{"id": "career_nationals", "title": "NATIONALS", "body": "Win the national championship.", "art": "gold"},
+	{"id": "career_country", "title": "COUNTRY", "body": "Play for the country.", "art": "gold"},
 ]
 
 

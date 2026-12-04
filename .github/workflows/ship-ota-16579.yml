@@ -2,9 +2,7 @@
 name: Ship OTA 1.5.79
 
 on:
-  push:
-    branches:
-      - cursor/career-weather-67eb
+  workflow_dispatch:
 
 concurrency:
   group: ship-ota-16579
