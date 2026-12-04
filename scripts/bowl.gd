@@ -60,6 +60,8 @@ var stop_timer := 0.0
 var punch := 0.0
 var in_ditch := false
 var frozen := false
+var freeze_held := false
+var freeze_pin := Vector3.ZERO
 var is_toucher := false
 var palette_index := 0
 var bias_type := 0
@@ -154,6 +156,144 @@ static func apply_special_finish(holder: Node3D, ident: String) -> void:
 			mat.albedo_color = band
 			mat.emission_energy_multiplier = 0.25
 		mi.material_override = mat
+	_attach_special_mark(holder, ident)
+
+
+static func clear_special_mark(holder: Node3D) -> void:
+	if holder == null:
+		return
+	var old := holder.get_node_or_null("SpecialMark")
+	if old != null:
+		holder.remove_child(old)
+		old.free()
+
+
+static func make_burst(parent: Node3D, at: Vector3) -> Node3D:
+	var burst := Node3D.new()
+	burst.name = "ExplodeBurst"
+	burst.position = at
+	if parent != null:
+		parent.add_child(burst)
+	_fill_explode(burst, 1.85)
+	return burst
+
+
+static func _attach_special_mark(holder: Node3D, ident: String) -> void:
+	clear_special_mark(holder)
+	var mark := Node3D.new()
+	mark.name = "SpecialMark"
+	holder.add_child(mark)
+	match ident:
+		"explode":
+			_fill_explode(mark, 1.0)
+		"precision":
+			_add_ring(mark, 0.24, 0.3, Color(1.0, 1.0, 1.0), 1.8, Vector3.ZERO)
+			_add_ring(mark, 0.34, 0.4, Color(0.55, 0.9, 1.0), 1.5, Vector3.ZERO)
+		"speed":
+			for i in 3:
+				var streak := _shard(Vector3(0.012, 0.012, 0.22), Color(1.0, 0.55, 0.12), 2.2)
+				streak.position = Vector3(0.0, 0.04, -0.22 - float(i) * 0.12)
+				mark.add_child(streak)
+			var chevron := _shard(Vector3(0.09, 0.028, 0.07), Color(1.0, 0.92, 0.7), 1.6)
+			chevron.position = Vector3(0.0, 0.05, 0.16)
+			mark.add_child(chevron)
+		"phantom":
+			for i in 7:
+				var bead := _sphere(0.028, Color(0.72, 0.45, 1.0), 1.5)
+				var t := float(i) / 6.0
+				var ang := lerpf(0.4, 2.6, t)
+				bead.position = Vector3(cos(ang) * 0.26, 0.06, sin(ang) * 0.16 - 0.06)
+				mark.add_child(bead)
+		"magnet":
+			var red := _sphere(0.045, Color(0.86, 0.12, 0.16), 0.8)
+			red.position = Vector3(-0.09, 0.02, 0.12)
+			mark.add_child(red)
+			var blue := _sphere(0.045, Color(0.16, 0.38, 0.92), 0.8)
+			blue.position = Vector3(0.09, 0.02, 0.12)
+			mark.add_child(blue)
+		"freeze":
+			for i in 5:
+				var ice := _shard(Vector3(0.03, 0.03, 0.18), Color(0.9, 0.98, 1.0), 1.3)
+				var ang := float(i) / 5.0 * TAU
+				var dir := Vector3(cos(ang) * 0.4, 0.85, sin(ang) * 0.4).normalized()
+				ice.position = dir * 0.2
+				ice.transform = Transform3D(_aim_basis(dir), dir * 0.2)
+				mark.add_child(ice)
+		_:
+			pass
+
+
+static func _fill_explode(mark: Node3D, scale: float) -> void:
+	for i in 10:
+		var ang := float(i) / 10.0 * TAU
+		var dir := Vector3(cos(ang), 0.28 + float(i % 3) * 0.12, sin(ang)).normalized()
+		var shard := _shard(Vector3(0.04, 0.04, 0.2) * scale, Color(1.0, 0.46, 0.08), 3.2)
+		shard.position = dir * 0.3 * scale
+		shard.transform = Transform3D(_aim_basis(dir), dir * 0.3 * scale)
+		mark.add_child(shard)
+	for i in 6:
+		var ang2 := float(i) / 6.0 * TAU + 0.35
+		var spark := _sphere(0.035 * scale, Color(1.0, 0.82, 0.28), 3.6)
+		spark.position = Vector3(cos(ang2), 0.35, sin(ang2)) * 0.48 * scale
+		mark.add_child(spark)
+	var core := _sphere(0.07 * scale, Color(1.0, 0.28, 0.08), 4.0)
+	mark.add_child(core)
+
+
+static func _add_ring(parent: Node3D, inner: float, outer: float, color: Color, energy: float, at: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = inner
+	mesh.outer_radius = outer
+	mesh.rings = 8
+	mesh.ring_segments = 48
+	ring.mesh = mesh
+	ring.material_override = _glow_mat(color, energy)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = at
+	ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	parent.add_child(ring)
+
+
+static func _shard(size: Vector3, color: Color, energy: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	node.mesh = mesh
+	node.material_override = _glow_mat(color, energy)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
+static func _sphere(radius: float, color: Color, energy: float) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 10
+	mesh.rings = 6
+	node.mesh = mesh
+	node.material_override = _glow_mat(color, energy)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
+static func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = energy
+	mat.roughness = 0.22
+	mat.metallic = 0.15
+	return mat
+
+
+static func _aim_basis(dir: Vector3) -> Basis:
+	var up := Vector3.UP
+	if absf(dir.dot(Vector3.UP)) > 0.92:
+		up = Vector3.FORWARD
+	return Basis.looking_at(dir, up)
 
 
 static func apply_team(mat: StandardMaterial3D, index: int, _wide: bool = false, bias: int = 0) -> void:

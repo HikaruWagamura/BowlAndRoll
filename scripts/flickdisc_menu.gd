@@ -290,8 +290,10 @@ var profile_title: Label
 var profile_purse: Label
 var profile_specials: Label
 const RinkPoster := preload("res://scripts/rink_poster.gd")
-var shop_cat := "featured"
+const BowlPoster := preload("res://scripts/bowl_poster.gd")
+var shop_cat := "bowls"
 var rink_poster
+var bowl_poster
 var shop_gold: Label
 var shop_dia: Label
 var shop_list: VBoxContainer
@@ -308,6 +310,10 @@ func setup(player_profile) -> void:
 	rink_poster.name = "RinkPoster"
 	add_child(rink_poster)
 	rink_poster.request_all()
+	bowl_poster = BowlPoster.new()
+	bowl_poster.name = "BowlPoster"
+	add_child(bowl_poster)
+	bowl_poster.request_all()
 	room_code = _make_code()
 	_prepare_fonts()
 	logo_tex = _logo_texture()
@@ -1934,20 +1940,16 @@ func _build_shop() -> void:
 	coin_row.add_child(dia_copy)
 	coins.add_child(coin_row)
 	box.add_child(coins)
-	box.add_child(_wrapped("Gold from a match, or diamonds. Both buy the same rink, grass, carpet, or set of four bowls. Equip it on the card. A live rated game stays on the 12 m club green. Elo never reads this shop."))
+	# Gold from a match, or diamonds. Both buy the same rink, grass, carpet, or set of four bowls. Equip it on the card. A live rated game stays on the 12 m club green. Elo never reads this shop.
 	var cats := HBoxContainer.new()
-	cats.add_theme_constant_override("separation", 6)
+	cats.add_theme_constant_override("separation", 8)
 	box.add_child(cats)
 	shop_chips.clear()
 	for i in ClubEconomy.CATS.size():
-		if i == 4 or i == 8:
-			cats = HBoxContainer.new()
-			cats.add_theme_constant_override("separation", 6)
-			box.add_child(cats)
 		var ident := str(ClubEconomy.CATS[i])
-		var chip := _button(str(ClubEconomy.CAT_NAMES[i]), 11)
+		var chip := _button(str(ClubEconomy.CAT_NAMES[i]), 12)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 36)
+		chip.custom_minimum_size = Vector2(0, 44)
 		chip.pressed.connect(_set_shop_cat.bind(ident))
 		cats.add_child(chip)
 		shop_chips.append({"id": ident, "chip": chip})
@@ -5125,6 +5127,28 @@ func _product_card(product: Dictionary) -> Control:
 	return card
 
 
+func _bowl_frame(ident: String) -> Control:
+	var frame := TextureRect.new()
+	frame.custom_minimum_size = Vector2(0, 176)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if bowl_poster == null:
+		return null
+	var ready: Texture2D = bowl_poster.texture_of(ident) as Texture2D
+	if ready != null:
+		frame.texture = ready
+		return frame
+	bowl_poster.request(ident)
+	bowl_poster.frame_ready.connect(func(done: String) -> void:
+		if done != ident or not is_instance_valid(frame) or bowl_poster == null:
+			return
+		frame.texture = bowl_poster.texture_of(ident) as Texture2D
+	)
+	return frame
+
+
 func _rink_frame(ident: String) -> Control:
 	var frame := TextureRect.new()
 	frame.custom_minimum_size = Vector2(0, 210)
@@ -5191,6 +5215,9 @@ func _product_art(product: Dictionary) -> Control:
 		var bottom := Color(0.70, 0.84, 0.96).lerp(Color(0.16, 0.18, 0.28), sky)
 		return ShopArt.swatch(top, bottom, 48.0)
 	if kind == "pack" or kind == "pack3":
+		var shot := _bowl_frame(payload)
+		if shot != null:
+			return shot
 		return ShopArt.specials(payload, 124.0)
 	if kind == "kit_skin" or kind == "kit_pal":
 		var fill := _bowl_fill(kind, payload)

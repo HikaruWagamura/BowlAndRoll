@@ -3,11 +3,13 @@ extends RefCounted
 
 ## Configurable special-bowl abilities. Lawn match and the disc read this.
 
-const EXPLODE_RADIUS := 1.85
-const EXPLODE_FORCE := 4.6
-const EXPLODE_MAX := 1.35
-const SPEED_SEND := 2.35
-const SPEED_KNOCK := 1.75
+const EXPLODE_RADIUS := 3.4
+const EXPLODE_FORCE := 12.0
+const EXPLODE_MAX := 1.1
+## Eight times a full fire delivery. Faster than that skips the bowls it
+## is meant to smash. The knock is what sends the head flying.
+const SPEED_SEND := 8.0
+const SPEED_KNOCK := 12.0
 const PHANTOM_CURL := 1.72
 const MAGNET_RADIUS := 2.40
 const MAGNET_PULL := 0.55

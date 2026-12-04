@@ -648,16 +648,24 @@ func _shopshot() -> void:
 	_dump_menu("shop_profile_rinks")
 	if menu.rink_poster != null:
 		menu.rink_poster.request_all()
-		var spins := 0
-		while not menu.rink_poster.idle() and spins < 900:
-			await get_tree().process_frame
-			spins += 1
-		print("POSTERS %d idle=%s" % [spins, menu.rink_poster.idle()])
-	menu._set_shop_cat("featured")
+	if menu.bowl_poster != null:
+		menu.bowl_poster.request_all()
+	var spins := 0
+	while spins < 900:
+		var rink_idle: bool = menu.rink_poster == null or menu.rink_poster.idle()
+		var bowl_idle: bool = menu.bowl_poster == null or menu.bowl_poster.idle()
+		if rink_idle and bowl_idle:
+			break
+		await get_tree().process_frame
+		spins += 1
+	var posters_idle: bool = menu.rink_poster == null or menu.rink_poster.idle()
+	print("POSTERS %d idle=%s" % [spins, posters_idle])
+	menu._set_shop_cat("bowls")
 	menu.open_screen("shop")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_featured")
+	_dump_menu("shop_bowls")
 	menu._set_shop_cat("rinks")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -674,14 +682,14 @@ func _shopshot() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_rinks_wide")
-	menu._set_shop_cat("bowls")
+	menu._set_shop_cat("cosmetics")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_dump_menu("shop_bowls")
-	menu._set_shop_cat("specials")
+	_dump_menu("shop_cosmetics")
+	menu._set_shop_cat("profiles")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_dump_menu("shop_specials")
+	_dump_menu("shop_profiles")
 	print("SHOPSHOT done")
 	get_tree().quit(0)
 

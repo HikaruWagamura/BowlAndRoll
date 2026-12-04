@@ -155,7 +155,12 @@ func _physics_process(delta: float) -> void:
 	_impact_bank = false
 	_pair_hits.clear()
 	_still_touching.clear()
+	var fastest := velocity.length()
+	for body in obstacles:
+		fastest = maxf(fastest, body.velocity.length())
 	var substeps := 6
+	if fastest > FIRE_SPEED * 1.35:
+		substeps = clampi(int(ceil(fastest * delta / 0.12)), 8, 40)
 	var step := delta / float(substeps)
 	for _sub in substeps:
 		if in_cup:
@@ -491,6 +496,9 @@ func _advance(body, delta: float, use_shot_bias: bool) -> void:
 		return
 	if bool(body.get("frozen")):
 		body.velocity = Vector3.ZERO
+		if bool(body.get("freeze_held")):
+			var pin: Vector3 = body.freeze_pin
+			body.global_position = Vector3(pin.x, body.global_position.y, pin.z)
 		return
 	var bias := shot_bias if use_shot_bias else 0.0
 	var length_power := shot_power if use_shot_bias else 0.0
@@ -564,19 +572,19 @@ func _resolve_pairs() -> void:
 func _bounce(a, b) -> void:
 	if a.in_ditch or b.in_ditch:
 		return
-	if bool(a.get("frozen")) or bool(b.get("frozen")):
-		if bool(a.get("frozen")):
-			a.velocity = Vector3.ZERO
-		if bool(b.get("frozen")):
-			b.velocity = Vector3.ZERO
-		return
 	var key := _pair_key(a, b)
 	var reach: float = float(a.radius) + float(b.radius)
 	var overlap: bool = a.global_position.distance_to(b.global_position) <= reach + 0.004
 	var jack_hit: bool = a.is_jack or b.is_jack
+	var a_mass := float(a.mass)
+	var b_mass := float(b.mass)
+	if bool(a.get("frozen")):
+		a_mass = 100000.0
+	if bool(b.get("frozen")):
+		b_mass = 100000.0
 	var resolved: Dictionary = BowlScript.resolve(
-		a.global_position, a.velocity, a.radius, a.mass,
-		b.global_position, b.velocity, b.radius, b.mass,
+		a.global_position, a.velocity, a.radius, a_mass,
+		b.global_position, b.velocity, b.radius, b_mass,
 		BowlScript.restitution_for(jack_hit)
 	)
 	a.global_position = resolved["a_pos"]
@@ -586,12 +594,19 @@ func _bounce(a, b) -> void:
 	var impact: float = resolved["impact"]
 	if overlap or impact > 0.2:
 		_still_touching[key] = true
+	_hold_stone(a)
+	_hold_stone(b)
+	if bool(a.get("frozen")) and not bool(b.get("frozen")):
+		_shove_off_stone(b, a)
+	elif bool(b.get("frozen")) and not bool(a.get("frozen")):
+		_shove_off_stone(a, b)
 	if impact <= 0.2:
 		return
-	if special_knock > 1.01:
-		a.velocity *= special_knock
-		b.velocity *= special_knock
-	if explode_armed and not _exploded and (a == self or b == self) and impact > 0.8:
+	if special_knock > 1.01 and (a == self or b == self):
+		var struck = b if a == self else a
+		if not bool(struck.get("frozen")):
+			struck.velocity *= special_knock
+	if explode_armed and not _exploded and (a == self or b == self) and impact > 0.35:
 		_exploded = true
 		_explode_head(a.global_position if a == self else b.global_position)
 	if a != self:
@@ -610,10 +625,36 @@ func _bounce(a, b) -> void:
 	_touching[key] = true
 
 
+func _hold_stone(body) -> void:
+	if body == null or not bool(body.get("frozen")):
+		return
+	body.velocity = Vector3.ZERO
+	if bool(body.get("freeze_held")):
+		var pin: Vector3 = body.freeze_pin
+		body.global_position = Vector3(pin.x, body.global_position.y, pin.z)
+
+
+func _shove_off_stone(mover, stone) -> void:
+	var delta: Vector3 = mover.global_position - stone.global_position
+	delta.y = 0.0
+	var dist := delta.length()
+	var reach := float(mover.radius) + float(stone.radius) + 0.012
+	if dist >= reach:
+		return
+	var n := Vector3(1.0, 0.0, 0.0) if dist < 0.0001 else delta / dist
+	var parked: Vector3 = stone.global_position + n * reach
+	mover.global_position = Vector3(parked.x, mover.global_position.y, parked.z)
+
+
 func _explode_head(at: Vector3) -> void:
-	var keep: float = absf(green_max.x) - 0.35
+	if get_parent() != null:
+		var burst := BowlScript.make_burst(get_parent(), at)
+		get_tree().create_timer(0.55).timeout.connect(func() -> void:
+			if is_instance_valid(burst):
+				burst.queue_free()
+		)
 	for body in obstacles:
-		if body == null or bool(body.get("is_jack")) or bool(body.get("frozen")) or bool(body.get("in_ditch")):
+		if body == null or bool(body.get("frozen")) or bool(body.get("in_ditch")):
 			continue
 		var delta: Vector3 = body.global_position - at
 		delta.y = 0.0
@@ -621,12 +662,10 @@ func _explode_head(at: Vector3) -> void:
 		if dist < 0.04 or dist > SpecialBowls.EXPLODE_RADIUS:
 			continue
 		var dir := delta.normalized()
-		var slide := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.0, 1.0) * SpecialBowls.EXPLODE_MAX
-		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * slide
-		next.x = clampf(next.x, -keep, keep)
-		next.z = clampf(next.z, green_min.y + 0.4, green_max.y - 0.2)
+		var falloff := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.35, 1.0)
+		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * SpecialBowls.EXPLODE_MAX * falloff
 		body.global_position = Vector3(next.x, 0.0, next.z)
-		body.velocity = dir * SpecialBowls.EXPLODE_FORCE * slide
+		body.velocity = dir * SpecialBowls.EXPLODE_FORCE * falloff
 		body.moving = true
 		body.stop_timer = 0.0
 
@@ -1361,6 +1400,7 @@ func _paint_club_bowl() -> void:
 	if special != "":
 		BowlScript.apply_special_finish(holder, special)
 		return
+	BowlScript.clear_special_mark(holder)
 	if palette_index % 2 == 0:
 		var kit := Kit.from_meta(get_tree())
 		if Kit.uses_custom_bowl(kit):

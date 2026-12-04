@@ -11,12 +11,12 @@ const STARTER_SPECIAL := 2
 const PACK_COUNT := 4
 
 const SPECIALS := [
-	{"id": "explode", "name": "EXPLODE", "blurb": "Blasts the head on first knock.", "fill": Color("#E12A32"), "ink": Color("#FFF6E8")},
-	{"id": "precision", "name": "PRECISION", "blurb": "Draws as tight to the jack as the green allows.", "fill": Color("#5AD4EA"), "ink": Color("#07101C")},
-	{"id": "speed", "name": "SPEED", "blurb": "A fast, heavy knock through the head.", "fill": Color("#E85A12"), "ink": Color("#FFF6E8")},
-	{"id": "phantom", "name": "PHANTOM", "blurb": "Takes a bigger curve on the same line.", "fill": Color("#7A3DFF"), "ink": Color("#F4F7FF")},
-	{"id": "magnet", "name": "MAGNET", "blurb": "When it rests, it pulls live bowls toward the jack.", "fill": Color("#D4A017"), "ink": Color("#1A1208")},
-	{"id": "freeze", "name": "FREEZE", "blurb": "After it sits, nothing moves it this end.", "fill": Color("#9BE7FF"), "ink": Color("#07101C")},
+	{"id": "explode", "name": "EXPLODE", "blurb": "Hits, then blasts every bowl in reach.", "fill": Color("#E12A32"), "ink": Color("#FFF6E8"), "gold": 36, "diamonds": 10, "gold3": 82, "diamonds3": 24},
+	{"id": "precision", "name": "PRECISION", "blurb": "Finds a line on the green, tight to the jack.", "fill": Color("#5AD4EA"), "ink": Color("#07101C"), "gold": 96, "diamonds": 28, "gold3": 220, "diamonds3": 64},
+	{"id": "speed", "name": "SPEED", "blurb": "Fires through the head and smashes whatever it meets.", "fill": Color("#E85A12"), "ink": Color("#FFF6E8"), "gold": 44, "diamonds": 12, "gold3": 100, "diamonds3": 28},
+	{"id": "phantom", "name": "PHANTOM", "blurb": "Takes a bigger curve on the same line.", "fill": Color("#7A3DFF"), "ink": Color("#F4F7FF"), "gold": 52, "diamonds": 14, "gold3": 118, "diamonds3": 32},
+	{"id": "magnet", "name": "MAGNET", "blurb": "When it rests, it pulls live bowls toward the jack.", "fill": Color("#D4A017"), "ink": Color("#1A1208"), "gold": 48, "diamonds": 13, "gold3": 108, "diamonds3": 30},
+	{"id": "freeze", "name": "FREEZE", "blurb": "Once it sits, it is stone. Nothing moves it.", "fill": Color("#9BE7FF"), "ink": Color("#07101C"), "gold": 58, "diamonds": 16, "gold3": 130, "diamonds3": 36},
 ]
 
 const GRASS := [
@@ -163,8 +163,8 @@ const EMOJIS := [
 	{"id": "applause", "name": "Applause"},
 ]
 
-const CATS: PackedStringArray = ["featured", "specials", "bowls", "rinks", "grass", "carpet", "lights", "frames", "titles", "emojis", "diamonds"]
-const CAT_NAMES: PackedStringArray = ["FEATURED", "SPECIALS", "BOWLS", "RINKS", "GRASS", "CARPET", "LIGHTS", "FRAMES", "TITLES", "EMOJIS", "DIAMONDS"]
+const CATS: PackedStringArray = ["bowls", "rinks", "cosmetics", "profiles"]
+const CAT_NAMES: PackedStringArray = ["BOWLS", "RINKS", "COSMETICS", "PROFILES"]
 
 
 static func default_wallet() -> Dictionary:
@@ -228,24 +228,19 @@ static func products() -> Array:
 	var out: Array = []
 	for row in SPECIALS:
 		out.append(_product(
-			"feat_pack_%s" % row["id"], "featured", "%s pack" % row["name"],
+			"pack_%s" % row["id"], "bowls", "%s pack" % row["name"],
 			"Four bowls. One each end. %s" % row["blurb"],
-			140, 45, "rare", "pack", str(row["id"])
+			int(row["gold"]), int(row["diamonds"]), "rare", "pack", str(row["id"])
 		))
-	out.append(_product("feat_starter", "featured", "Club starter", "Earn gold in play, or spend diamonds. Same items both ways.", 0, 0, "common", "info"))
-	out.append(_product("arena_indoor", "featured", "Indoor carpet hall", "Light hall, carpet speed, no weather.", 180, 50, "rare", "arena", "indoor"))
-	out.append(_product("carpet_carpet_plush", "featured", "Plush pile carpet", "Thick indoor pile. Slower than felt.", 170, 44, "rare", "carpet", "carpet_plush"))
-	out.append(_product("arena_coastal", "featured", "Coastal green", "Sea backdrop and sand trim.", 140, 35, "rare", "arena", "coastal"))
-	out.append(_product("feat_pine", "featured", "Pine floodlit", "Night pines and beams from the lamps. Slower grass.", 240, 70, "rare", "arena", "pine_night"))
-	out.append(_product("feat_orchard", "featured", "Orchard green", "Blossom trees. A little quicker than the club green.", 150, 38, "rare", "arena", "orchard"))
-	out.append(_product("feat_common", "featured", "The Common", "32 m pavilion. A wide bowl stays on.", 220, 60, "rare", "arena", "common"))
-	out.append(_product("feat_showground", "featured", "Showground", "36 m marquee and stands.", 240, 65, "rare", "arena", "showground"))
 	for row in SPECIALS:
-		out.append(_product("pack_%s" % row["id"], "specials", "%s pack" % row["name"], "%s Four bowls." % row["blurb"], 100, 40, "rare", "pack", str(row["id"])))
-		out.append(_product("pack3_%s" % row["id"], "specials", "%s three-pack" % row["name"], "Twelve bowls.", 270, 100, "rare", "pack3", str(row["id"])))
+		out.append(_product(
+			"pack3_%s" % row["id"], "bowls", "%s three-pack" % row["name"],
+			"Twelve bowls. %s" % row["blurb"],
+			int(row["gold3"]), int(row["diamonds3"]), "rare", "pack3", str(row["id"])
+		))
 	for row in BOWL_SETS:
 		out.append(_product(
-			"bowl_%s" % row["id"], "bowls", "%s set" % row["name"],
+			"bowl_%s" % row["id"], "cosmetics", "%s set" % row["name"],
 			"A set of four. %s" % row["blurb"],
 			int(row["gold"]), int(row["diamonds"]), str(row["rarity"]), str(row["kind"]), str(row["payload"])
 		))
@@ -257,14 +252,14 @@ static func products() -> Array:
 		var ident := str(row["id"])
 		var price := 0 if ident == "championship" else 90
 		var diamonds := 0 if price == 0 else 22
-		out.append(_product("grass_%s" % ident, "grass", str(row["name"]), "Outdoor lawn look. Same 68 m rink.", price, diamonds, "common", "grass", ident))
+		out.append(_product("grass_%s" % ident, "cosmetics", str(row["name"]), "Outdoor lawn look. Same 68 m rink.", price, diamonds, "common", "grass", ident))
 	for row in CARPETS:
 		var ident := str(row["id"])
 		var pile := float(row.get("pile", 0.7))
 		var pace := float(row.get("pace", 1.0))
 		var pile_word := "plush" if pile >= 1.15 else ("thick" if pile >= 0.85 else ("thin" if pile <= 0.5 else "medium"))
 		var blurb := "%s  %s pile. Indoor ×%.2f. No wind." % [str(row.get("blurb", "Indoor carpet.")), pile_word, pace]
-		out.append(_product("carpet_%s" % ident, "carpet", str(row["name"]), blurb, int(row.get("gold", 110)), int(row.get("diamonds", 28)), "rare", "carpet", ident))
+		out.append(_product("carpet_%s" % ident, "cosmetics", str(row["name"]), blurb, int(row.get("gold", 110)), int(row.get("diamonds", 28)), "rare", "carpet", ident))
 	for row in LIGHTS:
 		var ident := str(row["id"])
 		var diamonds := 0
@@ -275,17 +270,17 @@ static func products() -> Array:
 		elif ident != "day":
 			gold = 110
 			diamonds = 28
-		out.append(_product("light_%s" % ident, "lights", str(row["name"]), "Lighting only on an outdoor green.", gold, diamonds, "rare" if diamonds > 50 else "common", "light", ident))
+		out.append(_product("light_%s" % ident, "cosmetics", str(row["name"]), "Lighting only on an outdoor green.", gold, diamonds, "rare" if diamonds > 50 else "common", "light", ident))
 	for row in FRAMES:
 		var ident := str(row["id"])
-		out.append(_product("frame_%s" % ident, "frames", str(row["name"]), "Profile frame.", 0 if ident == "none" else 70, 0 if ident == "none" else 18, "common", "frame", ident))
+		out.append(_product("frame_%s" % ident, "profiles", str(row["name"]), "Profile frame.", 0 if ident == "none" else 70, 0 if ident == "none" else 18, "common", "frame", ident))
 	for row in TITLES:
-		out.append(_product("title_%s" % row["id"], "titles", str(row["name"]), "Shown on Me.", 60 if str(row.get("earn", "")) == "" else 0, 16 if str(row.get("earn", "")) == "" else 0, "common", "title", str(row["id"])))
+		out.append(_product("title_%s" % row["id"], "profiles", str(row["name"]), "Shown on Me.", 60 if str(row.get("earn", "")) == "" else 0, 16 if str(row.get("earn", "")) == "" else 0, "common", "title", str(row["id"])))
 	for row in EMOJIS:
-		out.append(_product("emoji_%s" % row["id"], "emojis", str(row["name"]), "Match reaction.", 40, 10, "common", "emoji", str(row["id"])))
-	out.append(_product("ex_dia_10", "diamonds", "10 diamonds", "Club exchange. Gold in, diamonds out.", 250, 0, "rare", "exchange", "10"))
-	out.append(_product("ex_dia_40", "diamonds", "40 diamonds", "Club exchange. Gold in, diamonds out.", 900, 0, "rare", "exchange", "40"))
-	out.append(_product("iap_note", "diamonds", "Store diamond packs", "Apple and Google purchases ship with the next store build. This pack will not mint diamonds from a fake receipt.", 0, 0, "legendary", "iap"))
+		out.append(_product("emoji_%s" % row["id"], "profiles", str(row["name"]), "Match reaction.", 40, 10, "common", "emoji", str(row["id"])))
+	out.append(_product("ex_dia_10", "profiles", "10 diamonds", "Club exchange. Gold in, diamonds out.", 250, 0, "rare", "exchange", "10"))
+	out.append(_product("ex_dia_40", "profiles", "40 diamonds", "Club exchange. Gold in, diamonds out.", 900, 0, "rare", "exchange", "40"))
+	out.append(_product("iap_note", "profiles", "Store diamond packs", "Apple and Google purchases ship with the next store build. This pack will not mint diamonds from a fake receipt.", 0, 0, "legendary", "iap"))
 	return out
 
 

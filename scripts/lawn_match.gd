@@ -381,25 +381,36 @@ func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	var best_aim := aim
 	var best_power := power
 	var best := 9999.0
-	var bias := 0.0
-	if disc != null:
-		bias = float(disc.bias_ratio)
-	for sample in 17:
-		var line := jack_at.x + (float(sample) - 8.0) * 0.22
+	var bias := float(disc.bias_ratio)
+	var inset := 0.7
+	var lo_x: float = float(disc.green_min.x) + inset
+	var hi_x: float = float(disc.green_max.x) - inset
+	var lo_z: float = float(disc.green_min.y) + inset
+	var hi_z: float = float(disc.green_max.y) - 0.35
+	for sample in 15:
+		var line := clampf(jack_at.x + (float(sample) - 7.0) * 0.16, lo_x, hi_x)
 		var next := Vector3(line - from.x, 0.0, -along)
 		if next.length() < 0.01:
 			continue
 		next = next.normalized()
-		for p_off in [-0.08, -0.03, 0.0, 0.04, 0.08]:
-			var p := clampf(power + p_off, 0.18, 0.92)
-			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+		for step in 8:
+			var p := clampf(0.26 + float(step) * 0.08, 0.2, 0.9)
 			if disc.will_ditch(from, next, p, bias):
+				continue
+			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+			var on_green: bool = rest.x >= lo_x and rest.x <= hi_x and rest.z >= lo_z and rest.z <= hi_z
+			if not on_green:
 				continue
 			var err := Vector2(rest.x, rest.z).distance_to(Vector2(jack_at.x, jack_at.z))
 			if err < best:
 				best = err
 				best_aim = next
 				best_power = p
+	if best > 9000.0:
+		var safe := Vector3(jack_at.x - from.x, 0.0, -along)
+		if safe.length() > 0.01:
+			best_aim = safe.normalized()
+		best_power = 0.42
 	return {"aim": best_aim, "power": best_power}
 
 
@@ -1640,6 +1651,8 @@ func _finish_shot(token: int) -> void:
 		BowlScript.apply_special_finish(thrown._spin.get_node_or_null("ClubBowl"), disc.special)
 	if disc.freeze_armed and not bowl_ditched:
 		thrown.frozen = true
+		thrown.freeze_held = true
+		thrown.freeze_pin = thrown.global_position
 	if disc.magnet_armed and not bowl_ditched:
 		_pull_magnet(rest_pos)
 	settled.append(thrown)
