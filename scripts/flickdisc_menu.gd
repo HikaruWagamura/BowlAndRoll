@@ -1931,6 +1931,7 @@ func _build_shop() -> void:
 	pages["shop"] = page
 	root.add_child(page)
 	box.add_child(_title("SHOP"))
+	box.add_child(_label("Specials, rinks, and looks. Gold or diamonds.", 14, MUTED, script_font))
 	var coins := PanelContainer.new()
 	coins.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.20, 0.96), GOLD, 2, 18, 14, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
 	var coin_row := HBoxContainer.new()

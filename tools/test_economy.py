@@ -109,6 +109,9 @@ class EconomyTests(unittest.TestCase):
         self.assertNotIn("FLICK COINS", MENU)
         self.assertNotIn("Flick coins are not on this build.", MENU)
         self.assertIn("Elo never reads this shop", MENU)
+        self.assertIn('["BOWLS", "RINKS", "COSMETICS", "PROFILES"]', ECONOMY)
+        self.assertNotIn('"FEATURED"', ECONOMY)
+        self.assertIn("Specials, rinks, and looks. Gold or diamonds.", MENU)
 
     def test_profile_shows_purse_and_titles(self) -> None:
         self.assertIn("profile_purse", MENU)
