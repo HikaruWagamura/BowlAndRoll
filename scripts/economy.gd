@@ -36,23 +36,51 @@ const GRASS := [
 	{"id": "lime", "name": "Lime bowl", "a": Color(0.62, 0.90, 0.22), "b": Color(0.34, 0.62, 0.12), "pattern": 0, "width": 0.42},
 	{"id": "moss", "name": "Moss bank", "a": Color(0.24, 0.46, 0.18), "b": Color(0.12, 0.28, 0.10), "pattern": 2, "width": 0.62},
 	{"id": "sunfade", "name": "Sun-fade stripes", "a": Color(0.50, 0.84, 0.24), "b": Color(0.72, 0.78, 0.20), "pattern": 0, "width": 0.38},
+	{"id": "rye", "name": "Rye mix", "a": Color(0.46, 0.74, 0.24), "b": Color(0.30, 0.48, 0.14), "pattern": 0, "width": 0.54},
+	{"id": "dew", "name": "Morning dew", "a": Color(0.42, 0.80, 0.36), "b": Color(0.22, 0.52, 0.28), "pattern": 0, "width": 0.44},
+	{"id": "drought", "name": "Dry summer", "a": Color(0.70, 0.72, 0.28), "b": Color(0.46, 0.44, 0.14), "pattern": 2, "width": 0.80},
+	{"id": "bronze", "name": "Bronze bank", "a": Color(0.58, 0.48, 0.18), "b": Color(0.32, 0.24, 0.08), "pattern": 0, "width": 0.50},
+	{"id": "wide", "name": "Wide county cut", "a": Color(0.34, 0.76, 0.22), "b": Color(0.14, 0.44, 0.14), "pattern": 0, "width": 0.72},
+	{"id": "herring", "name": "Herringbone green", "a": Color(0.36, 0.70, 0.22), "b": Color(0.16, 0.42, 0.16), "pattern": 7, "width": 0.62},
+	{"id": "diamond_cut", "name": "Diamond cut", "a": Color(0.38, 0.78, 0.24), "b": Color(0.16, 0.46, 0.16), "pattern": 6, "width": 0.90},
+	{"id": "club_check", "name": "Club check", "a": Color(0.44, 0.80, 0.22), "b": Color(0.18, 0.48, 0.14), "pattern": 1, "width": 0.82},
 ]
 
 const CARPETS := [
-	{"id": "carpet_blue", "name": "Light blue carpet", "a": Color(0.55, 0.74, 0.92), "b": Color(0.38, 0.56, 0.78), "pattern": 4, "width": 0.18},
-	{"id": "carpet_navy", "name": "Navy indoor", "a": Color(0.22, 0.34, 0.58), "b": Color(0.14, 0.22, 0.40), "pattern": 4, "width": 0.16},
-	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90},
-	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40},
+	{"id": "carpet_blue", "name": "Light blue carpet", "a": Color(0.55, 0.74, 0.92), "b": Color(0.38, 0.56, 0.78), "pattern": 4, "width": 0.18, "pile": 0.70, "pace": 1.10, "gold": 0, "diamonds": 0, "blurb": "Club indoor. Medium pile."},
+	{"id": "carpet_navy", "name": "Navy indoor", "a": Color(0.22, 0.34, 0.58), "b": Color(0.14, 0.22, 0.40), "pattern": 4, "width": 0.16, "pile": 0.85, "pace": 1.04, "gold": 110, "diamonds": 28, "blurb": "Darker weave. Fuller pile."},
+	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90, "pile": 0.45, "pace": 1.22, "gold": 130, "diamonds": 32, "blurb": "Thin ice check. Fast floor."},
+	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40, "pile": 0.90, "pace": 1.00, "gold": 150, "diamonds": 38, "blurb": "Gold lane on navy. Thick pile."},
+	{"id": "carpet_felt", "name": "Fast felt", "a": Color(0.48, 0.70, 0.88), "b": Color(0.34, 0.52, 0.72), "pattern": 5, "width": 0.22, "pile": 0.35, "pace": 1.28, "gold": 160, "diamonds": 42, "blurb": "Thin felt. Quicker than grass."},
+	{"id": "carpet_plush", "name": "Plush pile", "a": Color(0.50, 0.68, 0.90), "b": Color(0.32, 0.46, 0.70), "pattern": 4, "width": 0.20, "pile": 1.45, "pace": 0.86, "gold": 170, "diamonds": 44, "blurb": "Deep pile. Slower indoor."},
+	{"id": "carpet_stripe", "name": "Lane stripe", "a": Color(0.58, 0.76, 0.94), "b": Color(0.36, 0.50, 0.74), "pattern": 0, "width": 0.32, "pile": 0.60, "pace": 1.14, "gold": 120, "diamonds": 30, "blurb": "Lane lines on a medium carpet."},
+	{"id": "carpet_check", "name": "Indoor check", "a": Color(0.42, 0.62, 0.86), "b": Color(0.26, 0.40, 0.64), "pattern": 1, "width": 0.84, "pile": 0.55, "pace": 1.16, "gold": 120, "diamonds": 30, "blurb": "Checker hall. Light pile."},
+	{"id": "carpet_herring", "name": "Herringbone", "a": Color(0.46, 0.58, 0.78), "b": Color(0.28, 0.36, 0.54), "pattern": 7, "width": 0.28, "pile": 0.75, "pace": 1.08, "gold": 140, "diamonds": 34, "blurb": "Herringbone weave."},
+	{"id": "carpet_diamond", "name": "Diamond weave", "a": Color(0.38, 0.46, 0.72), "b": Color(0.62, 0.54, 0.28), "pattern": 6, "width": 0.70, "pile": 0.80, "pace": 1.06, "gold": 150, "diamonds": 36, "blurb": "Exhibition lozenge."},
+	{"id": "carpet_rib", "name": "Ribbed felt", "a": Color(0.60, 0.78, 0.92), "b": Color(0.40, 0.56, 0.74), "pattern": 8, "width": 0.14, "pile": 0.50, "pace": 1.20, "gold": 140, "diamonds": 34, "blurb": "Fine ribs. Fast run."},
+	{"id": "carpet_green", "name": "Baize green", "a": Color(0.18, 0.52, 0.32), "b": Color(0.10, 0.32, 0.20), "pattern": 5, "width": 0.24, "pile": 0.65, "pace": 1.12, "gold": 130, "diamonds": 32, "blurb": "Snooker baize, indoor."},
+	{"id": "carpet_red", "name": "Tournament red", "a": Color(0.72, 0.22, 0.24), "b": Color(0.42, 0.12, 0.16), "pattern": 4, "width": 0.18, "pile": 0.72, "pace": 1.10, "gold": 160, "diamonds": 40, "blurb": "Match red indoor."},
+	{"id": "carpet_charcoal", "name": "Night charcoal", "a": Color(0.22, 0.24, 0.28), "b": Color(0.12, 0.14, 0.18), "pattern": 7, "width": 0.22, "pile": 0.88, "pace": 1.02, "gold": 150, "diamonds": 38, "blurb": "Dark hall, fuller pile."},
+	{"id": "carpet_gold", "name": "Exhibition gold", "a": Color(0.82, 0.68, 0.28), "b": Color(0.48, 0.36, 0.14), "pattern": 6, "width": 0.56, "pile": 0.78, "pace": 1.08, "gold": 180, "diamonds": 48, "blurb": "Show-court gold."},
+	{"id": "carpet_teal", "name": "Coastal teal", "a": Color(0.18, 0.58, 0.62), "b": Color(0.10, 0.36, 0.42), "pattern": 8, "width": 0.16, "pile": 0.58, "pace": 1.16, "gold": 140, "diamonds": 34, "blurb": "Teal rib. Quick indoor."},
 ]
 
 const ARENAS := [
 	{"id": "club", "name": "Club green", "blurb": "Trees, clubhouse, outdoor green.", "indoor": false, "pace": 1.0, "theme": "club", "gold": 0, "diamonds": 0},
-	{"id": "coastal", "name": "Coastal green", "blurb": "Sea light and a brighter sky.", "indoor": false, "pace": 1.03, "theme": "coast", "gold": 140, "diamonds": 35},
-	{"id": "garden", "name": "Garden club", "blurb": "Hedges and a soft summer sky.", "indoor": false, "pace": 0.98, "theme": "garden", "gold": 120, "diamonds": 30},
-	{"id": "stadium", "name": "Championship stadium", "blurb": "Seating, banners, flood-ready.", "indoor": false, "pace": 1.0, "theme": "stadium", "gold": 200, "diamonds": 55},
-	{"id": "night", "name": "Night floodlit", "blurb": "Evening sky and lamps. Same green.", "indoor": false, "pace": 1.0, "theme": "night", "gold": 220, "diamonds": 60},
-	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light blue carpet hall. Quicker floor. No wind or rain.", "indoor": true, "pace": 1.18, "theme": "indoor", "gold": 180, "diamonds": 50},
-	{"id": "royal_in", "name": "Royal indoor", "blurb": "Indoor arena with a quicker carpet.", "indoor": true, "pace": 1.14, "theme": "royal_in", "gold": 260, "diamonds": 80},
+	{"id": "coastal", "name": "Coastal green", "blurb": "Sea backdrop, sand trim, brighter sky.", "indoor": false, "pace": 1.03, "theme": "coast", "gold": 140, "diamonds": 35},
+	{"id": "garden", "name": "Garden club", "blurb": "Hedges, flowers, a soft summer sky.", "indoor": false, "pace": 0.98, "theme": "garden", "gold": 120, "diamonds": 30},
+	{"id": "stadium", "name": "Championship stadium", "blurb": "Stands, banners, flood-ready.", "indoor": false, "pace": 1.0, "theme": "stadium", "gold": 200, "diamonds": 55},
+	{"id": "night", "name": "Night floodlit", "blurb": "Evening sky and lamps. Outdoor green.", "indoor": false, "pace": 1.0, "theme": "night", "gold": 220, "diamonds": 60},
+	{"id": "alpine", "name": "Alpine green", "blurb": "Cool hills and pine. Outdoor.", "indoor": false, "pace": 0.97, "theme": "alpine", "gold": 160, "diamonds": 40},
+	{"id": "desert", "name": "Desert rink", "blurb": "Warm sky, sand banks, dry air.", "indoor": false, "pace": 1.05, "theme": "desert", "gold": 160, "diamonds": 40},
+	{"id": "harbour", "name": "Harbour green", "blurb": "Slate clubhouse on the water.", "indoor": false, "pace": 1.02, "theme": "harbour", "gold": 150, "diamonds": 38},
+	{"id": "county", "name": "County ground", "blurb": "Cream brick, formal trim.", "indoor": false, "pace": 1.0, "theme": "county", "gold": 170, "diamonds": 42},
+	{"id": "village", "name": "Village green", "blurb": "Warm brick clubhouse, red roof.", "indoor": false, "pace": 0.99, "theme": "village", "gold": 130, "diamonds": 32},
+	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light hall. Carpet speed. No wind or rain.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 180, "diamonds": 50},
+	{"id": "royal_in", "name": "Royal indoor", "blurb": "Navy and gold hall. No weather.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 260, "diamonds": 80},
+	{"id": "gym", "name": "Club gym", "blurb": "Bright indoor court. Faster base. No weather.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 200, "diamonds": 55},
+	{"id": "expo", "name": "Exhibition hall", "blurb": "Dark indoor arena. No weather.", "indoor": true, "pace": 1.10, "theme": "expo", "gold": 220, "diamonds": 60},
+	{"id": "night_in", "name": "Night indoor", "blurb": "Mood-lit carpet hall. No weather.", "indoor": true, "pace": 1.06, "theme": "night_in", "gold": 210, "diamonds": 58},
 ]
 
 const LIGHTS := [
@@ -164,7 +192,9 @@ static func ensure_wallet(data) -> Dictionary:
 static func products() -> Array:
 	var out: Array = []
 	out.append(_product("feat_starter", "featured", "Club starter", "Earn gold in play, or spend diamonds. Same items both ways.", 0, 0, "common", "info"))
-	out.append(_product("feat_indoor", "featured", "Indoor carpet hall", "Light blue carpet, quicker floor, no weather.", 180, 50, "rare", "arena", "indoor"))
+	out.append(_product("arena_indoor", "featured", "Indoor carpet hall", "Light hall, carpet speed, no weather.", 180, 50, "rare", "arena", "indoor"))
+	out.append(_product("carpet_carpet_plush", "featured", "Plush pile carpet", "Thick indoor pile. Slower than felt.", 170, 44, "rare", "carpet", "carpet_plush"))
+	out.append(_product("arena_coastal", "featured", "Coastal green", "Sea backdrop and sand trim.", 140, 35, "rare", "arena", "coastal"))
 	for row in SPECIALS:
 		out.append(_product("pack_%s" % row["id"], "specials", "%s pack" % row["name"], "%s Four bowls." % row["blurb"], 100, 40, "rare", "pack", str(row["id"])))
 		out.append(_product("pack3_%s" % row["id"], "specials", "%s three-pack" % row["name"], "Twelve bowls.", 270, 100, "rare", "pack3", str(row["id"])))
@@ -188,9 +218,11 @@ static func products() -> Array:
 		out.append(_product("grass_%s" % ident, "grass", str(row["name"]), "Outdoor lawn look. Same 68 m rink.", price, diamonds, "common", "grass", ident))
 	for row in CARPETS:
 		var ident := str(row["id"])
-		var price := 0 if ident == "carpet_blue" else 110
-		var diamonds := 0 if price == 0 else 28
-		out.append(_product("carpet_%s" % ident, "carpet", str(row["name"]), "Indoor surface. Used with an indoor rink.", price, diamonds, "rare", "carpet", ident))
+		var pile := float(row.get("pile", 0.7))
+		var pace := float(row.get("pace", 1.0))
+		var pile_word := "plush" if pile >= 1.15 else ("thick" if pile >= 0.85 else ("thin" if pile <= 0.5 else "medium"))
+		var blurb := "%s  %s pile. Indoor ×%.2f. No wind." % [str(row.get("blurb", "Indoor carpet.")), pile_word, pace]
+		out.append(_product("carpet_%s" % ident, "carpet", str(row["name"]), blurb, int(row.get("gold", 110)), int(row.get("diamonds", 28)), "rare", "carpet", ident))
 	for row in LIGHTS:
 		var ident := str(row["id"])
 		var diamonds := 0
@@ -262,6 +294,14 @@ static func surface_of(wallet: Dictionary) -> Dictionary:
 	if bool(arena.get("indoor", false)):
 		return carpet_of(str(wallet.get("carpet", "carpet_blue")))
 	return grass_of(str(wallet.get("grass", "championship")))
+
+
+static func pace_of(wallet: Dictionary) -> float:
+	var arena: Dictionary = arena_of(str(wallet.get("arena", "club")))
+	var pace := float(arena.get("pace", 1.0))
+	if bool(arena.get("indoor", false)):
+		pace *= float(carpet_of(str(wallet.get("carpet", "carpet_blue"))).get("pace", 1.0))
+	return clampf(pace, 0.78, 1.42)
 
 
 static func title_of(ident: String) -> Dictionary:

@@ -10,6 +10,8 @@ uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, re
 uniform float grass_tex_scale = 2.4;
 uniform bool use_grass_tex = false;
 uniform int pattern_mode = 0;
+uniform bool carpet_surface = false;
+uniform float pile = 0.70;
 
 varying vec3 world_position;
 
@@ -47,23 +49,38 @@ void fragment() {
 		float wx = abs(fract(world_position.x / max(stripe_width, 0.08)) - 0.5) * 2.0;
 		float wz = abs(fract(world_position.z / max(stripe_width, 0.08)) - 0.5) * 2.0;
 		band = mix(wx, wz, 0.5);
+	} else if (pattern_mode == 5) {
+		band = value_noise(world_position.xz / max(stripe_width, 0.08));
+	} else if (pattern_mode == 6) {
+		float dx = abs(fract(world_position.x / max(stripe_width, 0.2)) - 0.5);
+		float dz = abs(fract(world_position.z / max(stripe_width, 0.2)) - 0.5);
+		band = abs(dx + dz - 0.5) * 2.0;
+	} else if (pattern_mode == 7) {
+		float hz = world_position.z / max(stripe_width, 0.08);
+		float hx = world_position.x / max(stripe_width, 0.08) + floor(hz) * 0.5;
+		band = abs(fract(hx) - 0.5) * 2.0;
+	} else if (pattern_mode == 8) {
+		band = abs(fract(world_position.z / max(stripe_width, 0.08)) - 0.5) * 2.0;
 	}
 	float stripe = smoothstep(0.12, 0.88, band);
 	vec3 color = mix(stripe_b, stripe_a, stripe);
 	float patch = value_noise(world_position.xz * 0.33);
 	float grain = value_noise(world_position.xz * 5.5);
 	color *= 0.97 + patch * 0.06 + grain * 0.02;
+	bool carpet = carpet_surface;
 	float edge = smoothstep(half_width - 0.7, half_width - 0.02, abs(world_position.x));
-	color = mix(color, color * vec3(0.72, 0.95, 0.55), edge * 0.35);
+	if (!carpet) {
+		color = mix(color, color * vec3(0.72, 0.95, 0.55), edge * 0.35);
+	}
 	float depth = clamp((-world_position.z) / 40.0, 0.0, 1.0);
 	color = mix(color, color * vec3(0.86, 1.0, 0.82), depth * depth_fade);
-	bool carpet = pattern_mode == 4;
 	if (use_grass_tex && !carpet) {
 		vec2 tile = vec2(world_position.x, world_position.z) / max(grass_tex_scale, 0.05);
 		color = texture(grass_tex, tile).rgb * 0.62;
 	}
 	ALBEDO = color;
-	ROUGHNESS = carpet ? 0.38 : 0.78;
-	SPECULAR = carpet ? 0.42 : 0.12;
-	METALLIC = carpet ? 0.08 : 0.0;
+	float pile_n = clamp(pile / 1.6, 0.12, 1.0);
+	ROUGHNESS = carpet ? mix(0.28, 0.78, pile_n) : 0.78;
+	SPECULAR = carpet ? mix(0.55, 0.12, pile_n) : 0.12;
+	METALLIC = carpet ? 0.06 : 0.0;
 }

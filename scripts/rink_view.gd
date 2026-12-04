@@ -87,6 +87,23 @@ var _cloud_bits: Array = []
 var arena_indoor := false
 var arena_pace := 1.0
 var _arena_id := "club"
+var _club_wall: StandardMaterial3D
+var _club_trim: StandardMaterial3D
+var _club_roof: StandardMaterial3D
+var _club_door: StandardMaterial3D
+var _club_sign: Label3D
+var _indoor_wall: StandardMaterial3D
+var _indoor_trim: StandardMaterial3D
+var _indoor_roof: StandardMaterial3D
+var _indoor_seat: StandardMaterial3D
+var _indoor_glow: StandardMaterial3D
+var _indoor_sign: Label3D
+var _indoor_lamps: Array[OmniLight3D] = []
+var _hill_mats: Array[StandardMaterial3D] = []
+var _rail_cap: StandardMaterial3D
+var _theme_sea: Node3D
+var _theme_stands: Node3D
+var _theme_dunes: Node3D
 
 
 func _ready() -> void:
@@ -106,6 +123,7 @@ func _ready() -> void:
 	_build_surrounds()
 	_build_clubhouse()
 	_build_indoor_hall()
+	_build_theme_bits()
 	_build_head()
 
 
@@ -283,11 +301,14 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 		_grass_b = grass.get("b", _grass_b)
 		if _green_mat != null:
 			var pattern := int(grass.get("pattern", 0))
+			var carpet := grass.has("pile")
 			_green_mat.set_shader_parameter("stripe_a", _grass_a)
 			_green_mat.set_shader_parameter("stripe_b", _grass_b)
 			_green_mat.set_shader_parameter("stripe_width", float(grass.get("width", 0.46)))
 			_green_mat.set_shader_parameter("pattern_mode", pattern)
-			_green_mat.set_shader_parameter("use_grass_tex", pattern != 4 and _lawn_tex != null)
+			_green_mat.set_shader_parameter("carpet_surface", carpet)
+			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
+			_green_mat.set_shader_parameter("use_grass_tex", not carpet and _lawn_tex != null)
 	if light.is_empty():
 		return
 	if arena_indoor:
@@ -323,6 +344,12 @@ func apply_arena(arena: Dictionary) -> void:
 		_rain.emitting = false
 	var theme := str(arena.get("theme", "club"))
 	if arena_indoor:
+		if _theme_sea != null:
+			_theme_sea.visible = false
+		if _theme_stands != null:
+			_theme_stands.visible = false
+		if _theme_dunes != null:
+			_theme_dunes.visible = false
 		_paint_indoor_air(theme)
 		return
 	_paint_outdoor_theme(theme)
@@ -344,10 +371,47 @@ func _paint_indoor_air(theme: String) -> void:
 		_env.adjustment_brightness = 1.02
 		_env.adjustment_saturation = 0.92
 	for lamp in _floods:
-		lamp.light_energy = 3.2 if theme == "royal_in" else 2.2
+		lamp.light_energy = 0.0
+	var lamp_energy := 2.6
+	var sign := "INDOOR  CARPET"
+	match theme:
+		"royal_in":
+			_paint_indoor_hall(Color(0.16, 0.18, 0.32), Color(0.78, 0.62, 0.22), Color(0.08, 0.10, 0.16), Color(0.14, 0.16, 0.28), Color(1.0, 0.86, 0.45))
+			lamp_energy = 3.1
+			sign = "ROYAL  INDOOR"
+		"gym":
+			_paint_indoor_hall(Color(0.92, 0.90, 0.84), Color(0.18, 0.48, 0.28), Color(0.78, 0.76, 0.70), Color(0.22, 0.28, 0.22), Color(0.95, 0.96, 0.90))
+			if _sky_mat != null:
+				_sky_mat.sky_top_color = Color(0.22, 0.26, 0.32)
+			lamp_energy = 3.4
+			sign = "CLUB  GYM"
+		"expo":
+			_paint_indoor_hall(Color(0.18, 0.18, 0.20), Color(0.86, 0.86, 0.88), Color(0.08, 0.08, 0.10), Color(0.12, 0.12, 0.14), Color(0.92, 0.94, 1.0))
+			lamp_energy = 2.2
+			sign = "EXHIBITION"
+		"night_in":
+			_paint_indoor_hall(Color(0.10, 0.12, 0.18), Color(0.28, 0.46, 0.72), Color(0.06, 0.08, 0.12), Color(0.10, 0.12, 0.20), Color(0.55, 0.72, 1.0))
+			if _sun != null:
+				_sun.light_energy = 0.08
+			lamp_energy = 1.8
+			sign = "NIGHT  HALL"
+		_:
+			_paint_indoor_hall(Color(0.88, 0.90, 0.94), Color(0.16, 0.28, 0.46), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.32), Color(0.95, 0.96, 1.0))
+	for lamp in _indoor_lamps:
+		lamp.light_energy = lamp_energy
+	if _indoor_sign != null:
+		_indoor_sign.text = sign
 
 
 func _paint_outdoor_theme(theme: String) -> void:
+	if _theme_sea != null:
+		_theme_sea.visible = theme == "coast" or theme == "harbour"
+	if _theme_stands != null:
+		_theme_stands.visible = theme == "stadium"
+	if _theme_dunes != null:
+		_theme_dunes.visible = theme == "desert"
+	for lamp in _floods:
+		lamp.light_energy = 0.0
 	if _sky_mat == null:
 		return
 	match theme:
@@ -357,14 +421,26 @@ func _paint_outdoor_theme(theme: String) -> void:
 			if _sun != null:
 				_sun.light_energy = 1.28
 				_sun.light_color = Color(1.0, 0.94, 0.82)
+			_paint_leaves([Color(0.18, 0.62, 0.38), Color(0.10, 0.48, 0.30), Color(0.28, 0.72, 0.40), Color(0.14, 0.52, 0.32)])
+			_paint_hills([Color(0.42, 0.58, 0.66), Color(0.36, 0.52, 0.58), Color(0.48, 0.64, 0.70)])
+			_paint_clubhouse(Color(0.94, 0.92, 0.86), Color(0.82, 0.78, 0.70), Color(0.18, 0.38, 0.52), Color(0.28, 0.36, 0.44), "COASTAL  GREEN")
+			_paint_trim(Color(0.86, 0.74, 0.52), Color(0.68, 0.52, 0.30), Color(0.94, 0.86, 0.68))
 		"garden":
 			_sky_mat.sky_top_color = Color(0.40, 0.68, 0.92)
 			_sky_mat.sky_horizon_color = Color(0.70, 0.86, 0.72)
+			_paint_leaves([Color(0.16, 0.78, 0.28), Color(0.10, 0.58, 0.20), Color(0.34, 0.86, 0.32), Color(0.12, 0.66, 0.24)])
+			_paint_hills([Color(0.36, 0.58, 0.32), Color(0.28, 0.50, 0.26), Color(0.42, 0.62, 0.36)])
+			_paint_clubhouse(Color(0.96, 0.94, 0.90), Color(0.88, 0.82, 0.74), Color(0.42, 0.28, 0.22), Color(0.48, 0.26, 0.18), "GARDEN  CLUB")
+			_paint_trim(Color(0.78, 0.62, 0.40), Color(0.58, 0.42, 0.24), Color(0.90, 0.80, 0.58))
 		"stadium":
 			_sky_mat.sky_top_color = Color(0.22, 0.32, 0.48)
 			_sky_mat.sky_horizon_color = Color(0.48, 0.56, 0.64)
 			for lamp in _floods:
 				lamp.light_energy = 5.2
+			_paint_leaves([Color(0.14, 0.42, 0.22), Color(0.08, 0.30, 0.16), Color(0.22, 0.50, 0.24), Color(0.10, 0.36, 0.18)])
+			_paint_hills([Color(0.28, 0.32, 0.38), Color(0.22, 0.26, 0.32), Color(0.32, 0.36, 0.42)])
+			_paint_clubhouse(Color(0.18, 0.20, 0.24), Color(0.28, 0.30, 0.34), Color(0.12, 0.12, 0.14), Color(0.10, 0.10, 0.12), "CHAMPIONSHIP")
+			_paint_trim(Color(0.55, 0.48, 0.38), Color(0.38, 0.32, 0.24), Color(0.78, 0.72, 0.58))
 		"night":
 			_sky_mat.sky_top_color = Color(0.04, 0.06, 0.14)
 			_sky_mat.sky_horizon_color = Color(0.16, 0.18, 0.28)
@@ -372,9 +448,106 @@ func _paint_outdoor_theme(theme: String) -> void:
 				_sun.light_energy = 0.12
 			for lamp in _floods:
 				lamp.light_energy = 6.4
+			_paint_leaves([Color(0.10, 0.28, 0.16), Color(0.06, 0.18, 0.12), Color(0.14, 0.34, 0.18), Color(0.08, 0.22, 0.14)])
+			_paint_hills([Color(0.16, 0.20, 0.28), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.30)])
+			_paint_clubhouse(Color(0.22, 0.24, 0.30), Color(0.32, 0.30, 0.28), Color(0.10, 0.12, 0.18), Color(0.28, 0.16, 0.12), "NIGHT  GREEN")
+			_paint_trim(Color(0.42, 0.34, 0.24), Color(0.28, 0.22, 0.16), Color(0.70, 0.62, 0.42))
+		"alpine":
+			_sky_mat.sky_top_color = Color(0.46, 0.66, 0.88)
+			_sky_mat.sky_horizon_color = Color(0.82, 0.88, 0.92)
+			if _sun != null:
+				_sun.light_energy = 1.12
+				_sun.light_color = Color(0.92, 0.94, 1.0)
+			_paint_leaves([Color(0.08, 0.32, 0.22), Color(0.06, 0.22, 0.16), Color(0.12, 0.40, 0.26), Color(0.08, 0.28, 0.20)])
+			_paint_hills([Color(0.62, 0.68, 0.74), Color(0.52, 0.58, 0.64), Color(0.72, 0.76, 0.80)])
+			_paint_clubhouse(Color(0.92, 0.94, 0.96), Color(0.78, 0.80, 0.84), Color(0.28, 0.32, 0.38), Color(0.32, 0.24, 0.20), "ALPINE  GREEN")
+			_paint_trim(Color(0.70, 0.66, 0.58), Color(0.50, 0.46, 0.38), Color(0.90, 0.88, 0.82))
+		"desert":
+			_sky_mat.sky_top_color = Color(0.62, 0.72, 0.88)
+			_sky_mat.sky_horizon_color = Color(0.92, 0.78, 0.56)
+			if _sun != null:
+				_sun.light_energy = 1.36
+				_sun.light_color = Color(1.0, 0.90, 0.72)
+			_paint_leaves([Color(0.42, 0.48, 0.22), Color(0.32, 0.36, 0.16), Color(0.50, 0.52, 0.24), Color(0.36, 0.40, 0.18)])
+			_paint_hills([Color(0.78, 0.62, 0.38), Color(0.70, 0.52, 0.30), Color(0.84, 0.68, 0.44)])
+			_paint_clubhouse(Color(0.86, 0.70, 0.52), Color(0.74, 0.56, 0.38), Color(0.48, 0.28, 0.18), Color(0.42, 0.22, 0.14), "DESERT  RINK")
+			_paint_trim(Color(0.82, 0.64, 0.40), Color(0.62, 0.44, 0.26), Color(0.92, 0.80, 0.58))
+		"harbour":
+			_sky_mat.sky_top_color = Color(0.36, 0.52, 0.70)
+			_sky_mat.sky_horizon_color = Color(0.62, 0.72, 0.80)
+			_paint_leaves([Color(0.16, 0.40, 0.28), Color(0.10, 0.30, 0.22), Color(0.22, 0.48, 0.32), Color(0.12, 0.34, 0.24)])
+			_paint_hills([Color(0.38, 0.46, 0.52), Color(0.30, 0.38, 0.44), Color(0.44, 0.52, 0.58)])
+			_paint_clubhouse(Color(0.62, 0.68, 0.74), Color(0.48, 0.52, 0.58), Color(0.22, 0.26, 0.32), Color(0.18, 0.20, 0.24), "HARBOUR  GREEN")
+			_paint_trim(Color(0.58, 0.56, 0.52), Color(0.40, 0.38, 0.34), Color(0.78, 0.76, 0.70))
+		"county":
+			_sky_mat.sky_top_color = Color(0.38, 0.62, 0.90)
+			_sky_mat.sky_horizon_color = Color(0.70, 0.82, 0.92)
+			_paint_leaves([Color(0.18, 0.58, 0.24), Color(0.12, 0.44, 0.18), Color(0.26, 0.68, 0.28), Color(0.14, 0.50, 0.20)])
+			_paint_hills([Color(0.40, 0.52, 0.36), Color(0.32, 0.44, 0.30), Color(0.46, 0.56, 0.40)])
+			_paint_clubhouse(Color(0.90, 0.86, 0.78), Color(0.72, 0.42, 0.28), Color(0.32, 0.28, 0.24), Color(0.36, 0.20, 0.14), "COUNTY  GROUND")
+			_paint_trim(Color(0.80, 0.68, 0.46), Color(0.60, 0.48, 0.30), Color(0.92, 0.84, 0.66))
+		"village":
+			_sky_mat.sky_top_color = Color(0.40, 0.64, 0.92)
+			_sky_mat.sky_horizon_color = Color(0.78, 0.84, 0.72)
+			_paint_leaves([Color(0.22, 0.68, 0.26), Color(0.14, 0.50, 0.20), Color(0.32, 0.76, 0.30), Color(0.16, 0.56, 0.22)])
+			_paint_hills([Color(0.44, 0.56, 0.34), Color(0.36, 0.48, 0.28), Color(0.50, 0.60, 0.38)])
+			_paint_clubhouse(Color(0.72, 0.42, 0.28), Color(0.86, 0.78, 0.66), Color(0.52, 0.18, 0.14), Color(0.32, 0.18, 0.12), "VILLAGE  GREEN")
+			_paint_trim(Color(0.76, 0.58, 0.36), Color(0.56, 0.40, 0.22), Color(0.90, 0.78, 0.54))
 		_:
 			_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95)
 			_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96)
+			if _sun != null:
+				_sun.light_energy = 1.22
+				_sun.light_color = Color(1.0, 0.96, 0.88)
+			_paint_leaves([Color(0.20, 0.72, 0.28), Color(0.12, 0.55, 0.22), Color(0.32, 0.82, 0.30), Color(0.16, 0.62, 0.24)])
+			_paint_hills([Color(0.45, 0.58, 0.62), Color(0.40, 0.55, 0.50), Color(0.50, 0.62, 0.66)])
+			_paint_clubhouse(Color(0.95, 0.93, 0.88), Color(0.86, 0.84, 0.78), Color(0.28, 0.36, 0.48), Color(0.42, 0.24, 0.16), "BOWL & ROLL")
+			_paint_trim(Color(0.86, 0.74, 0.50), Color(0.68, 0.52, 0.30), Color(0.94, 0.86, 0.68))
+
+
+func _paint_leaves(colors: Array) -> void:
+	for i in mini(_leaf_mats.size(), colors.size()):
+		_leaf_mats[i].albedo_color = colors[i]
+
+
+func _paint_hills(colors: Array) -> void:
+	for i in mini(_hill_mats.size(), colors.size()):
+		_hill_mats[i].albedo_color = colors[i]
+
+
+func _paint_clubhouse(wall: Color, trim: Color, roof: Color, door: Color, sign: String) -> void:
+	if _club_wall != null:
+		_club_wall.albedo_color = wall
+	if _club_trim != null:
+		_club_trim.albedo_color = trim
+	if _club_roof != null:
+		_club_roof.albedo_color = roof
+	if _club_door != null:
+		_club_door.albedo_color = door
+	if _club_sign != null:
+		_club_sign.text = sign
+
+
+func _paint_indoor_hall(wall: Color, trim: Color, roof: Color, seat: Color, glow: Color) -> void:
+	if _indoor_wall != null:
+		_indoor_wall.albedo_color = wall
+	if _indoor_trim != null:
+		_indoor_trim.albedo_color = trim
+	if _indoor_roof != null:
+		_indoor_roof.albedo_color = roof
+	if _indoor_seat != null:
+		_indoor_seat.albedo_color = seat
+	if _indoor_glow != null:
+		_indoor_glow.albedo_color = glow
+		_indoor_glow.emission = glow
+
+
+func _paint_trim(base: Color, grain: Color, cap: Color) -> void:
+	if _wood_mat != null:
+		_wood_mat.set_shader_parameter("base_color", base)
+		_wood_mat.set_shader_parameter("grain_color", grain)
+	if _rail_cap != null:
+		_rail_cap.albedo_color = cap
 
 
 func _build_rain() -> void:
@@ -725,7 +898,8 @@ func _timber_frame() -> void:
 	_box(_rebound_frame, Vector3(HALF_WIDTH + rail_w * 0.35, y, side_z), Vector3(rail_w, rail_h, side_len), _wood_mat)
 	_box(_rebound_frame, Vector3(-HALF_WIDTH - rail_w * 0.35, y, side_z), Vector3(rail_w, rail_h, side_len), _wood_mat)
 	_box(_rebound_frame, Vector3(0.0, y, FAR_Z - 0.12), Vector3(end_w, rail_h, rail_w), _wood_mat)
-	var cap := _lit(Color(0.94, 0.86, 0.68), 0.55)
+	_rail_cap = _lit(Color(0.94, 0.86, 0.68), 0.55)
+	var cap := _rail_cap
 	var cap_y := rail_h + 0.012
 	_box(_rebound_frame, Vector3(HALF_WIDTH + rail_w * 0.35, cap_y, side_z), Vector3(rail_w * 0.72, 0.025, side_len), cap, Vector3.ZERO, false)
 	_box(_rebound_frame, Vector3(-HALF_WIDTH - rail_w * 0.35, cap_y, side_z), Vector3(rail_w * 0.72, 0.025, side_len), cap, Vector3.ZERO, false)
@@ -904,12 +1078,16 @@ func _build_clubhouse() -> void:
 	else:
 		add_child(club)
 
-	var wall := _lit(Color(0.95, 0.93, 0.88), 0.72)
-	var trim := _lit(Color(0.86, 0.84, 0.78), 0.65)
-	var roof_mat := _lit(Color(0.28, 0.36, 0.48), 0.55, 0.08)
-	roof_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_club_wall = _lit(Color(0.95, 0.93, 0.88), 0.72)
+	_club_trim = _lit(Color(0.86, 0.84, 0.78), 0.65)
+	_club_roof = _lit(Color(0.28, 0.36, 0.48), 0.55, 0.08)
+	_club_roof.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_club_door = _lit(Color(0.42, 0.24, 0.16), 0.6)
+	var wall := _club_wall
+	var trim := _club_trim
+	var roof_mat := _club_roof
 	var glass := _lit(Color(0.16, 0.28, 0.40), 0.18, 0.35, Color(0.45, 0.65, 0.85), 0.28)
-	var door_mat := _lit(Color(0.42, 0.24, 0.16), 0.6)
+	var door_mat := _club_door
 	var step_mat := _lit(Color(0.78, 0.76, 0.70), 0.8)
 
 	_box(club, Vector3(0.0, 0.22, 0.0), Vector3(9.4, 0.44, 6.4), trim)
@@ -948,9 +1126,9 @@ func _build_clubhouse() -> void:
 
 	var plaque := _lit(Color(0.10, 0.22, 0.38), 0.45, 0.1)
 	_box(club, Vector3(0.0, 3.15, front_z + 0.02), Vector3(4.4, 0.62, 0.08), plaque, Vector3.ZERO, false)
-	var sign := _label("BOWL & ROLL", 0.34)
-	sign.position = Vector3(0.0, 3.15, front_z + 0.1)
-	club.add_child(sign)
+	_club_sign = _label("BOWL & ROLL", 0.34)
+	_club_sign.position = Vector3(0.0, 3.15, front_z + 0.1)
+	club.add_child(_club_sign)
 
 	_cylinder(club, Vector3(3.4, 4.5, -1.6), 0.28, 1.5, _lit(Color(0.55, 0.32, 0.26), 0.7), Vector3.ZERO, 10)
 	_pot(club, Vector3(-1.7, 0.0, 3.15))
@@ -1062,7 +1240,9 @@ func _outfield_quad(mat: Material, pos: Vector3, size: Vector2) -> void:
 
 func _hill(pos: Vector3, radius: float, color: Color) -> void:
 	var dress := _outdoor_dress if _outdoor_dress != null else self
-	_sphere(dress, pos, radius, _lit(color, 1.0), 12, false)
+	var mat := _lit(color, 1.0)
+	_hill_mats.append(mat)
+	_sphere(dress, pos, radius, mat, 12, false)
 
 
 func _build_indoor_hall() -> void:
@@ -1070,11 +1250,16 @@ func _build_indoor_hall() -> void:
 	_indoor_hall.name = "IndoorHall"
 	_indoor_hall.visible = false
 	add_child(_indoor_hall)
-	var wall := _lit(Color(0.88, 0.90, 0.94), 0.72)
-	var trim := _lit(Color(0.16, 0.28, 0.46), 0.48)
-	var roof := _lit(Color(0.12, 0.16, 0.22), 0.9)
-	var seat := _lit(Color(0.18, 0.22, 0.32), 0.6)
-	var glow := _lit(Color(0.95, 0.96, 1.0), 0.28, 0.0, Color(0.85, 0.90, 1.0), 0.8)
+	_indoor_wall = _lit(Color(0.88, 0.90, 0.94), 0.72)
+	_indoor_trim = _lit(Color(0.16, 0.28, 0.46), 0.48)
+	_indoor_roof = _lit(Color(0.12, 0.16, 0.22), 0.9)
+	_indoor_seat = _lit(Color(0.18, 0.22, 0.32), 0.6)
+	_indoor_glow = _lit(Color(0.95, 0.96, 1.0), 0.28, 0.0, Color(0.85, 0.90, 1.0), 0.8)
+	var wall := _indoor_wall
+	var trim := _indoor_trim
+	var roof := _indoor_roof
+	var seat := _indoor_seat
+	var glow := _indoor_glow
 	var hw := HALF_WIDTH + 4.4
 	var near_z := 3.2
 	var far_z := FAR_Z - 3.4
@@ -1100,9 +1285,40 @@ func _build_indoor_hall() -> void:
 		lamp.omni_range = 16.0
 		lamp.shadow_enabled = false
 		_indoor_hall.add_child(lamp)
-	var sign := _label("INDOOR  CARPET", 0.42)
-	sign.position = Vector3(0.0, 5.4, near_z + 0.28)
-	_indoor_hall.add_child(sign)
+		_indoor_lamps.append(lamp)
+	_indoor_sign = _label("INDOOR  CARPET", 0.42)
+	_indoor_sign.position = Vector3(0.0, 5.4, near_z + 0.28)
+	_indoor_hall.add_child(_indoor_sign)
+
+
+func _build_theme_bits() -> void:
+	var dress := _outdoor_dress if _outdoor_dress != null else self
+	_theme_sea = Node3D.new()
+	_theme_sea.name = "ThemeSea"
+	_theme_sea.visible = false
+	dress.add_child(_theme_sea)
+	var water := _lit(Color(0.18, 0.46, 0.70), 0.16, 0.08, Color(0.32, 0.62, 0.88), 0.18)
+	_box(_theme_sea, Vector3(0.0, -1.6, FAR_Z - 28.0), Vector3(90.0, 0.5, 52.0), water)
+	_box(_theme_sea, Vector3(22.0, -1.2, FAR_Z - 18.0), Vector3(18.0, 0.4, 22.0), water)
+	_theme_stands = Node3D.new()
+	_theme_stands.name = "ThemeStands"
+	_theme_stands.visible = false
+	dress.add_child(_theme_stands)
+	var stand := _lit(Color(0.16, 0.18, 0.22), 0.62)
+	var seat := _lit(Color(0.72, 0.18, 0.18), 0.5)
+	for side in [-1.0, 1.0]:
+		for i in 5:
+			var z := -8.0 - float(i) * 8.4
+			_box(_theme_stands, Vector3(side * (HALF_WIDTH + 2.6), 1.1, z), Vector3(2.4, 2.2, 7.6), stand)
+			_box(_theme_stands, Vector3(side * (HALF_WIDTH + 2.85), 2.05, z), Vector3(1.8, 0.16, 7.6), seat)
+	_theme_dunes = Node3D.new()
+	_theme_dunes.name = "ThemeDunes"
+	_theme_dunes.visible = false
+	dress.add_child(_theme_dunes)
+	var sand := _lit(Color(0.82, 0.66, 0.40), 1.0)
+	_sphere(_theme_dunes, Vector3(-16.0, -3.2, FAR_Z - 18.0), 9.0, sand, 10, false)
+	_sphere(_theme_dunes, Vector3(14.0, -2.8, FAR_Z - 22.0), 8.0, sand, 10, false)
+	_sphere(_theme_dunes, Vector3(4.0, -4.0, FAR_Z - 30.0), 11.0, sand, 10, false)
 
 
 func _label(text: String, height_m: float) -> Label3D:

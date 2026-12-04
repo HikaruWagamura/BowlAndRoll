@@ -4436,7 +4436,10 @@ func _sync_identity() -> void:
 		if profile_title != null:
 			profile_title.text = str(ClubEconomy.title_of(str(profile.purse().get("title", "clubmate"))).get("name", "Club mate")).to_upper()
 		if profile_purse != null:
-			var venue := str(ClubEconomy.arena_of(str(profile.purse().get("arena", "club"))).get("name", "Club green"))
+			var bag: Dictionary = profile.purse()
+			var venue := str(ClubEconomy.arena_of(str(bag.get("arena", "club"))).get("name", "Club green"))
+			if bool(ClubEconomy.arena_of(str(bag.get("arena", "club"))).get("indoor", false)):
+				venue = "%s / %s" % [venue, str(ClubEconomy.carpet_of(str(bag.get("carpet", "carpet_blue"))).get("name", "carpet"))]
 			profile_purse.text = "GOLD %d  ·  DIAMONDS %d  ·  %s" % [profile.gold(), profile.diamonds(), venue.to_upper()]
 		if profile_specials != null:
 			var bits: PackedStringArray = PackedStringArray()

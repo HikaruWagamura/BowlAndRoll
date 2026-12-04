@@ -299,7 +299,7 @@ func _boot_look() -> void:
 		rink.apply_look(ClubEconomy.surface_of(bag if not live_lock else ClubEconomy.default_wallet()), ClubEconomy.light_of(str(bag.get("light", "day"))))
 		rink.apply_arena(arena)
 	if disc != null:
-		disc.set_pace(float(arena.get("pace", 1.0)), DiscScript.DECEL)
+		disc.set_pace(ClubEconomy.pace_of(bag if not live_lock else ClubEconomy.default_wallet()), DiscScript.DECEL)
 
 
 func _player_profile():
