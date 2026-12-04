@@ -11,9 +11,9 @@ const YOU := "You"
 const VERSION := 2
 const WEEKS := 52
 const LEAGUE_NIGHTS := 14
-const MODES := ["random", "still", "max_wind", "max_rain", "ultimate"]
-const MODE_NAMES := ["RANDOM", "STILL", "MAX WIND", "MAX RAIN", "ULTIMATE"]
-const MONTHS := [
+const MODES: PackedStringArray = ["random", "still", "max_wind", "max_rain", "ultimate"]
+const MODE_NAMES: PackedStringArray = ["RANDOM", "STILL", "MAX WIND", "MAX RAIN", "ULTIMATE"]
+const MONTHS: PackedStringArray = [
 	"JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
 	"JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
 ]
