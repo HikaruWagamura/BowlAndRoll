@@ -173,9 +173,9 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("func look_of(", ECONOMY)
         self.assertIn("A set of four.", ECONOMY)
         self.assertIn("YOUR RINK", MENU)
-        self.assertIn("BROWSE THE SHOP", MENU)
         self.assertIn("ShopArt.postcard", MENU)
         self.assertIn("ShopArt.bowls", MENU)
+        self.assertIn("ShopArt.coin", MENU)
 
     def test_specials_have_bomb_bowl_looks(self) -> None:
         self.assertIn("func look(", SPECIALS)

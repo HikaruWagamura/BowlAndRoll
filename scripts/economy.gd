@@ -336,6 +336,7 @@ static func look_of(ident: String) -> Dictionary:
 		"roof": Color(0.28, 0.36, 0.48),
 		"trim": Color(0.86, 0.74, 0.50),
 		"sign": "BOWL & ROLL",
+		"theme": theme,
 		"house_kind": "club",
 		"trees": "round",
 		"extra": "",

@@ -655,11 +655,15 @@ func _shopshot() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_rinks")
-	if menu.pages.has("shop"):
-		var shop_page := menu.pages["shop"] as Control
-		for child in shop_page.get_children():
-			if child is ScrollContainer:
-				(child as ScrollContainer).scroll_vertical = 3200
+	_scroll_shop(1400)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_rinks_garden")
+	_scroll_shop(2600)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_rinks_land")
+	_scroll_shop(4000)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_rinks_wide")
@@ -673,6 +677,15 @@ func _shopshot() -> void:
 	_dump_menu("shop_specials")
 	print("SHOPSHOT done")
 	get_tree().quit(0)
+
+
+func _scroll_shop(y: int) -> void:
+	if menu == null or not menu.pages.has("shop"):
+		return
+	var shop_page := menu.pages["shop"] as Control
+	for child in shop_page.get_children():
+		if child is ScrollContainer:
+			(child as ScrollContainer).scroll_vertical = y
 
 
 func _dump_menu(name: String) -> void:

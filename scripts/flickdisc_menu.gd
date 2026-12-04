@@ -289,7 +289,6 @@ var profile_bowl: TextureRect
 var profile_title: Label
 var profile_purse: Label
 var profile_specials: Label
-var profile_rink: VBoxContainer
 var shop_cat := "featured"
 var shop_gold: Label
 var shop_dia: Label
@@ -1752,12 +1751,6 @@ func _build_profile() -> void:
 	profile_specials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_specials)
 	box.add_child(_gap(8))
-	box.add_child(_kicker("YOUR RINK"))
-	box.add_child(_wrapped("Every rink in the club. Gold or diamonds, then equip. A live rated game stays on the 12 m club green."))
-	profile_rink = VBoxContainer.new()
-	profile_rink.add_theme_constant_override("separation", 8)
-	profile_rink.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(profile_rink)
 	var bar_row := CenterContainer.new()
 	var track := ColorRect.new()
 	track.custom_minimum_size = Vector2(220, 6)
@@ -1914,11 +1907,10 @@ func _build_shop() -> void:
 	root.add_child(page)
 	box.add_child(_title("SHOP"))
 	var coins := PanelContainer.new()
-	coins.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 16, 14))
+	coins.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.20, 0.96), GOLD, 2, 18, 14, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
 	var coin_row := HBoxContainer.new()
-	coin_row.add_theme_constant_override("separation", 10)
-	var coin_mark := _label("●", 22, GOLD, title_font)
-	coin_row.add_child(coin_mark)
+	coin_row.add_theme_constant_override("separation", 12)
+	coin_row.add_child(ShopArt.coin(40))
 	var coin_copy := VBoxContainer.new()
 	coin_copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	coin_copy.add_child(_label("CLUB GOLD", 12, MUTED, bold_font))
@@ -1926,8 +1918,12 @@ func _build_shop() -> void:
 	coin_copy.add_child(shop_gold)
 	coin_row.add_child(coin_copy)
 	var dia_copy := VBoxContainer.new()
-	dia_copy.add_child(_label("DIAMONDS", 12, MUTED, bold_font))
-	shop_dia = _label("0", 28, GOLD, title_font)
+	var dia_head := HBoxContainer.new()
+	dia_head.add_theme_constant_override("separation", 6)
+	dia_head.add_child(ShopArt.gem(18))
+	dia_head.add_child(_label("DIAMONDS", 12, MUTED, bold_font))
+	dia_copy.add_child(dia_head)
+	shop_dia = _label("0", 28, Color(0.72, 0.9, 1.0), title_font)
 	dia_copy.add_child(shop_dia)
 	coin_row.add_child(dia_copy)
 	coins.add_child(coin_row)
@@ -1950,7 +1946,7 @@ func _build_shop() -> void:
 		cats.add_child(chip)
 		shop_chips.append({"id": ident, "chip": chip})
 	shop_list = VBoxContainer.new()
-	shop_list.add_theme_constant_override("separation", 8)
+	shop_list.add_theme_constant_override("separation", 14)
 	box.add_child(shop_list)
 	_paint_shop()
 
@@ -4455,7 +4451,6 @@ func _sync_identity() -> void:
 			for row in ClubEconomy.SPECIALS:
 				bits.append("%s %d" % [row["name"], profile.special_count(str(row["id"]))])
 			profile_specials.text = "  ·  ".join(bits)
-		_paint_profile_rink()
 	if profile_bowl != null:
 		profile_bowl.texture = Kit.preview(profile.kit(), false)
 	if rank_name != null:
@@ -5059,85 +5054,6 @@ func _paint_shop() -> void:
 		shop_list.add_child(_product_card(product))
 
 
-func _paint_profile_rink() -> void:
-	if profile_rink == null or profile == null:
-		return
-	for child in profile_rink.get_children():
-		child.queue_free()
-	var bag: Dictionary = profile.purse()
-	var equipped := str(bag.get("arena", "club"))
-	var hero := ClubEconomy.look_of(equipped)
-	var hero_card := PanelContainer.new()
-	hero_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hero_card.add_theme_stylebox_override("panel", _flat(CARD, GOLD, 2, 16, 8))
-	var hero_col := VBoxContainer.new()
-	hero_col.add_theme_constant_override("separation", 6)
-	hero_col.add_child(ShopArt.postcard(hero, 150.0))
-	var surface := str(ClubEconomy.grass_of(str(bag.get("grass", "championship"))).get("name", "Championship"))
-	if bool(hero.get("indoor", false)):
-		surface = str(ClubEconomy.carpet_of(str(bag.get("carpet", "carpet_blue"))).get("name", "carpet"))
-	var caption := _label("%s  ·  %s  ·  %s" % [str(hero.get("name", "Club green")).to_upper(), "%d M" % int(hero.get("metres", 12)), surface.to_upper()], 12, CREAM, bold_font)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hero_col.add_child(caption)
-	hero_card.add_child(hero_col)
-	profile_rink.add_child(hero_card)
-	var open := _button("BROWSE THE SHOP", 13)
-	open.custom_minimum_size = Vector2(0, 44)
-	open.pressed.connect(_open_shop.bind("rinks"))
-	profile_rink.add_child(open)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	profile_rink.add_child(grid)
-	for row in ClubEconomy.ARENAS:
-		grid.add_child(_rink_tile(row, equipped))
-
-
-func _rink_tile(row: Dictionary, equipped: String) -> Button:
-	var ident := str(row["id"])
-	var owned: bool = ident == "club" or (profile != null and bool(profile.owns_item("arena_%s" % ident)))
-	var on := ident == equipped
-	var button := Button.new()
-	button.text = ""
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(0, 128)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.clip_contents = true
-	_paint_button(button, CARD, GOLD if on else Color(0.28, 0.48, 0.88, 0.45), CREAM, 12, 4, 2 if on else 1)
-	var art := ShopArt.postcard(ClubEconomy.look_of(ident), 86.0)
-	art.anchor_right = 1.0
-	art.offset_left = 6.0
-	art.offset_right = -6.0
-	art.offset_top = 6.0
-	art.offset_bottom = 92.0
-	button.add_child(art)
-	var state := "EQUIPPED" if on else ("EQUIP" if owned else "%d GOLD" % int(row.get("gold", 0)))
-	if not owned and int(row.get("gold", 0)) <= 0:
-		state = "FREE"
-	var cap := _label("%s\n%s" % [str(row["name"]).to_upper(), state], 10, GOLD if on else CREAM, bold_font)
-	cap.position = Vector2(8, 94)
-	cap.size = Vector2(150, 30)
-	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(cap)
-	if not owned and int(row.get("gold", 0)) > 0:
-		button.modulate = Color(0.78, 0.82, 0.9, 1)
-	button.pressed.connect(_tap_rink.bind(ident, owned))
-	return button
-
-
-func _tap_rink(ident: String, owned: bool) -> void:
-	if profile == null:
-		return
-	if owned:
-		profile.equip_look("arena", ident)
-		_toast("Equipped %s." % ClubEconomy.arena_of(ident).get("name", ident))
-		_sync_identity()
-		return
-	_open_shop("rinks")
-
-
 func _open_shop(cat: String) -> void:
 	shop_cat = cat
 	_show("shop")
@@ -5156,7 +5072,7 @@ func _product_card(product: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var equipped := _product_equipped(product)
-	card.add_theme_stylebox_override("panel", _flat(CARD, GOLD if equipped else Color(0.55, 0.62, 0.78, 0.45), 1 if not equipped else 2, 16, 10))
+	card.add_theme_stylebox_override("panel", _chrome(CARD, GOLD if equipped else Color(0.55, 0.62, 0.78, 0.35), 1 if not equipped else 2, 18, 12, 1.2, Color(0, 0, 0, 0.35)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	var art := _product_art(product)
@@ -5185,13 +5101,11 @@ func _product_card(product: Dictionary) -> Control:
 		pay.add_child(use)
 	else:
 		if gold > 0:
-			var gold_btn := _button("%d GOLD" % gold, 10)
-			gold_btn.custom_minimum_size = Vector2(108, 32)
+			var gold_btn := _price_button(gold, "coin")
 			gold_btn.pressed.connect(_buy_product.bind(ident, "gold"))
 			pay.add_child(gold_btn)
 		if diamonds > 0:
-			var dia_btn := _button("%d ◆" % diamonds, 10)
-			dia_btn.custom_minimum_size = Vector2(108, 32)
+			var dia_btn := _price_button(diamonds, "gem")
 			dia_btn.pressed.connect(_buy_product.bind(ident, "diamonds"))
 			pay.add_child(dia_btn)
 		if gold <= 0 and diamonds <= 0:
@@ -5235,7 +5149,7 @@ func _product_art(product: Dictionary) -> Control:
 	var kind := str(product.get("kind", ""))
 	var payload := str(product.get("payload", ""))
 	if kind == "arena":
-		return ShopArt.postcard(ClubEconomy.look_of(payload), 128.0)
+		return ShopArt.postcard(ClubEconomy.look_of(payload), 168.0)
 	if kind == "grass":
 		var grass: Dictionary = ClubEconomy.grass_of(payload)
 		return ShopArt.swatch(grass.get("a", Color(0.3, 0.7, 0.2)), grass.get("b", Color(0.15, 0.4, 0.14)), 48.0)
@@ -5550,6 +5464,29 @@ func _chevron(button: Button) -> void:
 	mark.anchor_bottom = 1.0
 	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	button.add_child(mark)
+
+
+func _price_button(amount: int, kind: String) -> Button:
+	var button := _button("", 14)
+	button.custom_minimum_size = Vector2(124, 42)
+	button.clip_contents = true
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 8.0
+	row.offset_right = -8.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if kind == "gem":
+		_paint_button(button, Color(0.12, 0.28, 0.52), Color(0.55, 0.82, 1.0), CREAM, 14, 8, 2)
+		row.add_child(ShopArt.gem(22))
+		row.add_child(_label("%d ◆" % amount, 14, CREAM, bold_font))
+	else:
+		_paint_button(button, GOLD, Color("#FFE9A0"), Color("#1A1208"), 14, 8, 2)
+		row.add_child(ShopArt.coin(22))
+		row.add_child(_label(str(amount), 15, Color("#1A1208"), bold_font))
+	button.add_child(row)
+	return button
 
 
 func _button(text: String, font_size: int) -> Button:
