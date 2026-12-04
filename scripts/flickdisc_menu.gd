@@ -73,8 +73,10 @@ var online_box: Control
 var duo_note: Label
 var crokin_card: Button
 var lawn_card: Button
+var range_card: Button
 var crokin_tag: Label
 var lawn_tag: Label
+var range_tag: Label
 var code_label: Label
 var join_edit: LineEdit
 var name_edit: LineEdit
@@ -983,7 +985,7 @@ func _build_home() -> void:
 	home_cards = [
 		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
-		_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE", "You and the jack", _home_art.get("practice") as Texture2D, "practice", false),
+		_home_card(page, Rect2(28, 584, 236, 136), "RANGE", "Six bowls · gold zones", _home_art.get("practice") as Texture2D, "range", true),
 		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "52 weeks · cups · weather", _home_art.get("board") as Texture2D, "career", true),
 	]
 
@@ -1091,6 +1093,8 @@ func _home_card(page: Control, rect: Rect2, title: String, body: String, art_tex
 			_launch_solo()
 		elif target == "live":
 			_open_lobby()
+		elif target == "range":
+			_launch_range()
 		elif target == "crazy" or target == "drive":
 			_open_lobby()
 		else:
@@ -1126,8 +1130,10 @@ func _build_setup() -> void:
 
 	lawn_card = _rink_card("BOWLS", "The long green.", BOWLS_ART)
 	crokin_card = _rink_card("CROCK & HOLE", "The round board.", CROCK_ART)
+	range_card = _rink_card("RANGE", "Six bowls. Rings, water, gold.", _home_art.get("practice") as Texture2D)
 	lawn_tag = lawn_card.get_node("Tag") as Label
 	crokin_tag = crokin_card.get_node("Tag") as Label
+	range_tag = range_card.get_node("Tag") as Label
 	lawn_card.pressed.connect(func() -> void:
 		rink = "lawn"
 		_sync_setup()
@@ -1136,8 +1142,13 @@ func _build_setup() -> void:
 		rink = "crokinole"
 		_sync_setup()
 	)
+	range_card.pressed.connect(func() -> void:
+		rink = "range"
+		_sync_setup()
+	)
 	_place(page, lawn_card, Vector2(20, 202), Vector2(244, 210))
 	_place(page, crokin_card, Vector2(276, 202), Vector2(244, 210))
+	_place(page, range_card, Vector2(20, 422), Vector2(500, 86))
 
 	hint_label = _label("", 13, MUTED, body_font)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1606,7 +1617,9 @@ func _build_practice() -> void:
 	root.add_child(page)
 	_back_on(page, "career")
 	box.add_child(_title("PRACTICE"))
-	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
+	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. The range is six bowls on the long wide green. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
+	box.add_child(_wide_card("BOWL RANGE", "Six bowls. Rings, half-score traps, water and sand. Gold for the landings.", "PLAY"))
+	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_range)
 	box.add_child(_wide_card("SOLO ENDS", "Three bowls are already down. One bowl to be the shot.", "PLAY"))
 	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_solo)
 	box.add_child(_wide_card("LIVE GAME", "Lobby. Search the club, invite a friend, or play.", "PLAY"))
@@ -2771,13 +2784,16 @@ func _sync_setup() -> void:
 	elif players == 8:
 		sub_label.text = "Fours. Two bowls each. A full rink of eight."
 		big_play.text = "▶  PLAY FOURS"
+	elif rink == "range":
+		sub_label.text = "Six bowls. Land the rings. Gold for the landings."
+		big_play.text = "▶  PLAY RANGE"
 	else:
 		sub_label.text = "Pick the table. Then bowl."
 		big_play.text = "▶  PLAY VERSUS AI"
 	online_box.visible = false
 	duo_note.visible = not classic
 	if friend_button != null:
-		friend_button.visible = classic
+		friend_button.visible = classic and rink != "range"
 	if hint_label != null:
 		hint_label.visible = false
 	if difficulty_button != null:
@@ -2792,7 +2808,7 @@ func _sync_setup() -> void:
 		race_button.text = _race_options()[race]
 	var lawn := rink == "lawn"
 	if customize_button != null:
-		customize_button.visible = lawn
+		customize_button.visible = lawn and rink != "range"
 		customize_button.text = "CUSTOMIZE"
 		_paint_button(customize_button, BLUE_LIT, Color("#8EC4FF"), CREAM, 10, 8, 2)
 	_layout_setup_rows(lawn, classic, match_captions)
@@ -2804,24 +2820,38 @@ func _sync_setup() -> void:
 
 
 func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringArray) -> void:
+	var range_play := rink == "range"
 	if guide_kicker != null:
-		guide_kicker.visible = lawn
+		guide_kicker.visible = lawn and not range_play
 	if ditch_kicker != null:
-		ditch_kicker.visible = lawn
-	if not lawn:
+		ditch_kicker.visible = lawn and not range_play
+	if not lawn or range_play:
 		for chip in guide_chips:
 			chip.visible = false
 		for chip in ditch_chips:
 			chip.visible = false
 	if match_kicker != null:
-		match_kicker.visible = true
+		match_kicker.visible = not range_play
 		match_kicker.text = "GAME" if not lawn else "MATCH"
 	if skill_kicker != null:
-		skill_kicker.visible = classic
-	if not classic:
+		skill_kicker.visible = classic and not range_play
+	if not classic or range_play:
 		for chip in skill_chips:
 			chip.visible = false
+	if range_play:
+		if player_kicker != null:
+			player_kicker.visible = false
+		if coop_kicker != null:
+			coop_kicker.visible = false
+		for chip in player_chips:
+			chip.visible = false
+		for chip in coop_chips:
+			chip.visible = false
+		for chip in match_chips:
+			chip.visible = false
 	_layout_setup(_view_size(), _safe_pad())
+	if range_play:
+		return
 	if lawn:
 		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), guide_chips[0].position if guide_chips.size() > 0 else Vector2(20, 446), _view_size().x - 40.0)
 		_paint_chips(guide_chips, guide)
@@ -2837,8 +2867,9 @@ func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringA
 		_paint_chips(coop_chips, 1 if coop_on else 0)
 
 
-func _setup_used(logo_h: float, gap_logo: float, title_h: float, gap_title: float, sub_h: float, gap_sub: float, card_h: float, gap_card: float, rows: int, kicker: float, chip_h: float, chip_gap: float, gap_play: float, play_h: float, btn_gap: float, tail_h: float) -> float:
+func _setup_used(logo_h: float, gap_logo: float, title_h: float, gap_title: float, sub_h: float, gap_sub: float, card_h: float, gap_card: float, rows: int, kicker: float, chip_h: float, chip_gap: float, gap_play: float, play_h: float, btn_gap: float, tail_h: float, extra_h: float = 0.0) -> float:
 	var used := logo_h + gap_logo + title_h + gap_title + sub_h + gap_sub + card_h + gap_card
+	used += extra_h
 	used += float(rows) * (kicker + chip_h) + float(maxi(rows - 1, 0)) * chip_gap
 	used += gap_play + play_h + btn_gap + tail_h
 	return used
@@ -2856,6 +2887,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		setup_back.size = Vector2(110.0, 40.0)
 		setup_back.z_index = 8
 	var lawn := rink == "lawn"
+	var range_play := rink == "range"
 	var classic := kind == "classic"
 	var kicker := 18.0
 	var kicker_pad := 6.0
@@ -2866,6 +2898,8 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	var sub_h := 28.0
 	var logo_h := 168.0
 	var card_h := 210.0
+	var range_h := 86.0
+	var extra_h := range_h + 10.0
 	var gap_logo := 14.0
 	var gap_title := 12.0
 	var gap_sub := 16.0
@@ -2873,16 +2907,16 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	var chip_gap := 14.0
 	var gap_play := 18.0
 	var btn_gap := 14.0
-	var rows := 1
-	if lawn:
+	var rows := 0 if range_play else 1
+	if lawn and not range_play:
 		rows += 3
 		if _selected_players() >= 4:
 			rows += 1
-	if classic:
+	if classic and not range_play:
 		rows += 1
-	var tail_h := friend_h if classic else 40.0
+	var tail_h := friend_h if classic and not range_play else 40.0
 	var top := pad.x + 48.0
-	var used := _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
+	var used := _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
 	var slack := floor - top - used
 	if slack > 0.0:
 		logo_h += slack * 0.16
@@ -2894,8 +2928,8 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		chip_gap += slack * 0.14
 		gap_play += slack * 0.16
 		btn_gap += slack * 0.12
-		tail_h = friend_h if classic else 40.0
-		used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
+		tail_h = friend_h if classic and not range_play else 40.0
+		used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
 		var leftover := maxf(0.0, floor - top - used)
 		chip_gap += leftover * 0.28
 		gap_play += leftover * 0.28
@@ -2916,7 +2950,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 				btn_gap -= 1.0
 			else:
 				break
-			used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h)
+			used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
 	if setup_mark != null:
 		setup_mark.clip_contents = true
 		_set_box(setup_mark, Vector2(56.0, top), Vector2(wide - 112.0, logo_h))
@@ -2938,7 +2972,17 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		customize_button.position = Vector2(12.0, card_h - 44.0)
 		customize_button.size = Vector2(card_w - 24.0, 36.0)
 		customize_button.custom_minimum_size = Vector2(card_w - 24.0, 36.0)
-	y += card_h + gap_card
+	y += card_h + 10.0
+	if range_card != null:
+		_set_box(range_card, Vector2(x, y), Vector2(w, range_h))
+		_fit_rink_card(range_card, w, range_h, 8.0)
+	y += range_h + gap_card
+	if range_play:
+		y += gap_play
+		_set_box(big_play, Vector2(x, y), Vector2(w, play_h))
+		if friend_button != null:
+			friend_button.visible = false
+		return
 	if lawn:
 		if guide_kicker != null:
 			guide_kicker.add_theme_font_size_override("font_size", 13)
@@ -3027,6 +3071,8 @@ func _fit_rink_card(card: Button, card_w: float, card_h: float, art_bottom: floa
 func _paint_rinks() -> void:
 	_paint_choice_card(crokin_card, crokin_tag, rink == "crokinole")
 	_paint_choice_card(lawn_card, lawn_tag, rink == "lawn")
+	if range_card != null:
+		_paint_choice_card(range_card, range_tag, rink == "range")
 
 
 func _paint_choice_card(card: Button, tag: Label, selected: bool) -> void:
@@ -3100,6 +3146,22 @@ func _launch_solo() -> void:
 		"match_index": 0,
 		"ditch": true,
 		"goal": "solo",
+		"challenge": "",
+		"difficulty": 0,
+		"level": 0,
+		"target": 100,
+	})
+
+
+func _launch_range() -> void:
+	_tap()
+	_emit_play({
+		"rink": "range",
+		"back": "home",
+		"opponent": "local",
+		"match_index": 0,
+		"ditch": false,
+		"goal": "range",
 		"challenge": "",
 		"difficulty": 0,
 		"level": 0,
@@ -3942,6 +4004,9 @@ func _build_starting() -> void:
 
 
 func _launch(channel: String) -> void:
+	if rink == "range":
+		_launch_range()
+		return
 	var setup := {
 		"channel": channel,
 		"back": "home",

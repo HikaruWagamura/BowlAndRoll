@@ -69,12 +69,14 @@ var pace_scale := 1.0
 var drag := DECEL
 var in_ditch := false
 var in_cup := false
+var in_sand := false
 var green_poly: PackedVector2Array = PackedVector2Array()
 var cup_center := Vector3.ZERO
 var cup_radius := 0.0
 var ground_height: Callable = Callable()
 var water_spots: Array = []
 var tree_spots: Array = []
+var sand_spots: Array = []
 var bowl_bias := 0.95
 var bowl_finish := 0.0
 var bowl_pace := 1.0
@@ -429,6 +431,7 @@ func reset_to_start() -> void:
 	global_position = start_position
 	in_ditch = false
 	in_cup = false
+	in_sand = false
 	is_aiming = false
 	shot_in_progress = false
 	power_ratio = 0.0
@@ -485,16 +488,18 @@ func set_cup(at: Vector3, radius: float) -> void:
 	in_cup = false
 
 
-func set_course(height: Callable, waters: Array, trees: Array) -> void:
+func set_course(height: Callable, waters: Array, trees: Array, sands: Array = []) -> void:
 	ground_height = height
 	water_spots = waters
 	tree_spots = trees
+	sand_spots = sands
+	in_sand = false
 
 
 func _advance(body, delta: float, use_shot_bias: bool) -> void:
 	if body.in_ditch:
 		return
-	if bool(body.get("frozen")):
+	if body.get("frozen"):
 		body.velocity = Vector3.ZERO
 		if bool(body.get("freeze_held")):
 			var pin: Vector3 = body.freeze_pin
@@ -522,6 +527,12 @@ func _advance(body, delta: float, use_shot_bias: bool) -> void:
 		return
 	body.global_position = moved[0]
 	body.velocity = moved[1]
+	if body == self:
+		in_sand = _in_sand(body.global_position)
+		if in_sand:
+			body.velocity *= maxf(0.0, 1.0 - 6.8 * delta)
+			if body.velocity.length() < 1.8:
+				body.velocity *= 0.32
 	var rolled: Vector3 = body.global_position - before_pos
 	_spin_body(body, rolled)
 	var wall_hit: float = moved[2]
@@ -761,8 +772,20 @@ func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, u
 func _in_water(pos: Vector3) -> bool:
 	for pond in water_spots:
 		var at: Vector3 = pond["pos"]
-		var radius: float = float(pond["radius"])
-		if Vector2(pos.x - at.x, pos.z - at.z).length() < radius * 0.82:
+		var rx := float(pond.get("rx", pond["radius"])) * 0.82
+		var rz := float(pond.get("rz", pond["radius"])) * 0.82
+		var dx := (pos.x - at.x) / maxf(rx, 0.2)
+		var dz := (pos.z - at.z) / maxf(rz, 0.2)
+		if dx * dx + dz * dz <= 1.0:
+			return true
+	return false
+
+
+func _in_sand(pos: Vector3) -> bool:
+	for trap in sand_spots:
+		var at: Vector3 = trap["pos"]
+		var radius: float = float(trap["radius"])
+		if Vector2(pos.x - at.x, pos.z - at.z).length() < radius * 0.88:
 			return true
 	return false
 

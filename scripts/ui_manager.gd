@@ -444,6 +444,67 @@ func show_crazy_holed(hole: Dictionary, strokes: int, to_par: int) -> void:
 	show_bowl_controls(false)
 
 
+func show_range_prompt(left: int, gold_total: int) -> void:
+	show_board_title("BOWL RANGE")
+	status_label.text = "DRAG BACK  •  LAND A RING"
+	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
+	if throws_label != null:
+		throws_label.visible = true
+		throws_label.text = "%d LEFT" % left
+	if weather_box != null:
+		weather_box.visible = false
+	hide_summary()
+	next_button.visible = false
+	show_bowl_controls(true)
+
+
+func show_range_result(scored: Dictionary, left: int, gold_total: int, travelled: float) -> void:
+	var gold := int(scored.get("gold", 0))
+	var label := str(scored.get("label", "MISS"))
+	var kind := str(scored.get("kind", "miss"))
+	if throws_label != null:
+		throws_label.visible = true
+		throws_label.text = "%d LEFT" % left
+	if kind == "water":
+		status_label.text = "IN THE WATER  •  0 GOLD"
+	elif kind == "sand":
+		status_label.text = "IN THE BUNKER  •  0 GOLD"
+	elif kind == "dead":
+		status_label.text = "DEAD RING  •  0 GOLD"
+	elif kind == "half":
+		status_label.text = "%s  •  %d GOLD" % [label, gold]
+	elif kind == "super":
+		status_label.text = "SUPER HOLE  •  %d GOLD" % gold
+	elif gold > 0:
+		status_label.text = "%s  •  %d GOLD" % [label, gold]
+	else:
+		status_label.text = "MISS  •  %d m" % int(round(travelled))
+	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
+
+
+func show_range_done(gold_total: int, card: Array) -> void:
+	_open_summary()
+	summary_title.text = "BOWL RANGE"
+	summary_shots.text = "%d GOLD" % gold_total
+	summary_detail.text = "SIX BOWLS ON THE LONG GREEN\n%s" % _range_card_line(card)
+	status_label.text = "ROUND COMPLETE"
+	score_label.text = "LAND THE ZONES  •  FIND THE SUPER HOLES"
+	next_button.text = "NEW ROUND"
+	next_button.visible = true
+	reset_button.visible = true
+	show_bowl_controls(false)
+
+
+func _range_card_line(card: Array) -> String:
+	var bits: PackedStringArray = PackedStringArray()
+	for row in card:
+		if typeof(row) == TYPE_DICTIONARY:
+			bits.append("%s %d" % [str(row.get("label", "MISS")), int(row.get("gold", 0))])
+		else:
+			bits.append(str(row))
+	return "  ·  ".join(bits)
+
+
 func show_crazy_done(strokes: int, par: int, card: Array) -> void:
 	_open_summary()
 	summary_title.text = "CRAZY BOWLS"

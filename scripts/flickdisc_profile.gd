@@ -45,6 +45,7 @@ var best_mark := 9999.0
 var solo_cleared := 0
 var solo_wins := 0
 var best_crazy := 0
+var best_range := 0
 var live_wins := 0
 var live_losses := 0
 var club_rating := ClubRating.START
@@ -172,6 +173,7 @@ func load_profile() -> void:
 	solo_cleared = int(cfg.get_value("player", "solo_cleared", 0))
 	solo_wins = int(cfg.get_value("player", "solo_wins", 0))
 	best_crazy = int(cfg.get_value("player", "best_crazy", 0))
+	best_range = int(cfg.get_value("player", "best_range", 0))
 	live_wins = int(cfg.get_value("player", "live_wins", 0))
 	live_losses = int(cfg.get_value("player", "live_losses", 0))
 	club_rating = int(cfg.get_value("player", "club_rating", ClubRating.START))
@@ -255,6 +257,7 @@ func save_profile() -> void:
 	cfg.set_value("player", "solo_cleared", solo_cleared)
 	cfg.set_value("player", "solo_wins", solo_wins)
 	cfg.set_value("player", "best_crazy", best_crazy)
+	cfg.set_value("player", "best_range", best_range)
 	cfg.set_value("player", "live_wins", live_wins)
 	cfg.set_value("player", "live_losses", live_losses)
 	cfg.set_value("player", "club_rating", club_rating)
@@ -365,6 +368,22 @@ func note_crazy(strokes: int, par: int) -> void:
 	save_profile()
 
 
+func note_range(gold: int, label: String, kind: String) -> void:
+	if gold > 0:
+		wallet = ClubEconomy.grant_gold(purse(), gold, "range")
+	xp += 6 if str(kind) == "super" else (3 if gold > 0 else 1)
+	_push_result("Range %s  ·  %d gold" % [label, gold])
+	save_profile()
+
+
+func note_range_round(total: int) -> void:
+	if total > best_range:
+		best_range = total
+	xp += 8
+	_push_result("Range round  ·  %d gold" % total)
+	save_profile()
+
+
 func drive_text() -> String:
 	if best_drive < 1.0:
 		return "NO DRIVE YET"
@@ -375,6 +394,12 @@ func crazy_text() -> String:
 	if best_crazy <= 0:
 		return "NO ROUND YET"
 	return "%d STROKES" % best_crazy
+
+
+func range_text() -> String:
+	if best_range <= 0:
+		return "NO RANGE YET"
+	return "%d GOLD" % best_range
 
 
 func live_text() -> String:

@@ -5,6 +5,7 @@ extends Node
 const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
+const RANGE_SCENE := preload("res://scenes/Range.tscn")
 const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
 const Kit := preload("res://scripts/kit.gd")
@@ -49,6 +50,9 @@ func _apply_host() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--crazytest"):
 		_play({"rink": "crazy", "back": "home"})
+		return
+	if OS.get_cmdline_user_args().has("--rangetest"):
+		_play({"rink": "range", "back": "home"})
 		return
 	if OS.get_cmdline_user_args().has("--crokshot") or OS.get_cmdline_user_args().has("--crokrules"):
 		_play({"rink": "crokinole", "back": "home", "level": 0})
@@ -111,7 +115,7 @@ func _host_launch() -> Dictionary:
 		elif arg.begins_with("--match="):
 			match_index = int(arg.trim_prefix("--match="))
 	var rink_name := table if table != "" else "lawn"
-	if rink_name != "lawn" and rink_name != "crokinole" and rink_name != "crazy":
+	if rink_name != "lawn" and rink_name != "crokinole" and rink_name != "crazy" and rink_name != "range":
 		rink_name = "lawn"
 	return {
 		"direct": embed or table != "",
@@ -128,7 +132,9 @@ func _play(setup: Dictionary) -> void:
 	profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
 	var packed: PackedScene = CROKINOLE_SCENE
-	if rink_name == "crazy":
+	if rink_name == "range":
+		packed = RANGE_SCENE
+	elif rink_name == "crazy":
 		packed = CRAZY_SCENE
 	elif rink_name != "crokinole":
 		packed = LAWN_SCENE
@@ -185,6 +191,10 @@ func _play(setup: Dictionary) -> void:
 		current.tally_solo.connect(_on_solo)
 	if current.has_signal("tally_crazy"):
 		current.tally_crazy.connect(_on_crazy)
+	if current.has_signal("tally_range"):
+		current.tally_range.connect(_on_range)
+	if current.has_signal("tally_range_done"):
+		current.tally_range_done.connect(_on_range_done)
 	var ui := current.get_node_or_null("UI")
 	if ui != null and ui.has_signal("leave_requested"):
 		ui.leave_requested.connect(_leave)
@@ -791,6 +801,14 @@ func _on_solo(end_number: int) -> void:
 
 func _on_crazy(strokes: int, par: int) -> void:
 	profile.note_crazy(strokes, par)
+
+
+func _on_range(gold: int, label: String, kind: String) -> void:
+	profile.note_range(gold, label, kind)
+
+
+func _on_range_done(total: int) -> void:
+	profile.note_range_round(total)
 
 
 func _obj_int(obj: Object, key: String, fallback: int) -> int:
