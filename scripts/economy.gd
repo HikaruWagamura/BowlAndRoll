@@ -76,6 +76,11 @@ const ARENAS := [
 	{"id": "harbour", "name": "Harbour green", "blurb": "Slate clubhouse on the water.", "indoor": false, "pace": 1.02, "theme": "harbour", "gold": 150, "diamonds": 38},
 	{"id": "county", "name": "County ground", "blurb": "Cream brick, formal trim.", "indoor": false, "pace": 1.0, "theme": "county", "gold": 170, "diamonds": 42},
 	{"id": "village", "name": "Village green", "blurb": "Warm brick clubhouse, red roof.", "indoor": false, "pace": 0.99, "theme": "village", "gold": 130, "diamonds": 32},
+	{"id": "pine_night", "name": "Pine floodlit", "blurb": "Night pines and beams from the lamps. Damp grass, slower run.", "indoor": false, "pace": 0.92, "theme": "pine_night", "gold": 240, "diamonds": 70},
+	{"id": "orchard", "name": "Orchard green", "blurb": "Blossom trees and a spring bank. Wide enough for a wide bowl.", "indoor": false, "pace": 1.04, "theme": "orchard", "half": 10.0, "gold": 150, "diamonds": 38},
+	{"id": "meadow", "name": "Wide meadow", "blurb": "Timber clubhouse. A wide bowl has room before the ditch.", "indoor": false, "pace": 1.01, "theme": "meadow", "half": 10.0, "gold": 160, "diamonds": 40},
+	{"id": "common", "name": "The Common", "blurb": "Open pavilion. Really wide, so wide bowls stay on.", "indoor": false, "pace": 1.0, "theme": "common", "half": 16.0, "gold": 220, "diamonds": 60},
+	{"id": "showground", "name": "Showground", "blurb": "Marquee and stands. The ditch is a long way off.", "indoor": false, "pace": 1.02, "theme": "showground", "half": 18.0, "gold": 240, "diamonds": 65},
 	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light hall. Carpet speed. No wind or rain.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 180, "diamonds": 50},
 	{"id": "royal_in", "name": "Royal indoor", "blurb": "Navy and gold hall. No weather.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 260, "diamonds": 80},
 	{"id": "gym", "name": "Club gym", "blurb": "Bright indoor court. Faster base. No weather.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 200, "diamonds": 55},
@@ -191,6 +196,8 @@ static func products() -> Array:
 	out.append(_product("arena_indoor", "featured", "Indoor carpet hall", "Light hall, carpet speed, no weather.", 180, 50, "rare", "arena", "indoor"))
 	out.append(_product("carpet_carpet_plush", "featured", "Plush pile carpet", "Thick indoor pile. Slower than felt.", 170, 44, "rare", "carpet", "carpet_plush"))
 	out.append(_product("arena_coastal", "featured", "Coastal green", "Sea backdrop and sand trim.", 140, 35, "rare", "arena", "coastal"))
+	out.append(_product("feat_pine", "featured", "Pine floodlit", "Night pines and beams from the lamps. Slower grass.", 240, 70, "rare", "arena", "pine_night"))
+	out.append(_product("feat_orchard", "featured", "Orchard green", "Blossom trees. A little quicker than the club green.", 150, 38, "rare", "arena", "orchard"))
 	for row in SPECIALS:
 		out.append(_product("pack_%s" % row["id"], "specials", "%s pack" % row["name"], "%s Four bowls." % row["blurb"], 100, 40, "rare", "pack", str(row["id"])))
 		out.append(_product("pack3_%s" % row["id"], "specials", "%s three-pack" % row["name"], "Twelve bowls.", 270, 100, "rare", "pack3", str(row["id"])))
@@ -206,7 +213,9 @@ static func products() -> Array:
 	out.append(_product("bowl_ice", "bowls", "Ice palette", "Precision blue.", 90, 22, "common", "kit_pal", "8"))
 	out.append(_product("bowl_violet", "bowls", "Violet palette", "Phantom purple.", 90, 22, "common", "kit_pal", "12"))
 	for row in ARENAS:
-		out.append(_product("arena_%s" % row["id"], "rinks", str(row["name"]), str(row["blurb"]), int(row["gold"]), int(row["diamonds"]), "rare" if bool(row["indoor"]) else "common", "arena", str(row["id"])))
+		var metres := int(round(float(row.get("half", 6.0)) * 2.0))
+		var blurb := "%s %d m wide, 68 m long." % [str(row["blurb"]), metres]
+		out.append(_product("arena_%s" % row["id"], "rinks", str(row["name"]), blurb, int(row["gold"]), int(row["diamonds"]), "rare" if bool(row["indoor"]) else "common", "arena", str(row["id"])))
 	for row in GRASS:
 		var ident := str(row["id"])
 		var price := 0 if ident == "championship" else 90
@@ -276,6 +285,10 @@ static func arena_of(ident: String) -> Dictionary:
 		if str(row["id"]) == ident:
 			return row
 	return ARENAS[0]
+
+
+static func half_of(arena: Dictionary) -> float:
+	return clampf(float(arena.get("half", 6.0)), 6.0, 24.0)
 
 
 static func carpet_of(ident: String) -> Dictionary:

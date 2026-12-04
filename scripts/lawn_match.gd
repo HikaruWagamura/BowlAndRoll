@@ -151,6 +151,9 @@ func _ready() -> void:
 	if distance_play:
 		# Ten times a match rink, and wide enough that a full drive can wander.
 		rink.prepare_span(680.0, 24.0)
+	else:
+		# Match length stays 68 m. Equipped venues can open the sides.
+		rink.prepare_span(68.0, _home_half())
 	add_child(rink)
 
 	jack = BowlScript.new()
@@ -299,7 +302,22 @@ func _boot_look() -> void:
 		rink.apply_look(ClubEconomy.surface_of(bag if not live_lock else ClubEconomy.default_wallet()), ClubEconomy.light_of(str(bag.get("light", "day"))))
 		rink.apply_arena(arena)
 	if disc != null:
-		disc.set_pace(ClubEconomy.pace_of(bag if not live_lock else ClubEconomy.default_wallet()), DiscScript.DECEL)
+		disc.set_pace(_home_pace(), DiscScript.DECEL)
+
+
+func _home_half() -> float:
+	if live_play or _wants_livetest():
+		return 6.0
+	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
+	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
+	return ClubEconomy.half_of(ClubEconomy.arena_of(str(bag.get("arena", "club"))))
+
+
+func _home_pace() -> float:
+	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
+	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
+	var live_lock := live_play and opponent == "live"
+	return ClubEconomy.pace_of(bag if not live_lock else ClubEconomy.default_wallet())
 
 
 func _player_profile():
@@ -2433,7 +2451,7 @@ func _begin_solo() -> void:
 	rink.set_ditch_mode(true)
 	ditch_mode = true
 	_clear_settled()
-	disc.set_pace(1.0, DiscScript.DECEL)
+	disc.set_pace(_home_pace(), DiscScript.DECEL)
 	disc.ditch_mode = false
 	disc.set_green(
 		Vector2(-rink.HALF_WIDTH, rink.FAR_Z),

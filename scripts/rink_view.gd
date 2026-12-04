@@ -63,6 +63,12 @@ var _path_shader: Shader
 var _wood_mat: ShaderMaterial
 var _path_mat: ShaderMaterial
 var _leaf_mats: Array[StandardMaterial3D] = []
+var _bloom_mats: Array[StandardMaterial3D] = []
+var _round_crowns: Array[Node3D] = []
+var _pine_crowns: Array[Node3D] = []
+var _bloom_crowns: Array[Node3D] = []
+var _flood_beams: Array[MeshInstance3D] = []
+var _pylon_lamps: Array[SpotLight3D] = []
 var _trunk_mat: StandardMaterial3D
 var _flower_mats: Array[StandardMaterial3D] = []
 var _stem_mat: StandardMaterial3D
@@ -104,6 +110,11 @@ var _rail_cap: StandardMaterial3D
 var _theme_sea: Node3D
 var _theme_stands: Node3D
 var _theme_dunes: Node3D
+var _theme_pylons: Node3D
+var _theme_orchard: Node3D
+var _clubhouse: Node3D
+var _pavilion: Node3D
+var _marquee: Node3D
 
 
 func _ready() -> void:
@@ -122,6 +133,8 @@ func _ready() -> void:
 	_build_playing_surface()
 	_build_surrounds()
 	_build_clubhouse()
+	_build_pavilion()
+	_build_marquee()
 	_build_indoor_hall()
 	_build_theme_bits()
 	_build_head()
@@ -174,6 +187,8 @@ func _prepare_materials() -> void:
 	]
 	for green in greens:
 		_leaf_mats.append(_lit(green, 0.9))
+	for petal in [Color(0.98, 0.72, 0.82), Color(0.96, 0.94, 0.96), Color(0.92, 0.45, 0.62)]:
+		_bloom_mats.append(_lit(petal, 0.55))
 	var petals := [
 		Color(0.94, 0.32, 0.46),
 		Color(0.98, 0.82, 0.28),
@@ -290,9 +305,11 @@ func _build_floods() -> void:
 		lamp.spot_attenuation = 0.6
 		lamp.spot_angle = 48.0
 		lamp.shadow_enabled = false
-		lamp.look_at_from_position(lamp.position, Vector3(0.0, 0.0, -22.0), Vector3.UP)
+		_aim_node(lamp, lamp.position, Vector3(0.0, 0.2, -22.0))
 		add_child(lamp)
 		_floods.append(lamp)
+		_fixture(lamp)
+		_flood_beams.append(_beam_on(lamp, 2.4, 1.3, 18.0, 0.2))
 
 
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
@@ -323,8 +340,7 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 	if _fill != null:
 		_fill.light_energy = lerpf(0.48, 0.28, night)
 	var flood_on := bool(light.get("flood", false))
-	for lamp in _floods:
-		lamp.light_energy = 6.4 if flood_on else 0.0
+	_set_floods(6.4 if flood_on else 0.0)
 
 
 func apply_arena(arena: Dictionary) -> void:
@@ -344,12 +360,7 @@ func apply_arena(arena: Dictionary) -> void:
 		_rain.emitting = false
 	var theme := str(arena.get("theme", "club"))
 	if arena_indoor:
-		if _theme_sea != null:
-			_theme_sea.visible = false
-		if _theme_stands != null:
-			_theme_stands.visible = false
-		if _theme_dunes != null:
-			_theme_dunes.visible = false
+		_hide_theme_props()
 		_paint_indoor_air(theme)
 		return
 	_paint_outdoor_theme(theme)
@@ -370,8 +381,8 @@ func _paint_indoor_air(theme: String) -> void:
 		_env.ambient_light_color = Color(0.70, 0.76, 0.86)
 		_env.adjustment_brightness = 1.02
 		_env.adjustment_saturation = 0.92
-	for lamp in _floods:
-		lamp.light_energy = 0.0
+	_set_floods(0.0)
+	_set_glow(theme == "night_in")
 	var lamp_energy := 2.6
 	var sign := "INDOOR  CARPET"
 	match theme:
@@ -399,19 +410,45 @@ func _paint_indoor_air(theme: String) -> void:
 			_paint_indoor_hall(Color(0.88, 0.90, 0.94), Color(0.16, 0.28, 0.46), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.32), Color(0.95, 0.96, 1.0))
 	for lamp in _indoor_lamps:
 		lamp.light_energy = lamp_energy
+		for child in lamp.get_children():
+			if child is SpotLight3D:
+				child.light_energy = lamp_energy
+			elif child is MeshInstance3D and bool(child.get_meta("beam", false)):
+				child.visible = lamp_energy > 0.4
 	if _indoor_sign != null:
 		_indoor_sign.text = sign
 
 
 func _paint_outdoor_theme(theme: String) -> void:
+	_hide_theme_props()
 	if _theme_sea != null:
 		_theme_sea.visible = theme == "coast" or theme == "harbour"
 	if _theme_stands != null:
-		_theme_stands.visible = theme == "stadium"
+		_theme_stands.visible = theme == "stadium" or theme == "showground"
+	_show_house(theme)
 	if _theme_dunes != null:
 		_theme_dunes.visible = theme == "desert"
-	for lamp in _floods:
-		lamp.light_energy = 0.0
+	if _theme_orchard != null:
+		_theme_orchard.visible = theme == "orchard"
+	var crowns := "round"
+	if theme == "alpine" or theme == "pine_night":
+		crowns = "pine"
+	elif theme == "orchard":
+		crowns = "bloom"
+	_show_crowns(crowns)
+	if theme == "pine_night":
+		_set_pylons(true)
+	_set_floods(0.0)
+	_set_glow(theme == "night" or theme == "pine_night" or theme == "stadium")
+	if _sun != null:
+		_sun.light_energy = 1.22
+		_sun.light_color = Color(1.0, 0.96, 0.88)
+	if _fill != null:
+		_fill.light_energy = 0.48
+		_fill.light_color = Color(0.70, 0.80, 1.0)
+	if _sky_mat != null:
+		_sky_mat.ground_bottom_color = Color(0.15, 0.32, 0.18)
+		_sky_mat.ground_horizon_color = Color(0.66, 0.78, 0.64)
 	if _sky_mat == null:
 		return
 	match theme:
@@ -435,8 +472,7 @@ func _paint_outdoor_theme(theme: String) -> void:
 		"stadium":
 			_sky_mat.sky_top_color = Color(0.22, 0.32, 0.48)
 			_sky_mat.sky_horizon_color = Color(0.48, 0.56, 0.64)
-			for lamp in _floods:
-				lamp.light_energy = 5.2
+			_set_floods(5.2)
 			_paint_leaves([Color(0.14, 0.42, 0.22), Color(0.08, 0.30, 0.16), Color(0.22, 0.50, 0.24), Color(0.10, 0.36, 0.18)])
 			_paint_hills([Color(0.28, 0.32, 0.38), Color(0.22, 0.26, 0.32), Color(0.32, 0.36, 0.42)])
 			_paint_clubhouse(Color(0.18, 0.20, 0.24), Color(0.28, 0.30, 0.34), Color(0.12, 0.12, 0.14), Color(0.10, 0.10, 0.12), "CHAMPIONSHIP")
@@ -446,8 +482,7 @@ func _paint_outdoor_theme(theme: String) -> void:
 			_sky_mat.sky_horizon_color = Color(0.16, 0.18, 0.28)
 			if _sun != null:
 				_sun.light_energy = 0.12
-			for lamp in _floods:
-				lamp.light_energy = 6.4
+			_set_floods(6.4)
 			_paint_leaves([Color(0.10, 0.28, 0.16), Color(0.06, 0.18, 0.12), Color(0.14, 0.34, 0.18), Color(0.08, 0.22, 0.14)])
 			_paint_hills([Color(0.16, 0.20, 0.28), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.30)])
 			_paint_clubhouse(Color(0.22, 0.24, 0.30), Color(0.32, 0.30, 0.28), Color(0.10, 0.12, 0.18), Color(0.28, 0.16, 0.12), "NIGHT  GREEN")
@@ -493,6 +528,57 @@ func _paint_outdoor_theme(theme: String) -> void:
 			_paint_hills([Color(0.44, 0.56, 0.34), Color(0.36, 0.48, 0.28), Color(0.50, 0.60, 0.38)])
 			_paint_clubhouse(Color(0.72, 0.42, 0.28), Color(0.86, 0.78, 0.66), Color(0.52, 0.18, 0.14), Color(0.32, 0.18, 0.12), "VILLAGE  GREEN")
 			_paint_trim(Color(0.76, 0.58, 0.36), Color(0.56, 0.40, 0.22), Color(0.90, 0.78, 0.54))
+		"pine_night":
+			_sky_mat.sky_top_color = Color(0.02, 0.03, 0.08)
+			_sky_mat.sky_horizon_color = Color(0.22, 0.14, 0.08)
+			_sky_mat.ground_bottom_color = Color(0.03, 0.05, 0.04)
+			_sky_mat.ground_horizon_color = Color(0.14, 0.10, 0.07)
+			if _sun != null:
+				_sun.light_energy = 0.05
+				_sun.light_color = Color(0.40, 0.46, 0.70)
+			if _fill != null:
+				_fill.light_energy = 0.08
+			_set_floods(7.2)
+			_paint_leaves([Color(0.05, 0.20, 0.12), Color(0.04, 0.14, 0.09), Color(0.08, 0.26, 0.14), Color(0.06, 0.18, 0.10)])
+			_paint_hills([Color(0.18, 0.22, 0.28), Color(0.46, 0.50, 0.56), Color(0.12, 0.16, 0.20)])
+			_paint_clubhouse(Color(0.16, 0.18, 0.22), Color(0.28, 0.26, 0.22), Color(0.08, 0.10, 0.12), Color(0.24, 0.14, 0.10), "PINE  NIGHT")
+			_paint_trim(Color(0.36, 0.28, 0.18), Color(0.22, 0.16, 0.10), Color(0.62, 0.54, 0.32))
+		"orchard":
+			_sky_mat.sky_top_color = Color(0.48, 0.70, 0.94)
+			_sky_mat.sky_horizon_color = Color(0.96, 0.82, 0.86)
+			if _sun != null:
+				_sun.light_energy = 1.18
+				_sun.light_color = Color(1.0, 0.94, 0.88)
+			_paint_hills([Color(0.62, 0.46, 0.52), Color(0.78, 0.62, 0.66), Color(0.50, 0.58, 0.36)])
+			_paint_clubhouse(Color(0.96, 0.90, 0.88), Color(0.86, 0.62, 0.66), Color(0.55, 0.28, 0.36), Color(0.42, 0.22, 0.24), "ORCHARD  GREEN")
+			_paint_trim(Color(0.78, 0.58, 0.48), Color(0.58, 0.38, 0.32), Color(0.94, 0.82, 0.78))
+		"meadow":
+			_sky_mat.sky_top_color = Color(0.46, 0.72, 0.94)
+			_sky_mat.sky_horizon_color = Color(0.78, 0.88, 0.70)
+			if _sun != null:
+				_sun.light_energy = 1.2
+				_sun.light_color = Color(1.0, 0.96, 0.86)
+			_paint_leaves([Color(0.28, 0.74, 0.30), Color(0.16, 0.56, 0.22), Color(0.40, 0.82, 0.34), Color(0.20, 0.62, 0.24)])
+			_paint_hills([Color(0.48, 0.64, 0.36), Color(0.38, 0.54, 0.28), Color(0.56, 0.70, 0.40)])
+			_paint_clubhouse(Color(0.86, 0.72, 0.48), Color(0.62, 0.46, 0.26), Color(0.36, 0.28, 0.18), Color(0.40, 0.24, 0.14), "WIDE  MEADOW")
+			_paint_trim(Color(0.74, 0.56, 0.32), Color(0.54, 0.38, 0.20), Color(0.90, 0.76, 0.48))
+		"common":
+			_sky_mat.sky_top_color = Color(0.42, 0.66, 0.94)
+			_sky_mat.sky_horizon_color = Color(0.86, 0.90, 0.84)
+			if _sun != null:
+				_sun.light_energy = 1.24
+			_paint_leaves([Color(0.24, 0.66, 0.28), Color(0.14, 0.48, 0.20), Color(0.34, 0.76, 0.32), Color(0.18, 0.56, 0.22)])
+			_paint_hills([Color(0.52, 0.64, 0.42), Color(0.42, 0.54, 0.34), Color(0.60, 0.70, 0.48)])
+			_paint_trim(Color(0.82, 0.78, 0.70), Color(0.62, 0.58, 0.50), Color(0.94, 0.92, 0.86))
+		"showground":
+			_sky_mat.sky_top_color = Color(0.32, 0.52, 0.86)
+			_sky_mat.sky_horizon_color = Color(0.95, 0.78, 0.42)
+			if _sun != null:
+				_sun.light_energy = 1.3
+				_sun.light_color = Color(1.0, 0.92, 0.72)
+			_paint_leaves([Color(0.20, 0.58, 0.24), Color(0.12, 0.42, 0.18), Color(0.30, 0.68, 0.26), Color(0.16, 0.48, 0.20)])
+			_paint_hills([Color(0.46, 0.42, 0.28), Color(0.36, 0.34, 0.22), Color(0.54, 0.48, 0.30)])
+			_paint_trim(Color(0.72, 0.28, 0.22), Color(0.48, 0.18, 0.16), Color(0.95, 0.82, 0.36))
 		_:
 			_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95)
 			_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96)
@@ -740,7 +826,7 @@ func _process(delta: float) -> void:
 		response = 8.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
 	goal_look.y = maxf(goal_look.y, 0.12)
-	var x_limit := HALF_WIDTH * 0.7 if LENGTH > 200.0 else 4.2
+	var x_limit := HALF_WIDTH * 0.7 if LENGTH > 200.0 else minf(HALF_WIDTH - 1.2, maxf(4.2, HALF_WIDTH * 0.55))
 	goal_pos.x = clampf(goal_pos.x, -x_limit, x_limit)
 	var gap := _cam_pos.distance_to(goal_pos)
 	# Catch a lagging chase without whipping the lens at release.
@@ -850,9 +936,10 @@ func _build_grounds() -> void:
 	_outfield_quad(outfield, Vector3(0.0, -0.04, FAR_Z - 36.0), Vector2(outer * 2.0, 48.0))
 	_outfield_quad(outfield, Vector3(0.0, -0.04, 16.0), Vector2(outer * 2.0, 20.0))
 
-	_hill(Vector3(-18.0, -4.5, -96.0), 16.0, Color(0.45, 0.58, 0.62))
-	_hill(Vector3(2.0, -6.0, -104.0), 18.0, Color(0.40, 0.55, 0.50))
-	_hill(Vector3(20.0, -5.0, -94.0), 15.0, Color(0.50, 0.62, 0.66))
+	var hill_x := HALF_WIDTH + 14.0
+	_hill(Vector3(-hill_x, -4.5, FAR_Z - 28.0), 16.0, Color(0.45, 0.58, 0.62))
+	_hill(Vector3(2.0, -6.0, FAR_Z - 36.0), 18.0, Color(0.40, 0.55, 0.50))
+	_hill(Vector3(hill_x, -5.0, FAR_Z - 26.0), 15.0, Color(0.50, 0.62, 0.66))
 
 
 func _build_playing_surface() -> void:
@@ -1073,6 +1160,7 @@ func _build_clubhouse() -> void:
 	var club := Node3D.new()
 	club.name = "Clubhouse"
 	club.position = Vector3(0.0, 0.0, FAR_Z - 5.6)
+	_clubhouse = club
 	if _outdoor_dress != null:
 		_outdoor_dress.add_child(club)
 	else:
@@ -1178,11 +1266,35 @@ func _tree(parent: Node3D, pos: Vector3, scale: float, rng: RandomNumberGenerato
 	var shade: StandardMaterial3D = _leaf_mats[(rng.randi() + 1) % _leaf_mats.size()]
 	var trunk_h := 1.25 * scale
 	_cylinder(parent, pos + Vector3(0.0, trunk_h * 0.5, 0.0), 0.09 * scale, trunk_h, _trunk_mat, Vector3.ZERO, 8)
+	var round := Node3D.new()
+	round.position = pos
+	parent.add_child(round)
 	var crown_y := trunk_h + 0.15 * scale
-	_sphere(parent, pos + Vector3(0.0, crown_y + 0.55 * scale, 0.0), 0.78 * scale, leaf, 14)
-	_sphere(parent, pos + Vector3(0.0, crown_y + 0.28 * scale, 0.0), 0.95 * scale, leaf, 14)
-	_sphere(parent, pos + Vector3(0.4 * scale, crown_y + 0.22 * scale, 0.12 * scale), 0.58 * scale, leaf, 12)
-	_sphere(parent, pos + Vector3(-0.38 * scale, crown_y + 0.26 * scale, -0.08 * scale), 0.55 * scale, shade, 12)
+	_sphere(round, Vector3(0.0, crown_y + 0.55 * scale, 0.0), 0.78 * scale, leaf, 12)
+	_sphere(round, Vector3(0.0, crown_y + 0.28 * scale, 0.0), 0.95 * scale, leaf, 12)
+	_sphere(round, Vector3(0.4 * scale, crown_y + 0.22 * scale, 0.12 * scale), 0.58 * scale, leaf, 10)
+	_sphere(round, Vector3(-0.38 * scale, crown_y + 0.26 * scale, -0.08 * scale), 0.55 * scale, shade, 10)
+	_round_crowns.append(round)
+	var pine := Node3D.new()
+	pine.position = pos
+	pine.visible = false
+	parent.add_child(pine)
+	var needle := _leaf_mats[rng.randi() % _leaf_mats.size()]
+	_cone(pine, Vector3(0.0, trunk_h + 0.72 * scale, 0.0), 0.78 * scale, 1.55 * scale, needle)
+	_cone(pine, Vector3(0.0, trunk_h + 1.4 * scale, 0.0), 0.54 * scale, 1.25 * scale, needle)
+	_cone(pine, Vector3(0.0, trunk_h + 1.98 * scale, 0.0), 0.30 * scale, 0.95 * scale, needle)
+	_pine_crowns.append(pine)
+	var bloom := Node3D.new()
+	bloom.position = pos
+	bloom.visible = false
+	parent.add_child(bloom)
+	var pink: Material = _bloom_mats[rng.randi() % _bloom_mats.size()]
+	var white: Material = _bloom_mats[mini(1, _bloom_mats.size() - 1)]
+	var puff_y := trunk_h * 0.72
+	_sphere(bloom, Vector3(0.0, puff_y + 0.35 * scale, 0.0), 0.72 * scale, pink, 10)
+	_sphere(bloom, Vector3(0.32 * scale, puff_y + 0.15 * scale, 0.08 * scale), 0.48 * scale, white, 8)
+	_sphere(bloom, Vector3(-0.28 * scale, puff_y + 0.22 * scale, -0.06 * scale), 0.42 * scale, pink, 8)
+	_bloom_crowns.append(bloom)
 
 
 func _bench(parent: Node3D, pos: Vector3, side_sign: float) -> void:
@@ -1286,6 +1398,16 @@ func _build_indoor_hall() -> void:
 		lamp.shadow_enabled = false
 		_indoor_hall.add_child(lamp)
 		_indoor_lamps.append(lamp)
+		var down := SpotLight3D.new()
+		down.light_color = Color(1.0, 0.96, 0.88)
+		down.light_energy = 0.0
+		down.spot_range = 8.5
+		down.spot_angle = 46.0
+		down.spot_attenuation = 0.4
+		down.shadow_enabled = false
+		down.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		lamp.add_child(down)
+		_beam_on(down, 1.15, 0.62, 4.4, 0.16)
 	_indoor_sign = _label("INDOOR  CARPET", 0.42)
 	_indoor_sign.position = Vector3(0.0, 5.4, near_z + 0.28)
 	_indoor_hall.add_child(_indoor_sign)
@@ -1319,6 +1441,217 @@ func _build_theme_bits() -> void:
 	_sphere(_theme_dunes, Vector3(-16.0, -3.2, FAR_Z - 18.0), 9.0, sand, 10, false)
 	_sphere(_theme_dunes, Vector3(14.0, -2.8, FAR_Z - 22.0), 8.0, sand, 10, false)
 	_sphere(_theme_dunes, Vector3(4.0, -4.0, FAR_Z - 30.0), 11.0, sand, 10, false)
+	_theme_pylons = Node3D.new()
+	_theme_pylons.name = "ThemePylons"
+	_theme_pylons.visible = false
+	dress.add_child(_theme_pylons)
+	var side_x := HALF_WIDTH + 1.35
+	for z in [-8.0, -28.0, -48.0]:
+		_flood_tower(_theme_pylons, Vector3(side_x, 0.0, z), Vector3(0.3, 0.2, z - 8.0))
+		_flood_tower(_theme_pylons, Vector3(-side_x, 0.0, z + 3.5), Vector3(-0.3, 0.2, z - 4.0))
+	_theme_orchard = Node3D.new()
+	_theme_orchard.name = "ThemeOrchard"
+	_theme_orchard.visible = false
+	dress.add_child(_theme_orchard)
+	var blossom := _lit(Color(0.96, 0.72, 0.80), 0.7)
+	var petal_bank := _lit(Color(0.86, 0.55, 0.64), 0.75)
+	_sphere(_theme_orchard, Vector3(-11.0, 1.6, FAR_Z - 6.0), 4.2, blossom, 10, false)
+	_sphere(_theme_orchard, Vector3(8.0, 1.2, FAR_Z - 8.0), 3.6, petal_bank, 10, false)
+	_sphere(_theme_orchard, Vector3(0.0, 2.4, FAR_Z - 12.0), 5.0, blossom, 10, false)
+	_box(_theme_orchard, Vector3(0.0, 0.35, FAR_Z - 2.2), Vector3(16.0, 0.7, 2.4), petal_bank, Vector3.ZERO, false)
+
+
+func _flood_tower(parent: Node3D, base: Vector3, aim: Vector3) -> void:
+	var steel := _lit(Color(0.16, 0.17, 0.20), 0.4, 0.6)
+	var head_y := 7.4
+	_cylinder(parent, base + Vector3(0.0, head_y * 0.5, 0.0), 0.07, head_y, steel, Vector3.ZERO, 8)
+	_box(parent, base + Vector3(0.0, 0.06, 0.0), Vector3(0.7, 0.1, 0.7), steel, Vector3.ZERO, false)
+	var lamp := SpotLight3D.new()
+	lamp.light_color = Color(1.0, 0.95, 0.78)
+	lamp.light_energy = 0.0
+	lamp.spot_range = 26.0
+	lamp.spot_angle = 32.0
+	lamp.spot_attenuation = 0.42
+	lamp.shadow_enabled = false
+	parent.add_child(lamp)
+	_aim_node(lamp, base + Vector3(0.0, head_y, 0.0), aim)
+	_fixture(lamp)
+	_beam_on(lamp, 2.2, 1.2, 14.0, 0.22)
+	_pylon_lamps.append(lamp)
+
+
+func _fixture(lamp: Node3D) -> void:
+	var glow := _lit(Color(1.0, 0.94, 0.72), 0.2, 0.0, Color(1.0, 0.86, 0.42), 2.8)
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.62, 0.14, 0.36)
+	mi.mesh = box
+	mi.position = Vector3(0.0, 0.1, 0.12)
+	mi.material_override = glow
+	mi.visible = false
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp.add_child(mi)
+
+
+func _cone(parent: Node3D, pos: Vector3, radius: float, height: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.02
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 7
+	mi.mesh = mesh
+	mi.position = pos
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+func _beam_on(lamp: Node3D, width: float, height: float, length: float, alpha: float) -> MeshInstance3D:
+	var beam := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(width, height, length)
+	beam.mesh = box
+	beam.position = Vector3(0.0, 0.0, -length * 0.48)
+	beam.material_override = _shaft_material(alpha)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.visible = false
+	beam.set_meta("beam", true)
+	lamp.add_child(beam)
+	return beam
+
+
+func _shaft_material(alpha: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.94, 0.74, alpha)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.90, 0.62)
+	mat.emission_energy_multiplier = 1.5
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.disable_receive_shadows = true
+	return mat
+
+
+func _aim_node(node: Node3D, origin: Vector3, target: Vector3) -> void:
+	var up := Vector3.UP
+	var dir := target - origin
+	if dir.length() < 0.05:
+		return
+	if absf(dir.normalized().dot(Vector3.UP)) > 0.92:
+		up = Vector3(0.0, 0.0, 1.0)
+	node.look_at_from_position(origin, target, up)
+
+
+func _set_floods(energy: float) -> void:
+	for lamp in _floods:
+		lamp.light_energy = energy
+		for child in lamp.get_children():
+			if child is MeshInstance3D:
+				child.visible = energy > 0.4
+
+
+func _set_pylons(on: bool) -> void:
+	if _theme_pylons != null:
+		_theme_pylons.visible = on
+	for lamp in _pylon_lamps:
+		lamp.light_energy = 8.4 if on else 0.0
+		for child in lamp.get_children():
+			if child is MeshInstance3D:
+				child.visible = on
+
+
+func _set_glow(strong: bool) -> void:
+	if _env == null:
+		return
+	_env.glow_intensity = 0.38 if strong else 0.06
+	_env.glow_hdr_threshold = 0.78 if strong else 1.45
+
+
+func _show_crowns(kind: String) -> void:
+	for node in _round_crowns:
+		if node != null:
+			node.visible = kind == "round"
+	for node in _pine_crowns:
+		if node != null:
+			node.visible = kind == "pine"
+	for node in _bloom_crowns:
+		if node != null:
+			node.visible = kind == "bloom"
+
+
+func _show_house(theme: String) -> void:
+	var which := "club"
+	if theme == "common":
+		which = "pavilion"
+	elif theme == "showground":
+		which = "marquee"
+	if _clubhouse != null:
+		_clubhouse.visible = which == "club"
+	if _pavilion != null:
+		_pavilion.visible = which == "pavilion"
+	if _marquee != null:
+		_marquee.visible = which == "marquee"
+
+
+func _build_pavilion() -> void:
+	_pavilion = Node3D.new()
+	_pavilion.name = "Pavilion"
+	_pavilion.visible = false
+	_pavilion.position = Vector3(0.0, 0.0, FAR_Z - 6.2)
+	var dress := _outdoor_dress if _outdoor_dress != null else self
+	dress.add_child(_pavilion)
+	var wall := _lit(Color(0.96, 0.95, 0.90), 0.7)
+	var roof := _lit(Color(0.22, 0.28, 0.34), 0.55)
+	var post := _lit(Color(0.93, 0.93, 0.90), 0.4)
+	var glass := _lit(Color(0.55, 0.72, 0.82), 0.2, 0.1, Color(0.6, 0.78, 0.9), 0.15)
+	_box(_pavilion, Vector3(0.0, 0.35, 0.0), Vector3(18.0, 0.5, 5.2), wall)
+	_box(_pavilion, Vector3(0.0, 2.15, -0.4), Vector3(16.4, 2.4, 4.2), wall)
+	_box(_pavilion, Vector3(0.0, 3.5, 0.0), Vector3(18.6, 0.22, 6.0), roof)
+	_box(_pavilion, Vector3(0.0, 1.7, 1.85), Vector3(12.0, 1.3, 0.08), glass, Vector3.ZERO, false)
+	for x in [-7.2, -3.6, 0.0, 3.6, 7.2]:
+		_box(_pavilion, Vector3(x, 1.7, 2.15), Vector3(0.18, 3.2, 0.18), post, Vector3.ZERO, false)
+	var sign := _label("THE  COMMON", 0.42)
+	sign.position = Vector3(0.0, 2.85, 2.05)
+	_pavilion.add_child(sign)
+
+
+func _build_marquee() -> void:
+	_marquee = Node3D.new()
+	_marquee.name = "Marquee"
+	_marquee.visible = false
+	_marquee.position = Vector3(0.0, 0.0, FAR_Z - 6.4)
+	var dress := _outdoor_dress if _outdoor_dress != null else self
+	dress.add_child(_marquee)
+	var cream := _lit(Color(0.96, 0.93, 0.84), 0.62)
+	var red := _lit(Color(0.72, 0.16, 0.18), 0.55)
+	var pole := _lit(Color(0.82, 0.68, 0.28), 0.35, 0.4)
+	_box(_marquee, Vector3(0.0, 0.08, 0.0), Vector3(16.0, 0.12, 7.0), cream)
+	for i in 8:
+		var stripe: Material = red if i % 2 == 0 else cream
+		var x := -7.0 + float(i) * 2.0
+		_box(_marquee, Vector3(x, 2.6, 0.0), Vector3(2.0, 0.12, 7.4), stripe)
+		_box(_marquee, Vector3(x, 1.5, 3.55), Vector3(2.0, 2.2, 0.08), stripe, Vector3.ZERO, false)
+	for x in [-7.4, 7.4]:
+		_cylinder(_marquee, Vector3(x, 1.6, 3.3), 0.08, 3.2, pole, Vector3.ZERO, 8)
+		_cylinder(_marquee, Vector3(x, 1.6, -3.3), 0.08, 3.2, pole, Vector3.ZERO, 8)
+	var sign := _label("SHOWGROUND", 0.46)
+	sign.position = Vector3(0.0, 3.15, 3.7)
+	_marquee.add_child(sign)
+
+
+func _hide_theme_props() -> void:
+	if _theme_sea != null:
+		_theme_sea.visible = false
+	if _theme_stands != null:
+		_theme_stands.visible = false
+	if _theme_dunes != null:
+		_theme_dunes.visible = false
+	if _theme_orchard != null:
+		_theme_orchard.visible = false
+	_set_pylons(false)
 
 
 func _label(text: String, height_m: float) -> Label3D:
