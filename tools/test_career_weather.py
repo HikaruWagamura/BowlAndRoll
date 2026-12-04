@@ -64,10 +64,10 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("_rain.amount = 180 if wet < 0.7 else 360", rink)
 
     def test_first_bowl_opens_the_match(self) -> None:
-        self.assertIn('feel.rib("kick_off", true)', LAWN)
+        self.assertIn('feel.rib("start_of_match", true)', LAWN)
         self.assertIn('feel.rib("end_open", true)', LAWN)
         self.assertIn("if throw_index == 0:", LAWN)
-        self.assertIn('feel.rib("kick_off", true) != ""', LAWN)
+        self.assertIn('feel.rib("start_of_match", true) != ""', LAWN)
 
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)

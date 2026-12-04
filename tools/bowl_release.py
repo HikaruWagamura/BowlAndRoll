@@ -482,9 +482,9 @@ def assert_pack(path: Path) -> None:
         for name in names
         if ".ogg" in Path(name).name.replace("\\", "/")
     }
-    if len(ogg_stems) < 522:
+    if len(ogg_stems) < 572:
         raise ReleaseError(
-            f"This pack has {len(ogg_stems)} announcer ogg files, need 522. "
+            f"This pack has {len(ogg_stems)} announcer ogg files, need 572. "
             "The phone would stay silent."
         )
     if not any("announcer_bank.gdc" in name or "announcer_bank.gd" in name for name in names):

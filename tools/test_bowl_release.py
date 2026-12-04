@@ -144,14 +144,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("min_apk", ota)
         self.assertIn("assert-pack", ota)
 
-    def test_announcer_bank_lists_all_522_and_scott_is_gone(self) -> None:
+    def test_announcer_bank_lists_all_572_and_scott_is_gone(self) -> None:
         bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
         files = bank["files"]
-        self.assertEqual(len(files), 522)
-        self.assertEqual(len(set(files)), 522)
+        self.assertEqual(len(files), 572)
+        self.assertEqual(len(set(files)), 572)
         self.assertTrue(any(name.startswith("match/") for name in files))
         self.assertTrue(any(name.startswith("random/") for name in files))
         self.assertTrue(any(name.startswith("end_of_end/") for name in files))
+        self.assertTrue(any(name.startswith("start_of_match/") for name in files))
+        self.assertEqual(sum(1 for name in files if name.startswith("start_of_match/")), 50)
         compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
         for name in files:
             self.assertIn(f'"{name}"', compiled)
@@ -160,7 +162,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('"behind":', compiled)
         self.assertIn('"lead_1":', compiled)
         self.assertIn('"trail_2":', compiled)
-        self.assertIn('"kick_off":', compiled)
+        self.assertIn('"start_of_match":', compiled)
         self.assertIn('"end_open":', compiled)
         self.assertIn('"last_bowl":', compiled)
         self.assertIn('"match_point":', compiled)
@@ -172,7 +174,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('"end_early":', compiled)
         self.assertIn('"end_business":', compiled)
         self.assertIn('"end_general":', compiled)
-        self.assertEqual(len(bank["pools"]["kick_off"]), 20)
+        self.assertEqual(len(bank["pools"]["start_of_match"]), 50)
         self.assertEqual(len(bank["pools"]["end_open"]), 16)
         self.assertEqual(len(bank["pools"]["end_win"]), 15)
         self.assertEqual(len(bank["pools"]["end_lose"]), 15)
@@ -205,6 +207,14 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("assets/audio/announcer/match/*.ogg", presets)
         self.assertIn("assets/audio/announcer/random/*.ogg", presets)
         self.assertIn("assets/audio/announcer/end_of_end/*.ogg", presets)
+        self.assertIn("assets/audio/announcer/start_of_match/*.ogg", presets)
+        start_dir = ROOT / "assets" / "audio" / "announcer" / "start_of_match"
+        on_disk = sorted(path.name for path in start_dir.glob("*.ogg"))
+        listed = [Path(name).name for name in files if name.startswith("start_of_match/")]
+        self.assertEqual(on_disk, sorted(listed))
+        self.assertEqual(len(on_disk), 50)
+        for stem in bank["pools"]["start_of_match"]:
+            self.assertTrue((start_dir / f"{stem}.ogg").is_file(), stem)
 
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")

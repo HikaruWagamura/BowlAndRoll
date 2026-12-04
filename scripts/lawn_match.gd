@@ -1353,7 +1353,7 @@ func _maybe_tension_voice() -> void:
 		return
 	if end_number == 1 and throw_index == 0:
 		feel.crowd_score("showtime")
-		if feel.rib("kick_off", true) != "":
+		if feel.rib("start_of_match", true) != "":
 			_tension_said = true
 			return
 	elif throw_index == 0:
@@ -1372,7 +1372,7 @@ func _is_last_bowl_of_end() -> bool:
 
 
 func _mat_voice_pool() -> String:
-	# First bowl of an end is kick_off / end_open, not score-gap lines
+	# First bowl of an end is start_of_match / end_open, not score-gap lines
 	# like "back in the game".
 	if throw_index == 0:
 		if _is_match_point_now():
@@ -3496,7 +3496,7 @@ func _rollshot() -> void:
 	await _dump_compare_shot("roll_aim")
 	disc.is_aiming = false
 	if feel != null:
-		print("VOICE kick_off=%s" % feel.rib("kick_off", true))
+		print("VOICE start_of_match=%s" % feel.rib("start_of_match", true))
 	var power: float = disc.weight_for_length(23.0, disc.bias_ratio)
 	disc.fire_taken(Vector3(0.22, 0.0, -1.0).normalized(), power)
 	DirAccess.make_dir_recursive_absolute("/tmp/roll_anim")
@@ -3809,12 +3809,12 @@ func _callouttest() -> void:
 	var loaded: PackedStringArray = PackedStringArray()
 	if feel != null and feel.announcer != null:
 		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
-		for key in ["ditch", "miss", "show", "jack", "near", "kick_off", "end_open", "tension", "aim", "knock", "come_on", "finish"]:
+		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "tension", "aim", "knock", "come_on", "finish"]:
 			if feel.announcer.POOLS.has(key):
 				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
 	if feel != null:
-		print("VOICE kick_off=%s" % feel.rib("kick_off", true))
+		print("VOICE start_of_match=%s" % feel.rib("start_of_match", true))
 	if feel != null and feel.crowd != null:
 		print("CROWD loaded=%s" % ",".join(feel.crowd.loaded_kinds()))
 		for level in [-1, 0, 1, 2, 3, 4]:
