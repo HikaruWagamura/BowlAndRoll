@@ -14,6 +14,7 @@ const FeelScript := preload("res://scripts/feel.gd")
 const Kit := preload("res://scripts/kit.gd")
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const Honours := preload("res://scripts/honours.gd")
+const WeatherScript := preload("res://scripts/weather.gd")
 
 var disc
 var ui
@@ -65,6 +66,11 @@ const LIVE_CLOCK := 30.0
 var live_points := 7
 var live_ends := 0
 var difficulty := 1
+var weather
+var weather_pack := {}
+var weather_mode := "random"
+var career_play := false
+var career_week := -1
 var fast_play := false
 var _ai_token := 0
 var match_complete := false
@@ -181,6 +187,7 @@ func _ready() -> void:
 		if live_rival == "":
 			live_rival = "Vesper" if opponent == "ai" else "Live player"
 	_apply_format()
+	_boot_weather()
 	_build_rack()
 	_new_match()
 	if fast_play:
@@ -235,6 +242,12 @@ func _process(delta: float) -> void:
 	if feel != null:
 		feel.set_roll(fastest / DiscScript.MAX_SPEED)
 	_tick_live_clock(delta)
+	if weather != null:
+		weather.tick(delta)
+		if rink != null:
+			rink.tick_weather(weather)
+		if ui != null:
+			ui.show_weather(weather)
 	if rink != null and disc != null and not _freeze_cam:
 		var mat := Vector3(place_x, 0.0, line_z)
 		var head_at: Vector3 = jack.global_position if jack != null and jack.visible else disc.global_position
@@ -266,6 +279,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_overview_last = event.position
 		rink.pan_overview(Vector2(-move.x * 0.014, move.y * 0.016))
 		get_viewport().set_input_as_handled()
+
+
+func _boot_weather() -> void:
+	if live_play and opponent == "live":
+		weather = WeatherScript.roll("still")
+	elif typeof(weather_pack) == TYPE_DICTIONARY and not weather_pack.is_empty():
+		weather = WeatherScript.from_dict(weather_pack)
+	else:
+		weather = WeatherScript.roll(weather_mode)
+	if disc != null:
+		disc.weather = weather
+	if rink != null:
+		rink.apply_weather(weather)
+	if ui != null:
+		ui.show_weather(weather)
 
 
 func _lock_portrait_on_device() -> void:
@@ -1710,6 +1738,8 @@ func _them_label() -> String:
 		if live_rival != "":
 			return live_rival
 		return "Live" if opponent == "live" else "AI"
+	if live_rival != "":
+		return live_rival
 	if team_names.size() > _team_size():
 		return str(team_names[_team_size()])
 	if opponent == "ai":
@@ -1937,6 +1967,15 @@ func _play_computer(token: int) -> void:
 	if token != _ai_token or not is_inside_tree() or not _computer_turn() or disc.shot_in_progress:
 		return
 	var pick: Dictionary = _ai_pick()
+	if weather != null and difficulty >= 1:
+		var lean := weather.live_mph() * (0.008 if difficulty < 2 else 0.016)
+		var d: Vector2 = weather.live_dir()
+		var aim: Vector3 = pick["aim"]
+		aim -= Vector3(d.x, 0.0, d.y) * lean
+		if aim.length() > 0.001:
+			pick["aim"] = aim.normalized()
+		if weather.rain >= WeatherScript.RAIN_FINE:
+			pick["power"] = clampf(float(pick["power"]) + (0.04 if weather.rain == WeatherScript.RAIN_FINE else 0.08), 0.12, 0.98)
 	disc.configure_bowl(int(pick["bias"]), float(pick["hand"]))
 	disc.set_palette(_side())
 	ui.show_hand(float(pick["hand"]) < 0.0, _bowl_name(int(pick["bias"])))

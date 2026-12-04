@@ -69,6 +69,12 @@ var _stem_mat: StandardMaterial3D
 var _white_line: StandardMaterial3D
 var _gold: StandardMaterial3D
 var _lawn_tex: Texture2D
+var _env: Environment
+var _sky_mat: ProceduralSkyMaterial
+var _sun: DirectionalLight3D
+var _fill: DirectionalLight3D
+var _rain: GPUParticles3D
+var _world: WorldEnvironment
 
 
 func _ready() -> void:
@@ -163,6 +169,9 @@ func _build_environment() -> void:
 	sky_mat.sun_curve = 0.07
 	sky.sky_material = sky_mat
 	env.sky = sky
+	_world = world
+	_env = env
+	_sky_mat = sky_mat
 	# A fixed fill, not the sky. Sky ambient darkens when the lens looks
 	# down at the head, and that dim stayed into the next end.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -221,6 +230,7 @@ func _build_lights() -> void:
 	sun.directional_shadow_max_distance = 18.0
 	sun.look_at_from_position(Vector3.ZERO, Vector3(0.28, -1.2, -0.18), Vector3.UP)
 	add_child(sun)
+	_sun = sun
 
 	var fill := DirectionalLight3D.new()
 	fill.name = "Fill"
@@ -229,6 +239,76 @@ func _build_lights() -> void:
 	fill.shadow_enabled = false
 	fill.look_at_from_position(Vector3.ZERO, Vector3(-0.35, -0.9, -0.25), Vector3.UP)
 	add_child(fill)
+	_fill = fill
+	_build_rain()
+
+
+func _build_rain() -> void:
+	var rain := GPUParticles3D.new()
+	rain.name = "Rain"
+	rain.amount = 900
+	rain.lifetime = 0.72
+	rain.preprocess = 0.4
+	rain.visibility_aabb = AABB(Vector3(-18.0, -4.0, FAR_Z - 4.0), Vector3(36.0, 28.0, LENGTH + 12.0))
+	rain.position = Vector3(0.0, 14.0, FAR_Z * 0.45)
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.012, 0.42, 0.012)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.78, 0.86, 0.96, 0.42)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material = mat
+	rain.draw_pass_1 = mesh
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_shape_scale = Vector3(10.0, 0.4, maxf(LENGTH * 0.5, 20.0))
+	proc.direction = Vector3(0.0, -1.0, 0.0)
+	proc.spread = 3.0
+	proc.initial_velocity_min = 12.0
+	proc.initial_velocity_max = 20.0
+	proc.gravity = Vector3(0.0, -6.0, 0.0)
+	rain.process_material = proc
+	rain.emitting = false
+	add_child(rain)
+	_rain = rain
+
+
+func apply_weather(weather) -> void:
+	if weather == null:
+		return
+	var wet := float(weather.rain_amount())
+	if _sky_mat != null:
+		_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.18, 0.22, 0.28), wet)
+		_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.38, 0.42, 0.46), wet)
+	if _env != null:
+		var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
+		_env.fog_density = lerpf(base_fog, 0.014, wet)
+		_env.fog_light_color = Color(0.76, 0.86, 0.95).lerp(Color(0.48, 0.52, 0.56), wet)
+		_env.ambient_light_color = Color(0.82, 0.90, 0.98).lerp(Color(0.42, 0.46, 0.50), wet)
+		_env.adjustment_brightness = lerpf(1.0, 0.78, wet)
+		_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
+	if _sun != null:
+		_sun.light_energy = lerpf(1.22, 0.32, wet)
+		_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.70, 0.74, 0.80), wet)
+	if _fill != null:
+		_fill.light_energy = lerpf(0.48, 0.22, wet)
+	if _rain != null:
+		_rain.amount = 420 if wet < 0.7 else 1100
+		_rain.emitting = wet > 0.05
+		tick_weather(weather)
+
+
+func tick_weather(weather) -> void:
+	if weather == null or _rain == null or not _rain.emitting:
+		return
+	var proc: ParticleProcessMaterial = _rain.process_material
+	if proc == null:
+		return
+	var wet := float(weather.rain_amount())
+	var wind: Vector2 = weather.live_dir() * weather.live_mph() * 0.04
+	proc.direction = Vector3(wind.x, -1.0, wind.y).normalized()
+	proc.initial_velocity_min = 11.0 + wet * 6.0
+	proc.initial_velocity_max = 18.0 + wet * 10.0
 
 
 func _build_camera() -> void:

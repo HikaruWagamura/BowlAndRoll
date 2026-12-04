@@ -78,6 +78,7 @@ var bowl_bias := 0.95
 var bowl_finish := 0.0
 var bowl_pace := 1.0
 var hand_sign := -1.0
+var weather = null
 var line_side := 0.0
 var _line_locked := false
 var velocity := Vector3.ZERO
@@ -481,7 +482,8 @@ func _advance(body, delta: float, use_shot_bias: bool) -> void:
 	var bias := shot_bias if use_shot_bias else 0.0
 	var length_power := shot_power if use_shot_bias else 0.0
 	var before_pos: Vector3 = body.global_position
-	var moved := _move_planar(body.global_position, body.velocity, body.radius, bias, use_shot_bias, delta, length_power, shot_axis)
+	var jack_like: bool = delivering_jack if body == self else bool(body.is_jack)
+	var moved := _move_planar(body.global_position, body.velocity, body.radius, bias, use_shot_bias, delta, length_power, shot_axis, jack_like)
 	var fell: bool = moved[3]
 	if fell:
 		body.in_ditch = true
@@ -600,8 +602,8 @@ func _punch(body, amount: float) -> void:
 		body.add_punch(amount)
 
 
-func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, use_bias: bool, delta: float, _length_power: float = 0.0, axis: Vector2 = Vector2.ZERO) -> Array:
-	vel = _damp(vel, bias if use_bias else 0.0, delta, axis)
+func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, use_bias: bool, delta: float, _length_power: float = 0.0, axis: Vector2 = Vector2.ZERO, is_jack: bool = false) -> Array:
+	vel = _damp(vel, bias if use_bias else 0.0, delta, axis, is_jack)
 	var before := vel
 	pos += vel * delta
 	if ground_height.is_valid():
@@ -832,6 +834,7 @@ func weight_for_length(metres: float, bias: float) -> float:
 func predict_rest(from: Vector3, aim: Vector3, power: float, bias: float) -> Vector3:
 	var pos := from
 	var vel := _delivery_velocity(aim, power)
+	var is_jack := delivering_jack or self.is_jack
 	var axis := Vector2(aim.x, aim.z)
 	if axis.length() < 0.001:
 		axis = Vector2(0.0, -1.0)
@@ -840,7 +843,7 @@ func predict_rest(from: Vector3, aim: Vector3, power: float, bias: float) -> Vec
 	var step := 0.016 if pace_scale < 1.2 else 0.04
 	var limit := 1100 if pace_scale < 1.2 else 900
 	for _i in limit:
-		var moved := _move_planar(pos, vel, radius, bias, true, step, power, axis)
+		var moved := _move_planar(pos, vel, radius, bias, true, step, power, axis, is_jack)
 		pos = moved[0]
 		vel = moved[1]
 		if bool(moved[3]) or vel.length() < STOP_SPEED:
@@ -855,6 +858,7 @@ func _forward_travel(power: float, bias: float) -> float:
 func will_ditch(from: Vector3, aim: Vector3, power: float, bias: float) -> bool:
 	var pos := from
 	var vel := _delivery_velocity(aim, power)
+	var is_jack := delivering_jack or self.is_jack
 	var axis := Vector2(aim.x, aim.z)
 	if axis.length() < 0.001:
 		axis = Vector2(0.0, -1.0)
@@ -862,7 +866,7 @@ func will_ditch(from: Vector3, aim: Vector3, power: float, bias: float) -> bool:
 		axis = axis.normalized()
 	var step := 0.016
 	for _i in 1100:
-		var moved := _move_planar(pos, vel, radius, bias, true, step, power, axis)
+		var moved := _move_planar(pos, vel, radius, bias, true, step, power, axis, is_jack)
 		pos = moved[0]
 		vel = moved[1]
 		if bool(moved[3]):
@@ -885,7 +889,7 @@ func _finish_amount(bias: float) -> float:
 	return 1.48
 
 
-func _damp(vel: Vector3, bias: float, delta: float, axis: Vector2 = Vector2.ZERO) -> Vector3:
+func _damp(vel: Vector3, bias: float, delta: float, axis: Vector2 = Vector2.ZERO, is_jack: bool = false) -> Vector3:
 	var planar := Vector2(vel.x, vel.z)
 	var speed := planar.length()
 	if speed < 0.001:
@@ -905,7 +909,13 @@ func _damp(vel: Vector3, bias: float, delta: float, axis: Vector2 = Vector2.ZERO
 		var hand := 1.0 if pace_scale < 1.2 else 0.075
 		planar = planar.rotated(bias * curve * hand * speed * delta)
 		speed = planar.length()
-	var next := speed - drag * delta
+	var extra := 0.0
+	if weather != null:
+		extra = float(weather.extra_drag(planar, is_jack))
+		var push: Vector2 = weather.accel(planar, is_jack)
+		planar += push * delta
+		speed = planar.length()
+	var next := speed - (drag + extra) * delta
 	if next <= STOP_SPEED:
 		return Vector3.ZERO
 	if speed > 0.001:
@@ -1070,7 +1080,7 @@ func grass_cue(_power: float) -> PackedVector3Array:
 	var step := 0.012
 	for _i in 420:
 		var prev := pos
-		var moved := _move_planar(pos, vel, radius, bias, not delivering_jack, step, pace, axis)
+		var moved := _move_planar(pos, vel, radius, bias, not delivering_jack, step, pace, axis, delivering_jack)
 		pos = Vector3(moved[0].x, 0.0, moved[0].z)
 		vel = Vector3(moved[1].x, 0.0, moved[1].z)
 		travelled += prev.distance_to(pos)

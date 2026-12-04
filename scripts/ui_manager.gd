@@ -76,6 +76,10 @@ var _callout_tween: Tween
 var _power_home := Vector2(502.0, 108.0)
 var _power_paint := -1.0
 var _power_cap_box: StyleBoxFlat
+var weather_box: Panel
+var weather_arrow: Label
+var weather_mph: Label
+var weather_rain: Label
 
 const POWER_WIDTH := 250.0
 
@@ -117,6 +121,7 @@ func _ready() -> void:
 	camera_button.pressed.connect(func() -> void: camera_requested.emit())
 	show_camera_mode(true)
 	_build_board()
+	_build_weather_dial()
 	_build_summary()
 	_build_callout()
 	sound_button = _make_button("SOUND", Vector2(432.0, 4.0), Vector2(92.0, 36.0))
@@ -824,6 +829,8 @@ func _layout_hud() -> void:
 		match_button.position = Vector2(12.0, 46.0 + top)
 	if camera_button != null:
 		camera_button.position = Vector2(96.0, 46.0 + top)
+	if weather_box != null:
+		weather_box.position = Vector2(172.0, 46.0 + top)
 	if ditch_button != null:
 		ditch_button.visible = false
 		ditch_button.position = Vector2(172.0, 46.0 + top)
@@ -1049,6 +1056,68 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 	label.clip_text = true
 	board.add_child(label)
 	return label
+
+
+func _build_weather_dial() -> void:
+	weather_box = Panel.new()
+	weather_box.position = Vector2(172.0, 46.0)
+	weather_box.size = Vector2(214.0, 30.0)
+	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.z_index = 22
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.07, 0.10, 0.20, 0.94)
+	box.border_color = Color("#F5C84B")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(12)
+	weather_box.add_theme_stylebox_override("panel", box)
+	add_child(weather_box)
+	weather_arrow = Label.new()
+	weather_arrow.text = "▲"
+	weather_arrow.position = Vector2(6.0, 0.0)
+	weather_arrow.size = Vector2(28.0, 30.0)
+	weather_arrow.pivot_offset = Vector2(14.0, 15.0)
+	weather_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	weather_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	weather_arrow.add_theme_font_override("font", HUD_FONT)
+	weather_arrow.add_theme_font_size_override("font_size", 16)
+	weather_arrow.add_theme_color_override("font_color", Color("#F5C84B"))
+	weather_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.add_child(weather_arrow)
+	weather_mph = Label.new()
+	weather_mph.text = "0 MPH"
+	weather_mph.position = Vector2(32.0, 0.0)
+	weather_mph.size = Vector2(72.0, 30.0)
+	weather_mph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	weather_mph.add_theme_font_override("font", HUD_FONT)
+	weather_mph.add_theme_font_size_override("font_size", 12)
+	weather_mph.add_theme_color_override("font_color", Color("#FFF6E8"))
+	weather_mph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.add_child(weather_mph)
+	weather_rain = Label.new()
+	weather_rain.text = "CLEAR"
+	weather_rain.position = Vector2(100.0, 0.0)
+	weather_rain.size = Vector2(108.0, 30.0)
+	weather_rain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weather_rain.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	weather_rain.add_theme_font_override("font", HUD_FONT)
+	weather_rain.add_theme_font_size_override("font_size", 11)
+	weather_rain.add_theme_color_override("font_color", Color("#9BE7FF"))
+	weather_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.add_child(weather_rain)
+
+
+func show_weather(weather) -> void:
+	if weather_box == null:
+		return
+	if weather == null:
+		weather_box.visible = false
+		return
+	weather_box.visible = true
+	var mph := float(weather.live_mph())
+	weather_mph.text = "STILL" if mph < 0.4 else ("%d MPH" % int(round(mph)))
+	weather_rain.text = str(weather.rain_name())
+	weather_arrow.rotation = deg_to_rad(float(weather.compass()))
+	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#F5C84B")
 
 
 func show_board(you_name: String, you_score: int, them_name: String, them_score: int) -> void:
