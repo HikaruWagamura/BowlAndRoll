@@ -7,6 +7,7 @@ const LiveFaces := preload("res://scripts/live_faces.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
 const Honours := preload("res://scripts/honours.gd")
 const ClubCareer := preload("res://scripts/career.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
 
 const COLORS: Array[Color] = [
 	Color("#e12a32"),
@@ -56,6 +57,7 @@ var face_photo := false
 var results: PackedStringArray = PackedStringArray()
 var friends: PackedStringArray = PackedStringArray()
 var career := {}
+var wallet := {}
 
 
 func level() -> int:
@@ -215,6 +217,13 @@ func load_profile() -> void:
 		if typeof(parsed) == TYPE_DICTIONARY:
 			career = parsed
 	career = ClubCareer.ensure(career)
+	var purse := str(cfg.get_value("player", "wallet", ""))
+	wallet = {}
+	if purse != "":
+		var money = JSON.parse_string(purse)
+		if typeof(money) == TYPE_DICTIONARY:
+			wallet = money
+	wallet = ClubEconomy.ensure_wallet(wallet)
 	check_tally_honours()
 
 
@@ -258,6 +267,7 @@ func save_profile() -> void:
 	cfg.set_value("player", "results", "|".join(results))
 	cfg.set_value("player", "friends", ",".join(friends))
 	cfg.set_value("player", "career", JSON.stringify(ClubCareer.ensure(career)))
+	cfg.set_value("player", "wallet", JSON.stringify(ClubEconomy.ensure_wallet(wallet)))
 	cfg.save("user://flickdisc.cfg")
 
 
@@ -315,6 +325,8 @@ func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> voi
 	xp += 8
 	if them_rating > 0:
 		apply_rating(you_won, them_rating, false)
+	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()
 
@@ -388,6 +400,67 @@ func has_honour(ident: String) -> bool:
 	return ident in honours
 
 
+func purse() -> Dictionary:
+	wallet = ClubEconomy.ensure_wallet(wallet)
+	return wallet
+
+
+func save_wallet(data: Dictionary) -> void:
+	wallet = ClubEconomy.ensure_wallet(data)
+	save_profile()
+
+
+func gold() -> int:
+	return int(purse().get("gold", 0))
+
+
+func diamonds() -> int:
+	return int(purse().get("diamonds", 0))
+
+
+func special_count(ident: String) -> int:
+	return ClubEconomy.special_count(purse(), ident)
+
+
+func take_special(ident: String) -> bool:
+	if special_count(ident) <= 0:
+		return false
+	wallet = ClubEconomy.take_special(purse(), ident)
+	save_profile()
+	return true
+
+
+func owns_item(ident: String) -> bool:
+	return ClubEconomy.owns(purse(), ident)
+
+
+func buy_product(ident: String) -> String:
+	var product: Dictionary = ClubEconomy.product_of(ident)
+	var err := ClubEconomy.can_buy(purse(), product)
+	if err != "":
+		return err
+	wallet = ClubEconomy.apply_buy(purse(), product)
+	var kind := str(product.get("kind", ""))
+	var payload := str(product.get("payload", ""))
+	if kind == "kit_skin" and payload != "":
+		bowl_skin = payload
+		for i in slot_skins.size():
+			slot_skins[i] = payload
+	elif kind == "kit_pal" and payload.is_valid_int():
+		bowl_color = int(payload)
+		for i in slot_colors.size():
+			slot_colors[i] = bowl_color
+	save_profile()
+	return ""
+
+
+func equip_look(kind: String, ident: String) -> void:
+	var bag := purse()
+	bag[kind] = ident
+	wallet = bag
+	save_profile()
+
+
 func grant_honour(ident: String) -> bool:
 	if ident == "" or ident in honours:
 		return false
@@ -442,6 +515,8 @@ func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live:
 	xp += 10
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	apply_rating(you_won, opp, live)
+	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()
 

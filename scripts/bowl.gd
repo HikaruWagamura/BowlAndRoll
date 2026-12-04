@@ -57,6 +57,7 @@ var roll_basis := Basis.IDENTITY
 var stop_timer := 0.0
 var punch := 0.0
 var in_ditch := false
+var frozen := false
 var is_toucher := false
 var palette_index := 0
 var bias_type := 0

@@ -15,6 +15,8 @@ const Kit := preload("res://scripts/kit.gd")
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const Honours := preload("res://scripts/honours.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
+const SpecialBowls := preload("res://scripts/specials.gd")
 
 var disc
 var ui
@@ -71,6 +73,8 @@ var weather_pack := {}
 var weather_mode := "random"
 var career_play := false
 var career_week := -1
+var special_pick := ""
+var special_used := false
 var fast_play := false
 var _ai_token := 0
 var match_complete := false
@@ -173,6 +177,10 @@ func _ready() -> void:
 	ui.camera_requested.connect(_on_camera_requested)
 	ui.cue_cycle_requested.connect(_on_cue_cycle_requested)
 	ui.overview_requested.connect(_on_overview_requested)
+	if ui.has_signal("special_picked"):
+		ui.special_picked.connect(_on_special_picked)
+	if ui.has_signal("emoji_sent"):
+		ui.emoji_sent.connect(_on_emoji_sent)
 	_wire_shot()
 	_wire_live_club()
 	_lock_portrait_on_device()
@@ -187,6 +195,7 @@ func _ready() -> void:
 		if live_rival == "":
 			live_rival = "Vesper" if opponent == "ai" else "Live player"
 	_apply_format()
+	_boot_look()
 	_boot_weather()
 	_build_rack()
 	_new_match()
@@ -279,6 +288,112 @@ func _unhandled_input(event: InputEvent) -> void:
 		_overview_last = event.position
 		rink.pan_overview(Vector2(-move.x * 0.014, move.y * 0.016))
 		get_viewport().set_input_as_handled()
+
+
+func _boot_look() -> void:
+	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
+	if profile == null or rink == null or not profile.has_method("purse"):
+		return
+	var bag: Dictionary = profile.purse()
+	rink.apply_look(ClubEconomy.grass_of(str(bag.get("grass", "championship"))), ClubEconomy.light_of(str(bag.get("light", "day"))))
+
+
+func _player_profile():
+	if get_tree().root.has_meta("flickdisc_profile"):
+		return get_tree().root.get_meta("flickdisc_profile")
+	return null
+
+
+func _special_counts() -> Dictionary:
+	var out := {}
+	var profile = _player_profile()
+	for ident in SpecialBowls.ids():
+		out[ident] = int(profile.special_count(ident)) if profile != null and profile.has_method("special_count") else 0
+	return out
+
+
+func _sync_specials() -> void:
+	if ui == null:
+		return
+	var yours := not delivering_jack and not _computer_turn() and not match_complete
+	if opponent == "live" and _waiting_live():
+		yours = false
+	ui.show_specials(_special_counts(), special_pick, special_used, yours)
+
+
+func _on_special_picked(ident: String) -> void:
+	if special_used or delivering_jack or _computer_turn():
+		return
+	if not SpecialBowls.valid(ident):
+		return
+	if int(_special_counts().get(ident, 0)) <= 0:
+		ui.status_label.text = "No %s bowls left." % ident
+		return
+	if special_pick == ident:
+		special_pick = ""
+		SpecialBowls.clear(disc)
+	else:
+		special_pick = ident
+		SpecialBowls.apply_send(disc, ident)
+		ui.status_label.text = str(ClubEconomy.special_of(ident).get("blurb", ident))
+	_sync_specials()
+
+
+func _on_emoji_sent(ident: String) -> void:
+	var row: Dictionary = {}
+	for item in ClubEconomy.EMOJIS:
+		if str(item["id"]) == ident:
+			row = item
+			break
+	if row.is_empty():
+		return
+	ui.status_label.text = str(row["name"]).to_upper()
+
+
+func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
+	if jack == null or disc == null:
+		return {"aim": aim, "power": power}
+	var jack_at: Vector3 = jack.global_position
+	var from := Vector3(place_x, 0.0, line_z)
+	var along := maxf(from.z - jack_at.z, 8.0)
+	var best_aim := aim
+	var best_power := power
+	var best := 9999.0
+	var bias := disc.bias_ratio
+	for sample in 17:
+		var line := jack_at.x + (float(sample) - 8.0) * 0.22
+		var next := Vector3(line - from.x, 0.0, -along)
+		if next.length() < 0.01:
+			continue
+		next = next.normalized()
+		for p_off in [-0.08, -0.03, 0.0, 0.04, 0.08]:
+			var p := clampf(power + p_off, 0.18, 0.92)
+			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+			if disc.will_ditch(from, next, p, bias):
+				continue
+			var err := Vector2(rest.x, rest.z).distance_to(Vector2(jack_at.x, jack_at.z))
+			if err < best:
+				best = err
+				best_aim = next
+				best_power = p
+	return {"aim": best_aim, "power": best_power}
+
+
+func _pull_magnet(rest_pos: Vector3) -> void:
+	if jack == null:
+		return
+	var jack_at: Vector3 = jack.global_position
+	for body in settled:
+		if body == null or bool(body.get("is_jack")) or bool(body.get("frozen")) or bool(body.get("in_ditch")):
+			continue
+		var delta: Vector3 = jack_at - body.global_position
+		delta.y = 0.0
+		var dist := delta.length()
+		if dist < 0.05 or dist > SpecialBowls.MAGNET_RADIUS:
+			continue
+		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
+		var next := body.global_position + delta.normalized() * slide
+		body.rest_at(Vector3(next.x, 0.0, next.z))
 
 
 func _boot_weather() -> void:
@@ -437,6 +552,20 @@ func _on_shot_fired(power: float, needle: float) -> void:
 		hold = gesture.direct_hold
 		aim = gesture.direct_aim
 	_commit_fire(place_x, hold, aim, power, bias_index, hand_sign, delivering_jack, true)
+
+
+func _consume_special_if_needed() -> void:
+	if special_pick == "" or special_used or delivering_jack:
+		return
+	var profile = _player_profile()
+	if profile != null and profile.has_method("take_special"):
+		if not profile.take_special(special_pick):
+			SpecialBowls.clear(disc)
+			special_pick = ""
+			_sync_specials()
+			return
+	special_used = true
+	_sync_specials()
 
 
 func _aim_from(needle: float) -> Vector3:
@@ -633,6 +762,10 @@ func _begin_end() -> void:
 	disc.obstacles = []
 	disc.configure_jack()
 	disc.reset_to_start()
+	special_used = false
+	special_pick = ""
+	SpecialBowls.clear(disc)
+	_sync_specials()
 	_place_rack()
 	ui.set_power_ratio(0.0)
 	ui.show_ditch_mode(ditch_mode)
@@ -1476,8 +1609,14 @@ func _finish_shot(token: int) -> void:
 	else:
 		thrown.rest_at(rest_pos)
 	thrown.is_toucher = disc.touched_jack
+	if disc.freeze_armed and not bowl_ditched:
+		thrown.frozen = true
+	if disc.magnet_armed and not bowl_ditched:
+		_pull_magnet(rest_pos)
 	settled.append(thrown)
 	throw_index += 1
+	SpecialBowls.clear(disc)
+	_sync_specials()
 	var respotted := false
 	var spares: int = rink.spares_remaining()
 	if _jack_needs_respot():
@@ -1498,6 +1637,7 @@ func _finish_shot(token: int) -> void:
 			ui.show_bias(bias_index, _side())
 			ui.show_hand(hand_sign < 0.0, _bowl_name(bias_index))
 			ui.show_bowl_controls(true)
+			_sync_specials()
 	_place_rack()
 	disc.obstacles = _table()
 	var jack_pos: Vector3 = jack.global_position
@@ -1852,10 +1992,23 @@ func _commit_fire(px: float, hold: Vector3, aim: Vector3, power: float, bias: in
 		bias_index = bias
 		hand_sign = hand
 		disc.configure_bowl(bias, hand)
+		if special_pick != "" and not special_used:
+			SpecialBowls.apply_send(disc, special_pick)
+			if special_pick == "precision" and send:
+				var solved: Dictionary = _precision_delivery(aim, power)
+				aim = solved["aim"]
+				power = float(solved["power"])
+		else:
+			SpecialBowls.clear(disc)
+	else:
+		SpecialBowls.clear(disc)
 	disc.fire_taken(aim, power)
+	if send and not jack and disc.shot_in_progress:
+		_consume_special_if_needed()
 	if send and opponent == "live":
 		if live_net != null and live_net.has_method("has_table") and live_net.has_table():
-			live_net.send_shot(px, hold.x, hold.z, aim.x, aim.z, power, bias, hand, jack)
+			var sent := special_pick if (not jack and special_used) else ""
+			live_net.send_shot(px, hold.x, hold.z, aim.x, aim.z, power, bias, hand, jack, sent)
 		elif multiplayer.multiplayer_peer != null and multiplayer.get_peers().size() > 0:
 			_rpc_live_shot.rpc(px, hold.x, hold.z, aim.x, aim.z, power, bias, hand, jack)
 
@@ -1866,7 +2019,16 @@ func _rpc_live_shot(px: float, hx: float, hz: float, ax: float, az: float, power
 		return
 	if gesture != null:
 		gesture.busy()
+	var saved := special_pick
+	var saved_used := special_used
+	special_pick = str(live_net.last_special) if live_net != null else ""
+	special_used = false
+	if special_pick != "" and not jack:
+		ui.status_label.text = "THEY PLAY %s" % special_pick.to_upper()
 	_commit_fire(px, Vector3(hx, 0.0, hz), Vector3(ax, 0.0, az), power, bias, hand, jack, false)
+	special_pick = saved
+	special_used = saved_used
+	_sync_specials()
 
 
 @rpc("any_peer", "call_remote", "reliable")

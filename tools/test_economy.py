@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Gold shop, special bowls, and wallet wiring. Elo stays in club_rating."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ECONOMY = (ROOT / "scripts" / "economy.gd").read_text(encoding="utf-8")
+SPECIALS = (ROOT / "scripts" / "specials.gd").read_text(encoding="utf-8")
+MENU = (ROOT / "scripts" / "flickdisc_menu.gd").read_text(encoding="utf-8")
+PROFILE = (ROOT / "scripts" / "flickdisc_profile.gd").read_text(encoding="utf-8")
+LAWN = (ROOT / "scripts" / "lawn_match.gd").read_text(encoding="utf-8")
+UI = (ROOT / "scripts" / "ui_manager.gd").read_text(encoding="utf-8")
+RATING = (ROOT / "scripts" / "club_rating.gd").read_text(encoding="utf-8")
+LIVE = (ROOT / "scripts" / "live_net.gd").read_text(encoding="utf-8")
+DISC = (ROOT / "scripts" / "disc_controller.gd").read_text(encoding="utf-8")
+BOWL = (ROOT / "scripts" / "bowl.gd").read_text(encoding="utf-8")
+RINK = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
+SHADER = (ROOT / "shaders" / "grass.gdshader").read_text(encoding="utf-8")
+
+
+def const_int(source: str, name: str) -> int:
+    match = re.search(rf"const {name} := (-?\d+)", source)
+    if not match:
+        raise AssertionError(f"missing const {name}")
+    return int(match.group(1))
+
+
+class EconomyTests(unittest.TestCase):
+    def test_two_currencies_and_starter_gold(self) -> None:
+        self.assertIn("STARTER_GOLD", ECONOMY)
+        self.assertGreaterEqual(const_int(ECONOMY, "STARTER_GOLD"), 100)
+        self.assertIn('"diamonds": 0', ECONOMY)
+        self.assertIn("GOLD_PLAY", ECONOMY)
+        self.assertIn("GOLD_WIN", ECONOMY)
+        self.assertIn("func note_play(", ECONOMY)
+        self.assertIn("func claim_dailies(", ECONOMY)
+        self.assertIn("wallet", PROFILE)
+        self.assertIn("func gold()", PROFILE)
+        self.assertIn("func diamonds()", PROFILE)
+
+    def test_diamonds_are_not_minted_on_the_client(self) -> None:
+        self.assertIn("Diamonds need the store build.", ECONOMY)
+        self.assertNotIn("wallet[\"diamonds\"] =", ECONOMY)
+        self.assertNotIn('wallet["diamonds"] =', ECONOMY)
+        self.assertIn("Apple and Google purchases ship with the next store build", ECONOMY)
+        self.assertIn("Diamond packs wait for the store build.", MENU)
+
+    def test_special_packs_are_four_known_bowls(self) -> None:
+        self.assertEqual(const_int(ECONOMY, "PACK_COUNT"), 4)
+        self.assertEqual(const_int(ECONOMY, "STARTER_SPECIAL"), 2)
+        for ident in ("explode", "precision", "speed", "phantom", "magnet", "freeze"):
+            self.assertIn(f'"id": "{ident}"', ECONOMY)
+            self.assertIn(f"pack_%s", ECONOMY)
+        self.assertIn("kind == \"pack\"", ECONOMY)
+        self.assertIn("kind == \"pack3\"", ECONOMY)
+        self.assertNotIn("loot", ECONOMY.lower())
+        self.assertNotIn("gacha", ECONOMY.lower())
+
+    def test_special_abilities_are_configurable(self) -> None:
+        self.assertIn("const EXPLODE_RADIUS", SPECIALS)
+        self.assertIn("const SPEED_SEND", SPECIALS)
+        self.assertIn("const SPEED_SEND := 2.35", SPECIALS)
+        self.assertIn("const PHANTOM_CURL", SPECIALS)
+        self.assertIn("const MAGNET_RADIUS", SPECIALS)
+        self.assertIn("const PRECISION_WANT", SPECIALS)
+        self.assertIn("func apply_send(", SPECIALS)
+        self.assertIn("func clear(", SPECIALS)
+        self.assertIn("var frozen := false", BOWL)
+        self.assertIn("explode_armed", DISC)
+        self.assertIn("func _explode_head(", DISC)
+        self.assertIn("special_curl", DISC)
+
+    def test_one_special_per_end_and_consume_on_commit(self) -> None:
+        self.assertIn("var special_used := false", LAWN)
+        self.assertIn("func _consume_special_if_needed()", LAWN)
+        self.assertIn("take_special", LAWN)
+        self.assertIn("if send and not jack and disc.shot_in_progress:", LAWN)
+        self.assertIn("special_used = false", LAWN)
+        self.assertIn("func show_specials(", UI)
+        self.assertIn("chip.disabled = used or n <= 0", UI)
+        self.assertIn("special_picked", UI)
+        self.assertIn("if special_count(wallet, ident) <= 0:", ECONOMY)
+
+    def test_precision_uses_the_real_green(self) -> None:
+        self.assertIn("func _precision_delivery(", LAWN)
+        self.assertIn("disc.predict_rest", LAWN)
+        self.assertIn("disc.will_ditch", LAWN)
+        self.assertIn("special_pick == \"precision\"", LAWN)
+
+    def test_shop_has_gold_catalogue_not_flick_coins(self) -> None:
+        self.assertIn("CLUB GOLD", MENU)
+        self.assertIn("func _paint_shop()", MENU)
+        self.assertIn("func _buy_product(", MENU)
+        self.assertIn("SPECIALS", MENU)
+        self.assertIn('"specials"', ECONOMY)
+        self.assertIn('"grass"', ECONOMY)
+        self.assertNotIn("FLICK COINS", MENU)
+        self.assertNotIn("Flick coins are not on this build.", MENU)
+        self.assertIn("Elo never reads this shop", MENU)
+
+    def test_profile_shows_purse_and_titles(self) -> None:
+        self.assertIn("profile_purse", MENU)
+        self.assertIn("profile_title", MENU)
+        self.assertIn("profile_specials", MENU)
+        self.assertIn("GOLD %d  ·  DIAMONDS %d", MENU)
+        self.assertIn("Match effects", MENU)
+        self.assertIn("effects_off", ECONOMY)
+        self.assertIn("effects_off", MENU)
+
+    def test_home_rink_looks_do_not_change_physics(self) -> None:
+        self.assertIn("func apply_look(", RINK)
+        self.assertIn("pattern_mode", SHADER)
+        self.assertIn("func _build_floods()", RINK)
+        self.assertIn("Same 68 m rink", ECONOMY)
+        self.assertIn("Physics unchanged", ECONOMY)
+        self.assertIn("_boot_look", LAWN)
+
+    def test_live_relays_the_special_id(self) -> None:
+        self.assertIn("last_special", LIVE)
+        self.assertIn('"special": special', LIVE)
+        self.assertIn("send_shot(px, hold.x, hold.z, aim.x, aim.z, power, bias, hand, jack, sent)", LAWN)
+        self.assertIn("THEY PLAY", LAWN)
+
+    def test_elo_file_does_not_read_the_shop(self) -> None:
+        self.assertNotIn("diamond", RATING.lower())
+        self.assertNotIn("gold", RATING.lower())
+        self.assertNotIn("ClubEconomy", RATING)
+        self.assertIn("LIVE_K", RATING)
+        self.assertIn("Elo never reads this file", ECONOMY)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -78,6 +78,9 @@ var _rain_mat: StandardMaterial3D
 var _rain_mesh: BoxMesh
 var _green_mat: ShaderMaterial
 var _world: WorldEnvironment
+var _grass_a := Color(0.40, 0.82, 0.20)
+var _grass_b := Color(0.16, 0.60, 0.16)
+var _floods: Array[SpotLight3D] = []
 
 
 func _ready() -> void:
@@ -243,7 +246,49 @@ func _build_lights() -> void:
 	fill.look_at_from_position(Vector3.ZERO, Vector3(-0.35, -0.9, -0.25), Vector3.UP)
 	add_child(fill)
 	_fill = fill
+	_build_floods()
 	_build_rain()
+
+
+func _build_floods() -> void:
+	_floods.clear()
+	for x in [-5.4, 5.4]:
+		var lamp := SpotLight3D.new()
+		lamp.position = Vector3(x, 7.2, -18.0)
+		lamp.light_color = Color(1.0, 0.96, 0.82)
+		lamp.light_energy = 0.0
+		lamp.spot_range = 36.0
+		lamp.spot_attenuation = 0.6
+		lamp.spot_angle = 48.0
+		lamp.shadow_enabled = false
+		lamp.look_at_from_position(lamp.position, Vector3(0.0, 0.0, -22.0), Vector3.UP)
+		add_child(lamp)
+		_floods.append(lamp)
+
+
+func apply_look(grass: Dictionary, light: Dictionary) -> void:
+	if not grass.is_empty():
+		_grass_a = grass.get("a", _grass_a)
+		_grass_b = grass.get("b", _grass_b)
+		if _green_mat != null:
+			_green_mat.set_shader_parameter("stripe_a", _grass_a)
+			_green_mat.set_shader_parameter("stripe_b", _grass_b)
+			_green_mat.set_shader_parameter("stripe_width", float(grass.get("width", 0.46)))
+			_green_mat.set_shader_parameter("pattern_mode", int(grass.get("pattern", 0)))
+	if light.is_empty():
+		return
+	var night := float(light.get("sky", 0.0))
+	if _sky_mat != null:
+		_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.04, 0.06, 0.14), night)
+		_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.16, 0.18, 0.28), night)
+	if _sun != null:
+		_sun.light_energy = float(light.get("sun", 1.22))
+		_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.55, 0.62, 0.82), night)
+	if _fill != null:
+		_fill.light_energy = lerpf(0.48, 0.28, night)
+	var flood_on := bool(light.get("flood", false))
+	for lamp in _floods:
+		lamp.light_energy = 6.4 if flood_on else 0.0
 
 
 func _build_rain() -> void:
@@ -282,24 +327,25 @@ func apply_weather(weather) -> void:
 	if weather == null:
 		return
 	var wet := float(weather.rain_amount())
-	if _sky_mat != null:
-		_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.18, 0.22, 0.28), wet)
-		_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.38, 0.42, 0.46), wet)
-	if _env != null:
-		var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
-		_env.fog_density = lerpf(base_fog, 0.014, wet)
-		_env.fog_light_color = Color(0.76, 0.86, 0.95).lerp(Color(0.48, 0.52, 0.56), wet)
-		_env.ambient_light_color = Color(0.82, 0.90, 0.98).lerp(Color(0.42, 0.46, 0.50), wet)
-		_env.adjustment_brightness = lerpf(1.0, 0.78, wet)
-		_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
-	if _sun != null:
-		_sun.light_energy = lerpf(1.22, 0.32, wet)
-		_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.70, 0.74, 0.80), wet)
-	if _fill != null:
-		_fill.light_energy = lerpf(0.48, 0.22, wet)
+	if wet > 0.04:
+		if _sky_mat != null:
+			_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.18, 0.22, 0.28), wet)
+			_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.38, 0.42, 0.46), wet)
+		if _env != null:
+			var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
+			_env.fog_density = lerpf(base_fog, 0.014, wet)
+			_env.fog_light_color = Color(0.76, 0.86, 0.95).lerp(Color(0.48, 0.52, 0.56), wet)
+			_env.ambient_light_color = Color(0.82, 0.90, 0.98).lerp(Color(0.42, 0.46, 0.50), wet)
+			_env.adjustment_brightness = lerpf(1.0, 0.78, wet)
+			_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
+		if _sun != null:
+			_sun.light_energy = lerpf(_sun.light_energy, 0.32, wet)
+			_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.70, 0.74, 0.80), wet)
+		if _fill != null:
+			_fill.light_energy = lerpf(_fill.light_energy, 0.22, wet)
 	if _green_mat != null:
-		_green_mat.set_shader_parameter("stripe_a", Color(0.40, 0.82, 0.20).lerp(Color(0.16, 0.34, 0.14), wet))
-		_green_mat.set_shader_parameter("stripe_b", Color(0.16, 0.60, 0.16).lerp(Color(0.07, 0.24, 0.10), wet))
+		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.16, 0.34, 0.14), wet))
+		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.07, 0.24, 0.10), wet))
 	if _rain != null:
 		var heavy := wet >= 0.7
 		if _rain_mesh != null:

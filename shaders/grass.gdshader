@@ -9,6 +9,7 @@ uniform float depth_fade = 0.16;
 uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float grass_tex_scale = 2.4;
 uniform bool use_grass_tex = false;
+uniform int pattern_mode = 0;
 
 varying vec3 world_position;
 
@@ -33,6 +34,16 @@ void vertex() {
 
 void fragment() {
 	float band = abs(fract(world_position.x / stripe_width) - 0.5) * 2.0;
+	if (pattern_mode == 1) {
+		float cx = floor(world_position.x / stripe_width);
+		float cz = floor(world_position.z / stripe_width);
+		band = abs(mod(cx + cz, 2.0));
+	} else if (pattern_mode == 2) {
+		band = abs(fract((world_position.x + world_position.z) / stripe_width) - 0.5) * 2.0;
+	} else if (pattern_mode == 3) {
+		float ring = length(vec2(world_position.x, world_position.z + 34.0)) / max(stripe_width, 0.2);
+		band = abs(fract(ring) - 0.5) * 2.0;
+	}
 	float stripe = smoothstep(0.12, 0.88, band);
 	vec3 color = mix(stripe_b, stripe_a, stripe);
 	float patch = value_noise(world_position.xz * 0.33);
