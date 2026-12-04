@@ -118,6 +118,40 @@ const FRAMES := [
 	{"id": "diamond", "name": "Diamond", "color": Color("#F4F7FF")},
 ]
 
+const BOWL_SETS := [
+	{"id": "both", "name": "Solid", "blurb": "One colour on every bowl.", "gold": 70, "diamonds": 18, "rarity": "common", "kind": "kit_skin", "payload": "both"},
+	{"id": "camo", "name": "Woodland", "blurb": "Club camo. Same outdoor physics.", "gold": 110, "diamonds": 28, "rarity": "common", "kind": "kit_skin", "payload": "camo"},
+	{"id": "arctic", "name": "Arctic", "blurb": "Ice graphic. Same outdoor physics.", "gold": 120, "diamonds": 30, "rarity": "common", "kind": "kit_skin", "payload": "arctic"},
+	{"id": "desert", "name": "Desert", "blurb": "Sand graphic. Same outdoor physics.", "gold": 130, "diamonds": 32, "rarity": "common", "kind": "kit_skin", "payload": "desert"},
+	{"id": "digital", "name": "Digital", "blurb": "Block camo. Same outdoor physics.", "gold": 130, "diamonds": 32, "rarity": "common", "kind": "kit_skin", "payload": "digital"},
+	{"id": "urban", "name": "Urban", "blurb": "City camo. Same outdoor physics.", "gold": 120, "diamonds": 30, "rarity": "common", "kind": "kit_skin", "payload": "urban"},
+	{"id": "carbon", "name": "Carbon", "blurb": "Dark carbon face. Same outdoor physics.", "gold": 120, "diamonds": 30, "rarity": "common", "kind": "kit_skin", "payload": "carbon"},
+	{"id": "marble", "name": "Marble", "blurb": "Stone face. Same outdoor physics.", "gold": 120, "diamonds": 30, "rarity": "common", "kind": "kit_skin", "payload": "marble"},
+	{"id": "metal", "name": "Metal", "blurb": "Brushed metal. Same outdoor physics.", "gold": 140, "diamonds": 35, "rarity": "common", "kind": "kit_skin", "payload": "metal"},
+	{"id": "flame", "name": "Flame", "blurb": "Hot wrap. Same outdoor physics.", "gold": 160, "diamonds": 40, "rarity": "rare", "kind": "kit_skin", "payload": "flame"},
+	{"id": "galaxy", "name": "Galaxy", "blurb": "Night sky wrap. Same outdoor physics.", "gold": 180, "diamonds": 50, "rarity": "rare", "kind": "kit_skin", "payload": "galaxy"},
+	{"id": "crimson", "name": "Crimson", "blurb": "Deep red club colour.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "2"},
+	{"id": "tangerine", "name": "Tangerine", "blurb": "Match orange.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "3"},
+	{"id": "gold", "name": "Gold", "blurb": "Championship gold.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "4"},
+	{"id": "lime", "name": "Lime", "blurb": "Bright lime.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "5"},
+	{"id": "forest", "name": "Forest", "blurb": "Deep green.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "6"},
+	{"id": "mint", "name": "Mint", "blurb": "Fresh mint.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "7"},
+	{"id": "ice", "name": "Ice", "blurb": "Precision blue.", "gold": 90, "diamonds": 22, "rarity": "common", "kind": "kit_pal", "payload": "8"},
+	{"id": "teal", "name": "Teal", "blurb": "Harbour teal.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "9"},
+	{"id": "royal", "name": "Royal", "blurb": "Deep blue club colours.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "10"},
+	{"id": "navy", "name": "Navy", "blurb": "Night navy.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "11"},
+	{"id": "violet", "name": "Violet", "blurb": "Phantom purple.", "gold": 90, "diamonds": 22, "rarity": "common", "kind": "kit_pal", "payload": "12"},
+	{"id": "magenta", "name": "Magenta", "blurb": "Club magenta.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "13"},
+	{"id": "rose", "name": "Rose", "blurb": "Soft rose.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "14"},
+	{"id": "coral", "name": "Coral", "blurb": "Warm coral.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "15"},
+	{"id": "copper", "name": "Copper", "blurb": "Burnished copper.", "gold": 90, "diamonds": 22, "rarity": "common", "kind": "kit_pal", "payload": "16"},
+	{"id": "chalk", "name": "Chalk", "blurb": "Match white.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "17"},
+	{"id": "cream", "name": "Cream", "blurb": "Warm cream.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "18"},
+	{"id": "slate", "name": "Slate", "blurb": "Cool slate.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "19"},
+	{"id": "charcoal", "name": "Charcoal", "blurb": "Dark charcoal.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "20"},
+	{"id": "black", "name": "Black", "blurb": "Match black.", "gold": 80, "diamonds": 20, "rarity": "common", "kind": "kit_pal", "payload": "21"},
+]
+
 const EMOJIS := [
 	{"id": "brilliant", "name": "Brilliant shot"},
 	{"id": "unbelievable", "name": "Unbelievable"},
@@ -198,20 +232,17 @@ static func products() -> Array:
 	out.append(_product("arena_coastal", "featured", "Coastal green", "Sea backdrop and sand trim.", 140, 35, "rare", "arena", "coastal"))
 	out.append(_product("feat_pine", "featured", "Pine floodlit", "Night pines and beams from the lamps. Slower grass.", 240, 70, "rare", "arena", "pine_night"))
 	out.append(_product("feat_orchard", "featured", "Orchard green", "Blossom trees. A little quicker than the club green.", 150, 38, "rare", "arena", "orchard"))
+	out.append(_product("feat_common", "featured", "The Common", "32 m pavilion. A wide bowl stays on.", 220, 60, "rare", "arena", "common"))
+	out.append(_product("feat_showground", "featured", "Showground", "36 m marquee and stands.", 240, 65, "rare", "arena", "showground"))
 	for row in SPECIALS:
 		out.append(_product("pack_%s" % row["id"], "specials", "%s pack" % row["name"], "%s Four bowls." % row["blurb"], 100, 40, "rare", "pack", str(row["id"])))
 		out.append(_product("pack3_%s" % row["id"], "specials", "%s three-pack" % row["name"], "Twelve bowls.", 270, 100, "rare", "pack3", str(row["id"])))
-	out.append(_product("bowl_carbon", "bowls", "Carbon wrap", "Dark carbon face. Same outdoor physics.", 120, 30, "common", "kit_skin", "carbon"))
-	out.append(_product("bowl_marble", "bowls", "Marble wrap", "Stone face. Same outdoor physics.", 120, 30, "common", "kit_skin", "marble"))
-	out.append(_product("bowl_metal", "bowls", "Metal wrap", "Brushed metal. Same outdoor physics.", 140, 35, "common", "kit_skin", "metal"))
-	out.append(_product("bowl_flame", "bowls", "Flame wrap", "Hot wrap. Same outdoor physics.", 160, 40, "rare", "kit_skin", "flame"))
-	out.append(_product("bowl_galaxy", "bowls", "Galaxy wrap", "Night sky wrap. Same outdoor physics.", 180, 50, "rare", "kit_skin", "galaxy"))
-	out.append(_product("bowl_camo", "bowls", "Woodland wrap", "Club camo. Same outdoor physics.", 110, 28, "common", "kit_skin", "camo"))
-	out.append(_product("bowl_royal", "bowls", "Royal palette", "Deep blue club colours.", 80, 20, "common", "kit_pal", "10"))
-	out.append(_product("bowl_gold", "bowls", "Gold palette", "Championship gold.", 80, 20, "common", "kit_pal", "4"))
-	out.append(_product("bowl_black", "bowls", "Black palette", "Match black.", 80, 20, "common", "kit_pal", "21"))
-	out.append(_product("bowl_ice", "bowls", "Ice palette", "Precision blue.", 90, 22, "common", "kit_pal", "8"))
-	out.append(_product("bowl_violet", "bowls", "Violet palette", "Phantom purple.", 90, 22, "common", "kit_pal", "12"))
+	for row in BOWL_SETS:
+		out.append(_product(
+			"bowl_%s" % row["id"], "bowls", "%s set" % row["name"],
+			"A set of four. %s" % row["blurb"],
+			int(row["gold"]), int(row["diamonds"]), str(row["rarity"]), str(row["kind"]), str(row["payload"])
+		))
 	for row in ARENAS:
 		var metres := int(round(float(row.get("half", 6.0)) * 2.0))
 		var blurb := "%s %d m wide, 68 m long." % [str(row["blurb"]), metres]
@@ -289,6 +320,169 @@ static func arena_of(ident: String) -> Dictionary:
 
 static func half_of(arena: Dictionary) -> float:
 	return clampf(float(arena.get("half", 6.0)), 6.0, 24.0)
+
+
+static func look_of(ident: String) -> Dictionary:
+	var arena := arena_of(ident)
+	var theme := str(arena.get("theme", "club"))
+	var half := half_of(arena)
+	var look := {
+		"sky": Color(0.34, 0.60, 0.95),
+		"horizon": Color(0.62, 0.80, 0.96),
+		"hill": Color(0.45, 0.58, 0.62),
+		"grass": Color(0.20, 0.72, 0.28),
+		"grass_b": Color(0.12, 0.55, 0.22),
+		"house": Color(0.95, 0.93, 0.88),
+		"roof": Color(0.28, 0.36, 0.48),
+		"trim": Color(0.86, 0.74, 0.50),
+		"sign": "BOWL & ROLL",
+		"house_kind": "club",
+		"trees": "round",
+		"extra": "",
+		"flood": false,
+		"indoor": bool(arena.get("indoor", false)),
+		"half": half,
+		"name": str(arena.get("name", "Club green")),
+		"metres": int(round(half * 2.0)),
+	}
+	match theme:
+		"coast":
+			look["sky"] = Color(0.42, 0.70, 0.96)
+			look["horizon"] = Color(0.78, 0.88, 0.96)
+			look["roof"] = Color(0.18, 0.38, 0.52)
+			look["sign"] = "COASTAL"
+			look["extra"] = "sea"
+		"garden":
+			look["horizon"] = Color(0.70, 0.86, 0.72)
+			look["grass"] = Color(0.16, 0.78, 0.28)
+			look["roof"] = Color(0.42, 0.28, 0.22)
+			look["sign"] = "GARDEN"
+		"stadium":
+			look["sky"] = Color(0.22, 0.32, 0.48)
+			look["horizon"] = Color(0.48, 0.56, 0.64)
+			look["house"] = Color(0.18, 0.20, 0.24)
+			look["roof"] = Color(0.12, 0.12, 0.14)
+			look["sign"] = "CHAMPIONSHIP"
+			look["extra"] = "stands"
+			look["flood"] = true
+		"night":
+			look["sky"] = Color(0.04, 0.06, 0.14)
+			look["horizon"] = Color(0.16, 0.18, 0.28)
+			look["hill"] = Color(0.16, 0.20, 0.28)
+			look["grass"] = Color(0.10, 0.28, 0.16)
+			look["house"] = Color(0.22, 0.24, 0.30)
+			look["roof"] = Color(0.10, 0.12, 0.18)
+			look["sign"] = "NIGHT"
+			look["flood"] = true
+		"alpine":
+			look["sky"] = Color(0.46, 0.66, 0.88)
+			look["horizon"] = Color(0.82, 0.88, 0.92)
+			look["hill"] = Color(0.72, 0.76, 0.80)
+			look["grass"] = Color(0.12, 0.40, 0.26)
+			look["sign"] = "ALPINE"
+			look["trees"] = "pine"
+		"desert":
+			look["sky"] = Color(0.62, 0.72, 0.88)
+			look["horizon"] = Color(0.92, 0.78, 0.56)
+			look["hill"] = Color(0.78, 0.62, 0.38)
+			look["grass"] = Color(0.50, 0.52, 0.24)
+			look["grass_b"] = Color(0.36, 0.40, 0.18)
+			look["house"] = Color(0.86, 0.70, 0.52)
+			look["roof"] = Color(0.48, 0.28, 0.18)
+			look["sign"] = "DESERT"
+			look["extra"] = "dunes"
+		"harbour":
+			look["sky"] = Color(0.36, 0.52, 0.70)
+			look["horizon"] = Color(0.62, 0.72, 0.80)
+			look["house"] = Color(0.62, 0.68, 0.74)
+			look["roof"] = Color(0.22, 0.26, 0.32)
+			look["sign"] = "HARBOUR"
+			look["extra"] = "sea"
+		"county":
+			look["house"] = Color(0.90, 0.86, 0.78)
+			look["roof"] = Color(0.32, 0.28, 0.24)
+			look["trim"] = Color(0.72, 0.42, 0.28)
+			look["sign"] = "COUNTY"
+		"village":
+			look["house"] = Color(0.72, 0.42, 0.28)
+			look["roof"] = Color(0.52, 0.18, 0.14)
+			look["sign"] = "VILLAGE"
+		"pine_night":
+			look["sky"] = Color(0.02, 0.03, 0.08)
+			look["horizon"] = Color(0.22, 0.14, 0.08)
+			look["hill"] = Color(0.18, 0.22, 0.28)
+			look["grass"] = Color(0.05, 0.20, 0.12)
+			look["grass_b"] = Color(0.04, 0.14, 0.09)
+			look["house"] = Color(0.16, 0.18, 0.22)
+			look["roof"] = Color(0.08, 0.10, 0.12)
+			look["sign"] = "PINE NIGHT"
+			look["trees"] = "pine"
+			look["extra"] = "pylons"
+			look["flood"] = true
+		"orchard":
+			look["horizon"] = Color(0.96, 0.82, 0.86)
+			look["hill"] = Color(0.78, 0.62, 0.66)
+			look["roof"] = Color(0.55, 0.28, 0.36)
+			look["sign"] = "ORCHARD"
+			look["trees"] = "bloom"
+		"meadow":
+			look["horizon"] = Color(0.78, 0.88, 0.70)
+			look["grass"] = Color(0.28, 0.74, 0.30)
+			look["house"] = Color(0.86, 0.72, 0.48)
+			look["roof"] = Color(0.36, 0.28, 0.18)
+			look["sign"] = "MEADOW"
+		"common":
+			look["horizon"] = Color(0.86, 0.90, 0.84)
+			look["house"] = Color(0.96, 0.95, 0.90)
+			look["roof"] = Color(0.22, 0.28, 0.34)
+			look["sign"] = "THE COMMON"
+			look["house_kind"] = "pavilion"
+		"showground":
+			look["sky"] = Color(0.32, 0.52, 0.86)
+			look["horizon"] = Color(0.95, 0.78, 0.42)
+			look["house"] = Color(0.96, 0.93, 0.84)
+			look["roof"] = Color(0.72, 0.16, 0.18)
+			look["sign"] = "SHOWGROUND"
+			look["house_kind"] = "marquee"
+			look["extra"] = "stands"
+		"royal_in":
+			look["house"] = Color(0.16, 0.18, 0.32)
+			look["roof"] = Color(0.08, 0.10, 0.16)
+			look["trim"] = Color(0.78, 0.62, 0.22)
+			look["grass"] = Color(0.28, 0.28, 0.62)
+			look["grass_b"] = Color(0.72, 0.62, 0.22)
+			look["sign"] = "ROYAL"
+		"gym":
+			look["house"] = Color(0.92, 0.90, 0.84)
+			look["roof"] = Color(0.78, 0.76, 0.70)
+			look["trim"] = Color(0.18, 0.48, 0.28)
+			look["grass"] = Color(0.55, 0.78, 0.62)
+			look["grass_b"] = Color(0.28, 0.52, 0.36)
+			look["sign"] = "GYM"
+		"expo":
+			look["house"] = Color(0.18, 0.18, 0.20)
+			look["roof"] = Color(0.08, 0.08, 0.10)
+			look["trim"] = Color(0.86, 0.86, 0.88)
+			look["grass"] = Color(0.22, 0.24, 0.30)
+			look["grass_b"] = Color(0.42, 0.44, 0.52)
+			look["sign"] = "EXPO"
+		"night_in":
+			look["house"] = Color(0.10, 0.12, 0.18)
+			look["roof"] = Color(0.06, 0.08, 0.12)
+			look["trim"] = Color(0.28, 0.46, 0.72)
+			look["grass"] = Color(0.16, 0.22, 0.36)
+			look["grass_b"] = Color(0.28, 0.36, 0.58)
+			look["sign"] = "NIGHT HALL"
+		"indoor":
+			look["house"] = Color(0.88, 0.90, 0.94)
+			look["roof"] = Color(0.12, 0.16, 0.22)
+			look["trim"] = Color(0.16, 0.28, 0.46)
+			look["grass"] = Color(0.55, 0.74, 0.92)
+			look["grass_b"] = Color(0.38, 0.56, 0.78)
+			look["sign"] = "INDOOR"
+	if bool(look["indoor"]):
+		look["house_kind"] = "hall"
+	return look
 
 
 static func carpet_of(ident: String) -> Dictionary:

@@ -289,6 +289,7 @@ var profile_bowl: TextureRect
 var profile_title: Label
 var profile_purse: Label
 var profile_specials: Label
+var profile_rink: VBoxContainer
 var shop_cat := "featured"
 var shop_gold: Label
 var shop_dia: Label
@@ -399,6 +400,7 @@ const CROCK_ART := preload("res://assets/crock_and_hole_card.png")
 const QUICK_BOWL_RED := preload("res://assets/quick_bowl_red.png")
 const QUICK_BOWL_BLUE := preload("res://assets/quick_bowl_blue.png")
 const Kit := preload("res://scripts/kit.gd")
+const ShopArt := preload("res://scripts/shop_art.gd")
 const StudioScript := preload("res://scripts/bowl_studio.gd")
 
 
@@ -1749,6 +1751,13 @@ func _build_profile() -> void:
 	profile_specials = _label("SPECIALS  2 EACH", 12, MUTED, body_font)
 	profile_specials.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_specials)
+	box.add_child(_gap(8))
+	box.add_child(_kicker("YOUR RINK"))
+	box.add_child(_wrapped("Every rink in the club. Gold or diamonds, then equip. A live rated game stays on the 12 m club green."))
+	profile_rink = VBoxContainer.new()
+	profile_rink.add_theme_constant_override("separation", 8)
+	profile_rink.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(profile_rink)
 	var bar_row := CenterContainer.new()
 	var track := ColorRect.new()
 	track.custom_minimum_size = Vector2(220, 6)
@@ -1923,7 +1932,7 @@ func _build_shop() -> void:
 	coin_row.add_child(dia_copy)
 	coins.add_child(coin_row)
 	box.add_child(coins)
-	box.add_child(_wrapped("Gold from play. Diamonds from exchange or the store. Every cosmetic has both routes. Elo never reads this shop."))
+	box.add_child(_wrapped("Gold from a match, or diamonds. Both buy the same rink, grass, carpet, or set of four bowls. Equip it on the card. A live rated game stays on the 12 m club green. Elo never reads this shop."))
 	var cats := HBoxContainer.new()
 	cats.add_theme_constant_override("separation", 6)
 	box.add_child(cats)
@@ -4446,6 +4455,7 @@ func _sync_identity() -> void:
 			for row in ClubEconomy.SPECIALS:
 				bits.append("%s %d" % [row["name"], profile.special_count(str(row["id"]))])
 			profile_specials.text = "  ·  ".join(bits)
+		_paint_profile_rink()
 	if profile_bowl != null:
 		profile_bowl.texture = Kit.preview(profile.kit(), false)
 	if rank_name != null:
@@ -5049,50 +5059,127 @@ func _paint_shop() -> void:
 		shop_list.add_child(_product_card(product))
 
 
+func _paint_profile_rink() -> void:
+	if profile_rink == null or profile == null:
+		return
+	for child in profile_rink.get_children():
+		child.queue_free()
+	var bag: Dictionary = profile.purse()
+	var equipped := str(bag.get("arena", "club"))
+	var hero := ClubEconomy.look_of(equipped)
+	var hero_card := PanelContainer.new()
+	hero_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_card.add_theme_stylebox_override("panel", _flat(CARD, GOLD, 2, 16, 8))
+	var hero_col := VBoxContainer.new()
+	hero_col.add_theme_constant_override("separation", 6)
+	hero_col.add_child(ShopArt.postcard(hero, 150.0))
+	var surface := str(ClubEconomy.grass_of(str(bag.get("grass", "championship"))).get("name", "Championship"))
+	if bool(hero.get("indoor", false)):
+		surface = str(ClubEconomy.carpet_of(str(bag.get("carpet", "carpet_blue"))).get("name", "carpet"))
+	var caption := _label("%s  ·  %s  ·  %s" % [str(hero.get("name", "Club green")).to_upper(), "%d M" % int(hero.get("metres", 12)), surface.to_upper()], 12, CREAM, bold_font)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hero_col.add_child(caption)
+	hero_card.add_child(hero_col)
+	profile_rink.add_child(hero_card)
+	var open := _button("BROWSE THE SHOP", 13)
+	open.custom_minimum_size = Vector2(0, 44)
+	open.pressed.connect(_open_shop.bind("rinks"))
+	profile_rink.add_child(open)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_rink.add_child(grid)
+	for row in ClubEconomy.ARENAS:
+		grid.add_child(_rink_tile(row, equipped))
+
+
+func _rink_tile(row: Dictionary, equipped: String) -> Button:
+	var ident := str(row["id"])
+	var owned: bool = ident == "club" or (profile != null and bool(profile.owns_item("arena_%s" % ident)))
+	var on := ident == equipped
+	var button := Button.new()
+	button.text = ""
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(0, 128)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_contents = true
+	_paint_button(button, CARD, GOLD if on else Color(0.28, 0.48, 0.88, 0.45), CREAM, 12, 4, 2 if on else 1)
+	var art := ShopArt.postcard(ClubEconomy.look_of(ident), 86.0)
+	art.anchor_right = 1.0
+	art.offset_left = 6.0
+	art.offset_right = -6.0
+	art.offset_top = 6.0
+	art.offset_bottom = 92.0
+	button.add_child(art)
+	var state := "EQUIPPED" if on else ("EQUIP" if owned else "%d GOLD" % int(row.get("gold", 0)))
+	if not owned and int(row.get("gold", 0)) <= 0:
+		state = "FREE"
+	var cap := _label("%s\n%s" % [str(row["name"]).to_upper(), state], 10, GOLD if on else CREAM, bold_font)
+	cap.position = Vector2(8, 94)
+	cap.size = Vector2(150, 30)
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(cap)
+	if not owned and int(row.get("gold", 0)) > 0:
+		button.modulate = Color(0.78, 0.82, 0.9, 1)
+	button.pressed.connect(_tap_rink.bind(ident, owned))
+	return button
+
+
+func _tap_rink(ident: String, owned: bool) -> void:
+	if profile == null:
+		return
+	if owned:
+		profile.equip_look("arena", ident)
+		_toast("Equipped %s." % ClubEconomy.arena_of(ident).get("name", ident))
+		_sync_identity()
+		return
+	_open_shop("rinks")
+
+
+func _open_shop(cat: String) -> void:
+	shop_cat = cat
+	_show("shop")
+
+
 func _product_card(product: Dictionary) -> Control:
 	var ident := str(product["id"])
 	var kind := str(product.get("kind", ""))
 	var gold := int(product.get("gold", 0))
 	var diamonds := int(product.get("diamonds", 0))
-	var owned: bool = profile != null and profile.owns_item(ident)
+	var owned: bool = profile != null and bool(profile.owns_item(ident))
 	var qty := 0
 	if kind == "pack" or kind == "pack3":
 		qty = profile.special_count(str(product.get("payload", ""))) if profile != null else 0
 		owned = false
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(0, 118)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _flat(CARD, GOLD, 1, 16, 12))
+	var equipped := _product_equipped(product)
+	card.add_theme_stylebox_override("panel", _flat(CARD, GOLD if equipped else Color(0.55, 0.62, 0.78, 0.45), 1 if not equipped else 2, 16, 10))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	var art := _product_art(product)
+	if art != null:
+		col.add_child(art)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var swatch := ColorRect.new()
-	swatch.custom_minimum_size = Vector2(64, 64)
-	var fill := Color("#1C6CFF")
-	if kind == "pack" or kind == "pack3":
-		fill = ClubEconomy.special_of(str(product.get("payload", ""))).get("fill", fill)
-	elif kind == "grass":
-		fill = ClubEconomy.grass_of(str(product.get("payload", ""))).get("a", fill)
-	elif kind == "carpet":
-		fill = ClubEconomy.carpet_of(str(product.get("payload", ""))).get("a", fill)
-	elif kind == "arena":
-		fill = Color("#5AD4EA") if bool(ClubEconomy.arena_of(str(product.get("payload", ""))).get("indoor", false)) else Color("#2DBE6C")
-	elif kind == "frame":
-		fill = ClubEconomy.frame_of(str(product.get("payload", ""))).get("color", GOLD)
-	swatch.color = fill
-	row.add_child(swatch)
+	row.add_theme_constant_override("separation", 10)
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copy.alignment = BoxContainer.ALIGNMENT_CENTER
 	copy.add_child(_label(str(product["name"]), 16, GOLD, bold_font))
 	var blurb := str(product.get("blurb", ""))
 	if qty > 0:
 		blurb = "%s  ·  ×%d" % [blurb, qty]
-	copy.add_child(_label(blurb, 12, MUTED, body_font))
+	if equipped:
+		blurb = "Equipped.  %s" % blurb
+	var detail := _label(blurb, 12, MUTED, body_font)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	copy.add_child(detail)
 	row.add_child(copy)
 	var pay := VBoxContainer.new()
 	pay.add_theme_constant_override("separation", 6)
 	if owned and kind not in ["pack", "pack3", "exchange"]:
-		var use := _button("EQUIP", 11)
+		var use := _button("EQUIPPED" if equipped else "EQUIP", 11)
 		use.custom_minimum_size = Vector2(108, 36)
 		use.pressed.connect(_buy_product.bind(ident, "gold"))
 		pay.add_child(use)
@@ -5113,10 +5200,92 @@ func _product_card(product: Dictionary) -> Control:
 			note.pressed.connect(_buy_product.bind(ident, "gold"))
 			pay.add_child(note)
 	row.add_child(pay)
-	card.add_child(row)
-	if owned:
-		card.modulate = Color(1, 1, 1, 0.9)
+	col.add_child(row)
+	card.add_child(col)
 	return card
+
+
+func _product_equipped(product: Dictionary) -> bool:
+	if profile == null:
+		return false
+	var kind := str(product.get("kind", ""))
+	var payload := str(product.get("payload", ""))
+	var bag: Dictionary = profile.purse()
+	match kind:
+		"arena":
+			return str(bag.get("arena", "club")) == payload
+		"grass":
+			return str(bag.get("grass", "championship")) == payload
+		"carpet":
+			return str(bag.get("carpet", "carpet_blue")) == payload
+		"light":
+			return str(bag.get("light", "day")) == payload
+		"frame":
+			return str(bag.get("frame", "none")) == payload
+		"title":
+			return str(bag.get("title", "clubmate")) == payload
+		"kit_skin":
+			return str(profile.bowl_skin) == payload
+		"kit_pal":
+			return payload.is_valid_int() and int(profile.bowl_color) == int(payload)
+	return false
+
+
+func _product_art(product: Dictionary) -> Control:
+	var kind := str(product.get("kind", ""))
+	var payload := str(product.get("payload", ""))
+	if kind == "arena":
+		return ShopArt.postcard(ClubEconomy.look_of(payload), 128.0)
+	if kind == "grass":
+		var grass: Dictionary = ClubEconomy.grass_of(payload)
+		return ShopArt.swatch(grass.get("a", Color(0.3, 0.7, 0.2)), grass.get("b", Color(0.15, 0.4, 0.14)), 48.0)
+	if kind == "carpet":
+		var carpet: Dictionary = ClubEconomy.carpet_of(payload)
+		return ShopArt.swatch(carpet.get("a", Color(0.4, 0.6, 0.9)), carpet.get("b", Color(0.2, 0.4, 0.7)), 48.0)
+	if kind == "light":
+		var light: Dictionary = ClubEconomy.light_of(payload)
+		var sky := float(light.get("sky", 0.0))
+		var top := Color(0.34, 0.60, 0.95).lerp(Color(0.04, 0.06, 0.14), sky)
+		var bottom := Color(0.70, 0.84, 0.96).lerp(Color(0.16, 0.18, 0.28), sky)
+		return ShopArt.swatch(top, bottom, 48.0)
+	if kind == "pack" or kind == "pack3" or kind == "kit_skin" or kind == "kit_pal":
+		var fill := _bowl_fill(kind, payload)
+		return ShopArt.bowls(fill, fill.lightened(0.55), 78.0)
+	if kind == "frame":
+		var frame: Dictionary = ClubEconomy.frame_of(payload)
+		return ShopArt.swatch(frame.get("color", GOLD), NAVY, 36.0)
+	return null
+
+
+func _bowl_fill(kind: String, payload: String) -> Color:
+	if kind == "pack" or kind == "pack3":
+		return ClubEconomy.special_of(payload).get("fill", RED)
+	if kind == "kit_pal" and payload.is_valid_int():
+		return Kit.palette(int(payload)).get("a", RED)
+	match payload:
+		"carbon":
+			return Color(0.16, 0.16, 0.18)
+		"marble":
+			return Color(0.90, 0.90, 0.92)
+		"metal":
+			return Color(0.72, 0.76, 0.82)
+		"flame":
+			return Color(0.92, 0.32, 0.08)
+		"galaxy":
+			return Color(0.28, 0.16, 0.62)
+		"camo":
+			return Color(0.28, 0.42, 0.18)
+		"arctic":
+			return Color(0.78, 0.88, 0.94)
+		"desert":
+			return Color(0.76, 0.58, 0.32)
+		"digital":
+			return Color(0.22, 0.48, 0.28)
+		"urban":
+			return Color(0.42, 0.44, 0.48)
+		"both":
+			return RED
+	return RED
 
 
 func _buy_product(ident: String, pay: String = "gold") -> void:

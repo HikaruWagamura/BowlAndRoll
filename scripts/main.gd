@@ -38,6 +38,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
+	if OS.get_cmdline_user_args().has("--shopshot"):
+		_shopshot()
+		return
 	if OS.get_cmdline_user_args().has("--layouttest"):
 		_layouttest()
 		return
@@ -620,6 +623,55 @@ func _livespin() -> void:
 		await RenderingServer.frame_post_draw
 		_dump_menu("live_spin_landed")
 	print("LIVESPIN done")
+	get_tree().quit(0)
+
+
+func _shopshot() -> void:
+	_quiet_chrome()
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu != null and menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	_quiet_chrome()
+	menu.open_screen("profile")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_profile")
+	if menu.pages.has("profile"):
+		var profile_page := menu.pages["profile"] as Control
+		for child in profile_page.get_children():
+			if child is ScrollContainer:
+				(child as ScrollContainer).scroll_vertical = 420
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_profile_rinks")
+	menu._set_shop_cat("featured")
+	menu.open_screen("shop")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_featured")
+	menu._set_shop_cat("rinks")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_rinks")
+	if menu.pages.has("shop"):
+		var shop_page := menu.pages["shop"] as Control
+		for child in shop_page.get_children():
+			if child is ScrollContainer:
+				(child as ScrollContainer).scroll_vertical = 3200
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_rinks_wide")
+	menu._set_shop_cat("bowls")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_bowls")
+	menu._set_shop_cat("specials")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_specials")
+	print("SHOPSHOT done")
 	get_tree().quit(0)
 
 

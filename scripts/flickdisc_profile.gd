@@ -456,8 +456,17 @@ func buy_product(ident: String, pay: String = "gold") -> String:
 
 func equip_look(kind: String, ident: String) -> void:
 	var bag := purse()
-	bag[kind] = ident
-	wallet = bag
+	if kind != "kit_skin" and kind != "kit_pal":
+		bag[kind] = ident
+		wallet = bag
+	if kind == "kit_skin" and ident != "":
+		bowl_skin = ident
+		for i in slot_skins.size():
+			slot_skins[i] = ident
+	elif kind == "kit_pal" and ident.is_valid_int():
+		bowl_color = int(ident)
+		for i in slot_colors.size():
+			slot_colors[i] = bowl_color
 	save_profile()
 
 

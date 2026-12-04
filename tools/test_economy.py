@@ -170,6 +170,12 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("SHOWGROUND", RINK)
         self.assertIn("func _build_pavilion()", RINK)
         self.assertIn("func _build_marquee()", RINK)
+        self.assertIn("func look_of(", ECONOMY)
+        self.assertIn("A set of four.", ECONOMY)
+        self.assertIn("YOUR RINK", MENU)
+        self.assertIn("BROWSE THE SHOP", MENU)
+        self.assertIn("ShopArt.postcard", MENU)
+        self.assertIn("ShopArt.bowls", MENU)
 
     def test_specials_have_bomb_bowl_looks(self) -> None:
         self.assertIn("func look(", SPECIALS)
