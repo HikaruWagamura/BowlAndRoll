@@ -1,10 +1,10 @@
 {
-  "version": "1.5.89",
-  "version_code": 98,
+  "version": "1.5.90",
+  "version_code": 99,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.89.pck",
-  "pck_sha256": "79be61f6bc7dc68b6ae85647955ce5a14f7d406d12ae2f17f89678200734f92a",
-  "notes": "Restart from the gold bar for the club welcome. Big logo, your name, then crop a photo.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.90.pck",
+  "pck_sha256": "e1b42e8e2d3828cbb3c3ca0b9df79907599454d95c634232897d1e77d014777e",
+  "notes": "Restart from the gold bar. Mid-game quips are off, live greens stay still, and the loading dial sits under the logo.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
