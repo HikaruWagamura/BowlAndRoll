@@ -339,9 +339,27 @@ func _hubshot() -> void:
 	_quiet_chrome()
 	_dump_menu("menu_splash")
 	if menu.splash_mark != null and menu.splash_dial != null:
-		print("SPLASH mark_y=%.0f dial_y=%.0f view=%.0f" % [
-			menu.splash_mark.position.y, menu.splash_dial.position.y, menu._view_size().y,
+		print("SPLASH mark_y=%.0f mark_h=%.0f dial_y=%.0f view=%.0f" % [
+			menu.splash_mark.position.y, menu.splash_mark.size.y,
+			menu.splash_dial.position.y, menu._view_size().y,
 		])
+	if menu.starting != null:
+		menu.starting.visible = true
+		if menu.starting_dial != null:
+			menu.starting_dial.spinning = true
+			menu.starting_dial.progress = 0.42
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_starting")
+		var start_mark := menu.starting.get_node_or_null("StartingMark") as Control
+		if start_mark != null and menu.starting_dial != null:
+			print("STARTING mark_y=%.0f mark_h=%.0f dial_y=%.0f gap=%.0f" % [
+				start_mark.position.y, start_mark.size.y, menu.starting_dial.position.y,
+				menu.starting_dial.position.y - (start_mark.position.y + start_mark.size.y),
+			])
+		menu.starting.visible = false
 	menu.open_screen("home")
 	await get_tree().process_frame
 	if menu.has_method("_layout_shell"):

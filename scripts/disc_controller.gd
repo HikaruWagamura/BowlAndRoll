@@ -1113,7 +1113,13 @@ func _apply_visual(_speed: float) -> void:
 		return
 	punch = move_toward(punch, 0.0, 0.08)
 	if velocity.length() > 0.2:
-		travel_facing = Vector3(velocity.x, 0.0, velocity.z).normalized()
+		var next := Vector3(velocity.x, 0.0, velocity.z)
+		if next.length() > 0.001:
+			next = next.normalized()
+			if travel_facing.length() < 0.001:
+				travel_facing = next
+			else:
+				travel_facing = travel_facing.slerp(next, 0.28).normalized()
 	if delivering_jack:
 		if _visual != null:
 			_visual.visible = false

@@ -2,17 +2,17 @@ class_name GreenWeather
 extends RefCounted
 
 ## Match weather. Wind is 0–13 mph and the flags drift slowly around a
-## true direction. Physics samples that wind once per delivery so the
-## bowl does not jitter mid-roll. Rain slows the green a little.
-## Live rated games stay still unless both opt in.
+## true direction. Physics bakes a constant shove at launch so the bowl
+## does not jitter mid-roll. Rain slows the green a little.
+## Live games stay still. Career wind is a gentle drift, not a shove.
 
 const RAIN_CLEAR := 0
 const RAIN_FINE := 1
 const RAIN_HEAVY := 2
 const MPH_MAX := 13.0
-## 13 mph drifts a draw about a metre. 1–4 mph stays a flag.
-const LATERAL := 0.0055
-const DRAG_PER_MPH := 0.018
+## 13 mph drifts a draw about half a metre. 1–4 mph stays a flag.
+const LATERAL := 0.0028
+const DRAG_PER_MPH := 0.010
 const JACK_SCALE := 1.55
 
 var rain := RAIN_CLEAR
@@ -24,6 +24,7 @@ var _wobble := 0.0
 var _held := false
 var _held_mph := 0.0
 var _held_dir := Vector2(1.0, 0.0)
+var _held_push := Vector2.ZERO
 
 
 static func roll(mode: String = "random") -> GreenWeather:
@@ -135,11 +136,13 @@ func tick(delta: float) -> void:
 func hold_for_shot() -> void:
 	_held_mph = _raw_mph()
 	_held_dir = _raw_dir()
+	_held_push = _held_dir * _held_mph * LATERAL
 	_held = true
 
 
 func release_shot() -> void:
 	_held = false
+	_held_push = Vector2.ZERO
 
 
 func live_mph() -> float:
@@ -192,6 +195,10 @@ func rain_amount() -> float:
 
 func extra_drag(vel: Vector2, is_jack: bool) -> float:
 	var wet := rain_drag()
+	# During a delivery the shove is the baked accel. Do not re-dot
+	# against the heading or drag chatters as the bowl curls.
+	if _held:
+		return wet
 	var speed := vel.length()
 	if speed < 0.05:
 		return wet
@@ -204,18 +211,14 @@ func extra_drag(vel: Vector2, is_jack: bool) -> float:
 
 
 func accel(vel: Vector2, is_jack: bool) -> Vector2:
+	var scale := JACK_SCALE if is_jack else 1.0
+	if _held:
+		return _held_push * scale
 	var mph := live_mph()
 	if mph < 0.15:
 		return Vector2.ZERO
 	var wind := live_dir() * mph
-	var scale := JACK_SCALE if is_jack else 1.0
-	var push := wind * LATERAL * scale
-	# Cross-wind is the part not along the bowl's path.
-	var speed := vel.length()
-	if speed > 0.2:
-		var along := vel.normalized()
-		push -= along * push.dot(along) * 0.35
-	return push
+	return wind * LATERAL * scale
 
 
 func compass() -> float:

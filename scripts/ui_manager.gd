@@ -750,7 +750,9 @@ func show_bowl_controls(enabled: bool) -> void:
 	if special_box != null and not enabled:
 		special_box.visible = false
 	if emoji_box != null:
-		emoji_box.visible = enabled
+		# Mid-game quips stay off. They sat on the green in AI
+		# matches and covered the running bowl.
+		emoji_box.visible = false
 	if hand_switch != null:
 		hand_switch.visible = enabled
 	if fore_button != null:
@@ -1062,23 +1064,14 @@ func _build_emojis() -> void:
 	emoji_box.size = Vector2(360.0, 36.0)
 	emoji_box.add_theme_constant_override("separation", 6)
 	emoji_box.visible = false
+	emoji_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	emoji_box.z_index = 16
 	add_child(emoji_box)
-	for row in ClubEconomy.EMOJIS.slice(0, 4):
-		var chip := Button.new()
-		chip.custom_minimum_size = Vector2(0, 36)
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.text = str(row["name"])
-		chip.add_theme_font_override("font", HUD_FONT)
-		chip.add_theme_font_size_override("font_size", 9)
-		var ident := str(row["id"])
-		chip.pressed.connect(func() -> void: emoji_sent.emit(ident))
-		emoji_box.add_child(chip)
 
 
-func show_emojis(on: bool) -> void:
+func show_emojis(_on: bool) -> void:
 	if emoji_box != null:
-		emoji_box.visible = on
+		emoji_box.visible = false
 
 
 func _emit_bias(index: int) -> void:

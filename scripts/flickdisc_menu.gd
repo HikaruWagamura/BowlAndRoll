@@ -615,25 +615,20 @@ func _layout_shell() -> void:
 func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
 	var wide := view.x
 	var tall := view.y
-	var mark_h := minf(236.0, tall * 0.22)
+	var mark_h := clampf(tall * 0.22, 200.0, 280.0)
 	var dial_d := 112.0
-	var gap := 16.0
-	var usable_top := pad.x
-	var usable_bot := tall - pad.y
-	var mid := (usable_top + usable_bot) * 0.5
-	var dial_y := mid - dial_d * 0.5
-	var mark_y := dial_y - gap - mark_h
-	if mark_y < usable_top + 12.0:
-		var shift := usable_top + 12.0 - mark_y
-		mark_y += shift
-		dial_y += shift
+	var gap := 56.0
+	var mark_y := pad.x + clampf(tall * 0.08, 28.0, 80.0)
+	var dial_y := mark_y + mark_h + gap
 	if mark != null:
+		mark.custom_minimum_size = Vector2(wide - 80.0, mark_h)
 		mark.position = Vector2(40.0, mark_y)
 		mark.size = Vector2(wide - 80.0, mark_h)
 	if dial != null:
+		dial.custom_minimum_size = Vector2(dial_d, dial_d)
 		dial.position = Vector2((wide - dial_d) * 0.5, dial_y)
 		dial.size = Vector2(dial_d, dial_d)
-	var below := dial_y + dial_d + 12.0
+	var below := dial_y + dial_d + 16.0
 	if load != null:
 		load.position = Vector2(20.0, below)
 		load.size = Vector2(wide - 40.0, 24.0)

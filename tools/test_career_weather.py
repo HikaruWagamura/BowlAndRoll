@@ -113,12 +113,33 @@ class CareerWeatherTests(unittest.TestCase):
         rink = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
         self.assertIn("func hold_for_shot(", WEATHER)
         self.assertIn("func release_shot(", WEATHER)
+        self.assertIn("_held_push", WEATHER)
+        self.assertIn("if _held:\n\t\treturn _held_push * scale", WEATHER)
+        self.assertIn("if _held:\n\t\treturn wet", WEATHER)
+        self.assertIn("const LATERAL := 0.0028", WEATHER)
         self.assertIn("hold_for_shot", disc)
         self.assertIn("release_shot", disc)
         self.assertIn("return 0.32", WEATHER)
         self.assertIn("return 0.12", WEATHER)
         self.assertNotIn("return 0.88", WEATHER)
+        self.assertNotIn("const LATERAL := 0.0055", WEATHER)
         self.assertIn("_rain.amount = 180 if wet < 0.7 else 360", rink)
+        self.assertIn("if indoor or live_play:", LAWN)
+        self.assertNotIn('if indoor or (live_play and opponent == "live"):', LAWN)
+
+    def test_mid_game_quips_are_off(self) -> None:
+        self.assertNotIn("ClubEconomy.EMOJIS.slice(0, 4)", UI)
+        self.assertNotIn("emoji_box.visible = enabled", UI)
+        self.assertIn("emoji_box.visible = false", UI)
+        self.assertNotIn('"Brilliant shot"', UI)
+        self.assertNotIn('"Unbelievable"', UI)
+        self.assertNotIn('"Good game"', UI)
+        self.assertNotIn('"Close one"', UI)
+
+    def test_loading_dial_sits_below_the_logo(self) -> None:
+        self.assertIn("var gap := 56.0", MENU)
+        self.assertIn("dial_y := mark_y + mark_h + gap", MENU)
+        self.assertNotIn("dial_y := mid - dial_d * 0.5", MENU)
 
     def test_first_bowl_opens_the_match(self) -> None:
         self.assertIn('feel.rib("start_of_match", true)', LAWN)

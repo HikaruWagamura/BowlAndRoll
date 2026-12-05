@@ -828,7 +828,7 @@ func _process(delta: float) -> void:
 				goal_pos.y = lerpf(1.08, 1.55, ease)
 				goal_pos.z = _shot_pos.z + lerpf(2.65, 3.6, ease)
 				goal_look.z = _shot_pos.z - lerpf(4.8, 3.4, ease)
-			response = 5.8
+			response = 4.0
 		goal_fov = 42.0
 	elif _shot_live:
 		# Stay behind the mat and watch the bowl run away down the line.

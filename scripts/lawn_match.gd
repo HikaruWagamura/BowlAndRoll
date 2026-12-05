@@ -440,7 +440,7 @@ func _boot_weather() -> void:
 	var indoor := false
 	if rink != null:
 		indoor = bool(rink.arena_indoor)
-	if indoor or (live_play and opponent == "live"):
+	if indoor or live_play:
 		weather = WeatherScript.roll("still")
 	elif typeof(weather_pack) == TYPE_DICTIONARY and not weather_pack.is_empty():
 		weather = WeatherScript.from_dict(weather_pack)
@@ -3979,8 +3979,17 @@ func _graphtest() -> void:
 func _livetest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if ui != null:
+		ui.show_bowl_controls(true)
 	await RenderingServer.frame_post_draw
 	_dump_live("live_hud")
+	var mph := -1.0
+	if weather != null:
+		mph = float(weather.live_mph())
+	var chips := true
+	if ui != null and ui.emoji_box != null:
+		chips = ui.emoji_box.visible
+	print("LIVETEST mph=%.2f chips=%s" % [mph, chips])
 	print("LIVETEST done")
 	get_tree().quit(0)
 
