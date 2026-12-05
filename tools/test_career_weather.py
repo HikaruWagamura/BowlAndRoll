@@ -69,6 +69,13 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("if throw_index == 0:", LAWN)
         self.assertIn('feel.rib("start_of_match", true) != ""', LAWN)
 
+    def test_match_complete_uses_end_of_match_clips(self) -> None:
+        self.assertIn('return "end_of_match"', LAWN)
+        self.assertNotIn("Match-over clips are not recorded yet", LAWN)
+        feel = (ROOT / "scripts" / "feel.gd").read_text(encoding="utf-8")
+        self.assertIn('"you_win_match", "they_win_match"', feel)
+        self.assertIn('return "end_of_match"', feel)
+
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
         self.assertIn("disc.weather = weather", LAWN)

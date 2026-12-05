@@ -1286,9 +1286,8 @@ func _is_business_end() -> bool:
 
 
 func _end_of_end_pool(shots: int, holder: int) -> String:
-	# Dedicated end-of-end banks. Match-over clips are not recorded yet.
 	if match_complete:
-		return "finish" if _live_you_won() else "colour"
+		return "end_of_match"
 	if randf() < 0.22:
 		return "end_general"
 	if shots <= 0:
@@ -3809,7 +3808,7 @@ func _callouttest() -> void:
 	var loaded: PackedStringArray = PackedStringArray()
 	if feel != null and feel.announcer != null:
 		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
-		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "tension", "aim", "knock", "come_on", "finish"]:
+		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
 			if feel.announcer.POOLS.has(key):
 				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
