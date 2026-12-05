@@ -246,7 +246,15 @@ var lobby_back: Button
 var setup_back: Button
 var setup_mark: TextureRect
 var friend_search_box: VBoxContainer
+var profile_search_box: VBoxContainer
 var invite_layer: Control
+var identity_layer: Control
+var identity_edit: LineEdit
+var identity_note: Label
+var identity_photo: TextureRect
+var identity_letter: Label
+var identity_first := false
+var identity_pending := ""
 var invite_title: Label
 var invite_body: Label
 var invite_from := ""
@@ -348,6 +356,7 @@ func setup(player_profile) -> void:
 	_build_live_layer()
 	_build_invite_layer()
 	_build_face_layer()
+	_build_identity_layer()
 	_build_toast()
 	_build_starting()
 	_build_ota_banner()
@@ -566,6 +575,7 @@ func _layout_shell() -> void:
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
 	_layout_invite(view, pad)
+	_layout_identity(view, pad)
 
 
 func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
@@ -865,7 +875,7 @@ func _arm_splash() -> void:
 		tween.tween_property(splash_dial, "progress", 1.0, 2.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	get_tree().create_timer(2.15).timeout.connect(func() -> void:
 		if screen == "splash" and token == splash_token:
-			_show("home")
+			_enter_hub()
 	)
 
 
@@ -885,7 +895,7 @@ func _build_splash() -> void:
 	_paint_button(hit, Color(0, 0, 0, 0), Color(0, 0, 0, 0), CREAM, 0, 0)
 	hit.pressed.connect(func() -> void:
 		if screen == "splash":
-			_show("home")
+			_enter_hub()
 	)
 	page.add_child(hit)
 	splash_mark = _mark_rect()
@@ -1663,7 +1673,7 @@ func _build_friends() -> void:
 	root.add_child(page)
 	_back_on(page, "home")
 	box.add_child(_title("FRIENDS"))
-	box.add_child(_wrapped("Search a username in the club. Add them, then invite them to your lobby. Or join with a code."))
+	box.add_child(_wrapped("Search a unique username. Add them, then challenge them. You wait until they connect. Or join with a code."))
 	box.add_child(_kicker("FIND A PLAYER"))
 	box.add_child(_name_add_row("friend"))
 	friend_search_box = VBoxContainer.new()
@@ -1797,6 +1807,26 @@ func _build_profile() -> void:
 	profile_rounds = _stat_cell(stats, "ROUNDS")
 	profile_disc = _stat_cell(stats, "BOWL")
 	box.add_child(stats)
+	box.add_child(_gap(8))
+	var look := HBoxContainer.new()
+	look.add_theme_constant_override("separation", 10)
+	look.add_child(_look_tile("PICTURE", _home_art.get("board") as Texture2D, _open_face_sheet))
+	look.add_child(_look_tile("YOUR BOWLS", _tex("res://assets/bowls_card.png"), _show.bind("customise")))
+	box.add_child(look)
+	box.add_child(_gap(8))
+	box.add_child(_kicker("YOUR NAME"))
+	box.add_child(_wrapped("A unique nickname is how friends find you. You can change it here or in Gear."))
+	box.add_child(_primary("CHANGE NAME", func() -> void: _open_identity_sheet(false)))
+	box.add_child(_kicker("FRIENDS"))
+	box.add_child(_wrapped("Search a unique username. Add them, then challenge them from this list. You both wait until the other connects."))
+	box.add_child(_row_button("OPEN FRIENDS LIST", _open_friends.bind("profile")))
+	box.add_child(_name_add_row("profile"))
+	profile_search_box = VBoxContainer.new()
+	profile_search_box.add_theme_constant_override("separation", 8)
+	box.add_child(profile_search_box)
+	profile_friend_box = VBoxContainer.new()
+	profile_friend_box.add_theme_constant_override("separation", 8)
+	box.add_child(profile_friend_box)
 	box.add_child(_gap(12))
 	box.add_child(_kicker("HONOURS"))
 	box.add_child(_wrapped("This is the board. Cups for the wins. Medals for the green."))
@@ -1806,20 +1836,6 @@ func _build_profile() -> void:
 	profile_honours.add_theme_constant_override("v_separation", 10)
 	profile_honours.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(profile_honours)
-	box.add_child(_gap(8))
-	var look := HBoxContainer.new()
-	look.add_theme_constant_override("separation", 10)
-	look.add_child(_look_tile("PICTURE", _home_art.get("board") as Texture2D, _open_face_sheet))
-	look.add_child(_look_tile("YOUR BOWLS", _tex("res://assets/bowls_card.png"), _show.bind("customise")))
-	box.add_child(look)
-	box.add_child(_gap(8))
-	box.add_child(_kicker("FRIENDS"))
-	box.add_child(_wrapped("Search a username. Add them. Invite them from the lobby."))
-	box.add_child(_look_tile("OPEN FRIENDS", _home_art.get("crazy") as Texture2D, _open_friends.bind("profile")))
-	box.add_child(_name_add_row("profile"))
-	profile_friend_box = VBoxContainer.new()
-	profile_friend_box.add_theme_constant_override("separation", 8)
-	box.add_child(profile_friend_box)
 	box.add_child(_gap(20))
 
 
@@ -2037,10 +2053,13 @@ func _build_settings() -> void:
 	name_edit = LineEdit.new()
 	name_edit.text = profile.player_name
 	name_edit.max_length = 16
+	name_edit.placeholder_text = "Unique nickname"
 	name_edit.custom_minimum_size = Vector2(0, 52)
 	_style_edit(name_edit)
-	name_edit.text_changed.connect(_on_name_changed)
+	name_edit.text_submitted.connect(_commit_name)
+	name_edit.focus_exited.connect(_commit_name_from_gear)
 	box.add_child(name_edit)
+	box.add_child(_row_button("Save nickname", _commit_name_from_gear))
 	box.add_child(_kicker("MATCH FEEL"))
 	sound_button = _switch_row("Game sounds", _toggle_sound)
 	box.add_child(sound_button)
@@ -3179,10 +3198,16 @@ func _launch_crazy() -> void:
 
 
 func _launch_live() -> void:
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+		_toast("Pick your unique nickname first.")
+		return
 	_tap()
 	var token := _open_live_board("Searching the club for a live player.", true)
 	_ensure_live_net()
-	live_net.start_search(profile.player_name if profile != null else "Flicker", room_code)
+	var me: String = str(profile.player_name) if profile != null else "Flicker"
+	var device: String = str(profile.device_id()) if profile != null else ""
+	live_net.start_search(me, room_code, device)
 	_wait_for_live(token)
 
 
@@ -3257,6 +3282,24 @@ func _on_live_pulse(_code: String) -> void:
 
 
 func _on_live_found(hosting: bool, peer_name: String) -> void:
+	var shown := peer_name.strip_edges()
+	if shown == "" or shown == "Friend" or shown == "Opponent":
+		if live_found_name != "":
+			shown = live_found_name
+	if shown == "":
+		shown = "Live player"
+	if live_mode == "host" or live_mode == "join":
+		if not live_searching:
+			return
+		live_hosting = hosting
+		live_found_live = true
+		live_found_name = shown
+		if live_body != null:
+			live_body.text = "Connected with %s.\n%s" % [shown, _live_rules_line()]
+		if live_rival_tag != null:
+			live_rival_tag.text = "THEY'RE IN"
+		_lock_live_rival(true, shown, {}, true)
+		return
 	if live_mode != "open":
 		return
 	if live_spin_phase == "locked":
@@ -3267,12 +3310,6 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		return
 	live_hosting = hosting
 	live_found_live = true
-	var shown := peer_name.strip_edges()
-	if shown == "" or shown == "Friend" or shown == "Opponent":
-		if live_found_name != "":
-			shown = live_found_name
-	if shown == "":
-		shown = "Live player"
 	_lock_live_rival(true, shown, {}, true)
 
 
@@ -3301,6 +3338,8 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 		if live_body != null:
 			live_body.text = "No live player in the club.\n%s will play you now." % rival_name
 	else:
+		if live_mode == "host" or live_mode == "join":
+			tag = "THEY'RE IN"
 		if live_body != null:
 			live_body.text = "Matched with %s.\n%s" % [rival_name, _live_rules_line()]
 	if live_rival_tag != null:
@@ -3868,6 +3907,199 @@ func _build_face_layer() -> void:
 	panel.add_child(back)
 
 
+func _build_identity_layer() -> void:
+	identity_layer = Control.new()
+	identity_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	identity_layer.visible = false
+	identity_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(identity_layer)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.05, 0.12, 0.88)
+	identity_layer.add_child(dim)
+	var panel := Panel.new()
+	panel.name = "Panel"
+	panel.position = Vector2(24, 90)
+	panel.size = Vector2(492, 720)
+	panel.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.12, 0.30, 0.97), GOLD, 2, 22, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
+	identity_layer.add_child(panel)
+	var heading := _label("YOUR NAME", 28, GOLD, title_font)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.position = Vector2(16, 18)
+	heading.size = Vector2(460, 36)
+	panel.add_child(heading)
+	identity_note = _label("Pick a unique nickname. Friends search this name. A photo is optional.", 15, CREAM, body_font)
+	identity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	identity_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_note.position = Vector2(24, 62)
+	identity_note.size = Vector2(444, 70)
+	panel.add_child(identity_note)
+	var avatar := Panel.new()
+	avatar.position = Vector2(198, 142)
+	avatar.size = Vector2(96, 96)
+	avatar.clip_children = Control.CLIP_CHILDREN_AND_DRAW
+	avatar.add_theme_stylebox_override("panel", _flat(GOLD, Color("#FFE9A0"), 2, 48, 0))
+	identity_letter = _label("?", 36, Color("#07101C"), bold_font)
+	identity_letter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	identity_letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	avatar.add_child(identity_letter)
+	identity_photo = TextureRect.new()
+	identity_photo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	identity_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	identity_photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	identity_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	identity_photo.visible = false
+	avatar.add_child(identity_photo)
+	panel.add_child(avatar)
+	identity_edit = LineEdit.new()
+	identity_edit.placeholder_text = "Unique nickname"
+	identity_edit.max_length = 16
+	identity_edit.position = Vector2(24, 256)
+	identity_edit.size = Vector2(444, 52)
+	_style_edit(identity_edit)
+	identity_edit.text_submitted.connect(func(_value: String) -> void: _submit_identity_name())
+	identity_edit.text_changed.connect(func(_value: String) -> void: _paint_identity_face())
+	panel.add_child(identity_edit)
+	var photo_btn := _primary("UPLOAD A PHOTO", _pick_face_photo)
+	photo_btn.position = Vector2(24, 324)
+	photo_btn.size = Vector2(444, 56)
+	panel.add_child(photo_btn)
+	var save_btn := _primary("SAVE NAME", _submit_identity_name)
+	save_btn.position = Vector2(24, 396)
+	save_btn.size = Vector2(444, 56)
+	panel.add_child(save_btn)
+	var later := _row_button("Not now", _skip_identity)
+	later.name = "Later"
+	later.position = Vector2(24, 468)
+	later.size = Vector2(444, 48)
+	panel.add_child(later)
+
+
+func _layout_identity(view: Vector2, pad: Vector2) -> void:
+	if identity_layer == null or not identity_layer.visible:
+		return
+	var panel := identity_layer.get_node_or_null("Panel") as Control
+	if panel == null:
+		return
+	var wide := minf(492.0, view.x - 32.0)
+	panel.size = Vector2(wide, minf(720.0, view.y - pad.x - pad.y - 40.0))
+	panel.position = Vector2((view.x - wide) * 0.5, pad.x + 24.0)
+
+
+func _enter_hub() -> void:
+	_show("home")
+	if dump_quiet:
+		return
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+
+
+func _open_identity_sheet(first_time: bool = false) -> void:
+	_tap()
+	identity_first = first_time
+	if identity_layer == null:
+		return
+	if identity_edit != null and profile != null:
+		var shown: String = str(profile.player_name).strip_edges()
+		identity_edit.text = "" if shown.to_lower() == "flicker" else shown
+	if identity_note != null:
+		if first_time:
+			identity_note.text = "Pick a unique nickname. Friends search this name. A photo is optional. Most pictures are allowed."
+		else:
+			identity_note.text = "Change your unique nickname. Friends search this name."
+	var later := identity_layer.get_node_or_null("Panel/Later") as Control
+	if later != null:
+		later.visible = not first_time
+	_paint_identity_face()
+	identity_layer.visible = true
+	_layout_identity(_view_size(), _safe_pad())
+
+
+func _paint_identity_face() -> void:
+	if profile == null:
+		return
+	var photo: Texture2D = LiveFaces.load_photo() if profile.face_photo else null
+	if identity_letter != null:
+		var shown: String = identity_edit.text.strip_edges() if identity_edit != null else str(profile.player_name)
+		if shown == "":
+			shown = "?"
+		identity_letter.text = shown.substr(0, 1).to_upper()
+		identity_letter.visible = photo == null
+	if identity_photo != null:
+		identity_photo.texture = photo
+		identity_photo.visible = photo != null
+
+
+func _skip_identity() -> void:
+	if identity_first:
+		return
+	if identity_layer != null:
+		identity_layer.visible = false
+
+
+func _submit_identity_name() -> void:
+	var typed := ""
+	if identity_edit != null:
+		typed = identity_edit.text.strip_edges()
+	_request_unique_name(typed)
+
+
+func _commit_name_from_gear() -> void:
+	if name_edit == null:
+		return
+	_request_unique_name(name_edit.text.strip_edges())
+
+
+func _commit_name(value: String) -> void:
+	_request_unique_name(value)
+
+
+func _request_unique_name(value: String) -> void:
+	if profile == null:
+		return
+	var ident: String = str(profile.clean_name(value))
+	if ident.length() < 2:
+		_toast("Pick a name at least two letters long.")
+		return
+	identity_pending = ident
+	_ensure_live_net()
+	if live_net != null:
+		live_net.check_name(ident, profile.device_id())
+	_toast("Checking %s in the club…" % ident)
+
+
+func _on_name_free(who: String) -> void:
+	if profile == null:
+		return
+	var ident: String = who if who != "" else identity_pending
+	if ident == "":
+		return
+	var err: String = profile.claim_name(ident)
+	if err != "":
+		_toast(err)
+		return
+	identity_pending = ""
+	if live_net != null:
+		live_net.sign_in(profile.player_name, profile.device_id())
+		_push_face_to_club()
+	if identity_layer != null:
+		identity_layer.visible = false
+	_sync_identity()
+	_toast("%s is yours." % profile.player_name)
+
+
+func _push_face_to_club() -> void:
+	if live_net == null or profile == null or not profile.face_photo:
+		return
+	if not FileAccess.file_exists(LiveFaces.photo_path()):
+		return
+	var bytes := FileAccess.get_file_as_bytes(LiveFaces.photo_path())
+	if bytes.is_empty() or bytes.size() > 220000:
+		return
+	live_net.send_face(Marshalls.raw_to_base64(bytes))
+
+
 func _open_face_sheet() -> void:
 	_tap()
 	if face_layer == null:
@@ -4120,7 +4352,7 @@ func _open_friends(back: String = "home") -> void:
 
 func _ensure_live_net() -> void:
 	if live_net != null:
-		live_net.sign_in(profile.player_name if profile != null else "Flicker")
+		_sign_live_net()
 		return
 	live_net = LiveNetScript.new()
 	live_net.name = "LiveNet"
@@ -4134,10 +4366,23 @@ func _ensure_live_net() -> void:
 	live_net.invite_sent.connect(_on_invite_sent)
 	live_net.invite_failed.connect(_on_invite_failed)
 	live_net.name_taken.connect(_on_name_taken)
-	live_net.sign_in(profile.player_name if profile != null else "Flicker")
+	live_net.name_free.connect(_on_name_free)
+	_sign_live_net()
+
+
+func _sign_live_net() -> void:
+	if live_net == null or profile == null:
+		return
+	if profile.needs_username():
+		return
+	live_net.sign_in(profile.player_name, profile.device_id())
 
 
 func _host_friend_table() -> void:
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+		_toast("Pick your unique nickname first.")
+		return
 	if room_code == "":
 		room_code = _make_code()
 	if friend_code != null:
@@ -4146,6 +4391,10 @@ func _host_friend_table() -> void:
 
 
 func _join_friend_code() -> void:
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+		_toast("Pick your unique nickname first.")
+		return
 	var source := friend_join_edit if friend_join_edit != null else join_edit
 	var entered := ""
 	if source != null:
@@ -4157,6 +4406,10 @@ func _join_friend_code() -> void:
 
 
 func _challenge_friend(who: String) -> void:
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+		_toast("Pick your unique nickname first.")
+		return
 	live_options = _lobby_options()
 	_ensure_live_net()
 	_ask_for_notifications()
@@ -4197,11 +4450,12 @@ func _begin_friend_wait(kind: String, table: String, rival_hint: String) -> void
 			live_rival_tag.text = "JOINING YOUR FRIEND"
 	_paint_live_stage()
 	_ensure_live_net()
-	var me: String = profile.player_name if profile != null else "Flicker"
+	var me: String = str(profile.player_name) if profile != null else "Flicker"
+	var device: String = str(profile.device_id()) if profile != null else ""
 	if kind == "host":
-		live_net.start_host(me, table)
+		live_net.start_host(me, table, device)
 	else:
-		live_net.start_join(me, table)
+		live_net.start_join(me, table, device)
 
 
 func _name_add_row(which: String) -> HBoxContainer:
@@ -4229,6 +4483,10 @@ func _name_add_row(which: String) -> HBoxContainer:
 
 
 func _search_friend_from(which: String) -> void:
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
+		_toast("Pick your unique nickname first.")
+		return
 	var edit := profile_friend_edit if which == "profile" else friend_add_edit
 	var typed := ""
 	if edit != null:
@@ -4249,7 +4507,7 @@ func _add_found_friend(who: String) -> void:
 		_toast(err)
 		return
 	_paint_friends()
-	_toast("Added %s. Invite them from the lobby." % who)
+	_toast("Added %s. Challenge them from your friends list." % who)
 
 
 func _on_player_found(who: String, online: bool) -> void:
@@ -4267,13 +4525,18 @@ func _on_player_missing(who: String) -> void:
 
 
 func _show_search_hits(matches: Array) -> void:
-	if friend_search_box == null:
+	_fill_search_box(friend_search_box, matches)
+	_fill_search_box(profile_search_box, matches)
+
+
+func _fill_search_box(box: VBoxContainer, matches: Array) -> void:
+	if box == null:
 		return
-	for child in friend_search_box.get_children():
-		friend_search_box.remove_child(child)
+	for child in box.get_children():
+		box.remove_child(child)
 		child.queue_free()
 	if matches.is_empty():
-		friend_search_box.add_child(_wrapped("Nobody in the club uses that name."))
+		box.add_child(_wrapped("Nobody in the club uses that name."))
 		return
 	for item in matches:
 		var who := ""
@@ -4285,7 +4548,7 @@ func _show_search_hits(matches: Array) -> void:
 			who = str(item)
 		if who == "":
 			continue
-		friend_search_box.add_child(_search_hit_row(who, online))
+		box.add_child(_search_hit_row(who, online))
 
 
 func _search_hit_row(who: String, online: bool) -> Control:
@@ -4307,7 +4570,7 @@ func _search_hit_row(who: String, online: bool) -> Control:
 				already = true
 				break
 	if already:
-		var invite := _button("INVITE", 13)
+		var invite := _button("PLAY", 13)
 		invite.custom_minimum_size = Vector2(96, 44)
 		_paint_button(invite, GOLD, Color("#FFE9A0"), Color("#1A1208"), 12, 8)
 		invite.add_theme_color_override("font_hover_color", Color("#1A1208"))
@@ -4404,7 +4667,12 @@ func _on_invite_failed(reason: String, player: String) -> void:
 
 
 func _on_name_taken(player: String) -> void:
-	_toast("%s is already in the club. Change your name in Gear." % player)
+	var shown := player if player != "" else identity_pending
+	_toast("%s is taken. Pick another unique nickname." % shown)
+	if identity_layer != null and identity_layer.visible:
+		return
+	if profile != null and profile.needs_username():
+		_open_identity_sheet(true)
 
 
 func _add_friend_from(which: String) -> void:
@@ -4448,7 +4716,7 @@ func _friend_row(who: String) -> Control:
 	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(name_lab)
-	var play := _button("INVITE", 13)
+	var play := _button("PLAY", 13)
 	play.custom_minimum_size = Vector2(96, 44)
 	_paint_button(play, GOLD, Color("#FFE9A0"), Color("#1A1208"), 12, 8)
 	play.add_theme_color_override("font_hover_color", Color("#1A1208"))
@@ -4628,17 +4896,6 @@ func _set_switch(button: Button, on: bool, on_text: String, off_text: String) ->
 		state.add_theme_color_override("font_color", Color("#1A1208") if on else CREAM)
 	if pill != null:
 		pill.add_theme_stylebox_override("panel", _flat(GOLD if on else Color(0.16, 0.20, 0.30, 0.96), GOLD, 1 if on else 1, 12, 0))
-
-
-func _on_name_changed(value: String) -> void:
-	var trimmed := value.strip_edges()
-	if trimmed == "":
-		return
-	profile.player_name = trimmed.substr(0, 16)
-	profile.save_profile()
-	_sync_identity()
-	if live_net != null:
-		live_net.sign_in(profile.player_name)
 
 
 func _toggle_sound() -> void:
@@ -4836,6 +5093,8 @@ func _on_photo_picked(path: String) -> void:
 		if face_layer != null:
 			face_layer.visible = false
 		_sync_identity()
+		_paint_identity_face()
+		_push_face_to_club()
 		return
 	Kit.save_user_photo(photo_slot, image)
 	if photo_slot == "b":

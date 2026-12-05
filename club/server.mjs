@@ -18,7 +18,10 @@ const tables = new Map();
 const openQueue = [];
 const names = new Map();
 const seats = new Map();
+const MAX_FACE_BYTES = 220 * 1024;
 let push = null;
+let namesPath = "";
+let facesPath = "";
 
 function now() {
   return Date.now();
@@ -106,7 +109,103 @@ function onlineOf(record) {
   return Boolean(record?.ws && record.ws.readyState === 1);
 }
 
-function hello(ws, name) {
+function cleanDevice(value) {
+  return String(value || "")
+    .trim()
+    .replace(/[^A-Za-z0-9._:-]/g, "")
+    .slice(0, 80);
+}
+
+function persistNames() {
+  if (!namesPath) {
+    return;
+  }
+  const stored = {};
+  for (const [key, record] of names) {
+    if (!record?.name) {
+      continue;
+    }
+    stored[key] = {
+      name: record.name,
+      device: record.device || "",
+      photo: Boolean(record.photo),
+      flagged: Boolean(record.flagged),
+      seen: record.seen || now(),
+    };
+  }
+  fs.mkdirSync(path.dirname(namesPath), { recursive: true });
+  const tmp = `${namesPath}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify({ version: 1, players: stored }, null, 2)}\n`);
+  fs.renameSync(tmp, namesPath);
+}
+
+function loadNames() {
+  if (!namesPath || !fs.existsSync(namesPath)) {
+    return;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(namesPath, "utf8"));
+    const source = parsed && typeof parsed.players === "object" ? parsed.players : {};
+    for (const [key, value] of Object.entries(source)) {
+      if (!value || typeof value !== "object") {
+        continue;
+      }
+      const display = cleanName(value.name) || key;
+      names.set(nameKey(display), {
+        name: display,
+        ws: null,
+        seen: Number(value.seen) || now(),
+        device: cleanDevice(value.device),
+        photo: Boolean(value.photo),
+        flagged: Boolean(value.flagged),
+      });
+    }
+  } catch (err) {
+    console.error("club names ignored", err instanceof Error ? err.message : err);
+  }
+}
+
+function nameOwnedBy(record, device) {
+  const id = cleanDevice(device);
+  return Boolean(id && record?.device && record.device === id);
+}
+
+function nameBusy(record, ws, device) {
+  if (!record) {
+    return false;
+  }
+  if (nameOwnedBy(record, device)) {
+    return false;
+  }
+  if (record.ws && record.ws !== ws && record.ws.readyState === 1) {
+    return true;
+  }
+  return Boolean(record.device);
+}
+
+function publicPlayer(record) {
+  return {
+    name: record.name,
+    online: onlineOf(record),
+    photo: Boolean(record.photo) && !record.flagged,
+  };
+}
+
+function checkName(ws, name, device) {
+  if (!validName(name)) {
+    send(ws, { type: "error", error: "bad_name" });
+    return;
+  }
+  const display = cleanName(name);
+  const taken = names.get(nameKey(display));
+  if (nameBusy(taken, ws, device)) {
+    send(ws, { type: "name_taken", name: taken.name });
+    return;
+  }
+  send(ws, { type: "name_free", name: display });
+}
+
+function hello(ws, name, device) {
   if (!validName(name)) {
     send(ws, { type: "error", error: "bad_name" });
     return;
@@ -114,7 +213,7 @@ function hello(ws, name) {
   const display = cleanName(name);
   const key = nameKey(display);
   const taken = names.get(key);
-  if (taken && taken.ws && taken.ws !== ws && taken.ws.readyState === 1) {
+  if (nameBusy(taken, ws, device)) {
     send(ws, { type: "name_taken", name: taken.name });
     return;
   }
@@ -125,15 +224,162 @@ function hello(ws, name) {
       old.ws = null;
       old.seen = now();
     }
+    if (nameOwnedBy(old, device) || old?.ws === ws) {
+      names.delete(previous.key);
+    }
   }
-  names.set(key, { name: display, ws, seen: now() });
+  names.set(key, {
+    name: display,
+    ws,
+    seen: now(),
+    device: cleanDevice(device) || taken?.device || "",
+    photo: Boolean(taken?.photo),
+    flagged: Boolean(taken?.flagged),
+  });
   seats.set(ws, { name: display, key });
+  persistNames();
   push.noteHello(key, display);
-  send(ws, { type: "hello_ok", name: display });
+  send(ws, { type: "hello_ok", name: display, photo: Boolean(taken?.photo) && !taken?.flagged });
   const pending = push.takePendingInvite(key);
   if (pending && tables.has(pending.code)) {
     send(ws, { type: "invite", from: pending.from, code: pending.code, options: pending.options || {} });
   }
+}
+
+function imageKind(buf) {
+  if (!buf || buf.length < 12) {
+    return "";
+  }
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return "png";
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "jpg";
+  }
+  if (buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP") {
+    return "webp";
+  }
+  return "";
+}
+
+function saveFace(ws, raw) {
+  const seat = playerOf(ws);
+  if (!seat) {
+    send(ws, { type: "error", error: "no_hello" });
+    return;
+  }
+  let buf;
+  try {
+    buf = Buffer.from(String(raw || ""), "base64");
+  } catch {
+    send(ws, { type: "error", error: "bad_face" });
+    return;
+  }
+  if (buf.length < 32 || buf.length > MAX_FACE_BYTES) {
+    send(ws, { type: "error", error: "bad_face" });
+    return;
+  }
+  const kind = imageKind(buf);
+  if (!kind) {
+    send(ws, { type: "error", error: "bad_face" });
+    return;
+  }
+  const record = names.get(seat.key);
+  if (!record) {
+    send(ws, { type: "error", error: "no_hello" });
+    return;
+  }
+  if (facesPath) {
+    fs.mkdirSync(facesPath, { recursive: true });
+    fs.writeFileSync(path.join(facesPath, `${seat.key}.png`), buf);
+  }
+  record.photo = true;
+  record.flagged = false;
+  record.seen = now();
+  persistNames();
+  send(ws, { type: "face_ok", name: record.name });
+}
+
+function serveFace(req, res, key) {
+  const ident = nameKey(key);
+  const record = names.get(ident);
+  if (!record || !record.photo || record.flagged || !facesPath) {
+    res.writeHead(404);
+    res.end("not found");
+    return;
+  }
+  const file = path.join(facesPath, `${ident}.png`);
+  if (!fs.existsSync(file)) {
+    res.writeHead(404);
+    res.end("not found");
+    return;
+  }
+  const stat = fs.statSync(file);
+  res.writeHead(200, {
+    "content-type": "image/png",
+    "content-length": stat.size,
+    "cache-control": "no-store",
+    "access-control-allow-origin": "*",
+  });
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  fs.createReadStream(file).pipe(res);
+}
+
+function adminAuth(req, settings) {
+  if (!settings.uploadToken) {
+    return false;
+  }
+  const offered = header(req, "authorization").replace(/^Bearer\s+/i, "");
+  if (offered && safeEqual(offered, settings.uploadToken)) {
+    return true;
+  }
+  const url = new URL(req.url || "/", "http://club.local");
+  const query = url.searchParams.get("token") || "";
+  return Boolean(query) && safeEqual(query, settings.uploadToken);
+}
+
+function adminList() {
+  return [...names.values()]
+    .map((record) => ({
+      name: record.name,
+      online: onlineOf(record),
+      photo: Boolean(record.photo),
+      flagged: Boolean(record.flagged),
+      seen: record.seen || 0,
+    }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+function hideFace(name) {
+  const record = names.get(nameKey(name));
+  if (!record) {
+    return false;
+  }
+  record.flagged = true;
+  persistNames();
+  return true;
+}
+
+function adminPage() {
+  const rows = adminList()
+    .map((row) => {
+      const photo = row.photo && !row.flagged
+        ? `<img alt="" src="/faces/${encodeURIComponent(nameKey(row.name))}.png" width="48" height="48">`
+        : "";
+      const hide = row.photo
+        ? `<form method="POST" action="/admin/club/hide"><input type="hidden" name="name" value="${row.name}"><button type="submit">Hide photo</button></form>`
+        : "";
+      return `<tr><td>${photo}</td><td>${row.name}</td><td>${row.online ? "online" : "offline"}</td><td>${row.flagged ? "hidden" : "ok"}</td><td>${hide}</td></tr>`;
+    })
+    .join("");
+  return `<!doctype html><meta charset="utf-8"><title>Bowl & Roll club</title>
+<style>body{font-family:sans-serif;background:#07101c;color:#f4f7ff;padding:24px}table{border-collapse:collapse}td,th{padding:8px 12px;border-bottom:1px solid #234}img{border-radius:24px;object-fit:cover}button{padding:6px 10px}</style>
+<h1>Club names</h1>
+<p>Only hide a photo for the worst stuff. Most pictures stay up.</p>
+<table><tr><th></th><th>Name</th><th>Status</th><th>Photo</th><th></th></tr>${rows}</table>`;
 }
 
 function findPlayer(ws, name) {
@@ -144,24 +390,20 @@ function findPlayer(ws, name) {
   }
   const exact = names.get(query);
   if (exact) {
-    send(ws, {
-      type: "found",
-      name: exact.name,
-      online: onlineOf(exact),
-    });
+    send(ws, { type: "found", ...publicPlayer(exact) });
     return;
   }
   const matches = [];
   for (const record of names.values()) {
     if (nameKey(record.name).startsWith(query)) {
-      matches.push({ name: record.name, online: onlineOf(record) });
+      matches.push(publicPlayer(record));
     }
     if (matches.length >= 6) {
       break;
     }
   }
   if (matches.length === 1) {
-    send(ws, { type: "found", name: matches[0].name, online: matches[0].online });
+    send(ws, { type: "found", ...matches[0] });
     return;
   }
   if (matches.length > 1) {
@@ -271,7 +513,7 @@ function invitePlayer(ws, to, options) {
   const key = nameKey(to);
   const target = names.get(key);
   const online = Boolean(target && onlineOf(target));
-  if (!online && !push.canReach(key)) {
+  if (!target && !push.canReach(key)) {
     send(ws, { type: "invite_failed", error: "offline", name: cleanName(to) });
     return;
   }
@@ -548,6 +790,9 @@ export function createClub(options = {}) {
   names.clear();
   seats.clear();
   const settings = otaSettings(options);
+  namesPath = options.namesFile ?? (settings.otaDir ? path.join(settings.otaDir, "club-names.json") : "");
+  facesPath = options.facesDir ?? (settings.otaDir ? path.join(settings.otaDir, "faces") : "");
+  loadNames();
   const transport = options.sender
     ? { sender: options.sender, configured: () => ({ fcm: false, apns: false }) }
     : createTransport(options.env);
@@ -566,6 +811,7 @@ export function createClub(options = {}) {
         tables: tables.size,
         searching: openQueue.length,
         names: names.size,
+        names_file: Boolean(namesPath),
         ota_upload: Boolean(settings.uploadToken),
         ota_durable: Boolean(settings.otaDir && fs.existsSync(settings.otaDir)),
         push_fcm: push.configured().fcm,
@@ -622,6 +868,47 @@ export function createClub(options = {}) {
       handlePublish(req, res, settings);
       return;
     }
+    if (url.startsWith("/faces/") && url.endsWith(".png")) {
+      serveFace(req, res, path.basename(url, ".png"));
+      return;
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && url === "/admin/club") {
+      if (!adminAuth(req, settings)) {
+        sendJson(res, 401, { error: "bad_token" });
+        return;
+      }
+      if ((header(req, "accept") || "").includes("application/json") || new URL(req.url || "/", "http://club.local").searchParams.get("format") === "json") {
+        sendJson(res, 200, { players: adminList() });
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      res.end(adminPage());
+      return;
+    }
+    if (req.method === "POST" && url === "/admin/club/hide") {
+      if (!adminAuth(req, settings)) {
+        sendJson(res, 401, { error: "bad_token" });
+        return;
+      }
+      readBody(req, 4096)
+        .then((body) => {
+          const text = body.toString("utf8");
+          let ident = "";
+          try {
+            const parsed = JSON.parse(text);
+            ident = parsed && parsed.name ? String(parsed.name) : "";
+          } catch {
+            ident = String(new URLSearchParams(text).get("name") || "");
+          }
+          if (!hideFace(ident)) {
+            sendJson(res, 404, { error: "missing" });
+            return;
+          }
+          sendJson(res, 200, { ok: true, name: cleanName(ident) });
+        })
+        .catch(() => sendJson(res, 400, { error: "bad_body" }));
+      return;
+    }
     res.writeHead(404);
     res.end("not found");
   });
@@ -639,7 +926,11 @@ export function createClub(options = {}) {
       const type = String(msg.type || "");
       prune();
       if (type === "hello") {
-        hello(ws, msg.name);
+        hello(ws, msg.name, msg.device);
+      } else if (type === "check_name") {
+        checkName(ws, msg.name, msg.device);
+      } else if (type === "face") {
+        saveFace(ws, msg.png || msg.image);
       } else if (type === "find") {
         findPlayer(ws, msg.name);
       } else if (type === "invite") {

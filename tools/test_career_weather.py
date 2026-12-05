@@ -14,6 +14,7 @@ LAWN = (ROOT / "scripts" / "lawn_match.gd").read_text(encoding="utf-8")
 UI = (ROOT / "scripts" / "ui_manager.gd").read_text(encoding="utf-8")
 HONOURS = (ROOT / "scripts" / "honours.gd").read_text(encoding="utf-8")
 PROFILE = (ROOT / "scripts" / "flickdisc_profile.gd").read_text(encoding="utf-8")
+LIVE_NET = (ROOT / "scripts" / "live_net.gd").read_text(encoding="utf-8")
 
 
 class CareerWeatherTests(unittest.TestCase):
@@ -40,6 +41,32 @@ class CareerWeatherTests(unittest.TestCase):
     def test_profile_is_the_honours_board(self) -> None:
         self.assertIn("This is the board. Cups for the wins.", MENU)
         self.assertIn("func _stat_cell(", MENU)
+
+    def test_unique_nickname_and_photo_setup(self) -> None:
+        self.assertIn("func needs_username(", PROFILE)
+        self.assertIn("func claim_name(", PROFILE)
+        self.assertIn("func device_id(", PROFILE)
+        self.assertIn("name_claimed", PROFILE)
+        self.assertIn("func _open_identity_sheet(", MENU)
+        self.assertIn("func _enter_hub(", MENU)
+        self.assertIn("CHANGE NAME", MENU)
+        self.assertIn("UPLOAD A PHOTO", MENU)
+        self.assertIn("func check_name(", LIVE_NET)
+        self.assertIn("func send_face(", LIVE_NET)
+        self.assertIn('"device": device_id', LIVE_NET)
+        self.assertIn("profile_search_box", MENU)
+
+    def test_friend_challenge_waits_then_starts(self) -> None:
+        self.assertIn('if live_mode == "host" or live_mode == "join":', MENU)
+        self.assertIn("THEY'RE IN", MENU)
+        self.assertIn('var play := _button("PLAY", 13)', MENU)
+        self.assertIn("You both wait until the other connects.", MENU)
+        self.assertIn("Pick your unique nickname first.", MENU)
+        self.assertIn("WAITING FOR THEM TO ACCEPT", MENU)
+        self.assertNotIn(
+            'func _on_live_found(hosting: bool, peer_name: String) -> void:\n\tif live_mode != "open":\n\t\treturn',
+            MENU,
+        )
 
     def test_weather_caps_at_thirteen_and_flickers(self) -> None:
         self.assertIn("const MPH_MAX := 13.0", WEATHER)
