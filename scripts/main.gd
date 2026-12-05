@@ -28,6 +28,8 @@ func _ready() -> void:
 	menu.name = "Menu"
 	add_child(menu)
 	menu.play_requested.connect(_play)
+	if OS.get_cmdline_user_args().has("--photodump"):
+		menu.dump_quiet = true
 	menu.setup(profile)
 	call_deferred("_apply_host")
 
@@ -38,6 +40,9 @@ func _apply_host() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
+		return
+	if OS.get_cmdline_user_args().has("--photodump"):
+		_photodump()
 		return
 	if OS.get_cmdline_user_args().has("--shopshot"):
 		_shopshot()
@@ -198,6 +203,51 @@ func _play(setup: Dictionary) -> void:
 	var ui := current.get_node_or_null("UI")
 	if ui != null and ui.has_signal("leave_requested"):
 		ui.leave_requested.connect(_leave)
+
+
+func _photodump() -> void:
+	printerr("PHOTO DUMP START")
+	_quiet_chrome()
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fill_android_phone()
+	DirAccess.make_dir_recursive_absolute("/tmp/bowl-photos")
+	var demo: Image = Kit._demo_face()
+	if demo != null:
+		demo.save_png("/tmp/bowl-photos/demo.png")
+	if menu != null and menu.has_method("_open_photo_crop"):
+		menu._open_photo_crop(demo if demo != null else Kit._demo_face())
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_photo_crop")
+	if menu != null and menu.has_method("_close_photo_crop"):
+		menu._close_photo_crop()
+	if menu != null and menu.has_method("_open_photo_gallery"):
+		menu._open_photo_gallery()
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_photo_gallery")
+		if menu.has_method("_close_photo_gallery"):
+			menu._close_photo_gallery()
+	if menu != null and menu.has_method("_open_identity_sheet"):
+		menu._open_identity_sheet(true)
+		if menu.identity_edit != null:
+			menu.identity_edit.release_focus()
+			menu.identity_edit.text = "Scott"
+			if menu.has_method("_paint_identity_face"):
+				menu._paint_identity_face()
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_identity")
+	printerr("PHOTO DUMP done")
+	get_tree().quit(0)
 
 
 func _fill_android_phone() -> void:
@@ -523,6 +573,23 @@ func _menutest() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_dump_menu("menu_identity")
+		if menu.has_method("_open_photo_gallery"):
+			menu._open_photo_gallery()
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			_dump_menu("menu_photo_gallery")
+		if menu.has_method("_open_photo_crop"):
+			menu._open_photo_crop(Kit._demo_face())
+			await get_tree().process_frame
+			if menu.has_method("_layout_shell"):
+				menu._layout_shell()
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			_dump_menu("menu_photo_crop")
+			if menu.has_method("_close_photo_crop"):
+				menu._close_photo_crop()
+			if menu.has_method("_close_photo_gallery"):
+				menu._close_photo_gallery()
 		if menu.identity_layer != null:
 			menu.identity_layer.visible = false
 	if menu.has_method("_open_face_sheet"):
