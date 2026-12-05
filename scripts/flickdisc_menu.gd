@@ -173,6 +173,16 @@ var live_friend_button: Button
 var live_copy_button: Button
 var live_cancel_button: Button
 var live_ai_button: Button
+var live_wash: TextureRect
+var live_dim: ColorRect
+var live_logo: TextureRect
+var live_you_bowl: TextureRect
+var live_them_bowl: TextureRect
+var live_you_rating: Label
+var live_them_rating: Label
+var live_vignette_top: TextureRect
+var live_vignette_bot: TextureRect
+var _hold_rink_hooked := false
 var live_reel_frame: Control
 var live_fade_top: TextureRect
 var live_fade_bot: TextureRect
@@ -730,17 +740,17 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		live_copy_button.position = Vector2(btn_x, stack)
 		live_copy_button.size = Vector2(btn_w, btn_h)
 	var floor_y := stack - 12.0
-	if live_title != null:
+	if live_title != null and not friend:
 		live_title.position = Vector2(20.0, top)
 		live_title.size = Vector2(wide - 40.0, 40.0)
 		live_title.add_theme_font_size_override("font_size", 38 if tall > 1400.0 else 30)
-	if live_body != null:
-		var body_h := 108.0 if friend else 52.0
+		live_title.add_theme_color_override("font_color", GOLD)
+	if live_body != null and not friend:
 		live_body.position = Vector2(28.0, top + 36.0)
-		live_body.size = Vector2(wide - 56.0, body_h)
+		live_body.size = Vector2(wide - 56.0, 52.0)
 		live_body.clip_text = false
 	var you_d := 48.0 if tall > 1200.0 else 42.0
-	var you_y := top + 36.0 + (108.0 if friend else 52.0) + 12.0
+	var you_y := top + 36.0 + 52.0 + 12.0
 	if live_you_chip != null and not friend:
 		live_you_chip.position = Vector2((wide - you_d) * 0.5, you_y)
 		live_you_chip.size = Vector2(you_d, you_d)
@@ -762,8 +772,6 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 	var reel_x := 0.0
 	var reel_w := wide
 	if friend:
-		if live_rival_name != null:
-			live_rival_name.visible = false
 		if live_reel != null:
 			live_reel.visible = false
 		if live_focus != null:
@@ -771,8 +779,10 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		if live_reel_frame != null:
 			live_reel_frame.visible = false
 		_show_live_sights(false)
-		_layout_friend_hold(wide, you_y, floor_y)
+		_dress_live_stage(true)
+		_layout_friend_hold(wide, top, floor_y)
 	else:
+		_dress_live_stage(false)
 		if live_rival_tag != null:
 			live_rival_tag.visible = true
 			live_rival_tag.position = Vector2(24.0, floor_y - tag_h)
@@ -811,66 +821,130 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 
 
 func _layout_friend_hold(wide: float, top: float, floor_y: float) -> void:
-	var hold_top := top
-	var hold_h := maxf(280.0, floor_y - hold_top - 28.0)
 	if live_hold != null:
-		live_hold.visible = true
-		live_hold.z_index = 0
-		live_hold.position = Vector2(22.0, hold_top)
-		live_hold.size = Vector2(wide - 44.0, hold_h)
-	var chip := 96.0 if hold_h > 320.0 else 80.0
-	var mid_x := wide * 0.5
-	var left_x := mid_x - 118.0 - chip * 0.5
-	var right_x := mid_x + 118.0 - chip * 0.5
-	var chip_y := hold_top + hold_h * 0.28
+		live_hold.visible = false
+	var logo_w := minf(300.0, wide - 80.0)
+	var logo_h := minf(118.0, logo_w * 0.42)
+	if live_logo != null:
+		live_logo.z_index = 4
+		live_logo.position = Vector2((wide - logo_w) * 0.5, top - 2.0)
+		live_logo.size = Vector2(logo_w, logo_h)
+	var title_y := top - 2.0 + logo_h
+	if live_title != null:
+		live_title.z_index = 4
+		live_title.position = Vector2(20.0, title_y)
+		live_title.size = Vector2(wide - 40.0, 24.0)
+		live_title.add_theme_font_size_override("font_size", 15)
+		live_title.add_theme_color_override("font_color", MUTED)
+	if live_rival_name != null:
+		live_rival_name.visible = true
+		live_rival_name.z_index = 4
+		live_rival_name.position = Vector2(16.0, title_y + 22.0)
+		live_rival_name.size = Vector2(wide - 32.0, 34.0)
+		live_rival_name.add_theme_font_size_override("font_size", 24)
+		live_rival_name.add_theme_color_override("font_color", GOLD)
+	var art_y := title_y + 62.0
+	var bowl := clampf(minf(176.0, (wide - 64.0) * 0.36), 118.0, 176.0)
+	if floor_y - art_y < 390.0:
+		bowl = clampf(bowl * 0.84, 108.0, 150.0)
+	var col_w := (wide - 36.0) * 0.5
+	var left_x := 18.0
+	var right_x := wide * 0.5 + 0.0
+	if live_you_bowl != null:
+		live_you_bowl.z_index = 3
+		live_you_bowl.position = Vector2(left_x + (col_w - bowl) * 0.5, art_y)
+		live_you_bowl.size = Vector2(bowl, bowl)
+	if live_them_bowl != null:
+		live_them_bowl.z_index = 3
+		live_them_bowl.position = Vector2(right_x + (col_w - bowl) * 0.5, art_y)
+		live_them_bowl.size = Vector2(bowl, bowl)
+	var face := 56.0
+	var face_y := art_y + bowl - face * 0.38
 	if live_you_chip != null:
-		live_you_chip.z_index = 2
-		live_you_chip.position = Vector2(left_x, chip_y)
-		live_you_chip.size = Vector2(chip, chip)
-		live_you_chip.custom_minimum_size = Vector2(chip, chip)
+		live_you_chip.z_index = 5
+		live_you_chip.position = Vector2(left_x + (col_w - face) * 0.5, face_y)
+		live_you_chip.size = Vector2(face, face)
+		live_you_chip.custom_minimum_size = Vector2(face, face)
 		var fill: Color = GOLD
 		if profile != null:
 			fill = profile.face_color()
-		live_you_chip.add_theme_stylebox_override("panel", _chrome(fill, GOLD, 3, int(chip * 0.5), 0, 1.6, Color(0.96, 0.72, 0.12, 0.42)))
+		live_you_chip.add_theme_stylebox_override("panel", _chrome(fill, GOLD, 3, int(face * 0.5), 0, 1.4, Color(0.96, 0.72, 0.12, 0.42)))
 		if live_you_letter != null:
-			live_you_letter.add_theme_font_size_override("font_size", 32 if chip > 88.0 else 26)
+			live_you_letter.add_theme_font_size_override("font_size", 20)
 	if live_them_chip != null:
 		live_them_chip.visible = true
-		live_them_chip.z_index = 2
-		live_them_chip.position = Vector2(right_x, chip_y)
-		live_them_chip.size = Vector2(chip, chip)
-		live_them_chip.custom_minimum_size = Vector2(chip, chip)
+		live_them_chip.z_index = 5
+		live_them_chip.position = Vector2(right_x + (col_w - face) * 0.5, face_y)
+		live_them_chip.size = Vector2(face, face)
+		live_them_chip.custom_minimum_size = Vector2(face, face)
 	if live_hold_vs != null:
 		live_hold_vs.visible = true
-		live_hold_vs.z_index = 2
-		live_hold_vs.position = Vector2(mid_x - 40.0, chip_y + chip * 0.5 - 18.0)
-		live_hold_vs.size = Vector2(80.0, 36.0)
-	if live_you_tag != null:
-		live_you_tag.visible = true
-		live_you_tag.z_index = 2
-		live_you_tag.position = Vector2(left_x - 20.0, chip_y + chip + 8.0)
-		live_you_tag.size = Vector2(chip + 40.0, 18.0)
+		live_hold_vs.z_index = 4
+		live_hold_vs.position = Vector2(wide * 0.5 - 34.0, art_y + bowl * 0.36)
+		live_hold_vs.size = Vector2(68.0, 40.0)
+		live_hold_vs.add_theme_font_size_override("font_size", 28)
+	var name_y := art_y + bowl + 16.0
 	if live_you_name != null:
-		live_you_name.z_index = 2
-		live_you_name.position = Vector2(left_x - 36.0, chip_y + chip + 26.0)
-		live_you_name.size = Vector2(chip + 72.0, 24.0)
-		live_you_name.add_theme_font_size_override("font_size", 16)
-	if live_them_tag != null:
-		live_them_tag.visible = true
-		live_them_tag.z_index = 2
-		live_them_tag.position = Vector2(right_x - 20.0, chip_y + chip + 8.0)
-		live_them_tag.size = Vector2(chip + 40.0, 18.0)
+		live_you_name.z_index = 4
+		live_you_name.position = Vector2(left_x, name_y)
+		live_you_name.size = Vector2(col_w, 52.0)
+		live_you_name.add_theme_font_size_override("font_size", 42)
+		live_you_name.add_theme_color_override("font_color", GOLD)
+		live_you_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+		live_you_name.add_theme_constant_override("shadow_offset_y", 2)
+		live_you_name.clip_text = true
 	if live_them_name != null:
 		live_them_name.visible = true
-		live_them_name.z_index = 2
-		live_them_name.position = Vector2(right_x - 36.0, chip_y + chip + 26.0)
-		live_them_name.size = Vector2(chip + 72.0, 24.0)
-		live_them_name.add_theme_font_size_override("font_size", 16)
+		live_them_name.z_index = 4
+		live_them_name.position = Vector2(right_x, name_y)
+		live_them_name.size = Vector2(col_w, 52.0)
+		live_them_name.add_theme_font_size_override("font_size", 42)
+		live_them_name.add_theme_color_override("font_color", CREAM)
+		live_them_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+		live_them_name.add_theme_constant_override("shadow_offset_y", 2)
+		live_them_name.clip_text = true
+	if live_you_rating != null:
+		live_you_rating.z_index = 4
+		live_you_rating.position = Vector2(left_x, name_y + 50.0)
+		live_you_rating.size = Vector2(col_w, 22.0)
+	if live_them_rating != null:
+		live_them_rating.z_index = 4
+		live_them_rating.position = Vector2(right_x, name_y + 50.0)
+		live_them_rating.size = Vector2(col_w, 22.0)
+	if live_you_tag != null:
+		live_you_tag.visible = true
+		live_you_tag.z_index = 4
+		live_you_tag.position = Vector2(left_x, name_y + 72.0)
+		live_you_tag.size = Vector2(col_w, 18.0)
+		live_you_tag.add_theme_font_size_override("font_size", 13)
+	if live_them_tag != null:
+		live_them_tag.visible = true
+		live_them_tag.z_index = 4
+		live_them_tag.position = Vector2(right_x, name_y + 72.0)
+		live_them_tag.size = Vector2(col_w, 18.0)
+		live_them_tag.add_theme_font_size_override("font_size", 13)
+	if live_body != null:
+		live_body.z_index = 4
+		live_body.position = Vector2(28.0, name_y + 96.0)
+		live_body.size = Vector2(wide - 56.0, maxf(56.0, floor_y - name_y - 122.0))
+		live_body.add_theme_font_size_override("font_size", 15)
+		live_body.add_theme_color_override("font_color", CREAM)
+		live_body.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
+		live_body.add_theme_constant_override("shadow_offset_y", 1)
+		live_body.clip_text = false
 	if live_rival_tag != null:
 		live_rival_tag.visible = true
-		live_rival_tag.z_index = 2
-		live_rival_tag.position = Vector2(36.0, hold_top + hold_h - 36.0)
-		live_rival_tag.size = Vector2(wide - 72.0, 22.0)
+		live_rival_tag.z_index = 4
+		live_rival_tag.position = Vector2(28.0, floor_y - 22.0)
+		live_rival_tag.size = Vector2(wide - 56.0, 20.0)
+		live_rival_tag.add_theme_font_size_override("font_size", 12)
+		live_rival_tag.add_theme_color_override("font_color", GOLD)
+	if live_vignette_top != null:
+		live_vignette_top.position = Vector2.ZERO
+		live_vignette_top.size = Vector2(wide, 150.0)
+	if live_vignette_bot != null and live_layer != null:
+		live_vignette_bot.position = Vector2(0.0, live_layer.size.y - 240.0)
+		live_vignette_bot.size = Vector2(wide, 240.0)
 	_paint_friend_hold()
 
 
@@ -892,8 +966,12 @@ func _paint_friend_hold() -> void:
 		live_you_tag.text = "READY"
 	if live_you_name != null and profile != null:
 		live_you_name.text = str(profile.player_name).to_upper()
+	if live_you_rating != null:
+		live_you_rating.text = _you_rating_line()
 	if live_them_name != null:
 		live_them_name.text = who.to_upper()
+	if live_them_rating != null:
+		live_them_rating.text = "LISTED  ·  LIVE" if in_now else "LISTED  ·  WAITING"
 	if live_them_tag != null:
 		live_them_tag.text = "THEY'RE IN" if in_now else "THEIR MAT"
 	if live_them_letter != null:
@@ -902,38 +980,46 @@ func _paint_friend_hold() -> void:
 	if live_them_photo != null:
 		live_them_photo.visible = false
 	_paint_them_mat(in_now)
+	if live_rival_name != null:
+		live_rival_name.text = "THEY'RE IN" if in_now else "HOLDING THE RINK"
 	if live_rival_tag != null:
-		live_rival_tag.text = "THEY'RE IN" if in_now else "HOLDING THE RINK"
+		live_rival_tag.text = "OPENING THE GREEN" if in_now else "AAA LISTED MATCH"
 
 
 func _paint_them_mat(in_now: bool) -> void:
 	if live_them_chip == null:
 		return
-	var chip := live_them_chip.size.x if live_them_chip.size.x > 8.0 else 96.0
+	var chip := live_them_chip.size.x if live_them_chip.size.x > 8.0 else 56.0
 	if in_now:
 		live_them_chip.add_theme_stylebox_override("panel", _chrome(GOLD, GOLD_GLOW, 3, int(chip * 0.5), 0, 1.8, Color(0.96, 0.72, 0.12, 0.55)))
 		if live_them_letter != null:
 			live_them_letter.add_theme_color_override("font_color", Color("#07101C"))
 			live_them_letter.modulate.a = 1.0
 		live_them_chip.modulate = Color.WHITE
+		if live_them_bowl != null:
+			live_them_bowl.modulate = Color.WHITE
 	else:
-		live_them_chip.add_theme_stylebox_override("panel", _chrome(Color(0.06, 0.10, 0.20, 0.96), GOLD, 2, int(chip * 0.5), 0, 0.6, Color(0.96, 0.72, 0.12, 0.18)))
+		live_them_chip.add_theme_stylebox_override("panel", _chrome(Color(0.04, 0.10, 0.06, 0.55), GOLD, 2, int(chip * 0.5), 0, 0.6, Color(0.96, 0.72, 0.12, 0.18)))
 		if live_them_letter != null:
 			live_them_letter.add_theme_color_override("font_color", MUTED)
 			live_them_letter.modulate.a = 0.7
+		if live_them_bowl != null:
+			live_them_bowl.modulate = Color(1, 1, 1, 0.42)
 
 
 func _tick_friend_hold(delta: float) -> void:
-	if live_them_chip == null or not live_them_chip.visible:
+	if live_them_bowl == null or not live_them_bowl.visible:
 		return
 	live_hold_pulse += delta
 	if live_found_live:
-		live_them_chip.modulate = Color.WHITE
+		live_them_bowl.modulate = Color.WHITE
+		if live_them_chip != null:
+			live_them_chip.modulate = Color.WHITE
 		return
-	var glow := 0.52 + 0.48 * (0.5 + 0.5 * sin(live_hold_pulse * 3.1))
-	live_them_chip.modulate = Color(1, 1, 1, glow)
-	var chip := live_them_chip.size.x if live_them_chip.size.x > 8.0 else 96.0
-	live_them_chip.add_theme_stylebox_override("panel", _chrome(Color(0.06, 0.10, 0.20, 0.96), GOLD, 2, int(chip * 0.5), 0, 0.4 + glow, Color(0.96, 0.72, 0.12, 0.12 + 0.38 * glow)))
+	var glow := 0.42 + 0.58 * (0.5 + 0.5 * sin(live_hold_pulse * 3.1))
+	live_them_bowl.modulate = Color(1, 1, 1, glow)
+	if live_them_chip != null:
+		live_them_chip.modulate = Color(1, 1, 1, 0.55 + 0.45 * glow)
 
 
 func _open_friend_hold(who: String, table: String = "", joining: bool = false) -> void:
@@ -952,10 +1038,75 @@ func _open_friend_hold(who: String, table: String = "", joining: bool = false) -
 		live_title.text = "PLAY A FRIEND"
 	if live_body != null:
 		live_body.text = _friend_hold_copy(who)
+	if live_rival_name != null:
+		live_rival_name.text = "HOLDING THE RINK"
 	if live_rival_tag != null:
-		live_rival_tag.text = "HOLDING THE RINK"
+		live_rival_tag.text = "AAA LISTED MATCH"
 	_paint_friend_hold()
 	_paint_live_stage()
+
+
+func _you_rating_line() -> String:
+	if profile == null:
+		return ClubRating.line(ClubRating.START, 0)
+	return profile.live_text()
+
+
+func _hold_rink_ident() -> String:
+	if profile == null:
+		return "club"
+	return str(profile.purse().get("arena", "club"))
+
+
+func _hold_rink_tex() -> Texture2D:
+	var grass: Texture2D = preload("res://assets/grass/lawn_cut.jpg")
+	if rink_poster == null:
+		return grass
+	var ident := _hold_rink_ident()
+	rink_poster.request(ident)
+	if not _hold_rink_hooked:
+		_hold_rink_hooked = true
+		rink_poster.frame_ready.connect(_on_hold_rink_ready)
+	var ready: Texture2D = rink_poster.texture_of(ident) as Texture2D
+	if ready != null:
+		return ready
+	return grass
+
+
+func _on_hold_rink_ready(ident: String) -> void:
+	if live_wash == null or rink_poster == null:
+		return
+	if live_mode != "host" and live_mode != "join":
+		return
+	if ident != _hold_rink_ident():
+		return
+	live_wash.texture = rink_poster.texture_of(ident)
+
+
+func _dress_live_stage(friend: bool) -> void:
+	if live_wash != null:
+		if friend:
+			live_wash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			live_wash.texture = _hold_rink_tex()
+		else:
+			live_wash.stretch_mode = TextureRect.STRETCH_SCALE
+			live_wash.texture = preload("res://assets/club_backdrop.png")
+	if live_dim != null:
+		live_dim.color = Color(0.01, 0.05, 0.02, 0.22) if friend else Color(0.02, 0.04, 0.10, 0.55)
+	if live_vignette_top != null:
+		live_vignette_top.visible = friend
+	if live_vignette_bot != null:
+		live_vignette_bot.visible = friend
+	if live_logo != null:
+		live_logo.visible = friend
+	if live_you_bowl != null:
+		live_you_bowl.visible = friend
+	if live_them_bowl != null:
+		live_them_bowl.visible = friend
+	if live_you_rating != null:
+		live_you_rating.visible = friend
+	if live_them_rating != null:
+		live_them_rating.visible = friend
 
 
 func _place_home_card(card: Button, pos: Vector2, box: Vector2) -> void:
@@ -2442,11 +2593,27 @@ func _build_live_layer() -> void:
 	wash.stretch_mode = TextureRect.STRETCH_SCALE
 	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	live_layer.add_child(wash)
+	live_wash = wash
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.02, 0.04, 0.10, 0.55)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	live_layer.add_child(dim)
+	live_dim = dim
+	live_vignette_top = TextureRect.new()
+	live_vignette_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_vignette_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	live_vignette_top.stretch_mode = TextureRect.STRETCH_SCALE
+	live_vignette_top.texture = _v_fade_tex(Color(0.01, 0.03, 0.02, 0.38), Color(0.01, 0.03, 0.02, 0.0))
+	live_vignette_top.visible = false
+	live_layer.add_child(live_vignette_top)
+	live_vignette_bot = TextureRect.new()
+	live_vignette_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_vignette_bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	live_vignette_bot.stretch_mode = TextureRect.STRETCH_SCALE
+	live_vignette_bot.texture = _v_fade_tex(Color(0.01, 0.03, 0.02, 0.0), Color(0.01, 0.03, 0.02, 0.48))
+	live_vignette_bot.visible = false
+	live_layer.add_child(live_vignette_bot)
 	live_panel = Control.new()
 	live_panel.name = "Stage"
 	live_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2473,7 +2640,7 @@ func _build_live_layer() -> void:
 	live_hold = Panel.new()
 	live_hold.visible = false
 	live_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	live_hold.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.10, 0.22, 0.92), GOLD, 2, 28, 16, 1.6, Color(0.96, 0.72, 0.12, 0.28)))
+	live_hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	live_panel.add_child(live_hold)
 	live_hold_vs = _label("VS", 22, GOLD, title_font)
 	live_hold_vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2571,6 +2738,26 @@ func _build_live_layer() -> void:
 	_paint_button(live_cancel_button, Color(0.06, 0.12, 0.24, 0.88), GOLD, CREAM, 16, 12, 2)
 	live_cancel_button.pressed.connect(_cancel_live_search)
 	live_panel.add_child(live_cancel_button)
+	live_logo = _mark_rect()
+	live_logo.visible = false
+	live_logo.z_index = 4
+	live_panel.add_child(live_logo)
+	live_you_bowl = _quick_bowl_view(preload("res://assets/quick_bowl_red.png"))
+	live_you_bowl.visible = false
+	live_you_bowl.z_index = 3
+	live_panel.add_child(live_you_bowl)
+	live_them_bowl = _quick_bowl_view(preload("res://assets/quick_bowl_blue.png"))
+	live_them_bowl.visible = false
+	live_them_bowl.z_index = 3
+	live_panel.add_child(live_them_bowl)
+	live_you_rating = _label("", 15, GOLD, bold_font)
+	live_you_rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_you_rating.visible = false
+	live_panel.add_child(live_you_rating)
+	live_them_rating = _label("", 15, GOLD, bold_font)
+	live_them_rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_them_rating.visible = false
+	live_panel.add_child(live_them_rating)
 
 
 func _build_toast() -> void:
@@ -3503,7 +3690,8 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 			live_net.stop_search()
 		else:
 			live_net.close_table()
-	if live_rival_name != null:
+	var friend_hold := live_mode == "host" or live_mode == "join"
+	if live_rival_name != null and not friend_hold:
 		live_rival_name.text = rival_name.to_upper()
 		live_rival_name.modulate.a = 1.0
 	var skill: int = int(rival.get("skill", 1))
@@ -3517,14 +3705,13 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 		if live_body != null:
 			live_body.text = "No live player in the club.\n%s will play you now." % rival_name
 	else:
-		if live_mode == "host" or live_mode == "join":
-			tag = "THEY'RE IN"
+		if friend_hold:
 			if live_body != null:
 				live_body.text = "%s stepped up. Opening the green.\n%s" % [rival_name, _live_rules_line()]
 			_paint_friend_hold()
 		elif live_body != null:
 			live_body.text = "Matched with %s.\n%s" % [rival_name, _live_rules_line()]
-	if live_rival_tag != null:
+	if live_rival_tag != null and not friend_hold:
 		live_rival_tag.text = tag
 	if live_friend_button != null:
 		live_friend_button.visible = false

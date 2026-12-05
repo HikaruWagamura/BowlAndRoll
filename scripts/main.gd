@@ -479,6 +479,10 @@ func _menutest() -> void:
 			if menu.has_method("_decline_invite"):
 				menu._decline_invite()
 		if menu.has_method("_on_invite_sent"):
+			var spins := 0
+			while menu.rink_poster != null and not menu.rink_poster.idle() and spins < 180:
+				await get_tree().process_frame
+				spins += 1
 			menu._on_invite_sent("Tom", "IWAIT", {"points": 7, "ends": 0, "guide": 0, "ditch": true, "race": 2})
 			await get_tree().process_frame
 			await RenderingServer.frame_post_draw

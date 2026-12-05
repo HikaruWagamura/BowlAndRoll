@@ -66,6 +66,18 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("The rink is held for", MENU)
         self.assertIn("Leave the rink", MENU)
         self.assertIn("func _open_friend_hold(", MENU)
+        self.assertIn("AAA LISTED MATCH", MENU)
+        self.assertIn("grass/lawn_cut.jpg", MENU)
+        self.assertIn("quick_bowl_red.png", MENU)
+        self.assertIn("quick_bowl_blue.png", MENU)
+        self.assertIn("func _dress_live_stage(", MENU)
+        self.assertIn("func _you_rating_line(", MENU)
+        self.assertIn("live_you_rating", MENU)
+        self.assertIn('live_you_name.add_theme_font_size_override("font_size", 42)', MENU)
+        self.assertNotIn(
+            'live_hold.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.10, 0.22, 0.92)',
+            MENU,
+        )
         self.assertNotIn(
             'func _on_live_found(hosting: bool, peer_name: String) -> void:\n\tif live_mode != "open":\n\t\treturn',
             MENU,
