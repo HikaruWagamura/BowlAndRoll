@@ -19,6 +19,9 @@ var pending_challenge := ""
 
 
 func _ready() -> void:
+	# Stones step in physics. Interpolate the drawn pose so a 90 Hz
+	# phone does not show the 60 Hz staircase as a jittery roll.
+	get_tree().physics_interpolation = true
 	profile = ProfileScript.new()
 	profile.load_profile()
 	get_tree().root.set_meta("flickdisc_profile", profile)

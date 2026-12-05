@@ -45,6 +45,8 @@ var _aiming := false
 var _shot_pos := Vector3(0.0, 0.0, -4.0)
 var _shot_vel := Vector3.ZERO
 var _shot_live := false
+var _follow := Vector3(0.0, 0.0, -4.0)
+var _follow_on := false
 var _mat := Vector3(0.0, 0.0, -4.05)
 var _head := Vector3(0.0, 0.0, -22.0)
 var _head_hold := false
@@ -749,11 +751,17 @@ func _build_camera() -> void:
 	camera.position = _cam_pos
 	camera.look_at_from_position(camera.position, _cam_look, Vector3.UP)
 	camera.current = true
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(camera)
 	_camera = camera
 
 
 func note_delivery(pos: Vector3, vel: Vector3, live: bool, mat: Vector3, head_at: Vector3, aiming: bool = false) -> void:
+	if live and not _follow_on:
+		_follow = pos
+		_follow_on = true
+	elif not live:
+		_follow_on = false
 	_shot_pos = pos
 	_shot_vel = vel
 	_shot_live = live
@@ -803,32 +811,40 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 		response = 3.4
 	elif _shot_live and chase:
-		# Ride behind the running bowl. Stay on its line, not the rink
-		# centre, so a drawing stone does not slide off the frame.
+		# Ride behind a smoothed follow point. Raw X/Z from the physics
+		# step made the whole green hitch, jack and bowl alike.
+		var along := 1.0 - exp(-9.0 * delta)
+		var across := 1.0 - exp(-2.8 * delta)
+		if not _follow_on:
+			_follow = _shot_pos
+			_follow_on = true
+		_follow.x = lerpf(_follow.x, _shot_pos.x, across)
+		_follow.y = lerpf(_follow.y, _shot_pos.y, along)
+		_follow.z = lerpf(_follow.z, _shot_pos.z, along)
 		var long_green := LENGTH > 200.0
-		var side := clampf(absf(_shot_pos.x) / (8.0 if long_green else 2.8), 0.0, 1.0)
-		var sunk := clampf(-_shot_pos.y / 0.16, 0.0, 1.0)
+		var side := clampf(absf(_follow.x) / (8.0 if long_green else 2.8), 0.0, 1.0)
+		var sunk := clampf(-_follow.y / 0.16, 0.0, 1.0)
 		var x_cap := HALF_WIDTH * 0.72 if long_green else HALF_WIDTH - 1.15
-		var cam_x := clampf(_shot_pos.x, -x_cap, x_cap)
+		var cam_x := clampf(_follow.x, -x_cap, x_cap)
 		if long_green:
-			var run := clampf((_mat.z - _shot_pos.z) / 28.0, 0.0, 1.0)
+			var run := clampf((_mat.z - _follow.z) / 28.0, 0.0, 1.0)
 			var lift := maxf(maxf(side, sunk), run)
 			var trail := lerpf(2.8, 12.0, lift)
 			var height := lerpf(1.15, 7.0, lift)
 			var ahead := lerpf(8.0, 6.0, lift)
-			goal_pos = Vector3(cam_x, height, _shot_pos.z + trail)
-			goal_look = Vector3(cam_x, 0.12, _shot_pos.z - ahead)
+			goal_pos = Vector3(cam_x, height, _follow.z + trail)
+			goal_look = Vector3(cam_x, 0.12, _follow.z - ahead)
 			response = 3.6
 		else:
-			goal_pos = Vector3(cam_x, 1.08, _shot_pos.z + 2.65)
-			goal_look = Vector3(cam_x, 0.14, _shot_pos.z - 4.8)
-			var to_head := _shot_pos.distance_to(_head)
+			goal_pos = Vector3(cam_x, 1.08, _follow.z + 2.65)
+			goal_look = Vector3(cam_x, 0.14, _follow.z - 4.8)
+			var to_head := _follow.distance_to(_head)
 			if to_head < 10.0:
 				var ease := 1.0 - clampf(to_head / 10.0, 0.0, 1.0)
 				goal_pos.y = lerpf(1.08, 1.55, ease)
-				goal_pos.z = _shot_pos.z + lerpf(2.65, 3.6, ease)
-				goal_look.z = _shot_pos.z - lerpf(4.8, 3.4, ease)
-			response = 4.0
+				goal_pos.z = _follow.z + lerpf(2.65, 3.6, ease)
+				goal_look.z = _follow.z - lerpf(4.8, 3.4, ease)
+			response = 3.4
 		goal_fov = 42.0
 	elif _shot_live:
 		# Stay behind the mat and watch the bowl run away down the line.

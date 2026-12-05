@@ -3494,9 +3494,34 @@ func _rollshot() -> void:
 	await get_tree().process_frame
 	await _dump_compare_shot("roll_aim")
 	disc.is_aiming = false
+	delivering_jack = true
+	disc.configure_jack()
+	disc.reset_to_start()
+	disc.fire_taken(Vector3(0.0, 0.0, -1.0), disc.weight_for_length(23.0, 0.0))
+	var jack_tick := 0
+	while jack_tick < 20:
+		await get_tree().create_timer(0.08).timeout
+		await RenderingServer.frame_post_draw
+		if jack_tick == 2 or jack_tick == 12:
+			var tex: Texture2D = get_viewport().get_texture()
+			if tex != null:
+				var img := tex.get_image()
+				if img != null:
+					img.save_png("/opt/cursor/artifacts/jack_roll_%02d.png" % jack_tick)
+			_print_roll_facing("jack_roll_%02d" % jack_tick)
+		jack_tick += 1
+	print("ROLLSHOT jack pos=%.2f,%.2f interp=%s" % [disc.global_position.x, disc.global_position.z, get_tree().physics_interpolation])
+	delivering_jack = false
+	disc.configure_bowl(1, -1.0)
+	disc.set_palette(0)
+	disc.reset_to_start()
+	if jack != null:
+		jack.rest_at(Vector3(0.0, 0.0, line_z - 23.0))
+		jack.visible = true
 	if feel != null:
 		print("VOICE start_of_match=%s" % feel.rib("start_of_match", true))
 	var power: float = disc.weight_for_length(23.0, disc.bias_ratio)
+	print("ROLLSHOT interp=%s disc_mode=%s" % [get_tree().physics_interpolation, disc.physics_interpolation_mode])
 	disc.fire_taken(Vector3(0.22, 0.0, -1.0).normalized(), power)
 	DirAccess.make_dir_recursive_absolute("/tmp/roll_anim")
 	var frames := 0
@@ -3505,6 +3530,9 @@ func _rollshot() -> void:
 	var drag_max := -99.0
 	var mph_min := 99.0
 	var mph_max := -99.0
+	var last_p: Vector3 = disc.global_position
+	var last_step := Vector3.ZERO
+	var max_jerk := 0.0
 	while (disc.shot_in_progress or ticks < 8) and ticks < 90:
 		await get_tree().create_timer(0.08).timeout
 		await RenderingServer.frame_post_draw
@@ -3517,6 +3545,11 @@ func _rollshot() -> void:
 					img.save_png("/opt/cursor/artifacts/roll_%02d.png" % ticks)
 					_print_roll_facing("roll_%02d" % ticks)
 				frames += 1
+		var step: Vector3 = disc.global_position - last_p
+		if ticks > 1:
+			max_jerk = maxf(max_jerk, (step - last_step).length())
+		last_step = step
+		last_p = disc.global_position
 		if disc.weather != null:
 			var planar := Vector2(disc.velocity.x, disc.velocity.z)
 			var extra := float(disc.weather.extra_drag(planar, false))
@@ -3526,7 +3559,7 @@ func _rollshot() -> void:
 			mph_min = minf(mph_min, mph)
 			mph_max = maxf(mph_max, mph)
 		ticks += 1
-	print("ROLLSHOT frames=%d pos=%.2f,%.2f" % [frames, disc.global_position.x, disc.global_position.z])
+	print("ROLLSHOT frames=%d pos=%.2f,%.2f jerk=%.4f" % [frames, disc.global_position.x, disc.global_position.z, max_jerk])
 	print("ROLLSHOT weather_drag=%.3f..%.3f mph=%.2f..%.2f line=%s" % [drag_min, drag_max, mph_min, mph_max, disc.weather.line() if disc.weather != null else "none"])
 	_print_roll_facing("roll_rest")
 	var cam: Camera3D = rink.view_camera() if rink != null else null

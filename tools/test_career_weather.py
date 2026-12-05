@@ -141,6 +141,19 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("dial_y := mark_y + mark_h + gap", MENU)
         self.assertNotIn("dial_y := mid - dial_d * 0.5", MENU)
 
+    def test_roll_interpolates_between_physics_ticks(self) -> None:
+        disc = (ROOT / "scripts" / "disc_controller.gd").read_text(encoding="utf-8")
+        rink = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
+        main = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
+        bowl = (ROOT / "scripts" / "bowl.gd").read_text(encoding="utf-8")
+        self.assertIn("physics_interpolation = true", main)
+        self.assertIn("func _set_roll_smoothing(", disc)
+        self.assertIn("PHYSICS_INTERPOLATION_MODE_ON", disc)
+        self.assertIn("roll_basis_by(body.roll_basis, moved, body.radius)", disc)
+        self.assertIn("PHYSICS_INTERPOLATION_MODE_OFF", rink)
+        self.assertIn("var _follow :=", rink)
+        self.assertIn("reset_physics_interpolation()", bowl)
+
     def test_first_bowl_opens_the_match(self) -> None:
         self.assertIn('feel.rib("start_of_match", true)', LAWN)
         self.assertIn('feel.rib("end_open", true)', LAWN)

@@ -738,6 +738,7 @@ func rest_at(where: Vector3) -> void:
 	moving = false
 	stop_timer = 0.0
 	punch = 0.0
+	reset_physics_interpolation()
 	present(0.0)
 
 
@@ -748,6 +749,7 @@ func drop_in_ditch(where: Vector3) -> void:
 	moving = false
 	stop_timer = 0.0
 	punch = 0.0
+	reset_physics_interpolation()
 	present(0.0)
 
 

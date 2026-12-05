@@ -134,6 +134,7 @@ func _ready() -> void:
 	start_position = position
 	_build_visual()
 	_build_guide()
+	_set_roll_smoothing(false)
 
 
 func _process(delta: float) -> void:
@@ -281,6 +282,7 @@ func toggle_hand() -> void:
 func begin_dial() -> bool:
 	if shot_in_progress or not visible:
 		return false
+	_set_roll_smoothing(false)
 	is_aiming = true
 	_line_locked = false
 	_aim_target = Vector3(line_side, 0.0, -1.0).normalized()
@@ -398,6 +400,8 @@ func launch() -> void:
 	_pair_hits.clear()
 	if weather != null and weather.has_method("hold_for_shot"):
 		weather.hold_for_shot()
+	roll_basis = BowlScript.running_basis(0.0, travel_facing)
+	_set_roll_smoothing(true)
 	shot_started.emit()
 
 
@@ -450,6 +454,7 @@ func reset_to_start() -> void:
 	touched_jack = false
 	visible = true
 	_hide_guide()
+	_set_roll_smoothing(false)
 	_apply_visual(0.0)
 
 
@@ -568,6 +573,7 @@ func _settle_frame(delta: float) -> void:
 		shot_in_progress = false
 		if weather != null and weather.has_method("release_shot"):
 			weather.release_shot()
+		_set_roll_smoothing(false)
 		shot_stopped.emit()
 
 
@@ -1148,9 +1154,15 @@ func _apply_visual(_speed: float) -> void:
 			if face.length() < 0.001:
 				face = aim_direction
 			roll_basis = BowlScript.running_basis(0.0, face)
+		var shown := roll_basis
+		if not is_aiming and absf(rest_lean) > 0.001:
+			var lean_face := travel_facing
+			if lean_face.length() < 0.001:
+				lean_face = Vector3(0.0, 0.0, -1.0)
+			shown = Basis(lean_face.normalized(), rest_lean) * roll_basis
 		if _spin != null:
 			_spin.position = Vector3.ZERO
-			_spin.transform.basis = roll_basis
+			_spin.transform.basis = shown
 		if _bias_pip != null:
 			_bias_pip.rotation = Vector3(0.0, BowlScript.hand_yaw(hand_sign), 0.0)
 	_seat_shadow(radius)
@@ -1369,22 +1381,27 @@ func _redress_bowl(index: int) -> void:
 	_refresh_sit()
 
 
+func _set_roll_smoothing(on: bool) -> void:
+	# Pull-back writes the mat pose from _process. Interpolation has to
+	# be off then, or the stone smears. Turn it on for the delivery so
+	# the drawn jack and bowl glide between physics ticks.
+	if on:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	else:
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	reset_physics_interpolation()
+
+
 func _spin_body(body, moved: Vector3) -> void:
 	var dist := Vector3(moved.x, 0.0, moved.z).length()
 	body.spin_angle += dist / maxf(body.radius, 0.05)
-	var jack_like: bool = delivering_jack if body == self else bool(body.is_jack)
-	if jack_like:
-		body.roll_basis = BowlScript.roll_basis_by(body.roll_basis, moved, body.radius)
-		return
-	var facing := _roll_facing(body, moved)
-	body.roll_basis = BowlScript.running_basis(body.spin_angle, facing)
-	var lean := 0.0
+	# Integrate the wheel. Rebuilding from facing every substep made the
+	# painted split stutter as heading noise hit the pole.
+	body.roll_basis = BowlScript.roll_basis_by(body.roll_basis, moved, body.radius)
+	body.roll_basis = body.roll_basis.orthonormalized()
+	_roll_facing(body, moved)
 	if body == self:
-		lean = _lean_angle(Vector3(body.velocity.x, 0.0, body.velocity.z).length())
-	else:
-		lean = float(body.lean)
-	if absf(lean) > 0.001:
-		body.roll_basis = Basis(facing, lean) * body.roll_basis
+		_lean_angle(Vector3(body.velocity.x, 0.0, body.velocity.z).length())
 
 
 func _roll_facing(body, moved: Vector3) -> Vector3:
