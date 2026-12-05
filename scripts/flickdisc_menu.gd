@@ -269,6 +269,7 @@ var invite_layer: Control
 var identity_layer: Control
 var identity_edit: LineEdit
 var identity_note: Label
+var identity_heading: Label
 var identity_photo: TextureRect
 var identity_letter: Label
 var identity_first := false
@@ -607,6 +608,8 @@ func _layout_shell() -> void:
 	_layout_identity(view, pad)
 	_layout_photo_gallery(view, pad)
 	_layout_photo_crop(view, pad)
+	if _welcome_cover_on() and nav != null:
+		nav.visible = false
 
 
 func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
@@ -4294,35 +4297,38 @@ func _build_identity_layer() -> void:
 	identity_layer = Control.new()
 	identity_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	identity_layer.visible = false
+	identity_layer.z_index = 110
 	identity_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(identity_layer)
 	var dim := ColorRect.new()
+	dim.name = "Dim"
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.05, 0.12, 0.88)
+	dim.color = Color(0.02, 0.03, 0.08, 0.28)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	identity_layer.add_child(dim)
-	var panel := Panel.new()
-	panel.name = "Panel"
-	panel.position = Vector2(24, 90)
-	panel.size = Vector2(492, 720)
-	panel.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.12, 0.30, 0.97), GOLD, 2, 22, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
-	identity_layer.add_child(panel)
-	var heading := _label("YOUR NAME", 28, GOLD, title_font)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.position = Vector2(16, 18)
-	heading.size = Vector2(460, 36)
-	panel.add_child(heading)
-	identity_note = _label("Pick a unique nickname. Friends search this name. A photo is optional.", 15, CREAM, body_font)
+	var logo := _mark_rect()
+	logo.name = "Logo"
+	identity_layer.add_child(logo)
+	var bowl_l := _quick_bowl_view(QUICK_BOWL_RED)
+	bowl_l.name = "BowlL"
+	identity_layer.add_child(bowl_l)
+	var bowl_r := _quick_bowl_view(QUICK_BOWL_BLUE)
+	bowl_r.name = "BowlR"
+	identity_layer.add_child(bowl_r)
+	identity_heading = _label("WELCOME TO THE CLUB", 38, GOLD, title_font)
+	identity_heading.name = "Heading"
+	identity_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_layer.add_child(identity_heading)
+	identity_note = _label("This is it. Your name on the green.", 22, CREAM, script_font)
+	identity_note.name = "Note"
 	identity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	identity_note.position = Vector2(24, 62)
-	identity_note.size = Vector2(444, 70)
-	panel.add_child(identity_note)
+	identity_layer.add_child(identity_note)
 	var avatar := Panel.new()
-	avatar.position = Vector2(198, 142)
-	avatar.size = Vector2(96, 96)
+	avatar.name = "Avatar"
 	avatar.clip_children = Control.CLIP_CHILDREN_AND_DRAW
-	avatar.add_theme_stylebox_override("panel", _flat(GOLD, Color("#FFE9A0"), 2, 48, 0))
-	identity_letter = _label("?", 36, Color("#07101C"), bold_font)
+	avatar.add_theme_stylebox_override("panel", _chrome(GOLD, Color("#FFE9A0"), 3, 84, 0, 2.0, Color(0.96, 0.72, 0.12, 0.55)))
+	identity_letter = _label("?", 56, Color("#07101C"), title_font)
 	identity_letter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	identity_letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	identity_letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -4334,40 +4340,116 @@ func _build_identity_layer() -> void:
 	identity_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	identity_photo.visible = false
 	avatar.add_child(identity_photo)
-	panel.add_child(avatar)
+	identity_layer.add_child(avatar)
 	identity_edit = LineEdit.new()
-	identity_edit.placeholder_text = "Unique nickname"
+	identity_edit.name = "Name"
+	identity_edit.placeholder_text = "Your unique nickname"
 	identity_edit.max_length = 16
-	identity_edit.position = Vector2(24, 256)
-	identity_edit.size = Vector2(444, 52)
+	identity_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_style_edit(identity_edit)
+	identity_edit.add_theme_font_override("font", title_font)
+	identity_edit.add_theme_font_size_override("font_size", 26)
 	identity_edit.text_submitted.connect(func(_value: String) -> void: _submit_identity_name())
 	identity_edit.text_changed.connect(func(_value: String) -> void: _paint_identity_face())
-	panel.add_child(identity_edit)
-	var photo_btn := _primary("UPLOAD A PHOTO", _pick_face_photo)
-	photo_btn.position = Vector2(24, 324)
-	photo_btn.size = Vector2(444, 56)
-	panel.add_child(photo_btn)
-	var save_btn := _primary("SAVE NAME", _submit_identity_name)
-	save_btn.position = Vector2(24, 396)
-	save_btn.size = Vector2(444, 56)
-	panel.add_child(save_btn)
-	var later := _row_button("Not now", _skip_identity)
+	identity_layer.add_child(identity_edit)
+	var photo_btn := _button("ADD A PHOTO", 18)
+	photo_btn.name = "Photo"
+	_paint_button(photo_btn, Color(0.08, 0.12, 0.28, 0.86), GOLD, CREAM, 18, 12, 2)
+	photo_btn.pressed.connect(_pick_face_photo)
+	identity_layer.add_child(photo_btn)
+	var save_btn := _button("ENTER THE CLUB", 22)
+	save_btn.name = "Save"
+	_paint_button(save_btn, GOLD, Color("#FFE9A0"), Color("#1A1208"), 22, 0, 2)
+	save_btn.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+	save_btn.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+	save_btn.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+	save_btn.add_theme_color_override("font_hover_color", Color("#1A1208"))
+	save_btn.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+	save_btn.pressed.connect(_submit_identity_name)
+	identity_layer.add_child(save_btn)
+	var later := _button("Not now", 16)
 	later.name = "Later"
-	later.position = Vector2(24, 468)
-	later.size = Vector2(444, 48)
-	panel.add_child(later)
+	_paint_button(later, Color(0, 0, 0, 0), Color(0, 0, 0, 0), MUTED, 16, 0)
+	later.pressed.connect(_skip_identity)
+	identity_layer.add_child(later)
+	var kicker := _label("Pick the table. Then bowl.", 18, MUTED, script_font)
+	kicker.name = "Kicker"
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	identity_layer.add_child(kicker)
 
 
 func _layout_identity(view: Vector2, pad: Vector2) -> void:
 	if identity_layer == null or not identity_layer.visible:
 		return
-	var panel := identity_layer.get_node_or_null("Panel") as Control
-	if panel == null:
-		return
-	var wide := minf(492.0, view.x - 32.0)
-	panel.size = Vector2(wide, minf(720.0, view.y - pad.x - pad.y - 40.0))
-	panel.position = Vector2((view.x - wide) * 0.5, pad.x + 24.0)
+	var wide := view.x
+	var extra := maxf(0.0, view.y - 960.0)
+	var logo := identity_layer.get_node_or_null("Logo") as Control
+	var bowl_l := identity_layer.get_node_or_null("BowlL") as Control
+	var bowl_r := identity_layer.get_node_or_null("BowlR") as Control
+	var avatar := identity_layer.get_node_or_null("Avatar") as Control
+	var photo := identity_layer.get_node_or_null("Photo") as Control
+	var save := identity_layer.get_node_or_null("Save") as Control
+	var later := identity_layer.get_node_or_null("Later") as Control
+	var logo_h := clampf(200.0 + extra * 0.16, 188.0, 248.0)
+	var y := pad.x + 4.0
+	if logo != null:
+		logo.position = Vector2(20.0, y)
+		logo.size = Vector2(wide - 40.0, logo_h)
+	y += logo_h + 2.0
+	if identity_heading != null:
+		identity_heading.position = Vector2(16.0, y)
+		identity_heading.size = Vector2(wide - 32.0, 46.0)
+		identity_heading.add_theme_font_size_override("font_size", 34 if extra < 80.0 else 40)
+	y += 48.0
+	if identity_note != null:
+		identity_note.position = Vector2(28.0, y)
+		identity_note.size = Vector2(wide - 56.0, 48.0)
+		identity_note.add_theme_font_size_override("font_size", 20)
+	y += 52.0
+	var face_d := clampf(156.0 + extra * 0.1, 148.0, 188.0)
+	if avatar != null:
+		avatar.position = Vector2((wide - face_d) * 0.5, y)
+		avatar.size = Vector2(face_d, face_d)
+		avatar.add_theme_stylebox_override("panel", _chrome(GOLD, Color("#FFE9A0"), 3, int(round(face_d * 0.5)), 0, 2.0, Color(0.96, 0.72, 0.12, 0.55)))
+	if identity_letter != null:
+		identity_letter.add_theme_font_size_override("font_size", int(round(face_d * 0.38)))
+	var bowl_d := clampf(86.0 + extra * 0.05, 80.0, 108.0)
+	if bowl_l != null:
+		bowl_l.position = Vector2(10.0, y + (face_d - bowl_d) * 0.62)
+		bowl_l.size = Vector2(bowl_d, bowl_d)
+	if bowl_r != null:
+		bowl_r.position = Vector2(wide - 10.0 - bowl_d, y + (face_d - bowl_d) * 0.62)
+		bowl_r.size = Vector2(bowl_d, bowl_d)
+	y += face_d + 16.0
+	if identity_edit != null:
+		identity_edit.position = Vector2(28.0, y)
+		identity_edit.size = Vector2(wide - 56.0, 64.0)
+	y += 80.0
+	var floor := view.y - pad.y - 16.0
+	var later_h := 44.0 if later != null and later.visible else 0.0
+	var kicker := identity_layer.get_node_or_null("Kicker") as Control
+	var kicker_h := 28.0
+	var save_h := 68.0
+	var photo_h := 56.0
+	var photo_y := y
+	var save_y := photo_y + photo_h + 12.0
+	var limit := floor - kicker_h - 8.0 - later_h
+	if save_y + save_h > limit:
+		var shift := (save_y + save_h) - limit
+		photo_y -= shift
+		save_y -= shift
+	if photo != null:
+		photo.position = Vector2(28.0, photo_y)
+		photo.size = Vector2(wide - 56.0, photo_h)
+	if save != null:
+		save.position = Vector2(28.0, save_y)
+		save.size = Vector2(wide - 56.0, save_h)
+	if later != null:
+		later.position = Vector2(28.0, floor - later_h)
+		later.size = Vector2(wide - 56.0, later_h)
+	if kicker != null:
+		kicker.position = Vector2(24.0, floor - later_h - kicker_h)
+		kicker.size = Vector2(wide - 48.0, kicker_h)
 
 
 func _enter_hub() -> void:
@@ -4386,16 +4468,22 @@ func _open_identity_sheet(first_time: bool = false) -> void:
 	if identity_edit != null and profile != null:
 		var shown: String = str(profile.player_name).strip_edges()
 		identity_edit.text = "" if shown.to_lower() == "flicker" else shown
+	if identity_heading != null:
+		identity_heading.text = "WELCOME TO THE CLUB" if first_time else "YOUR NAME ON THE GREEN"
 	if identity_note != null:
 		if first_time:
-			identity_note.text = "Pick a unique nickname. Friends search this name. A photo is optional. Most pictures are allowed."
+			identity_note.text = "This is it. Your name on the green. Friends search this."
 		else:
-			identity_note.text = "Change your unique nickname. Friends search this name."
-	var later := identity_layer.get_node_or_null("Panel/Later") as Control
+			identity_note.text = "Change the unique nickname friends search."
+	var save := identity_layer.get_node_or_null("Save") as Button
+	if save != null:
+		save.text = "ENTER THE CLUB" if first_time else "SAVE NAME"
+	var later := identity_layer.get_node_or_null("Later") as Control
 	if later != null:
 		later.visible = not first_time
 	_paint_identity_face()
 	identity_layer.visible = true
+	_sync_welcome_cover()
 	_layout_identity(_view_size(), _safe_pad())
 
 
@@ -4419,6 +4507,26 @@ func _skip_identity() -> void:
 		return
 	if identity_layer != null:
 		identity_layer.visible = false
+	_sync_welcome_cover()
+
+
+func _welcome_cover_on() -> bool:
+	return (identity_layer != null and identity_layer.visible) \
+		or (photo_gallery != null and photo_gallery.visible) \
+		or (photo_crop != null and photo_crop.visible)
+
+
+func _sync_welcome_cover() -> void:
+	var cover := _welcome_cover_on()
+	if nav != null:
+		nav.visible = not cover
+	for key in pages:
+		var page := pages[key] as Control
+		if page == null:
+			continue
+		page.visible = (not cover) and key == screen
+	if backdrop != null:
+		backdrop.visible = true
 
 
 func _submit_identity_name() -> void:
@@ -4468,6 +4576,7 @@ func _on_name_free(who: String) -> void:
 		_push_face_to_club()
 	if identity_layer != null:
 		identity_layer.visible = false
+	_sync_welcome_cover()
 	_sync_identity()
 	_toast("%s is yours." % profile.player_name)
 
@@ -5484,18 +5593,18 @@ func _build_photo_gallery() -> void:
 	root.add_child(photo_gallery)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.03, 0.05, 0.12, 0.92)
+	dim.color = Color(0.02, 0.03, 0.08, 0.42)
 	photo_gallery.add_child(dim)
 	var panel := Panel.new()
 	panel.name = "Panel"
-	panel.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.12, 0.30, 0.97), GOLD, 2, 22, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
+	panel.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.09, 0.22, 0.78), GOLD, 2, 28, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
 	photo_gallery.add_child(panel)
-	var heading := _label("CHOOSE A PHOTO", 26, GOLD, title_font)
+	var heading := _label("CHOOSE A PHOTO", 34, GOLD, title_font)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.position = Vector2(16, 16)
-	heading.size = Vector2(460, 34)
+	heading.size = Vector2(460, 42)
 	panel.add_child(heading)
-	var note := _label("Tap a photo, then drag to frame it in the circle.", 14, CREAM, body_font)
+	var note := _label("Tap a photo, then drag to frame it in the circle.", 18, CREAM, script_font)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.position = Vector2(20, 54)
@@ -5523,8 +5632,10 @@ func _build_photo_gallery() -> void:
 	browse.position = Vector2(20, 544)
 	browse.size = Vector2(452, 56)
 	panel.add_child(browse)
-	var cancel := _row_button("Cancel", _close_photo_gallery)
+	var cancel := _button("Cancel", 16)
 	cancel.name = "Cancel"
+	_paint_button(cancel, Color(0.08, 0.12, 0.24, 0.72), GOLD, CREAM, 16, 12, 1)
+	cancel.pressed.connect(_close_photo_gallery)
 	cancel.position = Vector2(20, 612)
 	cancel.size = Vector2(452, 48)
 	panel.add_child(cancel)
@@ -5535,6 +5646,7 @@ func _open_photo_gallery() -> void:
 		_build_photo_gallery()
 	_refresh_photo_gallery()
 	photo_gallery.visible = true
+	_sync_welcome_cover()
 	_layout_photo_gallery(_view_size(), _safe_pad())
 	call_deferred("_refresh_photo_gallery")
 	if OS.get_name() == "Android":
@@ -5544,6 +5656,9 @@ func _open_photo_gallery() -> void:
 func _close_photo_gallery() -> void:
 	if photo_gallery != null:
 		photo_gallery.visible = false
+	_sync_welcome_cover()
+	if identity_layer != null and identity_layer.visible:
+		_layout_identity(_view_size(), _safe_pad())
 
 
 func _refresh_photo_gallery() -> void:
@@ -5589,10 +5704,10 @@ func _layout_photo_gallery(view: Vector2, pad: Vector2) -> void:
 	var panel := photo_gallery.get_node_or_null("Panel") as Control
 	if panel == null:
 		return
-	var wide := minf(492.0, view.x - 24.0)
-	var tall := minf(680.0, view.y - pad.x - pad.y - 24.0)
+	var wide := view.x - 20.0
+	var tall := view.y - pad.x - pad.y - 20.0
 	panel.size = Vector2(wide, tall)
-	panel.position = Vector2((view.x - wide) * 0.5, pad.x + 12.0)
+	panel.position = Vector2((view.x - wide) * 0.5, pad.x + 8.0)
 	var scroller := panel.get_node_or_null("Scroller") as Control
 	if scroller != null:
 		scroller.position = Vector2(16, 100)
@@ -5622,13 +5737,13 @@ func _build_photo_crop() -> void:
 	root.add_child(photo_crop)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.02, 0.04, 0.10, 0.94)
+	dim.color = Color(0.02, 0.03, 0.08, 0.55)
 	photo_crop.add_child(dim)
-	var heading := _label("FRAME YOUR PHOTO", 26, GOLD, title_font)
+	var heading := _label("FRAME YOUR PHOTO", 34, GOLD, title_font)
 	heading.name = "Heading"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	photo_crop.add_child(heading)
-	var note := _label("Drag to place. Use + and − to zoom, then accept.", 14, CREAM, body_font)
+	var note := _label("Drag to place. Use + and − to zoom, then accept.", 18, CREAM, script_font)
 	note.name = "Note"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -5666,11 +5781,20 @@ func _build_photo_crop() -> void:
 	_paint_button(plus, Color(0.08, 0.12, 0.22), GOLD, CREAM, 28, 12, 1)
 	plus.pressed.connect(func() -> void: _nudge_crop_zoom(0.2))
 	photo_crop.add_child(plus)
-	var accept := _primary("USE PHOTO", _accept_photo_crop)
+	var accept := _button("USE PHOTO", 22)
 	accept.name = "Accept"
+	_paint_button(accept, GOLD, Color("#FFE9A0"), Color("#1A1208"), 22, 0, 2)
+	accept.add_theme_stylebox_override("normal", _chrome(GOLD, GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.55)))
+	accept.add_theme_stylebox_override("hover", _chrome(GOLD.lightened(0.08), GOLD_GLOW, 2, 22, 0, 2.1, Color(0.96, 0.72, 0.12, 0.62)))
+	accept.add_theme_stylebox_override("pressed", _chrome(GOLD.darkened(0.08), GOLD, 2, 22, 0, 1.2, Color(0.96, 0.72, 0.12, 0.35)))
+	accept.add_theme_color_override("font_hover_color", Color("#1A1208"))
+	accept.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+	accept.pressed.connect(_accept_photo_crop)
 	photo_crop.add_child(accept)
-	var cancel := _row_button("Cancel", _close_photo_crop)
+	var cancel := _button("Cancel", 16)
 	cancel.name = "Cancel"
+	_paint_button(cancel, Color(0.08, 0.12, 0.24, 0.72), GOLD, CREAM, 16, 12, 1)
+	cancel.pressed.connect(_close_photo_crop)
 	photo_crop.add_child(cancel)
 
 
@@ -5686,6 +5810,7 @@ func _open_photo_crop(image: Image) -> void:
 	if photo_gallery != null:
 		photo_gallery.visible = false
 	photo_crop.visible = true
+	_sync_welcome_cover()
 	_layout_photo_crop(_view_size(), _safe_pad())
 	_layout_crop_image()
 
@@ -5697,6 +5822,7 @@ func _close_photo_crop() -> void:
 	if photo_gallery != null:
 		photo_gallery.visible = true
 		_layout_photo_gallery(_view_size(), _safe_pad())
+	_sync_welcome_cover()
 
 
 func _nudge_crop_zoom(delta: float) -> void:
@@ -5781,7 +5907,10 @@ func _accept_photo_crop() -> void:
 		photo_crop.visible = false
 	if photo_gallery != null:
 		photo_gallery.visible = false
+	_sync_welcome_cover()
 	_apply_picked_photo(framed)
+	if identity_layer != null and identity_layer.visible:
+		_layout_identity(_view_size(), _safe_pad())
 
 
 func _layout_photo_crop(view: Vector2, pad: Vector2) -> void:
@@ -5794,15 +5923,15 @@ func _layout_photo_crop(view: Vector2, pad: Vector2) -> void:
 	var plus := photo_crop.get_node_or_null("Plus") as Control
 	var accept := photo_crop.get_node_or_null("Accept") as Control
 	var cancel := photo_crop.get_node_or_null("Cancel") as Control
-	var crop_d := clampf(minf(view.x, view.y) - 120.0, 220.0, 340.0)
+	var crop_d := clampf(minf(view.x, view.y) - 100.0, 240.0, 380.0)
 	var crop_x := (view.x - crop_d) * 0.5
-	var crop_y := pad.x + 96.0
+	var crop_y := pad.x + 108.0
 	if heading != null:
 		heading.position = Vector2(16, pad.x + 10.0)
-		heading.size = Vector2(view.x - 32.0, 34.0)
+		heading.size = Vector2(view.x - 32.0, 42.0)
 	if note != null:
-		note.position = Vector2(24, pad.x + 46.0)
-		note.size = Vector2(view.x - 48.0, 40.0)
+		note.position = Vector2(24, pad.x + 54.0)
+		note.size = Vector2(view.x - 48.0, 44.0)
 	if photo_crop_view != null:
 		photo_crop_view.position = Vector2(crop_x, crop_y)
 		photo_crop_view.size = Vector2(crop_d, crop_d)
