@@ -21,6 +21,8 @@ const COLOR_NAMES: PackedStringArray = ["Club red", "Match red", "Ice", "Gold", 
 const CHALLENGE_XP := {"hole": 25, "fifteen": 15, "draw": 20}
 
 var player_name := "Flicker"
+var name_claimed := false
+var device := ""
 var wins := 0
 var losses := 0
 var xp := 0
@@ -132,6 +134,10 @@ func load_profile() -> void:
 	player_name = str(cfg.get_value("player", "name", "Flicker"))
 	if player_name.strip_edges() == "":
 		player_name = "Flicker"
+	device = str(cfg.get_value("player", "device", ""))
+	name_claimed = bool(cfg.get_value("player", "name_claimed", false))
+	if not name_claimed and player_name.strip_edges().to_lower() != "flicker":
+		name_claimed = true
 	wins = int(cfg.get_value("player", "wins", 0))
 	losses = int(cfg.get_value("player", "losses", 0))
 	xp = int(cfg.get_value("player", "xp", 0))
@@ -232,6 +238,8 @@ func load_profile() -> void:
 func save_profile() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
+	cfg.set_value("player", "device", device_id())
+	cfg.set_value("player", "name_claimed", name_claimed)
 	cfg.set_value("player", "wins", wins)
 	cfg.set_value("player", "losses", losses)
 	cfg.set_value("player", "xp", xp)
@@ -565,6 +573,33 @@ func _push_result(line: String) -> void:
 	results.insert(0, line)
 	while results.size() > 8:
 		results.remove_at(results.size() - 1)
+
+
+func device_id() -> String:
+	if device.strip_edges() != "":
+		return device.strip_edges()
+	var raw := OS.get_unique_id().strip_edges()
+	if raw == "":
+		raw = "%d-%d" % [Time.get_unix_time_from_system(), randi()]
+	device = raw
+	return device
+
+
+func needs_username() -> bool:
+	if name_claimed:
+		return false
+	var ident := player_name.strip_edges()
+	return ident == "" or ident.to_lower() == "flicker"
+
+
+func claim_name(value: String) -> String:
+	var ident := clean_name(value)
+	if ident.length() < 2:
+		return "Pick a name at least two letters long."
+	player_name = ident
+	name_claimed = true
+	save_profile()
+	return ""
 
 
 func clean_name(value: String) -> String:

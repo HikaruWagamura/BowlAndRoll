@@ -15,12 +15,15 @@ signal player_missing(player: String)
 signal invite_received(from_name: String, table: String, options: Dictionary)
 signal invite_sent(to_name: String, table: String, options: Dictionary)
 signal invite_failed(reason: String, player: String)
+signal name_free(player: String)
+signal face_ok(player: String)
 
 const CLUB_URL := "wss://bowl-roll-club.fly.dev/ws"
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var code := ""
 var player_name := "Flicker"
+var device_id := ""
 var searching := false
 var hosting := false
 var mode := "open"
@@ -30,6 +33,8 @@ var signed := false
 var last_special := ""
 var _ws: WebSocketPeer
 var _hello := false
+var _named := false
+var _pending_check := ""
 var _join_retry := 0.0
 var _pulse := 0.0
 var _retry := 0.0
@@ -48,13 +53,34 @@ var _presence_match := ""
 var _result_summary := ""
 
 
-func sign_in(display_name: String) -> void:
+func sign_in(display_name: String, device: String = "") -> void:
 	player_name = display_name if display_name != "" else "Flicker"
+	if device != "":
+		device_id = device
+	_named = true
 	_want = true
 	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		_send({"type": "hello", "name": player_name})
+		_send({"type": "hello", "name": player_name, "device": device_id})
 		return
 	_open()
+
+
+func check_name(display_name: String, device: String = "") -> void:
+	if device != "":
+		device_id = device
+	_pending_check = display_name
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+func send_face(png_b64: String) -> void:
+	if png_b64 == "":
+		return
+	_want = true
+	_ensure()
+	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_send({"type": "face", "png": png_b64})
 
 
 func find_player(display_name: String) -> void:
@@ -72,15 +98,21 @@ func invite_player(to_name: String, options: Dictionary) -> void:
 	_flush_pending()
 
 
-func start_search(display_name: String, room: String) -> void:
+func start_search(display_name: String, room: String, device: String = "") -> void:
+	if device != "":
+		device_id = device
 	_begin(display_name, room if room != "" else "LIVE", "open", true)
 
 
-func start_host(display_name: String, room: String) -> void:
+func start_host(display_name: String, room: String, device: String = "") -> void:
+	if device != "":
+		device_id = device
 	_begin(display_name, room, "host", true)
 
 
-func start_join(display_name: String, room: String) -> void:
+func start_join(display_name: String, room: String, device: String = "") -> void:
+	if device != "":
+		device_id = device
 	_begin(display_name, room, "join", false)
 
 
@@ -181,6 +213,7 @@ func _begin(display_name: String, room: String, next_mode: String, as_host: bool
 	if code == "":
 		code = "LIVE"
 	mode = next_mode
+	_named = true
 	searching = true
 	hosting = as_host
 	peer_name = ""
@@ -228,7 +261,8 @@ func _process(delta: float) -> void:
 	if state == WebSocketPeer.STATE_OPEN:
 		if not _hello:
 			_hello = true
-			_send({"type": "hello", "name": player_name})
+			if _named:
+				_send({"type": "hello", "name": player_name, "device": device_id})
 			if searching:
 				_greet()
 			_flush_pending()
@@ -260,6 +294,9 @@ func _process(delta: float) -> void:
 func _flush_pending() -> void:
 	if _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return
+	if _pending_check != "":
+		_send({"type": "check_name", "name": _pending_check, "device": device_id})
+		_pending_check = ""
 	if _pending_find != "":
 		_send({"type": "find", "name": _pending_find})
 		_pending_find = ""
@@ -300,6 +337,10 @@ func _read_packet() -> void:
 	elif kind == "name_taken":
 		signed = false
 		name_taken.emit(str(msg.get("name", player_name)))
+	elif kind == "name_free":
+		name_free.emit(str(msg.get("name", "")))
+	elif kind == "face_ok":
+		face_ok.emit(str(msg.get("name", player_name)))
 	elif kind == "hosted":
 		code = str(msg.get("code", code))
 		search_pulse.emit(code)

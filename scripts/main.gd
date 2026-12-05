@@ -399,6 +399,7 @@ func _hubshot() -> void:
 
 
 func _menutest() -> void:
+	_quiet_chrome()
 	_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -466,6 +467,10 @@ func _menutest() -> void:
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_dump_menu("menu_friends")
+		if menu.profile != null and menu.profile.has_method("claim_name"):
+			menu.profile.claim_name("Scott")
+			if menu.has_method("_sync_identity"):
+				menu._sync_identity()
 		if menu.has_method("_on_invite_received"):
 			menu._on_invite_received("Tom", "TEST7", {"points": 7, "ends": 0, "guide": 0, "ditch": true, "race": 2})
 			await get_tree().process_frame
@@ -473,6 +478,22 @@ func _menutest() -> void:
 			_dump_menu("menu_invite")
 			if menu.has_method("_decline_invite"):
 				menu._decline_invite()
+		if menu.has_method("_on_invite_sent"):
+			var spins := 0
+			while menu.rink_poster != null and not menu.rink_poster.idle() and spins < 180:
+				await get_tree().process_frame
+				spins += 1
+			menu._on_invite_sent("Tom", "IWAIT", {"points": 7, "ends": 0, "guide": 0, "ditch": true, "race": 2})
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			_dump_menu("menu_friend_wait")
+			if menu.has_method("_on_live_found"):
+				menu._on_live_found(true, "Tom")
+				await get_tree().create_timer(0.2).timeout
+				await RenderingServer.frame_post_draw
+				_dump_menu("menu_friend_in")
+			if menu.has_method("_cancel_live_search"):
+				menu._cancel_live_search()
 		if menu.has_method("_host_friend_table"):
 			menu._host_friend_table()
 			await get_tree().process_frame
@@ -486,10 +507,24 @@ func _menutest() -> void:
 		var profile_page := menu.pages["profile"] as Control
 		for child in profile_page.get_children():
 			if child is ScrollContainer:
-				(child as ScrollContainer).scroll_vertical = 280
+				(child as ScrollContainer).scroll_vertical = 260
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_profile_friends")
+	menu.open_screen("home")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if menu.has_method("_open_identity_sheet"):
+		menu._open_identity_sheet(true)
+		if menu.identity_edit != null:
+			menu.identity_edit.text = "Scott"
+			if menu.has_method("_paint_identity_face"):
+				menu._paint_identity_face()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_identity")
+		if menu.identity_layer != null:
+			menu.identity_layer.visible = false
 	if menu.has_method("_open_face_sheet"):
 		menu._open_face_sheet()
 		await get_tree().process_frame
