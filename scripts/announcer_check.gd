@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless: the 700 pack clips load, old gore bank is gone.
+## Headless: the 750 pack clips load, old gore bank is gone.
 ##   godot --headless --path . --script res://scripts/announcer_check.gd -- --menutest
 ## --menutest keeps OTA from downloading a live pack over the clips.
 
@@ -18,6 +18,8 @@ const KEEP := [
 	"thats_the_end_of_that_one_the_next_end_could",
 	"thats_another_set_of_bowls_accounted_for_lets_see_what",
 	"its_been_nip_and_tuck_throughout_but_theyve_managed_to",
+	"i_think_we_should_all_be_allowed_one_day_a",
+	"ive_just_googled_how_to_become_a_millionaire_apparently_step",
 ]
 
 const NEED_POOLS := [
@@ -100,7 +102,7 @@ func _report(voice: Node) -> void:
 	var ok: bool = (
 		missing.is_empty()
 		and leaked.is_empty()
-		and loaded == 700
+		and loaded == 750
 		and music_n == 3
 		and said != ""
 		and show_said != ""
@@ -115,7 +117,7 @@ func _report(voice: Node) -> void:
 		and end_lose_said != ""
 		and open_said != ""
 		and end_match_said != ""
-		and file_n == 700
+		and file_n == 750
 		and scott == 0
 	)
 	quit(0 if ok else 2)

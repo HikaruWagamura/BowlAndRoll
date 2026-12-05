@@ -144,11 +144,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("min_apk", ota)
         self.assertIn("assert-pack", ota)
 
-    def test_announcer_bank_lists_all_700_and_scott_is_gone(self) -> None:
+    def test_announcer_bank_lists_all_750_and_scott_is_gone(self) -> None:
         bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
         files = bank["files"]
-        self.assertEqual(len(files), 700)
-        self.assertEqual(len(set(files)), 700)
+        self.assertEqual(len(files), 750)
+        self.assertEqual(len(set(files)), 750)
         self.assertTrue(any(name.startswith("match/") for name in files))
         self.assertTrue(any(name.startswith("random/") for name in files))
         self.assertTrue(any(name.startswith("end_of_end/") for name in files))
@@ -157,7 +157,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(sum(1 for name in files if name.startswith("start_of_match/")), 50)
         self.assertEqual(sum(1 for name in files if name.startswith("end_of_end/")), 100)
         self.assertEqual(sum(1 for name in files if name.startswith("end_of_match/")), 50)
-        self.assertEqual(sum(1 for name in files if name.startswith("random/")), 100)
+        self.assertEqual(sum(1 for name in files if name.startswith("random/")), 150)
         compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
         for name in files:
             self.assertIn(f'"{name}"', compiled)
@@ -240,12 +240,14 @@ class ReleaseTests(unittest.TestCase):
         random_on_disk = sorted(path.name for path in random_dir.glob("*.ogg"))
         random_listed = [Path(name).name for name in files if name.startswith("random/")]
         self.assertEqual(random_on_disk, sorted(random_listed))
-        self.assertEqual(len(random_on_disk), 100)
-        self.assertEqual(len(bank["pools"]["banter"]), 100)
+        self.assertEqual(len(random_on_disk), 150)
+        self.assertEqual(len(bank["pools"]["banter"]), 150)
         for stem in bank["pools"]["banter"]:
             self.assertTrue((random_dir / f"{stem}.ogg").is_file(), stem)
         self.assertIn("ive_just_remembered_something_important_i_cant_remember_what_it", bank["pools"]["banter"])
         self.assertIn("theres_nothing_quite_like_a_biscuit_when_you_werent_expecting", bank["pools"]["banter"])
+        self.assertIn("i_think_we_should_all_be_allowed_one_day_a", bank["pools"]["banter"])
+        self.assertIn("ive_just_googled_how_to_become_a_millionaire_apparently_step", bank["pools"]["banter"])
 
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")
