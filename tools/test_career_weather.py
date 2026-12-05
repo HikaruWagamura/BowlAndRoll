@@ -62,7 +62,10 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn('var play := _button("PLAY", 13)', MENU)
         self.assertIn("You both wait until the other connects.", MENU)
         self.assertIn("Pick your unique nickname first.", MENU)
-        self.assertIn("WAITING FOR THEM TO ACCEPT", MENU)
+        self.assertIn("HOLDING THE RINK", MENU)
+        self.assertIn("The rink is held for", MENU)
+        self.assertIn("Leave the rink", MENU)
+        self.assertIn("func _open_friend_hold(", MENU)
         self.assertNotIn(
             'func _on_live_found(hosting: bool, peer_name: String) -> void:\n\tif live_mode != "open":\n\t\treturn',
             MENU,

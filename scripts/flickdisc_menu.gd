@@ -154,6 +154,14 @@ var live_win_card: Control
 var live_panel: Control
 var live_you_chip: Panel
 var live_you_tag: Label
+var live_hold: Panel
+var live_them_chip: Panel
+var live_them_letter: Label
+var live_them_photo: TextureRect
+var live_them_name: Label
+var live_them_tag: Label
+var live_hold_vs: Label
+var live_hold_pulse := 0.0
 var live_focus: Control
 var live_token := 0
 var live_found_live := false
@@ -727,12 +735,13 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		live_title.size = Vector2(wide - 40.0, 40.0)
 		live_title.add_theme_font_size_override("font_size", 38 if tall > 1400.0 else 30)
 	if live_body != null:
+		var body_h := 108.0 if friend else 52.0
 		live_body.position = Vector2(28.0, top + 36.0)
-		live_body.size = Vector2(wide - 56.0, 52.0)
+		live_body.size = Vector2(wide - 56.0, body_h)
 		live_body.clip_text = false
 	var you_d := 48.0 if tall > 1200.0 else 42.0
-	var you_y := top + 110.0
-	if live_you_chip != null:
+	var you_y := top + 36.0 + (108.0 if friend else 52.0) + 12.0
+	if live_you_chip != null and not friend:
 		live_you_chip.position = Vector2((wide - you_d) * 0.5, you_y)
 		live_you_chip.size = Vector2(you_d, you_d)
 		live_you_chip.custom_minimum_size = Vector2(you_d, you_d)
@@ -742,9 +751,9 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		live_you_chip.add_theme_stylebox_override("panel", _chrome(fill, GOLD, 2, int(you_d * 0.5), 0, 0.8, Color(0.96, 0.72, 0.12, 0.28)))
 		if live_you_letter != null:
 			live_you_letter.add_theme_font_size_override("font_size", 20 if you_d > 48.0 else 16)
-	if live_you_tag != null:
+	if live_you_tag != null and not friend:
 		live_you_tag.visible = false
-	if live_you_name != null:
+	if live_you_name != null and not friend:
 		live_you_name.position = Vector2(24.0, you_y + you_d + 4.0)
 		live_you_name.size = Vector2(wide - 48.0, 22.0)
 		live_you_name.add_theme_font_size_override("font_size", 14)
@@ -753,24 +762,16 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 	var reel_x := 0.0
 	var reel_w := wide
 	if friend:
-		if live_rival_tag != null:
-			live_rival_tag.visible = true
-			live_rival_tag.position = Vector2(24.0, floor_y - tag_h)
-			live_rival_tag.size = Vector2(wide - 48.0, tag_h)
-		var reel_h := maxf(280.0, floor_y - tag_h - 10.0 - reel_top)
-		if live_reel_frame != null:
-			live_reel_frame.position = Vector2(reel_x, reel_top)
-			live_reel_frame.size = Vector2(reel_w, reel_h)
 		if live_rival_name != null:
-			live_rival_name.visible = true
-			live_rival_name.position = Vector2(24.0, reel_top)
-			live_rival_name.size = Vector2(wide - 48.0, reel_h)
-			live_rival_name.add_theme_font_size_override("font_size", 72 if tall > 1400.0 else 52)
+			live_rival_name.visible = false
 		if live_reel != null:
 			live_reel.visible = false
 		if live_focus != null:
 			live_focus.visible = false
+		if live_reel_frame != null:
+			live_reel_frame.visible = false
 		_show_live_sights(false)
+		_layout_friend_hold(wide, you_y, floor_y)
 	else:
 		if live_rival_tag != null:
 			live_rival_tag.visible = true
@@ -780,6 +781,7 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 			live_rival_name.visible = false
 		var reel_h := maxf(280.0, floor_y - tag_h - 8.0 - reel_top)
 		if live_reel_frame != null:
+			live_reel_frame.visible = true
 			live_reel_frame.position = Vector2(reel_x, reel_top)
 			live_reel_frame.size = Vector2(reel_w, reel_h)
 		if live_reel != null:
@@ -794,6 +796,166 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 			live_focus.position = Vector2(14.0, focus_y)
 			live_focus.size = Vector2(reel_w - 28.0, focus_h)
 		_place_live_sights(reel_w, reel_h, focus_y, focus_h)
+		if live_hold != null:
+			live_hold.visible = false
+		if live_them_chip != null:
+			live_them_chip.visible = false
+		if live_them_name != null:
+			live_them_name.visible = false
+		if live_them_tag != null:
+			live_them_tag.visible = false
+		if live_hold_vs != null:
+			live_hold_vs.visible = false
+		if live_you_tag != null:
+			live_you_tag.visible = false
+
+
+func _layout_friend_hold(wide: float, top: float, floor_y: float) -> void:
+	var hold_top := top
+	var hold_h := maxf(280.0, floor_y - hold_top - 28.0)
+	if live_hold != null:
+		live_hold.visible = true
+		live_hold.z_index = 0
+		live_hold.position = Vector2(22.0, hold_top)
+		live_hold.size = Vector2(wide - 44.0, hold_h)
+	var chip := 96.0 if hold_h > 320.0 else 80.0
+	var mid_x := wide * 0.5
+	var left_x := mid_x - 118.0 - chip * 0.5
+	var right_x := mid_x + 118.0 - chip * 0.5
+	var chip_y := hold_top + hold_h * 0.28
+	if live_you_chip != null:
+		live_you_chip.z_index = 2
+		live_you_chip.position = Vector2(left_x, chip_y)
+		live_you_chip.size = Vector2(chip, chip)
+		live_you_chip.custom_minimum_size = Vector2(chip, chip)
+		var fill: Color = GOLD
+		if profile != null:
+			fill = profile.face_color()
+		live_you_chip.add_theme_stylebox_override("panel", _chrome(fill, GOLD, 3, int(chip * 0.5), 0, 1.6, Color(0.96, 0.72, 0.12, 0.42)))
+		if live_you_letter != null:
+			live_you_letter.add_theme_font_size_override("font_size", 32 if chip > 88.0 else 26)
+	if live_them_chip != null:
+		live_them_chip.visible = true
+		live_them_chip.z_index = 2
+		live_them_chip.position = Vector2(right_x, chip_y)
+		live_them_chip.size = Vector2(chip, chip)
+		live_them_chip.custom_minimum_size = Vector2(chip, chip)
+	if live_hold_vs != null:
+		live_hold_vs.visible = true
+		live_hold_vs.z_index = 2
+		live_hold_vs.position = Vector2(mid_x - 40.0, chip_y + chip * 0.5 - 18.0)
+		live_hold_vs.size = Vector2(80.0, 36.0)
+	if live_you_tag != null:
+		live_you_tag.visible = true
+		live_you_tag.z_index = 2
+		live_you_tag.position = Vector2(left_x - 20.0, chip_y + chip + 8.0)
+		live_you_tag.size = Vector2(chip + 40.0, 18.0)
+	if live_you_name != null:
+		live_you_name.z_index = 2
+		live_you_name.position = Vector2(left_x - 36.0, chip_y + chip + 26.0)
+		live_you_name.size = Vector2(chip + 72.0, 24.0)
+		live_you_name.add_theme_font_size_override("font_size", 16)
+	if live_them_tag != null:
+		live_them_tag.visible = true
+		live_them_tag.z_index = 2
+		live_them_tag.position = Vector2(right_x - 20.0, chip_y + chip + 8.0)
+		live_them_tag.size = Vector2(chip + 40.0, 18.0)
+	if live_them_name != null:
+		live_them_name.visible = true
+		live_them_name.z_index = 2
+		live_them_name.position = Vector2(right_x - 36.0, chip_y + chip + 26.0)
+		live_them_name.size = Vector2(chip + 72.0, 24.0)
+		live_them_name.add_theme_font_size_override("font_size", 16)
+	if live_rival_tag != null:
+		live_rival_tag.visible = true
+		live_rival_tag.z_index = 2
+		live_rival_tag.position = Vector2(36.0, hold_top + hold_h - 36.0)
+		live_rival_tag.size = Vector2(wide - 72.0, 22.0)
+	_paint_friend_hold()
+
+
+func _friend_hold_copy(who: String, pushed: bool = false) -> String:
+	var them := who.strip_edges()
+	if them == "":
+		them = "your friend"
+	if live_mode == "join":
+		return "Stepping onto %s's rink.\nThe match starts when you both land.\n%s" % [them, _live_rules_line()]
+	if pushed:
+		return "The rink is held for %s.\nTheir phone will buzz if the app is closed. Stay here.\n%s" % [them, _live_rules_line()]
+	return "The rink is held for %s.\nStay on this screen. The match starts the moment they step up.\n%s" % [them, _live_rules_line()]
+
+
+func _paint_friend_hold() -> void:
+	var who: String = live_found_name if live_found_name != "" else "Friend"
+	var in_now := live_found_live
+	if live_you_tag != null:
+		live_you_tag.text = "READY"
+	if live_you_name != null and profile != null:
+		live_you_name.text = str(profile.player_name).to_upper()
+	if live_them_name != null:
+		live_them_name.text = who.to_upper()
+	if live_them_tag != null:
+		live_them_tag.text = "THEY'RE IN" if in_now else "THEIR MAT"
+	if live_them_letter != null:
+		live_them_letter.text = _initial_of(who) if in_now else "?"
+		live_them_letter.visible = true
+	if live_them_photo != null:
+		live_them_photo.visible = false
+	_paint_them_mat(in_now)
+	if live_rival_tag != null:
+		live_rival_tag.text = "THEY'RE IN" if in_now else "HOLDING THE RINK"
+
+
+func _paint_them_mat(in_now: bool) -> void:
+	if live_them_chip == null:
+		return
+	var chip := live_them_chip.size.x if live_them_chip.size.x > 8.0 else 96.0
+	if in_now:
+		live_them_chip.add_theme_stylebox_override("panel", _chrome(GOLD, GOLD_GLOW, 3, int(chip * 0.5), 0, 1.8, Color(0.96, 0.72, 0.12, 0.55)))
+		if live_them_letter != null:
+			live_them_letter.add_theme_color_override("font_color", Color("#07101C"))
+			live_them_letter.modulate.a = 1.0
+		live_them_chip.modulate = Color.WHITE
+	else:
+		live_them_chip.add_theme_stylebox_override("panel", _chrome(Color(0.06, 0.10, 0.20, 0.96), GOLD, 2, int(chip * 0.5), 0, 0.6, Color(0.96, 0.72, 0.12, 0.18)))
+		if live_them_letter != null:
+			live_them_letter.add_theme_color_override("font_color", MUTED)
+			live_them_letter.modulate.a = 0.7
+
+
+func _tick_friend_hold(delta: float) -> void:
+	if live_them_chip == null or not live_them_chip.visible:
+		return
+	live_hold_pulse += delta
+	if live_found_live:
+		live_them_chip.modulate = Color.WHITE
+		return
+	var glow := 0.52 + 0.48 * (0.5 + 0.5 * sin(live_hold_pulse * 3.1))
+	live_them_chip.modulate = Color(1, 1, 1, glow)
+	var chip := live_them_chip.size.x if live_them_chip.size.x > 8.0 else 96.0
+	live_them_chip.add_theme_stylebox_override("panel", _chrome(Color(0.06, 0.10, 0.20, 0.96), GOLD, 2, int(chip * 0.5), 0, 0.4 + glow, Color(0.96, 0.72, 0.12, 0.12 + 0.38 * glow)))
+
+
+func _open_friend_hold(who: String, table: String = "", joining: bool = false) -> void:
+	live_mode = "join" if joining else "host"
+	live_table_code = table
+	live_token += 1
+	live_found_live = false
+	live_found_name = who
+	live_hosting = not joining
+	live_searching = true
+	live_hold_pulse = 0.0
+	_paint_player_face()
+	if live_layer != null:
+		live_layer.visible = true
+	if live_title != null:
+		live_title.text = "PLAY A FRIEND"
+	if live_body != null:
+		live_body.text = _friend_hold_copy(who)
+	if live_rival_tag != null:
+		live_rival_tag.text = "HOLDING THE RINK"
+	_paint_friend_hold()
+	_paint_live_stage()
 
 
 func _place_home_card(card: Button, pos: Vector2, box: Vector2) -> void:
@@ -860,6 +1022,8 @@ func _process(delta: float) -> void:
 	if screen == "lobby" and lobby_quick != null and lobby_quick.visible:
 		_quick_glow += delta
 		_paint_quick_glow()
+	if live_layer != null and live_layer.visible and (live_mode == "host" or live_mode == "join"):
+		_tick_friend_hold(delta)
 	if live_mode == "open" and live_reel != null and live_reel.visible and live_strip != null:
 		if live_spin_phase == "spin" or live_spin_phase == "land":
 			_tick_live_reel(delta)
@@ -2306,6 +2470,25 @@ func _build_live_layer() -> void:
 	live_you_name = _label("FLICKER", 14, CREAM, title_font)
 	live_you_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	live_panel.add_child(live_you_name)
+	live_hold = Panel.new()
+	live_hold.visible = false
+	live_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	live_hold.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.10, 0.22, 0.92), GOLD, 2, 28, 16, 1.6, Color(0.96, 0.72, 0.12, 0.28)))
+	live_panel.add_child(live_hold)
+	live_hold_vs = _label("VS", 22, GOLD, title_font)
+	live_hold_vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_hold_vs.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	live_panel.add_child(live_hold_vs)
+	live_them_chip = _face_chip(Vector2(96, 96), Color(0.07, 0.10, 0.18, 0.96), "?")
+	live_panel.add_child(live_them_chip)
+	live_them_letter = live_them_chip.get_node("Mark") as Label
+	live_them_photo = live_them_chip.get_node("Photo") as TextureRect
+	live_them_tag = _label("THEIR MAT", 11, MUTED, bold_font)
+	live_them_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_panel.add_child(live_them_tag)
+	live_them_name = _label("FRIEND", 16, CREAM, title_font)
+	live_them_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	live_panel.add_child(live_them_name)
 	live_reel_frame = Panel.new()
 	var well := StyleBoxFlat.new()
 	well.bg_color = Color(0.02, 0.04, 0.10, 0.0)
@@ -3270,15 +3453,12 @@ func _on_live_pulse(_code: String) -> void:
 		return
 	if live_spin_phase == "land" or live_spin_phase == "locked":
 		return
-	if live_mode == "host":
-		live_body.text = "Waiting for your friend.\n%s" % _live_rules_line()
-	elif live_mode == "join":
-		live_body.text = "Joining %s in the club.\n%s" % [live_table_code, _live_rules_line()]
+	if live_mode == "host" or live_mode == "join":
+		return
+	if live_ai_button != null and live_ai_button.visible:
+		live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
 	else:
-		if live_ai_button != null and live_ai_button.visible:
-			live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
-		else:
-			live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
+		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
 
 
 func _on_live_found(hosting: bool, peer_name: String) -> void:
@@ -3295,9 +3475,8 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		live_found_live = true
 		live_found_name = shown
 		if live_body != null:
-			live_body.text = "Connected with %s.\n%s" % [shown, _live_rules_line()]
-		if live_rival_tag != null:
-			live_rival_tag.text = "THEY'RE IN"
+			live_body.text = "%s stepped up. Opening the green.\n%s" % [shown, _live_rules_line()]
+		_paint_friend_hold()
 		_lock_live_rival(true, shown, {}, true)
 		return
 	if live_mode != "open":
@@ -3340,7 +3519,10 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	else:
 		if live_mode == "host" or live_mode == "join":
 			tag = "THEY'RE IN"
-		if live_body != null:
+			if live_body != null:
+				live_body.text = "%s stepped up. Opening the green.\n%s" % [rival_name, _live_rules_line()]
+			_paint_friend_hold()
+		elif live_body != null:
 			live_body.text = "Matched with %s.\n%s" % [rival_name, _live_rules_line()]
 	if live_rival_tag != null:
 		live_rival_tag.text = tag
@@ -3444,15 +3626,16 @@ func _face_chip(size: Vector2, fill: Color, mark: String) -> Panel:
 
 
 func _paint_live_stage() -> void:
-	var friend := live_mode == "host" or live_mode == "join"
 	if live_copy_button != null:
 		live_copy_button.visible = live_mode == "host"
+		if live_copy_button.visible:
+			live_copy_button.text = "Share table code"
 	if live_friend_button != null:
 		live_friend_button.visible = live_mode == "open"
 	if live_ai_button != null and live_mode != "open":
 		live_ai_button.visible = false
 	if live_cancel_button != null:
-		live_cancel_button.text = "Cancel search" if live_mode == "open" else "Cancel"
+		live_cancel_button.text = "Cancel search" if live_mode == "open" else "Leave the rink"
 	if live_reel_frame != null:
 		live_reel_frame.visible = true
 	_layout_live(_view_size(), _safe_pad())
@@ -4413,42 +4596,19 @@ func _challenge_friend(who: String) -> void:
 	live_options = _lobby_options()
 	_ensure_live_net()
 	_ask_for_notifications()
+	_open_friend_hold(who)
 	live_net.invite_player(who, live_options)
 
 
 func _begin_friend_wait(kind: String, table: String, rival_hint: String) -> void:
 	_tap()
-	live_mode = kind
-	live_table_code = table
-	live_token += 1
-	live_found_live = false
-	live_found_name = rival_hint
-	live_hosting = kind == "host"
-	live_searching = true
-	live_reel_x = 0.0
-	live_reel_y = 0.0
-	_paint_player_face()
-	if live_layer != null:
-		live_layer.visible = true
-	if live_title != null:
-		live_title.text = "PLAY A FRIEND"
-	if kind == "host":
+	var who := rival_hint if rival_hint != "" else (table if kind == "host" else "your friend")
+	_open_friend_hold(who, table, kind == "join")
+	if kind == "host" and rival_hint == "":
 		if live_body != null:
-			live_body.text = "Send this code to your friend.\n%s" % _live_rules_line()
-		if live_rival_name != null:
-			live_rival_name.text = table
-			live_rival_name.modulate.a = 1.0
-		if live_rival_tag != null:
-			live_rival_tag.text = "WAITING FOR THEM TO TYPE IT"
-	else:
-		if live_body != null:
-			live_body.text = "Joining %s in the club.\n%s" % [table, _live_rules_line()]
-		if live_rival_name != null:
-			live_rival_name.text = table
-			live_rival_name.modulate.a = 1.0
-		if live_rival_tag != null:
-			live_rival_tag.text = "JOINING YOUR FRIEND"
-	_paint_live_stage()
+			live_body.text = "The rink is held. Share this code. Stay here until they step up.\n%s" % _live_rules_line()
+		if live_them_name != null:
+			live_them_name.text = table
 	_ensure_live_net()
 	var me: String = str(profile.player_name) if profile != null else "Flicker"
 	var device: String = str(profile.device_id()) if profile != null else ""
@@ -4628,7 +4788,6 @@ func _on_invite_sent(to_name: String, table: String, options: Dictionary) -> voi
 		live_options = options
 	live_mode = "host"
 	live_table_code = table
-	live_token += 1
 	live_found_live = false
 	live_found_name = to_name
 	live_hosting = true
@@ -4638,21 +4797,13 @@ func _on_invite_sent(to_name: String, table: String, options: Dictionary) -> voi
 		live_net.hosting = true
 		live_net.mode = "host"
 		live_net.code = table
-	_paint_player_face()
-	if live_layer != null:
-		live_layer.visible = true
+	if live_layer == null or not live_layer.visible:
+		_open_friend_hold(to_name, table)
 	if live_title != null:
 		live_title.text = "PLAY A FRIEND"
 	if live_body != null:
-		if bool(options.get("pushed", false)):
-			live_body.text = "Invite sent to %s. Their phone will buzz if the app is closed.\n%s" % [to_name, _live_rules_line()]
-		else:
-			live_body.text = "Invite sent to %s.\n%s" % [to_name, _live_rules_line()]
-	if live_rival_name != null:
-		live_rival_name.text = to_name.to_upper()
-		live_rival_name.modulate.a = 1.0
-	if live_rival_tag != null:
-		live_rival_tag.text = "WAITING FOR THEM TO ACCEPT"
+		live_body.text = _friend_hold_copy(to_name, bool(options.get("pushed", false)))
+	_paint_friend_hold()
 	_paint_live_stage()
 
 
