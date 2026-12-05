@@ -1,10 +1,10 @@
 {
-  "version": "1.5.87",
-  "version_code": 96,
+  "version": "1.5.88",
+  "version_code": 97,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.87.pck",
-  "pck_sha256": "79c9a2059a1d5b72fd639eb3fe280d03d72a091dc65c9eda28cf96528f498b12",
-  "notes": "Restart from the gold bar for unique names, listed wait, and 750 clips.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.88.pck",
+  "pck_sha256": "722fa97a5e2ad7d9aeb01182f9f107dd9c45f58e2e51682f05024d75c7cc08a7",
+  "notes": "Restart from the gold bar to frame a profile photo. Tap a picture, crop it, then accept.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
