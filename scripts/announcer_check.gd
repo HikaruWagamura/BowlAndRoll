@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless: the 522 pack clips load, old gore bank is gone.
+## Headless: the 639 pack clips load, old gore bank is gone.
 ##   godot --headless --path . --script res://scripts/announcer_check.gd -- --menutest
 ## --menutest keeps OTA from downloading a live pack over the clips.
 
@@ -13,6 +13,11 @@ const KEEP := [
 	"a_lovely_smooth_approach_the_bowl_is_on_its_way",
 	"oh_thats_a_lovely_effort_just_a_little_holiday_for",
 	"thats_another_good_end_for_them_theyll_be_very_happy",
+	"all_eyes_on_the_first_delivery_lets_see_how_we",
+	"and_were_off_lets_get_this_match_underway",
+	"thats_the_end_of_that_one_the_next_end_could",
+	"thats_another_set_of_bowls_accounted_for_lets_see_what",
+	"its_been_nip_and_tuck_throughout_but_theyve_managed_to",
 ]
 
 const NEED_POOLS := [
@@ -22,6 +27,7 @@ const NEED_POOLS := [
 	"lead_1", "trail_1", "lead_2", "trail_2", "last_bowl", "match_point",
 	"pressure", "banter",
 	"end_win", "end_lose", "end_close", "end_early", "end_business", "end_general",
+	"start_of_match", "end_open", "end_of_match",
 ]
 
 const GONE := [
@@ -77,13 +83,15 @@ func _report(voice: Node) -> void:
 	var banter_said := str(voice.say("banter", true))
 	var end_win_said := str(voice.say("end_win", true))
 	var end_lose_said := str(voice.say("end_lose", true))
+	var open_said := str(voice.say("start_of_match", true))
+	var end_match_said := str(voice.say("end_of_match", true))
 	var file_n := int(voice.FILES.size())
 	var scott := 0
 	for name in PackedStringArray(["showtime.wav", "winner.wav", "you_win.wav", "great.wav"]):
 		if ResourceLoader.exists("res://assets/audio/commentary/%s" % name):
 			scott += 1
-	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s ahead=%s behind=%s lead=%s last=%s banter=%s end_win=%s end_lose=%s" % [
-		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said, ahead_said, behind_said, lead_said, last_said, banter_said, end_win_said, end_lose_said,
+	print("ANNOUNCERCHECK clips=%d keep_missing=%d leaked=%d music=%d files=%d scott=%d said=%s show=%s jack=%s finish=%s ahead=%s behind=%s lead=%s last=%s banter=%s end_win=%s end_lose=%s open=%s end_match=%s" % [
+		loaded, missing.size(), leaked.size(), music_n, file_n, scott, said, show_said, jack_said, finish_said, ahead_said, behind_said, lead_said, last_said, banter_said, end_win_said, end_lose_said, open_said, end_match_said,
 	])
 	if not missing.is_empty():
 		print("MISSING %s" % ",".join(missing))
@@ -92,7 +100,7 @@ func _report(voice: Node) -> void:
 	var ok: bool = (
 		missing.is_empty()
 		and leaked.is_empty()
-		and loaded == 522
+		and loaded == 639
 		and music_n == 3
 		and said != ""
 		and show_said != ""
@@ -105,7 +113,9 @@ func _report(voice: Node) -> void:
 		and banter_said != ""
 		and end_win_said != ""
 		and end_lose_said != ""
-		and file_n == 522
+		and open_said != ""
+		and end_match_said != ""
+		and file_n == 639
 		and scott == 0
 	)
 	quit(0 if ok else 2)

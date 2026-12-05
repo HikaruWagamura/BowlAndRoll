@@ -657,7 +657,7 @@ func _paint_trim(base: Color, grain: Color, cap: Color) -> void:
 func _build_rain() -> void:
 	var rain := GPUParticles3D.new()
 	rain.name = "Rain"
-	rain.amount = 900
+	rain.amount = 240
 	rain.lifetime = 0.72
 	rain.preprocess = 0.4
 	rain.visibility_aabb = AABB(Vector3(-18.0, -4.0, FAR_Z - 4.0), Vector3(36.0, 28.0, LENGTH + 12.0))
@@ -719,7 +719,7 @@ func apply_weather(weather) -> void:
 			_rain_mesh.size = Vector3(0.022, 0.78, 0.022) if heavy else Vector3(0.008, 0.28, 0.008)
 		if _rain_mat != null:
 			_rain_mat.albedo_color = Color(0.93, 0.96, 1.0, 0.62) if heavy else Color(0.78, 0.86, 0.96, 0.28)
-		_rain.amount = 520 if wet < 0.7 else 1400
+		_rain.amount = 180 if wet < 0.7 else 360
 		_rain.emitting = wet > 0.05
 		tick_weather(weather)
 

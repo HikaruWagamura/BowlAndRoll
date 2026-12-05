@@ -432,6 +432,11 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 
 
 func _boot_weather() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--weather="):
+			weather_mode = str(arg).substr(10)
+			weather_pack = {}
+			break
 	var indoor := false
 	if rink != null:
 		indoor = bool(rink.arena_indoor)
@@ -1281,9 +1286,8 @@ func _is_business_end() -> bool:
 
 
 func _end_of_end_pool(shots: int, holder: int) -> String:
-	# Dedicated end-of-end banks. Match-over clips are not recorded yet.
 	if match_complete:
-		return "finish" if _live_you_won() else "colour"
+		return "end_of_match"
 	if randf() < 0.22:
 		return "end_general"
 	if shots <= 0:
@@ -1348,6 +1352,13 @@ func _maybe_tension_voice() -> void:
 		return
 	if end_number == 1 and throw_index == 0:
 		feel.crowd_score("showtime")
+		if feel.rib("start_of_match", true) != "":
+			_tension_said = true
+			return
+	elif throw_index == 0:
+		if feel.rib("end_open", true) != "":
+			_tension_said = true
+			return
 	if feel.rib("tension", true) != "":
 		_tension_said = true
 		return
@@ -1360,6 +1371,12 @@ func _is_last_bowl_of_end() -> bool:
 
 
 func _mat_voice_pool() -> String:
+	# First bowl of an end is start_of_match / end_open, not score-gap lines
+	# like "back in the game".
+	if throw_index == 0:
+		if _is_match_point_now():
+			return "match_point"
+		return ""
 	if _is_last_bowl_of_end():
 		return "last_bowl"
 	if _is_match_point_now():
@@ -3477,11 +3494,17 @@ func _rollshot() -> void:
 	await get_tree().process_frame
 	await _dump_compare_shot("roll_aim")
 	disc.is_aiming = false
+	if feel != null:
+		print("VOICE start_of_match=%s" % feel.rib("start_of_match", true))
 	var power: float = disc.weight_for_length(23.0, disc.bias_ratio)
 	disc.fire_taken(Vector3(0.22, 0.0, -1.0).normalized(), power)
 	DirAccess.make_dir_recursive_absolute("/tmp/roll_anim")
 	var frames := 0
 	var ticks := 0
+	var drag_min := 99.0
+	var drag_max := -99.0
+	var mph_min := 99.0
+	var mph_max := -99.0
 	while (disc.shot_in_progress or ticks < 8) and ticks < 90:
 		await get_tree().create_timer(0.08).timeout
 		await RenderingServer.frame_post_draw
@@ -3494,8 +3517,17 @@ func _rollshot() -> void:
 					img.save_png("/opt/cursor/artifacts/roll_%02d.png" % ticks)
 					_print_roll_facing("roll_%02d" % ticks)
 				frames += 1
+		if disc.weather != null:
+			var planar := Vector2(disc.velocity.x, disc.velocity.z)
+			var extra := float(disc.weather.extra_drag(planar, false))
+			drag_min = minf(drag_min, extra)
+			drag_max = maxf(drag_max, extra)
+			var mph := float(disc.weather.live_mph())
+			mph_min = minf(mph_min, mph)
+			mph_max = maxf(mph_max, mph)
 		ticks += 1
 	print("ROLLSHOT frames=%d pos=%.2f,%.2f" % [frames, disc.global_position.x, disc.global_position.z])
+	print("ROLLSHOT weather_drag=%.3f..%.3f mph=%.2f..%.2f line=%s" % [drag_min, drag_max, mph_min, mph_max, disc.weather.line() if disc.weather != null else "none"])
 	_print_roll_facing("roll_rest")
 	var cam: Camera3D = rink.view_camera() if rink != null else null
 	if cam != null and disc != null:
@@ -3776,10 +3808,12 @@ func _callouttest() -> void:
 	var loaded: PackedStringArray = PackedStringArray()
 	if feel != null and feel.announcer != null:
 		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
-		for key in ["ditch", "miss", "show", "jack", "near", "tension", "aim", "knock", "come_on", "finish"]:
+		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
 			if feel.announcer.POOLS.has(key):
 				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
+	if feel != null:
+		print("VOICE start_of_match=%s" % feel.rib("start_of_match", true))
 	if feel != null and feel.crowd != null:
 		print("CROWD loaded=%s" % ",".join(feel.crowd.loaded_kinds()))
 		for level in [-1, 0, 1, 2, 3, 4]:

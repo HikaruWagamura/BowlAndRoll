@@ -275,7 +275,9 @@ func _pool_for_score(key: String) -> String:
 			return "end_lose"
 		"tied_end":
 			return "end_close"
-		"you_win_match", "you_win", "winner", "stolen":
+		"you_win_match", "they_win_match":
+			return "end_of_match"
+		"you_win", "winner", "stolen":
 			return "finish"
 		"showtime", "last_end":
 			return "tension"

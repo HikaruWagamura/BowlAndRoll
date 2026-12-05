@@ -144,14 +144,19 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("min_apk", ota)
         self.assertIn("assert-pack", ota)
 
-    def test_announcer_bank_lists_all_522_and_scott_is_gone(self) -> None:
+    def test_announcer_bank_lists_all_639_and_scott_is_gone(self) -> None:
         bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
         files = bank["files"]
-        self.assertEqual(len(files), 522)
-        self.assertEqual(len(set(files)), 522)
+        self.assertEqual(len(files), 639)
+        self.assertEqual(len(set(files)), 639)
         self.assertTrue(any(name.startswith("match/") for name in files))
         self.assertTrue(any(name.startswith("random/") for name in files))
         self.assertTrue(any(name.startswith("end_of_end/") for name in files))
+        self.assertTrue(any(name.startswith("start_of_match/") for name in files))
+        self.assertTrue(any(name.startswith("end_of_match/") for name in files))
+        self.assertEqual(sum(1 for name in files if name.startswith("start_of_match/")), 50)
+        self.assertEqual(sum(1 for name in files if name.startswith("end_of_end/")), 100)
+        self.assertEqual(sum(1 for name in files if name.startswith("end_of_match/")), 50)
         compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
         for name in files:
             self.assertIn(f'"{name}"', compiled)
@@ -160,6 +165,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('"behind":', compiled)
         self.assertIn('"lead_1":', compiled)
         self.assertIn('"trail_2":', compiled)
+        self.assertIn('"start_of_match":', compiled)
+        self.assertIn('"end_of_match":', compiled)
+        self.assertIn('"end_open":', compiled)
         self.assertIn('"last_bowl":', compiled)
         self.assertIn('"match_point":', compiled)
         self.assertIn('"pressure":', compiled)
@@ -170,17 +178,22 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('"end_early":', compiled)
         self.assertIn('"end_business":', compiled)
         self.assertIn('"end_general":', compiled)
+        self.assertEqual(len(bank["pools"]["start_of_match"]), 50)
+        self.assertEqual(len(bank["pools"]["end_of_match"]), 50)
+        self.assertEqual(len(bank["pools"]["end_open"]), 16)
         self.assertEqual(len(bank["pools"]["end_win"]), 15)
         self.assertEqual(len(bank["pools"]["end_lose"]), 15)
         self.assertEqual(len(bank["pools"]["end_close"]), 9)
         self.assertEqual(len(bank["pools"]["end_early"]), 4)
         self.assertEqual(len(bank["pools"]["end_business"]), 5)
-        self.assertEqual(len(bank["pools"]["end_general"]), 32)
+        self.assertEqual(len(bank["pools"]["end_general"]), 50)
+        self.assertIn("thats_the_end_of_that_one_the_next_end_could", bank["pools"]["end_general"])
+        self.assertIn("thats_another_set_of_bowls_accounted_for_lets_see_what", bank["pools"]["end_general"])
+        self.assertIn("its_been_nip_and_tuck_throughout_but_theyve_managed_to", bank["pools"]["end_of_match"])
         held_out = json.dumps(bank["pools"])
         for stem in (
             "hes_got_some_catching_up_to_do",
             "i_wonder_how_many_people_are_currently_pretending_to_understand",
-            "thats_the_end_of_that_one_the_next_end_could",
             "you_wouldnt_want_to_call_this_one_just_yet",
             "plenty_of_ends_remain_and_theres_a_lot_of_bowls",
         ):
@@ -201,6 +214,27 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("assets/audio/announcer/match/*.ogg", presets)
         self.assertIn("assets/audio/announcer/random/*.ogg", presets)
         self.assertIn("assets/audio/announcer/end_of_end/*.ogg", presets)
+        self.assertIn("assets/audio/announcer/start_of_match/*.ogg", presets)
+        self.assertIn("assets/audio/announcer/end_of_match/*.ogg", presets)
+        start_dir = ROOT / "assets" / "audio" / "announcer" / "start_of_match"
+        on_disk = sorted(path.name for path in start_dir.glob("*.ogg"))
+        listed = [Path(name).name for name in files if name.startswith("start_of_match/")]
+        self.assertEqual(on_disk, sorted(listed))
+        self.assertEqual(len(on_disk), 50)
+        for stem in bank["pools"]["start_of_match"]:
+            self.assertTrue((start_dir / f"{stem}.ogg").is_file(), stem)
+        eoe_dir = ROOT / "assets" / "audio" / "announcer" / "end_of_end"
+        eoe_on_disk = sorted(path.name for path in eoe_dir.glob("*.ogg"))
+        eoe_listed = [Path(name).name for name in files if name.startswith("end_of_end/")]
+        self.assertEqual(eoe_on_disk, sorted(eoe_listed))
+        self.assertEqual(len(eoe_on_disk), 100)
+        eom_dir = ROOT / "assets" / "audio" / "announcer" / "end_of_match"
+        eom_on_disk = sorted(path.name for path in eom_dir.glob("*.ogg"))
+        eom_listed = [Path(name).name for name in files if name.startswith("end_of_match/")]
+        self.assertEqual(eom_on_disk, sorted(eom_listed))
+        self.assertEqual(len(eom_on_disk), 50)
+        for stem in bank["pools"]["end_of_match"]:
+            self.assertTrue((eom_dir / f"{stem}.ogg").is_file(), stem)
 
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")

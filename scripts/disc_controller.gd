@@ -396,6 +396,8 @@ func launch() -> void:
 	_still_touching.clear()
 	_bank_touching = false
 	_pair_hits.clear()
+	if weather != null and weather.has_method("hold_for_shot"):
+		weather.hold_for_shot()
 	shot_started.emit()
 
 
@@ -434,6 +436,8 @@ func reset_to_start() -> void:
 	in_sand = false
 	is_aiming = false
 	shot_in_progress = false
+	if weather != null and weather.has_method("release_shot"):
+		weather.release_shot()
 	power_ratio = 0.0
 	stop_timer = 0.0
 	shot_bias = 0.0
@@ -562,6 +566,8 @@ func _settle_frame(delta: float) -> void:
 			body.stop_timer = 0.0
 	if stop_timer >= STOP_GRACE_SECONDS and _obstacles_resting():
 		shot_in_progress = false
+		if weather != null and weather.has_method("release_shot"):
+			weather.release_shot()
 		shot_stopped.emit()
 
 
