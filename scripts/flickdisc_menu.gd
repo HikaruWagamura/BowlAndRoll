@@ -304,6 +304,17 @@ var photo_place_row: Control
 var photo_place_chips: Array = []
 var photo_picker: FileDialog
 var photo_slot := "a"
+var photo_gallery: Control
+var photo_gallery_grid: GridContainer
+var photo_gallery_empty: Label
+var photo_crop: Control
+var photo_crop_view: Control
+var photo_crop_image: TextureRect
+var photo_crop_source: Image
+var photo_crop_zoom := 1.0
+var photo_crop_pan := Vector2.ZERO
+var photo_crop_dragging := false
+var photo_crop_last := Vector2.ZERO
 var studio
 var studio_box: Control
 var theme_kicker: Label
@@ -594,6 +605,8 @@ func _layout_shell() -> void:
 	_layout_setup(view, pad)
 	_layout_invite(view, pad)
 	_layout_identity(view, pad)
+	_layout_photo_gallery(view, pad)
+	_layout_photo_crop(view, pad)
 
 
 func _place_splash_pair(mark: Control, dial: Control, load: Control, line: Control, view: Vector2, pad: Vector2) -> void:
@@ -5154,7 +5167,7 @@ func _sync_identity() -> void:
 
 
 func _paint_honours() -> void:
-	if profile_honours == null or profile == null:
+	if dump_quiet or profile_honours == null or profile == null:
 		return
 	for child in profile_honours.get_children():
 		child.queue_free()
@@ -5385,7 +5398,7 @@ func _build_photo_picker() -> void:
 	photo_picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	photo_picker.access = FileDialog.ACCESS_FILESYSTEM
 	photo_picker.title = "Choose a photo"
-	photo_picker.filters = PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Photos"])
+	photo_picker.filters = PackedStringArray(["*.jpg,*.jpeg ; JPEG", "*.png ; PNG", "*.webp ; WebP"])
 	photo_picker.use_native_dialog = true
 	photo_picker.size = Vector2i(720, 520)
 	photo_picker.visible = false
@@ -5397,6 +5410,13 @@ func _pick_photo(slot: String) -> void:
 	_tap()
 	photo_slot = slot
 	kit_tab = "bowl"
+	if OS.get_name() == "Android":
+		OS.request_permissions()
+	_open_photo_gallery()
+
+
+func _browse_photo_files() -> void:
+	_tap()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
 		DisplayServer.file_dialog_show(
 			"Choose a photo",
@@ -5404,7 +5424,7 @@ func _pick_photo(slot: String) -> void:
 			"",
 			false,
 			DisplayServer.FILE_DIALOG_MODE_OPEN_FILE,
-			PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Photos"]),
+			PackedStringArray(["*.jpg,*.jpeg ; JPEG", "*.png ; PNG", "*.webp ; WebP"]),
 			_on_native_photo
 		)
 		return
@@ -5415,13 +5435,21 @@ func _pick_photo(slot: String) -> void:
 
 func _on_native_photo(status: bool, selected_paths: PackedStringArray, _filter_index: int) -> void:
 	if not status or selected_paths.is_empty():
+		_toast("No photo selected.")
 		return
 	_on_photo_picked(selected_paths[0])
 
 
 func _on_photo_picked(path: String) -> void:
-	var image := Image.new()
-	if image.load(path) != OK:
+	var image: Image = LiveFaces.load_from_path(path)
+	if image == null:
+		_toast("Could not open that photo. Try a JPG or PNG.")
+		return
+	_open_photo_crop(image)
+
+
+func _apply_picked_photo(image: Image) -> void:
+	if image == null:
 		return
 	if photo_slot == "face":
 		LiveFaces.save_photo(image)
@@ -5433,15 +5461,368 @@ func _on_photo_picked(path: String) -> void:
 		_sync_identity()
 		_paint_identity_face()
 		_push_face_to_club()
+		_toast("Photo framed.")
 		return
 	Kit.save_user_photo(photo_slot, image)
-	if photo_slot == "b":
-		profile.bowl_skin = "photo_split"
-	elif not Kit.is_photo_skin(profile.bowl_skin):
-		profile.bowl_skin = "photo_left"
-	profile.save_profile()
+	if profile != null:
+		if photo_slot == "b":
+			profile.bowl_skin = "photo_split"
+		elif not Kit.is_photo_skin(profile.bowl_skin):
+			profile.bowl_skin = "photo_left"
+		profile.save_profile()
 	_paint_kit()
 	_sync_identity()
+	_toast("Photo framed.")
+
+
+func _build_photo_gallery() -> void:
+	photo_gallery = Control.new()
+	photo_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
+	photo_gallery.visible = false
+	photo_gallery.z_index = 120
+	photo_gallery.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(photo_gallery)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.05, 0.12, 0.92)
+	photo_gallery.add_child(dim)
+	var panel := Panel.new()
+	panel.name = "Panel"
+	panel.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.12, 0.30, 0.97), GOLD, 2, 22, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
+	photo_gallery.add_child(panel)
+	var heading := _label("CHOOSE A PHOTO", 26, GOLD, title_font)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.position = Vector2(16, 16)
+	heading.size = Vector2(460, 34)
+	panel.add_child(heading)
+	var note := _label("Tap a photo, then drag to frame it in the circle.", 14, CREAM, body_font)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.position = Vector2(20, 54)
+	note.size = Vector2(452, 40)
+	panel.add_child(note)
+	var scroller := ScrollContainer.new()
+	scroller.name = "Scroller"
+	scroller.position = Vector2(16, 100)
+	scroller.size = Vector2(460, 430)
+	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroller)
+	photo_gallery_grid = GridContainer.new()
+	photo_gallery_grid.columns = 3
+	photo_gallery_grid.add_theme_constant_override("h_separation", 8)
+	photo_gallery_grid.add_theme_constant_override("v_separation", 8)
+	scroller.add_child(photo_gallery_grid)
+	photo_gallery_empty = _label("No photos found yet. Use Browse files.", 14, MUTED, body_font)
+	photo_gallery_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	photo_gallery_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	photo_gallery_empty.position = Vector2(24, 180)
+	photo_gallery_empty.size = Vector2(444, 80)
+	panel.add_child(photo_gallery_empty)
+	var browse := _primary("BROWSE FILES", _browse_photo_files)
+	browse.name = "Browse"
+	browse.position = Vector2(20, 544)
+	browse.size = Vector2(452, 56)
+	panel.add_child(browse)
+	var cancel := _row_button("Cancel", _close_photo_gallery)
+	cancel.name = "Cancel"
+	cancel.position = Vector2(20, 612)
+	cancel.size = Vector2(452, 48)
+	panel.add_child(cancel)
+
+
+func _open_photo_gallery() -> void:
+	if photo_gallery == null:
+		_build_photo_gallery()
+	_refresh_photo_gallery()
+	photo_gallery.visible = true
+	_layout_photo_gallery(_view_size(), _safe_pad())
+	call_deferred("_refresh_photo_gallery")
+	if OS.get_name() == "Android":
+		get_tree().create_timer(0.6).timeout.connect(_refresh_photo_gallery)
+
+
+func _close_photo_gallery() -> void:
+	if photo_gallery != null:
+		photo_gallery.visible = false
+
+
+func _refresh_photo_gallery() -> void:
+	if photo_gallery_grid == null:
+		return
+	for child in photo_gallery_grid.get_children():
+		child.queue_free()
+	var paths := LiveFaces.list_device_photos(18)
+	if photo_gallery_empty != null:
+		photo_gallery_empty.visible = paths.is_empty()
+	for path in paths:
+		photo_gallery_grid.add_child(_photo_thumb(path))
+
+
+func _photo_thumb(path: String) -> Button:
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(144, 144)
+	button.clip_contents = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_paint_button(button, Color(0.08, 0.12, 0.22), GOLD, CREAM, 12, 10, 1)
+	var image: Image = LiveFaces.load_from_path(path)
+	if image != null:
+		var thumb := image.duplicate() as Image
+		var side := mini(thumb.get_width(), thumb.get_height())
+		if side > 160:
+			var scale := 160.0 / float(side)
+			thumb.resize(maxi(1, int(round(float(thumb.get_width()) * scale))), maxi(1, int(round(float(thumb.get_height()) * scale))), Image.INTERPOLATE_BILINEAR)
+		var pic := TextureRect.new()
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.texture = ImageTexture.create_from_image(thumb)
+		button.add_child(pic)
+	button.pressed.connect(_on_photo_picked.bind(path))
+	return button
+
+
+func _layout_photo_gallery(view: Vector2, pad: Vector2) -> void:
+	if photo_gallery == null or not photo_gallery.visible:
+		return
+	var panel := photo_gallery.get_node_or_null("Panel") as Control
+	if panel == null:
+		return
+	var wide := minf(492.0, view.x - 24.0)
+	var tall := minf(680.0, view.y - pad.x - pad.y - 24.0)
+	panel.size = Vector2(wide, tall)
+	panel.position = Vector2((view.x - wide) * 0.5, pad.x + 12.0)
+	var scroller := panel.get_node_or_null("Scroller") as Control
+	if scroller != null:
+		scroller.position = Vector2(16, 100)
+		scroller.size = Vector2(wide - 32.0, tall - 232.0)
+	var browse := panel.get_node_or_null("Browse") as Control
+	if browse != null:
+		browse.position = Vector2(20, tall - 128.0)
+		browse.size = Vector2(wide - 40.0, 56.0)
+	var cancel := panel.get_node_or_null("Cancel") as Control
+	if cancel != null:
+		cancel.position = Vector2(20, tall - 64.0)
+		cancel.size = Vector2(wide - 40.0, 48.0)
+	if photo_gallery_grid != null:
+		var cell := floorf((wide - 48.0) / 3.0)
+		photo_gallery_grid.add_theme_constant_override("h_separation", 8)
+		for child in photo_gallery_grid.get_children():
+			if child is Control:
+				(child as Control).custom_minimum_size = Vector2(cell, cell)
+
+
+func _build_photo_crop() -> void:
+	photo_crop = Control.new()
+	photo_crop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	photo_crop.visible = false
+	photo_crop.z_index = 130
+	photo_crop.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(photo_crop)
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.02, 0.04, 0.10, 0.94)
+	photo_crop.add_child(dim)
+	var heading := _label("FRAME YOUR PHOTO", 26, GOLD, title_font)
+	heading.name = "Heading"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	photo_crop.add_child(heading)
+	var note := _label("Drag to place. Use + and − to zoom, then accept.", 14, CREAM, body_font)
+	note.name = "Note"
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	photo_crop.add_child(note)
+	photo_crop_view = Control.new()
+	photo_crop_view.name = "Crop"
+	photo_crop_view.clip_contents = true
+	photo_crop_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	photo_crop_view.gui_input.connect(_on_crop_input)
+	photo_crop.add_child(photo_crop_view)
+	photo_crop_image = TextureRect.new()
+	photo_crop_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	photo_crop_image.stretch_mode = TextureRect.STRETCH_KEEP
+	photo_crop_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	photo_crop_view.add_child(photo_crop_image)
+	var ring := Panel.new()
+	ring.name = "Ring"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring_style := StyleBoxFlat.new()
+	ring_style.bg_color = Color(0, 0, 0, 0)
+	ring_style.border_color = GOLD
+	ring_style.set_border_width_all(4)
+	ring_style.set_corner_radius_all(200)
+	ring.add_theme_stylebox_override("panel", ring_style)
+	photo_crop.add_child(ring)
+	var minus := _button("−", 28)
+	minus.name = "Minus"
+	minus.custom_minimum_size = Vector2(64, 56)
+	_paint_button(minus, Color(0.08, 0.12, 0.22), GOLD, CREAM, 28, 12, 1)
+	minus.pressed.connect(func() -> void: _nudge_crop_zoom(-0.2))
+	photo_crop.add_child(minus)
+	var plus := _button("+", 28)
+	plus.name = "Plus"
+	plus.custom_minimum_size = Vector2(64, 56)
+	_paint_button(plus, Color(0.08, 0.12, 0.22), GOLD, CREAM, 28, 12, 1)
+	plus.pressed.connect(func() -> void: _nudge_crop_zoom(0.2))
+	photo_crop.add_child(plus)
+	var accept := _primary("USE PHOTO", _accept_photo_crop)
+	accept.name = "Accept"
+	photo_crop.add_child(accept)
+	var cancel := _row_button("Cancel", _close_photo_crop)
+	cancel.name = "Cancel"
+	photo_crop.add_child(cancel)
+
+
+func _open_photo_crop(image: Image) -> void:
+	if image == null:
+		return
+	if photo_crop == null:
+		_build_photo_crop()
+	photo_crop_source = image
+	photo_crop_zoom = 1.0
+	photo_crop_pan = Vector2.ZERO
+	photo_crop_image.texture = ImageTexture.create_from_image(image)
+	if photo_gallery != null:
+		photo_gallery.visible = false
+	photo_crop.visible = true
+	_layout_photo_crop(_view_size(), _safe_pad())
+	_layout_crop_image()
+
+
+func _close_photo_crop() -> void:
+	photo_crop_dragging = false
+	if photo_crop != null:
+		photo_crop.visible = false
+	if photo_gallery != null:
+		photo_gallery.visible = true
+		_layout_photo_gallery(_view_size(), _safe_pad())
+
+
+func _nudge_crop_zoom(delta: float) -> void:
+	photo_crop_zoom = clampf(photo_crop_zoom + delta, 1.0, 4.0)
+	_clamp_crop_pan()
+	_layout_crop_image()
+
+
+func _on_crop_input(event: InputEvent) -> void:
+	if event is InputEventMagnifyGesture:
+		_nudge_crop_zoom((event as InputEventMagnifyGesture).factor - 1.0)
+		return
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		photo_crop_dragging = touch.pressed
+		photo_crop_last = touch.position
+		return
+	if event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		photo_crop_pan += drag.relative
+		_clamp_crop_pan()
+		_layout_crop_image()
+		return
+	if event is InputEventMouseButton:
+		var click := event as InputEventMouseButton
+		if click.button_index == MOUSE_BUTTON_LEFT:
+			photo_crop_dragging = click.pressed
+			photo_crop_last = click.position
+		elif click.pressed and click.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_nudge_crop_zoom(0.12)
+		elif click.pressed and click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_nudge_crop_zoom(-0.12)
+		return
+	if event is InputEventMouseMotion and photo_crop_dragging:
+		var motion := event as InputEventMouseMotion
+		photo_crop_pan += motion.relative
+		_clamp_crop_pan()
+		_layout_crop_image()
+
+
+func _crop_display_size() -> Vector2:
+	if photo_crop_source == null or photo_crop_view == null:
+		return Vector2(256, 256)
+	var side := maxf(photo_crop_view.size.x, 8.0)
+	var base := float(mini(photo_crop_source.get_width(), photo_crop_source.get_height()))
+	var scale := side / maxf(base, 1.0) * photo_crop_zoom
+	return Vector2(photo_crop_source.get_width(), photo_crop_source.get_height()) * scale
+
+
+func _clamp_crop_pan() -> void:
+	if photo_crop_view == null:
+		return
+	var side := photo_crop_view.size.x
+	var display := _crop_display_size()
+	var max_x := maxf(0.0, (display.x - side) * 0.5)
+	var max_y := maxf(0.0, (display.y - side) * 0.5)
+	photo_crop_pan.x = clampf(photo_crop_pan.x, -max_x, max_x)
+	photo_crop_pan.y = clampf(photo_crop_pan.y, -max_y, max_y)
+
+
+func _layout_crop_image() -> void:
+	if photo_crop_image == null or photo_crop_view == null:
+		return
+	_clamp_crop_pan()
+	var side := photo_crop_view.size.x
+	var display := _crop_display_size()
+	photo_crop_image.size = display
+	photo_crop_image.position = Vector2(side, side) * 0.5 - display * 0.5 + photo_crop_pan
+
+
+func _accept_photo_crop() -> void:
+	if photo_crop_source == null or photo_crop_view == null:
+		return
+	var side := maxf(photo_crop_view.size.x, 8.0)
+	var display := _crop_display_size()
+	var pos := Vector2(side, side) * 0.5 - display * 0.5 + photo_crop_pan
+	var scale := display.x / maxf(float(photo_crop_source.get_width()), 1.0)
+	var origin := -pos / maxf(scale, 0.001)
+	var crop_side := side / maxf(scale, 0.001)
+	var framed: Image = LiveFaces.crop_rect(photo_crop_source, origin, crop_side)
+	if photo_crop != null:
+		photo_crop.visible = false
+	if photo_gallery != null:
+		photo_gallery.visible = false
+	_apply_picked_photo(framed)
+
+
+func _layout_photo_crop(view: Vector2, pad: Vector2) -> void:
+	if photo_crop == null or not photo_crop.visible:
+		return
+	var heading := photo_crop.get_node_or_null("Heading") as Control
+	var note := photo_crop.get_node_or_null("Note") as Control
+	var ring := photo_crop.get_node_or_null("Ring") as Control
+	var minus := photo_crop.get_node_or_null("Minus") as Control
+	var plus := photo_crop.get_node_or_null("Plus") as Control
+	var accept := photo_crop.get_node_or_null("Accept") as Control
+	var cancel := photo_crop.get_node_or_null("Cancel") as Control
+	var crop_d := clampf(minf(view.x, view.y) - 120.0, 220.0, 340.0)
+	var crop_x := (view.x - crop_d) * 0.5
+	var crop_y := pad.x + 96.0
+	if heading != null:
+		heading.position = Vector2(16, pad.x + 10.0)
+		heading.size = Vector2(view.x - 32.0, 34.0)
+	if note != null:
+		note.position = Vector2(24, pad.x + 46.0)
+		note.size = Vector2(view.x - 48.0, 40.0)
+	if photo_crop_view != null:
+		photo_crop_view.position = Vector2(crop_x, crop_y)
+		photo_crop_view.size = Vector2(crop_d, crop_d)
+	if ring != null:
+		ring.position = Vector2(crop_x - 4.0, crop_y - 4.0)
+		ring.size = Vector2(crop_d + 8.0, crop_d + 8.0)
+	var tools_y := crop_y + crop_d + 18.0
+	if minus != null:
+		minus.position = Vector2(view.x * 0.5 - 76.0, tools_y)
+		minus.size = Vector2(64, 56)
+	if plus != null:
+		plus.position = Vector2(view.x * 0.5 + 12.0, tools_y)
+		plus.size = Vector2(64, 56)
+	if accept != null:
+		accept.position = Vector2(24, view.y - pad.y - 128.0)
+		accept.size = Vector2(view.x - 48.0, 56.0)
+	if cancel != null:
+		cancel.position = Vector2(24, view.y - pad.y - 64.0)
+		cancel.size = Vector2(view.x - 48.0, 48.0)
+	_layout_crop_image()
 
 
 func _paint_swatches() -> void:

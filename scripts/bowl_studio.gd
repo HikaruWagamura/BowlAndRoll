@@ -5,6 +5,7 @@ extends VBoxContainer
 signal kit_changed
 
 const Kit := preload("res://scripts/kit.gd")
+const LiveFaces := preload("res://scripts/live_faces.gd")
 const FONT_ANTON := preload("res://assets/fonts/Anton-Regular.ttf")
 const FONT_INTER := preload("res://assets/fonts/Inter-Regular.ttf")
 const FONT_BOLD := preload("res://assets/fonts/Inter-Bold.ttf")
@@ -594,8 +595,8 @@ func _build_photo_picker() -> void:
 
 
 func _on_photo_picked(path: String) -> void:
-	var image := Image.new()
-	if image.load(path) != OK:
+	var image: Image = LiveFaces.load_from_path(path)
+	if image == null:
 		return
 	apply_photo(image)
 
