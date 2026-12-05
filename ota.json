@@ -1,8 +1,11 @@
 {
-  "version": "1.5.53",
-  "version_code": 62,
+  "version": "1.5.86",
+  "version_code": 95,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/ota/FlickDisc-1.5.53.pck",
-  "pck_sha256": "ef9651bbe48c131d53da5fc51446352ff9a502f37414f17bc23a86b3297e004b",
-  "notes": "Lobby and Play spacing, bowls on Quick Game, grass roll, polite overhead, slight delivery zoom."
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.86.pck",
+  "pck_sha256": "a9614a1e03151aabc52a9754b92a90130b54c75c7355b53680f3c2c881fa2b3d",
+  "notes": "Unique nicknames, listed friend wait, 750 announcer clips. Restart when the gold bar says.",
+  "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
+  "binary_version": "1.5.57",
+  "binary_version_code": 66
 }
