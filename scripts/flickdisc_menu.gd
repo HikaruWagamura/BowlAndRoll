@@ -293,10 +293,19 @@ var kit_disc_tab: Button
 var customize_button: Button
 var guide := 0
 var ditch_on := true
+var play_wind := 0
+var play_rain := 0
+var play_arena := "club"
 var guide_kicker: Label
 var ditch_kicker: Label
+var wind_kicker: Label
+var rain_kicker: Label
+var rink_kicker: Label
+var rink_pick: OptionButton
 var guide_chips: Array = []
 var ditch_chips: Array = []
+var wind_chips: Array = []
+var rain_chips: Array = []
 var photo_kicker: Label
 var photo_blurb: Label
 var photo_a_button: Button
@@ -1466,10 +1475,10 @@ func _build_setup() -> void:
 
 	lawn_card = _rink_card("BOWLS", "The long green.", BOWLS_ART)
 	crokin_card = _rink_card("CROCK & HOLE", "The round board.", CROCK_ART)
-	range_card = _rink_card("RANGE", "Six bowls. Rings, water, gold.", _home_art.get("practice") as Texture2D)
+	range_card = null
+	range_tag = null
 	lawn_tag = lawn_card.get_node("Tag") as Label
 	crokin_tag = crokin_card.get_node("Tag") as Label
-	range_tag = range_card.get_node("Tag") as Label
 	lawn_card.pressed.connect(func() -> void:
 		rink = "lawn"
 		_sync_setup()
@@ -1478,13 +1487,8 @@ func _build_setup() -> void:
 		rink = "crokinole"
 		_sync_setup()
 	)
-	range_card.pressed.connect(func() -> void:
-		rink = "range"
-		_sync_setup()
-	)
 	_place(page, lawn_card, Vector2(20, 202), Vector2(244, 210))
 	_place(page, crokin_card, Vector2(276, 202), Vector2(244, 210))
-	_place(page, range_card, Vector2(20, 422), Vector2(500, 86))
 
 	hint_label = _label("", 13, MUTED, body_font)
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1504,6 +1508,38 @@ func _build_setup() -> void:
 		_open_kit(kind if kind != "" else "classic")
 	)
 	lawn_card.add_child(customize_button)
+
+	rink_kicker = _kicker("RINK")
+	_place(page, rink_kicker, Vector2(28, 418), Vector2(240, 16))
+	rink_pick = OptionButton.new()
+	rink_pick.fit_to_longest_item = false
+	rink_pick.focus_mode = Control.FOCUS_NONE
+	rink_pick.clip_text = true
+	rink_pick.add_theme_font_override("font", bold_font)
+	rink_pick.add_theme_font_size_override("font_size", 15)
+	rink_pick.add_theme_color_override("font_color", CREAM)
+	rink_pick.add_theme_color_override("font_hover_color", CREAM)
+	rink_pick.add_theme_color_override("font_pressed_color", CREAM)
+	rink_pick.item_selected.connect(_on_play_rink)
+	_place(page, rink_pick, Vector2(20, 436), Vector2(500, 44))
+	var pop := rink_pick.get_popup()
+	pop.add_theme_font_override("font", bold_font)
+	pop.add_theme_font_size_override("font_size", 15)
+	pop.max_size = Vector2i(520, 460)
+	_fill_rink_pick()
+
+	wind_kicker = _kicker("WIND")
+	_place(page, wind_kicker, Vector2(28, 488), Vector2(240, 16))
+	wind_chips = _chip_row(page, Vector2(20, 506), PackedStringArray(["RANDOM", "NONE", "MED", "HIGH"]), func(i: int) -> void:
+		play_wind = i
+		_sync_setup()
+	)
+	rain_kicker = _kicker("RAIN")
+	_place(page, rain_kicker, Vector2(28, 558), Vector2(240, 16))
+	rain_chips = _chip_row(page, Vector2(20, 576), PackedStringArray(["RANDOM", "NONE", "FINE", "HEAVY"]), func(i: int) -> void:
+		play_rain = i
+		_sync_setup()
+	)
 
 	guide_kicker = _kicker("AIM GUIDE")
 	_place(page, guide_kicker, Vector2(28, 426), Vector2(240, 16))
@@ -2894,7 +2930,74 @@ func _open_kit(next_kind: String) -> void:
 
 func _open_setup(next_kind: String) -> void:
 	kind = next_kind
+	# Range is a hub tab, not a PLAY table.
+	if rink == "range":
+		rink = "lawn"
+	if not _arena_open(play_arena):
+		play_arena = _hold_rink_ident()
+	_fill_rink_pick()
 	_show("setup")
+
+
+func _arena_open(ident: String) -> bool:
+	if ident == "" or ident == "club":
+		return true
+	if profile == null:
+		return false
+	return bool(profile.owns_item("arena_%s" % ident))
+
+
+func _play_indoor() -> bool:
+	return bool(ClubEconomy.arena_of(play_arena).get("indoor", false))
+
+
+func _play_wind_id() -> String:
+	return ["random", "none", "medium", "high"][clampi(play_wind, 0, 3)]
+
+
+func _play_rain_id() -> String:
+	return ["random", "none", "fine", "heavy"][clampi(play_rain, 0, 3)]
+
+
+func _play_weather_pack() -> Dictionary:
+	if _play_indoor():
+		return WeatherScript.compose("none", "none").to_dict()
+	return WeatherScript.compose(_play_wind_id(), _play_rain_id()).to_dict()
+
+
+func _fill_rink_pick() -> void:
+	if rink_pick == null:
+		return
+	rink_pick.set_block_signals(true)
+	rink_pick.clear()
+	var pick := 0
+	for i in ClubEconomy.ARENAS.size():
+		var row: Dictionary = ClubEconomy.ARENAS[i]
+		var ident := str(row.get("id", "club"))
+		var title := str(row.get("name", ident))
+		var open := _arena_open(ident)
+		if not open:
+			title = "%s  ·  LOCKED" % title
+		rink_pick.add_item(title)
+		rink_pick.set_item_metadata(i, ident)
+		rink_pick.set_item_disabled(i, not open)
+		if ident == play_arena:
+			pick = i
+	rink_pick.select(pick)
+	rink_pick.set_block_signals(false)
+	_paint_button(rink_pick, Color(0.07, 0.14, 0.30, 0.96), Color("#8EC4FF"), CREAM, 14, 8, 2)
+
+
+func _on_play_rink(index: int) -> void:
+	if rink_pick == null:
+		return
+	var ident := str(rink_pick.get_item_metadata(index))
+	if not _arena_open(ident):
+		_toast("Unlock this rink in the shop.")
+		_fill_rink_pick()
+		return
+	play_arena = ident
+	_sync_setup()
 
 
 func _open_lobby() -> void:
@@ -3185,16 +3288,13 @@ func _sync_setup() -> void:
 	elif players == 8:
 		sub_label.text = "Fours. Two bowls each. A full rink of eight."
 		big_play.text = "▶  PLAY FOURS"
-	elif rink == "range":
-		sub_label.text = "Six bowls. Land the rings. Gold for the landings."
-		big_play.text = "▶  PLAY RANGE"
 	else:
 		sub_label.text = "Pick the table. Then bowl."
 		big_play.text = "▶  PLAY VERSUS AI"
 	online_box.visible = false
 	duo_note.visible = not classic
 	if friend_button != null:
-		friend_button.visible = classic and rink != "range"
+		friend_button.visible = classic
 	if hint_label != null:
 		hint_label.visible = false
 	if difficulty_button != null:
@@ -3209,9 +3309,10 @@ func _sync_setup() -> void:
 		race_button.text = _race_options()[race]
 	var lawn := rink == "lawn"
 	if customize_button != null:
-		customize_button.visible = lawn and rink != "range"
+		customize_button.visible = lawn
 		customize_button.text = "CUSTOMIZE"
 		_paint_button(customize_button, BLUE_LIT, Color("#8EC4FF"), CREAM, 10, 8, 2)
+	_show_play_weather(lawn)
 	_layout_setup_rows(lawn, classic, match_captions)
 	_paint_rinks()
 	if code_label != null:
@@ -3220,48 +3321,78 @@ func _sync_setup() -> void:
 		join_edit.text = room_code
 
 
+func _show_play_weather(lawn: bool) -> void:
+	var show := lawn
+	if rink_kicker != null:
+		rink_kicker.visible = show
+	if rink_pick != null:
+		rink_pick.visible = show
+	if wind_kicker != null:
+		wind_kicker.visible = show
+	if rain_kicker != null:
+		rain_kicker.visible = show
+	for chip in wind_chips:
+		chip.visible = show
+	for chip in rain_chips:
+		chip.visible = show
+	if not show:
+		return
+	var indoor := _play_indoor()
+	var wind := 1 if indoor else play_wind
+	var rain := 1 if indoor else play_rain
+	_paint_chips(wind_chips, wind)
+	_paint_chips(rain_chips, rain)
+	for chip in wind_chips:
+		chip.disabled = indoor
+		chip.modulate = Color(1, 1, 1, 0.45) if indoor else Color.WHITE
+	for chip in rain_chips:
+		chip.disabled = indoor
+		chip.modulate = Color(1, 1, 1, 0.45) if indoor else Color.WHITE
+	if indoor and wind_kicker != null:
+		wind_kicker.text = "WIND  ·  STILL INDOORS"
+	elif wind_kicker != null:
+		wind_kicker.text = "WIND"
+	if indoor and rain_kicker != null:
+		rain_kicker.text = "RAIN  ·  STILL INDOORS"
+	elif rain_kicker != null:
+		rain_kicker.text = "RAIN"
+
+
 func _layout_setup_rows(lawn: bool, classic: bool, match_captions: PackedStringArray) -> void:
-	var range_play := rink == "range"
 	if guide_kicker != null:
-		guide_kicker.visible = lawn and not range_play
+		guide_kicker.visible = lawn
 	if ditch_kicker != null:
-		ditch_kicker.visible = lawn and not range_play
-	if not lawn or range_play:
+		ditch_kicker.visible = lawn
+	if not lawn:
 		for chip in guide_chips:
 			chip.visible = false
 		for chip in ditch_chips:
 			chip.visible = false
 	if match_kicker != null:
-		match_kicker.visible = not range_play
+		match_kicker.visible = true
 		match_kicker.text = "GAME" if not lawn else "MATCH"
 	if skill_kicker != null:
-		skill_kicker.visible = classic and not range_play
-	if not classic or range_play:
+		skill_kicker.visible = classic
+	if not classic:
 		for chip in skill_chips:
 			chip.visible = false
-	if range_play:
-		if player_kicker != null:
-			player_kicker.visible = false
-		if coop_kicker != null:
-			coop_kicker.visible = false
-		for chip in player_chips:
-			chip.visible = false
-		for chip in coop_chips:
-			chip.visible = false
-		for chip in match_chips:
-			chip.visible = false
 	_layout_setup(_view_size(), _safe_pad())
-	if range_play:
-		return
+	var row_h := 48.0
+	if lawn and guide_chips.size() > 0:
+		row_h = guide_chips[0].size.y
+	elif match_chips.size() > 0:
+		row_h = match_chips[0].size.y
 	if lawn:
-		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), guide_chips[0].position if guide_chips.size() > 0 else Vector2(20, 446), _view_size().x - 40.0)
+		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), guide_chips[0].position if guide_chips.size() > 0 else Vector2(20, 446), _view_size().x - 40.0, row_h)
 		_paint_chips(guide_chips, guide)
-		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), ditch_chips[0].position if ditch_chips.size() > 0 else Vector2(20, 528), _view_size().x - 40.0)
+		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), ditch_chips[0].position if ditch_chips.size() > 0 else Vector2(20, 528), _view_size().x - 40.0, row_h)
 		_paint_chips(ditch_chips, 0 if ditch_on else 1)
-	_layout_chips(match_chips, match_captions, match_chips[0].position if match_chips.size() > 0 else Vector2(20, 610), _view_size().x - 40.0)
+		_paint_chips(wind_chips, 1 if _play_indoor() else play_wind)
+		_paint_chips(rain_chips, 1 if _play_indoor() else play_rain)
+	_layout_chips(match_chips, match_captions, match_chips[0].position if match_chips.size() > 0 else Vector2(20, 610), _view_size().x - 40.0, row_h)
 	_paint_chips(match_chips, race)
 	if classic:
-		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), skill_chips[0].position if skill_chips.size() > 0 else Vector2(20, 692), _view_size().x - 40.0)
+		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), skill_chips[0].position if skill_chips.size() > 0 else Vector2(20, 692), _view_size().x - 40.0, row_h)
 		_paint_chips(skill_chips, difficulty)
 	if lawn:
 		_paint_chips(player_chips, player_count_index)
@@ -3288,34 +3419,33 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		setup_back.size = Vector2(110.0, 40.0)
 		setup_back.z_index = 8
 	var lawn := rink == "lawn"
-	var range_play := rink == "range"
 	var classic := kind == "classic"
-	var kicker := 18.0
-	var kicker_pad := 6.0
-	var chip_h := 48.0
-	var play_h := 68.0
-	var friend_h := 60.0
-	var title_h := 48.0
-	var sub_h := 28.0
-	var logo_h := 168.0
-	var card_h := 210.0
-	var range_h := 86.0
-	var extra_h := range_h + 10.0
-	var gap_logo := 14.0
-	var gap_title := 12.0
-	var gap_sub := 16.0
-	var gap_card := 16.0
-	var chip_gap := 14.0
-	var gap_play := 18.0
-	var btn_gap := 14.0
-	var rows := 0 if range_play else 1
-	if lawn and not range_play:
-		rows += 3
+	var kicker := 16.0 if lawn else 18.0
+	var kicker_pad := 4.0 if lawn else 6.0
+	var chip_h := 42.0 if lawn else 48.0
+	var play_h := 60.0 if lawn else 68.0
+	var friend_h := 52.0 if lawn else 60.0
+	var title_h := 40.0 if lawn else 48.0
+	var sub_h := 22.0 if lawn else 28.0
+	var logo_h := 120.0 if lawn else 168.0
+	var card_h := 156.0 if lawn else 210.0
+	var rink_h := 40.0
+	var extra_h := (kicker + kicker_pad + rink_h + 8.0) if lawn else 0.0
+	var gap_logo := 10.0 if lawn else 14.0
+	var gap_title := 8.0 if lawn else 12.0
+	var gap_sub := 10.0 if lawn else 16.0
+	var gap_card := 10.0 if lawn else 16.0
+	var chip_gap := 8.0 if lawn else 14.0
+	var gap_play := 12.0 if lawn else 18.0
+	var btn_gap := 10.0 if lawn else 14.0
+	var rows := 1
+	if lawn:
+		rows += 5
 		if _selected_players() >= 4:
 			rows += 1
-	if classic and not range_play:
+	if classic:
 		rows += 1
-	var tail_h := friend_h if classic and not range_play else 40.0
+	var tail_h := friend_h if classic else 40.0
 	var top := pad.x + 48.0
 	var used := _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
 	var slack := floor - top - used
@@ -3329,7 +3459,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		chip_gap += slack * 0.14
 		gap_play += slack * 0.16
 		btn_gap += slack * 0.12
-		tail_h = friend_h if classic and not range_play else 40.0
+		tail_h = friend_h if classic else 40.0
 		used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
 		var leftover := maxf(0.0, floor - top - used)
 		chip_gap += leftover * 0.28
@@ -3339,15 +3469,17 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		gap_sub += leftover * 0.10
 	else:
 		while used > floor - top:
-			if logo_h > 132.0:
+			if logo_h > 96.0:
 				logo_h -= 4.0
-			elif card_h > 180.0:
+			elif card_h > 136.0:
 				card_h -= 4.0
-			elif gap_play > 10.0:
+			elif chip_h > 38.0:
+				chip_h -= 1.0
+			elif gap_play > 8.0:
 				gap_play -= 2.0
-			elif chip_gap > 8.0:
+			elif chip_gap > 6.0:
 				chip_gap -= 1.0
-			elif btn_gap > 8.0:
+			elif btn_gap > 6.0:
 				btn_gap -= 1.0
 			else:
 				break
@@ -3373,27 +3505,34 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		customize_button.position = Vector2(12.0, card_h - 44.0)
 		customize_button.size = Vector2(card_w - 24.0, 36.0)
 		customize_button.custom_minimum_size = Vector2(card_w - 24.0, 36.0)
-	y += card_h + 10.0
-	if range_card != null:
-		_set_box(range_card, Vector2(x, y), Vector2(w, range_h))
-		_fit_rink_card(range_card, w, range_h, 8.0)
-	y += range_h + gap_card
-	if range_play:
-		y += gap_play
-		_set_box(big_play, Vector2(x, y), Vector2(w, play_h))
-		if friend_button != null:
-			friend_button.visible = false
-		return
+	y += card_h + gap_card
 	if lawn:
+		if rink_kicker != null:
+			rink_kicker.add_theme_font_size_override("font_size", 13)
+			_set_box(rink_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
+		if rink_pick != null:
+			_paint_button(rink_pick, Color(0.07, 0.14, 0.30, 0.96), Color("#8EC4FF"), CREAM, 14, 8, 2)
+			_set_box(rink_pick, Vector2(x, y + kicker + kicker_pad), Vector2(w, rink_h))
+		y += kicker + kicker_pad + rink_h + chip_gap
+		if wind_kicker != null:
+			wind_kicker.add_theme_font_size_override("font_size", 13)
+			_set_box(wind_kicker, Vector2(x + 8.0, y), Vector2(320.0, kicker))
+		_layout_chips(wind_chips, PackedStringArray(["RANDOM", "NONE", "MED", "HIGH"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
+		y += kicker + kicker_pad + chip_h + chip_gap
+		if rain_kicker != null:
+			rain_kicker.add_theme_font_size_override("font_size", 13)
+			_set_box(rain_kicker, Vector2(x + 8.0, y), Vector2(320.0, kicker))
+		_layout_chips(rain_chips, PackedStringArray(["RANDOM", "NONE", "FINE", "HEAVY"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
+		y += kicker + kicker_pad + chip_h + chip_gap
 		if guide_kicker != null:
 			guide_kicker.add_theme_font_size_override("font_size", 13)
 			_set_box(guide_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
-		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + kicker + kicker_pad), w)
+		_layout_chips(guide_chips, PackedStringArray(["5 + 3", "5", "3", "NONE"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
 		y += kicker + kicker_pad + chip_h + chip_gap
 		if ditch_kicker != null:
 			ditch_kicker.add_theme_font_size_override("font_size", 13)
 			_set_box(ditch_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
-		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker + kicker_pad), w)
+		_layout_chips(ditch_chips, PackedStringArray(["ON", "OFF"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
 		y += kicker + kicker_pad + chip_h + chip_gap
 	var match_captions := PackedStringArray(["1 END", "4 ENDS", "TO 10", "TO 21"])
 	if not lawn:
@@ -3401,7 +3540,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	if match_kicker != null:
 		match_kicker.add_theme_font_size_override("font_size", 13)
 		_set_box(match_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
-	_layout_chips(match_chips, match_captions, Vector2(x, y + kicker + kicker_pad), w)
+	_layout_chips(match_chips, match_captions, Vector2(x, y + kicker + kicker_pad), w, chip_h)
 	y += kicker + kicker_pad + chip_h + chip_gap
 	if lawn:
 		if player_kicker != null:
@@ -3410,7 +3549,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 			_set_box(player_kicker, Vector2(x + 8.0, y), Vector2(240.0, kicker))
 		for chip in player_chips:
 			chip.visible = true
-		_layout_chips(player_chips, PackedStringArray(["2", "4", "6", "8"]), Vector2(x, y + kicker + kicker_pad), w)
+		_layout_chips(player_chips, PackedStringArray(["2", "4", "6", "8"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
 		y += kicker + kicker_pad + chip_h + chip_gap
 		var show_coop := classic and _selected_players() >= 4
 		if coop_kicker != null:
@@ -3420,7 +3559,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		for chip in coop_chips:
 			chip.visible = show_coop
 		if show_coop:
-			_layout_chips(coop_chips, PackedStringArray(["YOU", "CO-OP"]), Vector2(x, y + kicker + kicker_pad), w)
+			_layout_chips(coop_chips, PackedStringArray(["YOU", "CO-OP"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
 			y += kicker + kicker_pad + chip_h + chip_gap
 	else:
 		if player_kicker != null:
@@ -3435,7 +3574,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		if skill_kicker != null:
 			skill_kicker.add_theme_font_size_override("font_size", 13)
 			_set_box(skill_kicker, Vector2(x + 8.0, y), Vector2(200.0, kicker))
-		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(x, y + kicker + kicker_pad), w)
+		_layout_chips(skill_chips, PackedStringArray(["EASY", "MEDIUM", "HARD"]), Vector2(x, y + kicker + kicker_pad), w, chip_h)
 		y += kicker + kicker_pad + chip_h
 	y += gap_play
 	_set_box(big_play, Vector2(x, y), Vector2(w, play_h))
@@ -3472,8 +3611,6 @@ func _fit_rink_card(card: Button, card_w: float, card_h: float, art_bottom: floa
 func _paint_rinks() -> void:
 	_paint_choice_card(crokin_card, crokin_tag, rink == "crokinole")
 	_paint_choice_card(lawn_card, lawn_tag, rink == "lawn")
-	if range_card != null:
-		_paint_choice_card(range_card, range_tag, rink == "range")
 
 
 func _paint_choice_card(card: Button, tag: Label, selected: bool) -> void:
@@ -4761,12 +4898,15 @@ func _launch(channel: String) -> void:
 		setup["guide"] = guide
 		setup["players"] = _selected_players()
 		setup["coop"] = coop_on and _selected_players() >= 4 and channel == "ai"
-		var mode := "random"
-		if profile != null:
-			mode = str(profile.season().get("mode", "random"))
-		setup["weather_mode"] = mode
+		setup["arena"] = play_arena
 		if channel == "ai":
-			setup["weather"] = WeatherScript.roll(mode).to_dict()
+			setup["weather"] = _play_weather_pack()
+			setup["weather_mode"] = "still" if _play_indoor() else "random"
+		else:
+			var mode := "random"
+			if profile != null:
+				mode = str(profile.season().get("mode", "random"))
+			setup["weather_mode"] = mode
 	else:
 		setup["target"] = [50, 100, 150][mini(race, 2)]
 		setup["level"] = [0, 1, 4][mini(difficulty, 2)]
@@ -6549,7 +6689,7 @@ func _paint_chips(chips: Array, current: int) -> void:
 		_paint_button(chips[i], fill, border, CREAM, 14, 4, 2 if on else 1)
 
 
-func _layout_chips(chips: Array, captions: PackedStringArray, pos: Vector2, total_w: float = 500.0) -> void:
+func _layout_chips(chips: Array, captions: PackedStringArray, pos: Vector2, total_w: float = 500.0, row_h: float = 48.0) -> void:
 	var gap := 12.0
 	var count := captions.size()
 	if count <= 0:
@@ -6564,13 +6704,13 @@ func _layout_chips(chips: Array, captions: PackedStringArray, pos: Vector2, tota
 			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			# Min size first: a leftover 500px min from "4 ROUNDS" would
 			# clamp size and stack 1 END under 4 ENDS.
-			chip.custom_minimum_size = Vector2(wide, 48)
-			chip.size = Vector2(wide, 48)
+			chip.custom_minimum_size = Vector2(wide, row_h)
+			chip.size = Vector2(wide, row_h)
 			chip.position = Vector2(pos.x + float(i) * (wide + gap), pos.y)
 		else:
 			chip.visible = false
-			chip.custom_minimum_size = Vector2(0, 48)
-			chip.size = Vector2(0, 48)
+			chip.custom_minimum_size = Vector2(0, row_h)
+			chip.size = Vector2(0, row_h)
 
 
 func _wrapped(text: String) -> Label:

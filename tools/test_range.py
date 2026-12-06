@@ -78,13 +78,11 @@ class RangeTests(unittest.TestCase):
         self.assertIn("green.chase = false", MATCH)
         self.assertGreaterEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 44.0)
 
-    def test_hub_opens_range_from_home_and_play_sheet(self) -> None:
+    def test_hub_opens_range_from_home_not_play(self) -> None:
         self.assertIn('"RANGE"', MENU)
         self.assertIn("Six bowls · gold zones", MENU)
         self.assertIn("func _launch_range(", MENU)
         self.assertIn('"rink": "range"', MENU)
-        self.assertIn("▶  PLAY RANGE", MENU)
-        self.assertIn('rink = "range"', MENU)
         self.assertIn("RANGE_SCENE", MAIN)
         self.assertIn("--rangetest", MAIN)
         self.assertIn("func _on_range(", MAIN)
@@ -92,6 +90,9 @@ class RangeTests(unittest.TestCase):
             '_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE"',
             MENU,
         )
+        self.assertNotIn('_rink_card("RANGE"', MENU)
+        self.assertNotIn("▶  PLAY RANGE", MENU)
+        self.assertIn("Range is a hub tab, not a PLAY table.", MENU)
 
     def test_gold_lands_on_the_existing_wallet(self) -> None:
         self.assertIn("func note_range(", PROFILE)

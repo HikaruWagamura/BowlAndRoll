@@ -71,6 +71,7 @@ var difficulty := 1
 var weather
 var weather_pack := {}
 var weather_mode := "random"
+var arena_id := ""
 var career_play := false
 var career_week := -1
 var special_pick := ""
@@ -295,7 +296,10 @@ func _boot_look() -> void:
 	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
 	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
 	var live_lock := live_play and opponent == "live"
-	var arena: Dictionary = ClubEconomy.arena_of("club" if live_lock else str(bag.get("arena", "club")))
+	var ident := "club" if live_lock else _match_arena_id(bag)
+	bag = bag.duplicate()
+	bag["arena"] = ident
+	var arena: Dictionary = ClubEconomy.arena_of(ident)
 	if rink != null:
 		rink.apply_look(ClubEconomy.surface_of(bag if not live_lock else ClubEconomy.default_wallet()), ClubEconomy.light_of(str(bag.get("light", "day"))))
 		rink.apply_arena(arena)
@@ -303,19 +307,32 @@ func _boot_look() -> void:
 		disc.set_pace(_home_pace(), DiscScript.DECEL)
 
 
+func _match_arena_id(bag: Dictionary = {}) -> String:
+	if live_play and opponent == "live":
+		return "club"
+	if arena_id != "":
+		return arena_id
+	if bag.is_empty():
+		var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
+		bag = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
+	return str(bag.get("arena", "club"))
+
+
 func _home_half() -> float:
 	if live_play or _wants_livetest():
 		return 6.0
-	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
-	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
-	return ClubEconomy.half_of(ClubEconomy.arena_of(str(bag.get("arena", "club"))))
+	return ClubEconomy.half_of(ClubEconomy.arena_of(_match_arena_id()))
 
 
 func _home_pace() -> float:
 	var profile = get_tree().root.get_meta("flickdisc_profile") if get_tree().root.has_meta("flickdisc_profile") else null
 	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
 	var live_lock := live_play and opponent == "live"
-	return ClubEconomy.pace_of(bag if not live_lock else ClubEconomy.default_wallet())
+	if live_lock:
+		return ClubEconomy.pace_of(ClubEconomy.default_wallet())
+	bag = bag.duplicate()
+	bag["arena"] = _match_arena_id(bag)
+	return ClubEconomy.pace_of(bag)
 
 
 func _player_profile():
@@ -4016,8 +4033,21 @@ func _livetest() -> void:
 		await get_tree().process_frame
 	if ui != null:
 		ui.show_bowl_controls(true)
+		ui.show_specials({}, "", false, true)
+	await RenderingServer.frame_post_draw
+	_dump_live("live_specials_empty")
+	if ui != null:
+		ui.show_specials(_special_counts(), special_pick, special_used, true)
 	await RenderingServer.frame_post_draw
 	_dump_live("live_hud")
+	if ui != null and ui.has_method("_on_special_slot"):
+		ui._on_special_slot("special")
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_live("live_specials")
+		ui.special_open = false
+		if ui.special_tray != null:
+			ui.special_tray.visible = false
 	var mph := -1.0
 	var rain := 0.0
 	var line := "none"

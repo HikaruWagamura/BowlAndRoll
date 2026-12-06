@@ -3,6 +3,7 @@ extends CanvasLayer
 
 const BowlScript := preload("res://scripts/bowl.gd")
 const BiasChipScript := preload("res://scripts/bias_chip.gd")
+const SpecialChipScript := preload("res://scripts/special_chip.gd")
 const HandSwitchScript := preload("res://scripts/hand_switch.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
@@ -81,13 +82,44 @@ var _power_home := Vector2(502.0, 108.0)
 var _power_paint := -1.0
 var _power_cap_box: StyleBoxFlat
 var weather_box: Panel
-var weather_arrow: Label
+var weather_arrow: Control
 var weather_mph: Label
 var weather_rain: Label
 var special_box: Control
 var special_buttons: Array = []
-var special_note: Label
+var special_slot: Control
+var special_tray: Control
+var special_open := false
 var emoji_box: Control
+
+
+class WindArrow extends Control:
+	var live := false
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pivot_offset = size * 0.5
+
+	func set_wind(degrees: float, blowing: bool) -> void:
+		live = blowing
+		pivot_offset = size * 0.5
+		rotation = deg_to_rad(degrees) if blowing else 0.0
+		queue_redraw()
+
+	func _draw() -> void:
+		var centre := size * 0.5
+		var color := Color("#F5C84B") if live else Color("#9AA4B2")
+		if not live:
+			draw_arc(centre, 7.0, 0.0, TAU, 24, color, 1.8, true)
+			return
+		# Drawn pointing up. Node rotation is the wind shove, so a
+		# left push aims left — not a play-button triangle.
+		draw_line(centre + Vector2(0.0, 10.0), centre + Vector2(0.0, -5.0), color, 2.8, true)
+		draw_colored_polygon(PackedVector2Array([
+			centre + Vector2(-7.0, -1.0),
+			centre + Vector2(0.0, -12.0),
+			centre + Vector2(7.0, -1.0),
+		]), color)
 
 const POWER_WIDTH := 250.0
 
@@ -724,8 +756,12 @@ func blocks_shot_at(screen: Vector2) -> bool:
 		for chip in bias_buttons:
 			if _rect_hits(chip, screen, 6.0):
 				return true
-	if special_box != null and special_box.visible and _rect_hits(special_box, screen, 4.0):
+	if special_slot != null and special_slot.visible and _rect_hits(special_slot, screen, 6.0):
 		return true
+	if special_tray != null and special_tray.visible:
+		for chip in special_buttons:
+			if _rect_hits(chip, screen, 4.0):
+				return true
 	if emoji_box != null and emoji_box.visible and _rect_hits(emoji_box, screen, 4.0):
 		return true
 	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button, sound_button]:
@@ -747,8 +783,14 @@ func _rect_hits(node: Control, screen: Vector2, grow: float) -> bool:
 func show_bowl_controls(enabled: bool) -> void:
 	if bias_rail != null:
 		bias_rail.visible = enabled
-	if special_box != null and not enabled:
-		special_box.visible = false
+	if not enabled:
+		special_open = false
+		if special_slot != null:
+			special_slot.visible = false
+		if special_tray != null:
+			special_tray.visible = false
+		if special_box != null:
+			special_box.visible = false
 	if emoji_box != null:
 		# Mid-game quips stay off. They sat on the green in AI
 		# matches and covered the running bowl.
@@ -927,9 +969,9 @@ func _layout_hud() -> void:
 	if power_label != null:
 		power_label.position = Vector2(478.0, 372.0 + top)
 	if bias_rail != null:
-		bias_rail.position = Vector2(468.0, 410.0 + top)
-	if special_box != null:
-		special_box.position = Vector2(388.0, 410.0 + top)
+		bias_rail.position = Vector2(468.0, 360.0 + top)
+		bias_rail.size = Vector2(68.0, 364.0)
+	_place_specials(top)
 	if emoji_box != null:
 		emoji_box.position = Vector2(12.0, 786.0 + top)
 	var tall := 960.0
@@ -979,7 +1021,7 @@ func _build_aim_dial() -> void:
 func _build_bias_row() -> void:
 	bias_rail = Control.new()
 	bias_rail.position = Vector2(468.0, 360.0)
-	bias_rail.size = Vector2(68.0, 292.0)
+	bias_rail.size = Vector2(68.0, 364.0)
 	bias_rail.visible = false
 	bias_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bias_rail)
@@ -996,66 +1038,115 @@ func _build_bias_row() -> void:
 
 func _build_specials() -> void:
 	special_box = Control.new()
-	special_box.position = Vector2(388.0, 410.0)
-	special_box.size = Vector2(76.0, 292.0)
 	special_box.visible = false
 	special_box.z_index = 18
+	special_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(special_box)
-	special_note = Label.new()
-	special_note.position = Vector2(0.0, 0.0)
-	special_note.size = Vector2(76.0, 28.0)
-	special_note.text = "SPECIAL"
-	special_note.add_theme_font_override("font", HUD_FONT)
-	special_note.add_theme_font_size_override("font_size", 9)
-	special_note.add_theme_color_override("font_color", Color("#F5C84B"))
-	special_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	special_box.add_child(special_note)
-	var ids := SpecialBowls.ids()
-	for i in ids.size():
-		var ident := str(ids[i])
-		var row: Dictionary = ClubEconomy.special_of(ident)
-		var chip := Button.new()
-		chip.position = Vector2(4.0, 30.0 + float(i) * 42.0)
-		chip.size = Vector2(68.0, 40.0)
-		chip.text = "%s  0" % ident.substr(0, 3).to_upper()
-		chip.add_theme_font_override("font", HUD_FONT)
-		chip.add_theme_font_size_override("font_size", 9)
+	special_slot = SpecialChipScript.new()
+	special_slot.position = Vector2(0.0, 0.0)
+	special_slot.size = Vector2(64.0, 70.0)
+	special_slot.picked.connect(_on_special_slot)
+	special_box.add_child(special_slot)
+	special_tray = Control.new()
+	special_tray.visible = false
+	special_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	special_box.add_child(special_tray)
+	for ident in SpecialBowls.ids():
+		var chip := SpecialChipScript.new()
+		chip.size = Vector2(56.0, 62.0)
 		chip.set_meta("special", ident)
-		chip.pressed.connect(func() -> void: special_picked.emit(ident))
-		_paint_special_chip(chip, row, false)
-		special_box.add_child(chip)
+		chip.picked.connect(_on_tray_special)
+		special_tray.add_child(chip)
 		special_buttons.append(chip)
+	_place_specials(0.0)
 
 
-func _paint_special_chip(chip: Button, row: Dictionary, on: bool) -> void:
-	var fill: Color = row.get("fill", Color("#1C6CFF")) if on else Color(0.07, 0.10, 0.18, 0.94)
-	var ink: Color = row.get("ink", Color.WHITE) if on else Color("#F4F7FF")
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = Color("#F5C84B")
-	box.set_border_width_all(2 if on else 1)
-	box.set_corner_radius_all(8)
-	chip.add_theme_stylebox_override("normal", box)
-	chip.add_theme_color_override("font_color", ink)
+func _place_specials(top: float) -> void:
+	if special_box == null:
+		return
+	var rail_x := 468.0
+	var rail_y := 360.0 + top
+	# Fifth bowl sits under STD / WIDE / EXTRA / MAX.
+	special_box.position = Vector2(rail_x, rail_y + 288.0)
+	special_box.size = Vector2(68.0, 210.0)
+	if special_slot != null:
+		special_slot.position = Vector2(2.0, 0.0)
+		special_slot.size = Vector2(64.0, 70.0)
+	if special_tray == null:
+		return
+	# Graphic picker tucks under the fifth bowl, still on the right.
+	special_tray.position = Vector2(-116.0, 72.0)
+	special_tray.size = Vector2(184.0, 132.0)
+	var col := 0
+	var row := 0
+	for chip in special_buttons:
+		if chip == null or not chip.visible:
+			continue
+		chip.position = Vector2(float(col) * 60.0, float(row) * 64.0)
+		chip.size = Vector2(56.0, 62.0)
+		col += 1
+		if col >= 3:
+			col = 0
+			row += 1
+
+
+func _on_special_slot(_ident: String) -> void:
+	if special_slot == null or not special_slot.visible:
+		return
+	if int(special_slot.get("count")) <= 0:
+		special_open = false
+		if special_tray != null:
+			special_tray.visible = false
+		return
+	special_open = not special_open
+	if special_tray != null:
+		special_tray.visible = special_open
+	_place_specials(_hud_top())
+
+
+func _on_tray_special(ident: String) -> void:
+	special_open = false
+	if special_tray != null:
+		special_tray.visible = false
+	special_picked.emit(ident)
+
+
+func _hud_top() -> float:
+	return _safe_pad().x
 
 
 func show_specials(counts: Dictionary, selected: String, used: bool, enabled: bool) -> void:
-	if special_box == null:
+	if special_box == null or special_slot == null:
 		return
+	var owned: Array = []
+	var held := 0
+	for ident in SpecialBowls.ids():
+		var n := int(counts.get(ident, 0))
+		held += n
+		if n > 0:
+			owned.append(ident)
 	special_box.visible = enabled
-	if special_note != null:
-		if used:
-			special_note.text = "USED"
-		elif selected != "":
-			special_note.text = selected.substr(0, 7).to_upper()
-		else:
-			special_note.text = "SPECIAL"
+	special_slot.visible = enabled
+	if not enabled:
+		special_open = false
+		if special_tray != null:
+			special_tray.visible = false
+		return
+	if used or held <= 0:
+		special_open = false
+	# Fifth slot is always Special. Grey until you own one.
+	special_slot.set_special("special", held, selected != "" and not used and held > 0)
+	special_slot.modulate = Color(1, 1, 1, 0.42) if used or held <= 0 else Color.WHITE
+	if special_tray != null:
+		special_tray.visible = special_open and not used and held > 0
 	for chip in special_buttons:
 		var ident := str(chip.get_meta("special", ""))
 		var n := int(counts.get(ident, 0))
-		chip.text = "%s %d" % [ident.substr(0, 3).to_upper(), n]
-		chip.disabled = used or n <= 0
-		_paint_special_chip(chip, ClubEconomy.special_of(ident), ident == selected and not used)
+		chip.visible = n > 0
+		if n > 0:
+			chip.set_special(ident, n, ident == selected and not used)
+			chip.modulate = Color(1, 1, 1, 0.42) if used else Color.WHITE
+	_place_specials(_hud_top())
 
 
 func _build_emojis() -> void:
@@ -1236,18 +1327,12 @@ func _build_weather_dial() -> void:
 	box.set_corner_radius_all(12)
 	weather_box.add_theme_stylebox_override("panel", box)
 	add_child(weather_box)
-	weather_arrow = Label.new()
-	weather_arrow.text = "▲"
-	weather_arrow.position = Vector2(6.0, 0.0)
-	weather_arrow.size = Vector2(28.0, 30.0)
-	weather_arrow.pivot_offset = Vector2(14.0, 15.0)
-	weather_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	weather_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	weather_arrow.add_theme_font_override("font", HUD_FONT)
-	weather_arrow.add_theme_font_size_override("font_size", 16)
-	weather_arrow.add_theme_color_override("font_color", Color("#F5C84B"))
-	weather_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	weather_box.add_child(weather_arrow)
+	var arrow := WindArrow.new()
+	arrow.position = Vector2(4.0, 1.0)
+	arrow.size = Vector2(32.0, 28.0)
+	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.add_child(arrow)
+	weather_arrow = arrow
 	weather_mph = Label.new()
 	weather_mph.text = "0 MPH"
 	weather_mph.position = Vector2(32.0, 0.0)
@@ -1281,8 +1366,8 @@ func show_weather(weather) -> void:
 	var mph := float(weather.live_mph())
 	weather_mph.text = "STILL" if mph < 0.4 else ("%d MPH" % int(round(mph)))
 	weather_rain.text = str(weather.hud_right()) if weather.has_method("hud_right") else str(weather.rain_name())
-	weather_arrow.rotation = deg_to_rad(float(weather.compass()))
-	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#F5C84B")
+	if weather_arrow is WindArrow:
+		(weather_arrow as WindArrow).set_wind(float(weather.compass()), mph >= 0.4)
 
 
 func show_board(you_name: String, you_score: int, them_name: String, them_score: int) -> void:

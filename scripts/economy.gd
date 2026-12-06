@@ -319,6 +319,12 @@ static func arena_of(ident: String) -> Dictionary:
 	return ARENAS[0]
 
 
+static func owns_arena(wallet: Dictionary, ident: String) -> bool:
+	if ident == "" or ident == "club":
+		return true
+	return owns(wallet, "arena_%s" % ident)
+
+
 static func half_of(arena: Dictionary) -> float:
 	return clampf(float(arena.get("half", 6.0)), 6.0, 24.0)
 

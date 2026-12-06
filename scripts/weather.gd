@@ -53,6 +53,12 @@ static func roll_for_table(mode: String, table: String) -> GreenWeather:
 	return w
 
 
+static func compose(wind: String = "random", wet: String = "random") -> GreenWeather:
+	var w := GreenWeather.new()
+	w.apply_compose(wind, wet)
+	return w
+
+
 static func roll_for_week(week: int, kind: String, mode: String = "random") -> GreenWeather:
 	if mode != "random" and mode != "":
 		return roll(mode)
@@ -134,6 +140,32 @@ func apply_mode(mode: String, rng: RandomNumberGenerator = null) -> void:
 			dir = _random_dir(rng)
 			if base_mph < 0.4:
 				base_mph = 0.0
+
+
+func apply_compose(wind: String, wet: String, rng: RandomNumberGenerator = null) -> void:
+	match wind:
+		"off", "still", "none":
+			base_mph = 0.0
+		"medium":
+			base_mph = 5.0 + _unit(rng) * 3.5
+		"high", "strong":
+			base_mph = 10.0 + _unit(rng) * 3.0
+		_:
+			base_mph = _roll_mph(rng)
+	match wet:
+		"off", "clear", "none":
+			rain = RAIN_CLEAR
+		"fine":
+			rain = RAIN_FINE
+		"heavy", "white":
+			rain = RAIN_HEAVY
+		_:
+			rain = _roll_rain(rng)
+	if base_mph < 0.4:
+		base_mph = 0.0
+	dir = _random_dir(rng)
+	if wind == "none" or wind == "still" or wind == "off":
+		dir = Vector2(1.0, 0.0)
 
 
 func to_dict() -> Dictionary:
@@ -252,8 +284,12 @@ func accel(vel: Vector2, is_jack: bool) -> Vector2:
 
 
 func compass() -> float:
-	# 0° is down the green (toward −Z, the jack). Clockwise from there.
+	# Same vector as accel(). 0° is toward the jack (up the HUD).
+	# Clockwise on the phone. +X is the player's right, so a shove
+	# to the left rotates the arrow left, not a play-button triangle.
 	var d := live_dir()
+	if d.length() < 0.001:
+		return 0.0
 	return rad_to_deg(atan2(d.x, -d.y))
 
 
@@ -265,7 +301,7 @@ func push_name() -> String:
 	var across := d.x
 	if absf(along) >= absf(across):
 		return "HEADWIND" if along < 0.0 else "TAILWIND"
-	return "FROM LEFT" if across > 0.0 else "FROM RIGHT"
+	return "PUSH RIGHT" if across > 0.0 else "PUSH LEFT"
 
 
 func hud_right() -> String:

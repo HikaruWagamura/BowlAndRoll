@@ -177,6 +177,8 @@ func _play(setup: Dictionary) -> void:
 			current.weather_pack = setup.get("weather", {})
 		if current.get("weather_mode") != null:
 			current.weather_mode = str(setup.get("weather_mode", "random"))
+		if current.get("arena_id") != null:
+			current.arena_id = str(setup.get("arena", ""))
 		if current.get("career_play") != null:
 			current.career_play = bool(setup.get("career", false))
 		if current.get("career_week") != null:
@@ -371,6 +373,23 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_home")
+	menu.player_count_index = 0
+	menu.coop_on = false
+	menu._open_setup("classic")
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("menu_setup")
+	if menu.rink_pick != null:
+		menu.rink_pick.show_popup()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_quiet_chrome()
+		_dump_menu("menu_setup_rinks")
+		menu.rink_pick.get_popup().hide()
 	menu.player_count_index = 1
 	menu.coop_on = true
 	menu._open_setup("classic")

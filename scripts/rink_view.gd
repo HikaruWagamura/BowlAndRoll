@@ -831,10 +831,11 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 		response = 3.4
 	elif _shot_live and chase:
-		# Ride behind a smoothed follow point. Raw X/Z from the physics
-		# step made the whole green hitch, jack and bowl alike.
+		# Ride behind a smoothed follow point. Raw physics X used to hitch
+		# the green; interpolation is on now, so track across tightly and
+		# look at the live stone so a draw cannot slip off the right.
 		var along := 1.0 - exp(-9.0 * delta)
-		var across := 1.0 - exp(-2.8 * delta)
+		var across := 1.0 - exp(-7.5 * delta)
 		if not _follow_on:
 			_follow = _shot_pos
 			_follow_on = true
@@ -844,8 +845,9 @@ func _process(delta: float) -> void:
 		var long_green := LENGTH > 200.0
 		var side := clampf(absf(_follow.x) / (8.0 if long_green else 2.8), 0.0, 1.0)
 		var sunk := clampf(-_follow.y / 0.16, 0.0, 1.0)
-		var x_cap := HALF_WIDTH * 0.72 if long_green else HALF_WIDTH - 1.15
+		var x_cap := HALF_WIDTH * 0.92 if long_green else HALF_WIDTH - 0.4
 		var cam_x := clampf(_follow.x, -x_cap, x_cap)
+		var hold_x := _shot_pos.x
 		if long_green:
 			var run := clampf((_mat.z - _follow.z) / 28.0, 0.0, 1.0)
 			var lift := maxf(maxf(side, sunk), run)
@@ -853,11 +855,11 @@ func _process(delta: float) -> void:
 			var height := lerpf(1.15, 7.0, lift)
 			var ahead := lerpf(8.0, 6.0, lift)
 			goal_pos = Vector3(cam_x, height, _follow.z + trail)
-			goal_look = Vector3(cam_x, 0.12, _follow.z - ahead)
+			goal_look = Vector3(hold_x, 0.12, _follow.z - ahead)
 			response = 3.6
 		else:
 			goal_pos = Vector3(cam_x, 1.08, _follow.z + 2.65)
-			goal_look = Vector3(cam_x, 0.14, _follow.z - 4.8)
+			goal_look = Vector3(hold_x, 0.14, _follow.z - 4.8)
 			var to_head := _follow.distance_to(_head)
 			if to_head < 10.0:
 				var ease := 1.0 - clampf(to_head / 10.0, 0.0, 1.0)
@@ -880,8 +882,10 @@ func _process(delta: float) -> void:
 		response = 8.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
 	goal_look.y = maxf(goal_look.y, 0.12)
-	var x_limit := HALF_WIDTH * 0.7 if LENGTH > 200.0 else minf(HALF_WIDTH - 1.2, maxf(4.2, HALF_WIDTH * 0.55))
+	var x_limit := HALF_WIDTH * 0.92 if LENGTH > 200.0 else HALF_WIDTH - 0.35
 	goal_pos.x = clampf(goal_pos.x, -x_limit, x_limit)
+	# Do not clamp the look. The running bowl has to stay in the middle
+	# even when the lens itself is a step behind.
 	var gap := _cam_pos.distance_to(goal_pos)
 	# Catch a lagging chase without whipping the lens at release.
 	if _shot_live and chase and gap > 10.0:

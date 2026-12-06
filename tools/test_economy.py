@@ -89,7 +89,10 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("if send and not jack and disc.shot_in_progress:", LAWN)
         self.assertIn("special_used = false", LAWN)
         self.assertIn("func show_specials(", UI)
-        self.assertIn("chip.disabled = used or n <= 0", UI)
+        self.assertIn("SpecialChipScript", UI)
+        self.assertIn('set_special("special"', UI)
+        self.assertNotIn("chip.disabled = used or n <= 0", UI)
+        self.assertNotIn('ident.substr(0, 3).to_upper()', UI)
         self.assertIn("special_picked", UI)
         self.assertIn("if special_count(wallet, ident) <= 0:", ECONOMY)
 
