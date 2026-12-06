@@ -1,10 +1,10 @@
 {
-  "version": "1.5.92",
-  "version_code": 101,
+  "version": "1.5.93",
+  "version_code": 102,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.92.pck",
-  "pck_sha256": "b21b12506bd6f57dfa50d68c6bab8fca086afa236c790c8396c2533c83e40308",
-  "notes": "Restart from the gold bar. Outdoor wind and rain are back. The roll stays smooth, rain dies on the grass, indoor halls stay still.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.93.pck",
+  "pck_sha256": "3e1fbaa46f4652fdfc1050846631f017b95a877cc18261f167864cc416536a02",
+  "notes": "Range is a hub tab. PLAY versus AI picks rink, wind and rain. Specials sit as a fifth bowl. Follow keeps the stone centred. The wind arrow points the shove.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
