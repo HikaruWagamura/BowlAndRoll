@@ -122,6 +122,8 @@ class WindArrow extends Control:
 		]), color)
 
 const POWER_WIDTH := 250.0
+# Four bias bowls plus the fifth Special, under the power bar.
+const BOWL_RAIL_Y := 410.0
 
 
 func _ready() -> void:
@@ -969,8 +971,8 @@ func _layout_hud() -> void:
 	if power_label != null:
 		power_label.position = Vector2(478.0, 372.0 + top)
 	if bias_rail != null:
-		bias_rail.position = Vector2(468.0, 360.0 + top)
-		bias_rail.size = Vector2(68.0, 364.0)
+		bias_rail.position = Vector2(468.0, BOWL_RAIL_Y + top)
+		bias_rail.size = Vector2(68.0, 292.0)
 	_place_specials(top)
 	if emoji_box != null:
 		emoji_box.position = Vector2(12.0, 786.0 + top)
@@ -1065,7 +1067,7 @@ func _place_specials(top: float) -> void:
 	if special_box == null:
 		return
 	var rail_x := 468.0
-	var rail_y := 360.0 + top
+	var rail_y := BOWL_RAIL_Y + top
 	# Fifth bowl sits under STD / WIDE / EXTRA / MAX.
 	special_box.position = Vector2(rail_x, rail_y + 288.0)
 	special_box.size = Vector2(68.0, 210.0)

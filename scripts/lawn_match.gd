@@ -4040,14 +4040,22 @@ func _livetest() -> void:
 		ui.show_specials(_special_counts(), special_pick, special_used, true)
 	await RenderingServer.frame_post_draw
 	_dump_live("live_hud")
+	if ui != null and ui.bias_rail != null and ui.power_track != null and ui.special_slot != null:
+		print("RAIL y=%.0f power_bottom=%.0f special_y=%.0f tray=%s" % [
+			ui.bias_rail.position.y,
+			ui.power_track.position.y + ui.power_track.size.y,
+			ui.special_slot.global_position.y,
+			str(ui.special_tray.visible) if ui.special_tray != null else "none",
+		])
 	if ui != null and ui.has_method("_on_special_slot"):
 		ui._on_special_slot("special")
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		_dump_live("live_specials")
-		ui.special_open = false
-		if ui.special_tray != null:
-			ui.special_tray.visible = false
+		ui._on_special_slot("special")
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_live("live_specials_closed")
 	var mph := -1.0
 	var rain := 0.0
 	var line := "none"

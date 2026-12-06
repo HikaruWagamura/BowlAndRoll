@@ -91,6 +91,8 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("func show_specials(", UI)
         self.assertIn("SpecialChipScript", UI)
         self.assertIn('set_special("special"', UI)
+        self.assertIn("const BOWL_RAIL_Y := 410.0", UI)
+        self.assertIn("special_tray.visible = special_open", UI)
         self.assertNotIn("chip.disabled = used or n <= 0", UI)
         self.assertNotIn('ident.substr(0, 3).to_upper()', UI)
         self.assertIn("special_picked", UI)
