@@ -3,16 +3,16 @@ extends RefCounted
 
 ## Match weather. Wind is 0–13 mph and the flags drift slowly around a
 ## true direction. Physics bakes a constant shove at launch so the bowl
-## does not jitter mid-roll. Rain slows the green a little.
-## Live games stay still. Career wind is a gentle drift, not a shove.
+## stays on the grass and does not hitch mid-roll. Rain slows the green
+## a little. Indoor halls stay still. Outdoor live and career both blow.
 
 const RAIN_CLEAR := 0
 const RAIN_FINE := 1
 const RAIN_HEAVY := 2
 const MPH_MAX := 13.0
-## 13 mph drifts a draw about half a metre. 1–4 mph stays a flag.
-const LATERAL := 0.0028
-const DRAG_PER_MPH := 0.010
+## 13 mph drifts a draw about a metre. 1–4 mph stays a flag.
+const LATERAL := 0.0055
+const DRAG_PER_MPH := 0.018
 const JACK_SCALE := 1.55
 
 var rain := RAIN_CLEAR
@@ -25,11 +25,31 @@ var _held := false
 var _held_mph := 0.0
 var _held_dir := Vector2(1.0, 0.0)
 var _held_push := Vector2.ZERO
+var _held_drag := 0.0
 
 
 static func roll(mode: String = "random") -> GreenWeather:
 	var w := GreenWeather.new()
 	w.apply_mode(mode)
+	return w
+
+
+static func table_seed(table: String) -> int:
+	var key := table.strip_edges().to_upper()
+	if key == "":
+		key = "LIVE"
+	var h := 5381
+	for i in key.length():
+		h = int((h << 5) + h) + key.unicode_at(i)
+		h = h & 0x7fffffff
+	return h
+
+
+static func roll_for_table(mode: String, table: String) -> GreenWeather:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = table_seed(table)
+	var w := GreenWeather.new()
+	w.apply_mode(mode, rng)
 	return w
 
 
@@ -90,7 +110,7 @@ func apply_week(week: int, kind: String) -> void:
 	dir = _random_dir()
 
 
-func apply_mode(mode: String) -> void:
+func apply_mode(mode: String, rng: RandomNumberGenerator = null) -> void:
 	match mode:
 		"off", "still":
 			rain = RAIN_CLEAR
@@ -98,20 +118,20 @@ func apply_mode(mode: String) -> void:
 			dir = Vector2(1.0, 0.0)
 		"max_wind":
 			rain = RAIN_CLEAR
-			base_mph = 12.0 + randf() * 1.0
-			dir = _random_dir()
+			base_mph = 12.0 + _unit(rng) * 1.0
+			dir = _random_dir(rng)
 		"max_rain":
 			rain = RAIN_HEAVY
-			base_mph = _roll_mph() * 0.45
-			dir = _random_dir()
+			base_mph = _roll_mph(rng) * 0.45
+			dir = _random_dir(rng)
 		"ultimate":
 			rain = RAIN_HEAVY
 			base_mph = MPH_MAX
-			dir = _random_dir()
+			dir = _random_dir(rng)
 		_:
-			rain = _roll_rain()
-			base_mph = _roll_mph()
-			dir = _random_dir()
+			rain = _roll_rain(rng)
+			base_mph = _roll_mph(rng)
+			dir = _random_dir(rng)
 			if base_mph < 0.4:
 				base_mph = 0.0
 
@@ -133,16 +153,23 @@ func tick(delta: float) -> void:
 	_wobble = 0.055 * sin(_t * 0.17) + 0.02 * sin(_t * 0.33 + 1.4)
 
 
-func hold_for_shot() -> void:
+func hold_for_shot(vel: Vector2 = Vector2.ZERO) -> void:
 	_held_mph = _raw_mph()
 	_held_dir = _raw_dir()
-	_held_push = _held_dir * _held_mph * LATERAL
+	_held_push = Vector2(_held_dir.x, _held_dir.y) * _held_mph * LATERAL
+	var wet := rain_drag()
+	_held_drag = wet
+	if vel.length() > 0.05:
+		var along := vel.normalized().dot(_held_dir)
+		var wind := _held_mph * DRAG_PER_MPH * (-along)
+		_held_drag = wet + maxf(wind, -wet * 0.25)
 	_held = true
 
 
 func release_shot() -> void:
 	_held = false
 	_held_push = Vector2.ZERO
+	_held_drag = 0.0
 
 
 func live_mph() -> float:
@@ -195,10 +222,13 @@ func rain_amount() -> float:
 
 func extra_drag(vel: Vector2, is_jack: bool) -> float:
 	var wet := rain_drag()
-	# During a delivery the shove is the baked accel. Do not re-dot
-	# against the heading or drag chatters as the bowl curls.
+	# During a delivery use the bake. Re-dotting against heading made
+	# drag chatter as the bowl curled.
 	if _held:
-		return wet
+		var drag := _held_drag
+		if is_jack:
+			drag = wet + (drag - wet) * JACK_SCALE
+		return drag
 	var speed := vel.length()
 	if speed < 0.05:
 		return wet
@@ -213,12 +243,12 @@ func extra_drag(vel: Vector2, is_jack: bool) -> float:
 func accel(vel: Vector2, is_jack: bool) -> Vector2:
 	var scale := JACK_SCALE if is_jack else 1.0
 	if _held:
-		return _held_push * scale
+		return Vector2(_held_push.x, _held_push.y) * scale
 	var mph := live_mph()
 	if mph < 0.15:
 		return Vector2.ZERO
 	var wind := live_dir() * mph
-	return wind * LATERAL * scale
+	return Vector2(wind.x, wind.y) * LATERAL * scale
 
 
 func compass() -> float:
@@ -252,8 +282,14 @@ func line() -> String:
 	return "%d MPH  ·  %s" % [int(round(live_mph())), rain_name()]
 
 
-func _roll_rain() -> int:
-	var pick := randf()
+func _unit(rng: RandomNumberGenerator = null) -> float:
+	if rng != null:
+		return rng.randf()
+	return randf()
+
+
+func _roll_rain(rng: RandomNumberGenerator = null) -> int:
+	var pick := _unit(rng)
 	if pick < 0.50:
 		return RAIN_CLEAR
 	if pick < 0.82:
@@ -261,19 +297,19 @@ func _roll_rain() -> int:
 	return RAIN_HEAVY
 
 
-func _roll_mph() -> float:
-	var pick := randf()
+func _roll_mph(rng: RandomNumberGenerator = null) -> float:
+	var pick := _unit(rng)
 	if pick < 0.18:
-		return randf() * 1.2
+		return _unit(rng) * 1.2
 	if pick < 0.50:
-		return 2.0 + randf() * 3.0
+		return 2.0 + _unit(rng) * 3.0
 	if pick < 0.76:
-		return 6.0 + randf() * 2.5
+		return 6.0 + _unit(rng) * 2.5
 	if pick < 0.94:
-		return 9.0 + randf() * 2.0
-	return 12.0 + randf() * 1.0
+		return 9.0 + _unit(rng) * 2.0
+	return 12.0 + _unit(rng) * 1.0
 
 
-func _random_dir() -> Vector2:
-	var angle := randf() * TAU
+func _random_dir(rng: RandomNumberGenerator = null) -> Vector2:
+	var angle := _unit(rng) * TAU
 	return Vector2(cos(angle), sin(angle)).normalized()

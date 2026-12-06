@@ -256,8 +256,6 @@ func _process(delta: float) -> void:
 	_tick_live_clock(delta)
 	if weather != null:
 		weather.tick(delta)
-		if rink != null:
-			rink.tick_weather(weather)
 		if ui != null:
 			ui.show_weather(weather)
 	if rink != null and disc != null and not _freeze_cam:
@@ -440,7 +438,9 @@ func _boot_weather() -> void:
 	var indoor := false
 	if rink != null:
 		indoor = bool(rink.arena_indoor)
-	if indoor or live_play:
+	# Halls stay still. Outdoor live and career both get wind and rain.
+	# Physics bakes the shove at launch so the roll does not hitch.
+	if indoor:
 		weather = WeatherScript.roll("still")
 	elif typeof(weather_pack) == TYPE_DICTIONARY and not weather_pack.is_empty():
 		weather = WeatherScript.from_dict(weather_pack)
@@ -4012,17 +4012,26 @@ func _graphtest() -> void:
 func _livetest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	for _i in 20:
+		await get_tree().process_frame
 	if ui != null:
 		ui.show_bowl_controls(true)
 	await RenderingServer.frame_post_draw
 	_dump_live("live_hud")
 	var mph := -1.0
+	var rain := 0.0
+	var line := "none"
 	if weather != null:
 		mph = float(weather.live_mph())
+		rain = float(weather.rain_amount())
+		line = str(weather.line())
 	var chips := true
 	if ui != null and ui.emoji_box != null:
 		chips = ui.emoji_box.visible
-	print("LIVETEST mph=%.2f chips=%s" % [mph, chips])
+	var raining := false
+	if rink != null and rink.get_node_or_null("Rain") != null:
+		raining = bool(rink.get_node("Rain").emitting)
+	print("LIVETEST mph=%.2f rain=%.2f raining=%s chips=%s line=%s" % [mph, rain, raining, chips, line])
 	print("LIVETEST done")
 	get_tree().quit(0)
 

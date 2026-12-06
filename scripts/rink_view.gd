@@ -84,6 +84,7 @@ var _fill: DirectionalLight3D
 var _rain: GPUParticles3D
 var _rain_mat: StandardMaterial3D
 var _rain_mesh: BoxMesh
+var _rain_floor: GPUParticlesCollisionBox3D
 var _green_mat: ShaderMaterial
 var _world: WorldEnvironment
 var _grass_a := Color(0.40, 0.82, 0.20)
@@ -682,10 +683,18 @@ func _build_rain() -> void:
 	proc.initial_velocity_min = 12.0
 	proc.initial_velocity_max = 20.0
 	proc.gravity = Vector3(0.0, -6.0, 0.0)
+	proc.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	proc.collision_bounce = 0.0
 	rain.process_material = proc
 	rain.emitting = false
 	add_child(rain)
 	_rain = rain
+	var floor := GPUParticlesCollisionBox3D.new()
+	floor.name = "RainFloor"
+	floor.size = Vector3(maxf(HALF_WIDTH * 2.0, 12.0) + 10.0, 0.5, LENGTH + 12.0)
+	floor.position = Vector3(0.0, -0.24, FAR_Z * 0.5)
+	add_child(floor)
+	_rain_floor = floor
 
 
 func apply_weather(weather) -> void:
@@ -723,6 +732,9 @@ func apply_weather(weather) -> void:
 			_rain_mat.albedo_color = Color(0.93, 0.96, 1.0, 0.62) if heavy else Color(0.78, 0.86, 0.96, 0.28)
 		_rain.amount = 180 if wet < 0.7 else 360
 		_rain.emitting = wet > 0.05
+		if _rain_floor != null:
+			_rain_floor.size = Vector3(maxf(HALF_WIDTH * 2.0, 12.0) + 10.0, 0.5, LENGTH + 12.0)
+			_rain_floor.position = Vector3(0.0, -0.24, FAR_Z * 0.5)
 		tick_weather(weather)
 
 
@@ -733,8 +745,16 @@ func tick_weather(weather) -> void:
 	if proc == null:
 		return
 	var wet := float(weather.rain_amount())
-	var wind: Vector2 = weather.live_dir() * weather.live_mph() * 0.04
-	proc.direction = Vector3(wind.x, -1.0, wind.y).normalized()
+	# Match-level slant only. Per-frame gusts made the rain chatter
+	# across the grass. Keep the fall mostly downward so drops die on
+	# the green instead of skating over it.
+	var heading: Vector2 = weather.dir
+	if heading.length() < 0.001:
+		heading = Vector2(1.0, 0.0)
+	var slant: Vector2 = heading.normalized() * float(weather.base_mph) * 0.028
+	if slant.length() > 0.42:
+		slant = slant.limit_length(0.42)
+	proc.direction = Vector3(slant.x, -1.0, slant.y).normalized()
 	proc.initial_velocity_min = 11.0 + wet * 6.0
 	proc.initial_velocity_max = 18.0 + wet * 10.0
 

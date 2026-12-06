@@ -399,7 +399,7 @@ func launch() -> void:
 	_bank_touching = false
 	_pair_hits.clear()
 	if weather != null and weather.has_method("hold_for_shot"):
-		weather.hold_for_shot()
+		weather.hold_for_shot(Vector2(velocity.x, velocity.z))
 	roll_basis = BowlScript.running_basis(0.0, travel_facing)
 	_set_roll_smoothing(true)
 	shot_started.emit()

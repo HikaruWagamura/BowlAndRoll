@@ -3766,6 +3766,19 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 	var opt := live_options
 	var ends := int(opt.get("ends", 0))
 	var points := int(opt.get("points", 7))
+	var mode := "random"
+	if profile != null:
+		mode = str(profile.season().get("mode", "random"))
+	var packed: Dictionary
+	var table := ""
+	if live_net != null:
+		table = str(live_net.code)
+	if is_live and table != "":
+		# Same table, same weather. Each phone simulates the roll.
+		packed = WeatherScript.roll_for_table("random", table).to_dict()
+		mode = "random"
+	else:
+		packed = WeatherScript.roll(mode).to_dict()
 	_emit_play({
 		"rink": "lawn",
 		"live": true,
@@ -3787,6 +3800,8 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 		"guide": int(opt.get("guide", guide)),
 		"players": 2 if is_live else int(opt.get("players", 2)),
 		"coop": bool(opt.get("coop", false)) and not is_live,
+		"weather_mode": mode,
+		"weather": packed,
 	})
 
 
