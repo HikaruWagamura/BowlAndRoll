@@ -1,10 +1,10 @@
 {
-  "version": "1.5.90",
-  "version_code": 99,
+  "version": "1.5.91",
+  "version_code": 100,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.90.pck",
-  "pck_sha256": "e1b42e8e2d3828cbb3c3ca0b9df79907599454d95c634232897d1e77d014777e",
-  "notes": "Restart from the gold bar. Mid-game quips are off, live greens stay still, and the loading dial sits under the logo.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.91.pck",
+  "pck_sha256": "f9ef1aa2718cc72ad3574ca6d9126c00d6d55ccdbd0d99672a317f862dbc3d69",
+  "notes": "Restart from the gold bar. The jack and bowl now glide between physics ticks instead of hitching.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
