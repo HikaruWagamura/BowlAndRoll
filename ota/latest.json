@@ -1,10 +1,10 @@
 {
-  "version": "1.5.91",
-  "version_code": 100,
+  "version": "1.5.92",
+  "version_code": 101,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.91.pck",
-  "pck_sha256": "f9ef1aa2718cc72ad3574ca6d9126c00d6d55ccdbd0d99672a317f862dbc3d69",
-  "notes": "Restart from the gold bar. The jack and bowl now glide between physics ticks instead of hitching.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.92.pck",
+  "pck_sha256": "b21b12506bd6f57dfa50d68c6bab8fca086afa236c790c8396c2533c83e40308",
+  "notes": "Restart from the gold bar. Outdoor wind and rain are back. The roll stays smooth, rain dies on the grass, indoor halls stay still.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
