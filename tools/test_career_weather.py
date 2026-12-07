@@ -212,12 +212,23 @@ class CareerWeatherTests(unittest.TestCase):
 
     def test_career_is_a_fifty_two_week_year(self) -> None:
         self.assertIn("const WEEKS := 52", CAREER)
-        self.assertIn("const LEAGUE_NIGHTS := 14", CAREER)
+        self.assertIn("const LEAGUE_NIGHTS := 22", CAREER)
+        self.assertIn("const DIVISION_SIZE := 12", CAREER)
+        self.assertIn("func roll_year(", CAREER)
+        self.assertIn("func table_rows(", CAREER)
+        self.assertIn("drawn", CAREER)
         self.assertIn("KIND_CUP", CAREER)
         self.assertIn("KIND_COUNTY", CAREER)
         self.assertIn("KIND_NATIONALS", CAREER)
         self.assertIn("KIND_COUNTRY", CAREER)
         self.assertIn("func path_state(", CAREER)
+        self.assertIn("DIV 3", MENU)
+        self.assertIn("func _paint_career_table(", MENU)
+        self.assertIn("func _pay_career(", PROFILE)
+        self.assertIn("func delivery_of(", CAREER)
+        self.assertIn("func ai_touch(", CAREER)
+        self.assertIn("var ai_touch := 0.45", LAWN)
+        self.assertNotIn('if difficulty >= 2:\n\t\treturn {"aim": aim', LAWN)
         self.assertIn("career_club", HONOURS)
         self.assertIn("career_country", HONOURS)
         self.assertIn("_grant_career_honours", PROFILE)
@@ -225,11 +236,11 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("for tour in 2:", CAREER)
         self.assertIn("const MODES: PackedStringArray =", CAREER)
 
-    def test_eight_club_circle_is_fourteen_nights(self) -> None:
-        n = 8
+    def test_twelve_club_circle_is_twenty_two_nights(self) -> None:
+        n = 12
         fixtures = 0
         week = 0
-        for _pass in range(2):
+        for _tour in range(2):
             spinning = list(range(n))
             for _round in range(n - 1):
                 found = 0
@@ -240,7 +251,7 @@ class CareerWeatherTests(unittest.TestCase):
                         continue
                     found += 1
                     fixtures += 1
-                self.assertEqual(found, 1, "you play once each week")
+                self.assertEqual(found, 1, "you play once each round")
                 week += 1
                 keep = spinning[0]
                 last = spinning[n - 1]
@@ -248,23 +259,24 @@ class CareerWeatherTests(unittest.TestCase):
                     spinning[i] = spinning[i - 1]
                 spinning[1] = last
                 spinning[0] = keep
-        self.assertEqual(week, 14)
-        self.assertEqual(fixtures, 14)
+        self.assertEqual(week, 22)
+        self.assertEqual(fixtures, 22)
 
     def test_year_layout_has_cups_and_league(self) -> None:
-        reserved = {11, 12, 13, 24, 25, 26, 36, 37, 38, 47, 48, 49, 50, 51}
-        self.assertEqual(len(reserved), 14)
+        reserved = {18, 19, 20, 21, 22, 51}
         open_weeks = [w for w in range(52) if w not in reserved]
-        self.assertEqual(len(open_weeks), 38)
+        self.assertEqual(len(open_weeks), 46)
         used: set[int] = set()
         picks: list[int] = []
-        for i in range(14):
-            idx = min(int(i * len(open_weeks) / 14), len(open_weeks) - 1)
-            while idx in used:
+        for i in range(22):
+            idx = min(int(i * len(open_weeks) / 22), len(open_weeks) - 1)
+            guard = 0
+            while idx in used and guard < len(open_weeks):
                 idx = (idx + 1) % len(open_weeks)
+                guard += 1
             used.add(idx)
             picks.append(open_weeks[idx])
-        self.assertEqual(len(set(picks)), 14)
+        self.assertEqual(len(set(picks)), 22)
         self.assertTrue(set(picks).isdisjoint(reserved))
 
 

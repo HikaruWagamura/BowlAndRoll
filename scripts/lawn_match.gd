@@ -68,6 +68,10 @@ const LIVE_CLOCK := 30.0
 var live_points := 7
 var live_ends := 0
 var difficulty := 1
+## How sharp a hard bowler is. 0 is the loose end of hard. The career
+## number one sits near 0.92. Menu Hard stays in the middle, so hard is
+## not one perfect delivery.
+var ai_touch := 0.45
 var weather
 var weather_pack := {}
 var weather_mode := "random"
@@ -2206,7 +2210,10 @@ func _play_computer(token: int) -> void:
 		return
 	var pick: Dictionary = _ai_pick()
 	if weather != null and difficulty >= 1:
-		var lean := float(weather.live_mph()) * (0.008 if difficulty < 2 else 0.016)
+		var lean := float(weather.live_mph()) * 0.008
+		if difficulty >= 2:
+			var read := lerpf(0.40, 0.90, _touch()) * randf_range(0.78, 1.06)
+			lean = float(weather.live_mph()) * 0.016 * read
 		var d: Vector2 = weather.live_dir()
 		var aim: Vector3 = pick["aim"]
 		aim -= Vector3(d.x, 0.0, d.y) * lean
@@ -2227,7 +2234,7 @@ func _ai_ring() -> float:
 	if difficulty == 0:
 		return 3.55
 	if difficulty >= 2:
-		return 0.98
+		return lerpf(1.42, 0.90, _touch())
 	return 2.85
 
 
@@ -2236,7 +2243,7 @@ func _ai_want() -> float:
 	if difficulty == 0:
 		return 2.35
 	if difficulty >= 2:
-		return 0.68
+		return lerpf(1.08, 0.60, _touch())
 	return 1.75
 
 
@@ -2357,14 +2364,23 @@ func _ai_pick() -> Dictionary:
 	return _ai_scatter(from, jack_at, try_aim, try_power, disc.bias_ratio, best_hand, best_bias)
 
 
+func _touch() -> float:
+	return clampf(ai_touch, 0.0, 0.92)
+
+
 func _ai_scatter(from: Vector3, jack_at: Vector3, aim: Vector3, power: float, bias: float, hand: float, bowl_i: int) -> Dictionary:
-	if difficulty >= 2:
-		return {"aim": aim, "power": power, "hand": hand, "bias": bowl_i}
 	var line_span := 1.05
 	var power_span := 0.07
 	if difficulty == 0:
 		line_span = 1.55
 		power_span = 0.11
+	elif difficulty >= 2:
+		var touch := _touch()
+		line_span = lerpf(0.78, 0.10, touch)
+		power_span = lerpf(0.06, 0.012, touch)
+		if randf() < lerpf(0.36, 0.06, touch):
+			line_span *= 1.85
+			power_span *= 1.75
 	var along := maxf(from.z - jack_at.z, 8.0)
 	var keep: float = float(rink.HALF_WIDTH) - 1.35
 	var chosen_aim := aim

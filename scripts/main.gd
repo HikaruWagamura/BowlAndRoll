@@ -56,6 +56,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--otadump"):
 		_otadump()
 		return
+	if OS.get_cmdline_user_args().has("--careershot"):
+		_careershot()
+		return
 	if OS.get_cmdline_user_args().has("--crazytest"):
 		_play({"rink": "crazy", "back": "home"})
 		return
@@ -157,6 +160,8 @@ func _play(setup: Dictionary) -> void:
 		current.match_index = int(setup.get("match_index", 1))
 		current.opponent = str(setup.get("opponent", "local"))
 		current.difficulty = int(setup.get("difficulty", 1))
+		if current.get("ai_touch") != null:
+			current.ai_touch = float(setup.get("ai_touch", 0.45))
 		current.ditch_mode = bool(setup.get("ditch", true))
 		current.cue_kind = int(setup.get("guide", 0))
 		current.distance_play = bool(setup.get("distance", false))
@@ -298,6 +303,71 @@ func _layouttest() -> void:
 		print("FRIEND y=%.0f h=%.0f bottom=%.0f view=%.0f" % [menu.friend_button.position.y, menu.friend_button.size.y, menu.friend_button.position.y + menu.friend_button.size.y, menu._view_size().y])
 		print("PLAYTITLE y=%.0f h=%.0f sub_y=%.0f" % [menu.title_label.position.y, menu.title_label.size.y, menu.sub_label.position.y])
 	print("LAYOUTTEST done")
+	get_tree().quit(0)
+
+
+func _careershot() -> void:
+	printerr("CAREERSHOT start")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_quiet_chrome()
+	var win := get_window()
+	win.mode = Window.MODE_WINDOWED
+	win.size = Vector2i(540, 1200)
+	await get_tree().process_frame
+	printerr("CAREERSHOT frame")
+	seed(11)
+	var season: Dictionary = ClubCareer.new_season(1)
+	var played := 0
+	while played < 8:
+		var fixture: Dictionary = ClubCareer.next_fixture(season)
+		if fixture.is_empty():
+			break
+		var kind := str(fixture.get("kind", "bye"))
+		if ClubCareer.is_playable(season, fixture) and kind == "league":
+			var you_pts := 8
+			var them_pts := 3
+			if played == 3:
+				you_pts = 5
+				them_pts = 5
+			elif played == 6:
+				you_pts = 4
+				them_pts = 7
+			season = ClubCareer.record_player(season, fixture, you_pts, them_pts, you_pts > them_pts)
+			played += 1
+		elif ClubCareer.is_playable(season, fixture):
+			season = ClubCareer.record_player(season, fixture, 8, 4, true)
+		else:
+			season = ClubCareer.advance_week(season, fixture)
+	var look := 0
+	while look < 10:
+		var nxt: Dictionary = ClubCareer.next_fixture(season)
+		if nxt.is_empty() or ClubCareer.is_playable(season, nxt):
+			break
+		season = ClubCareer.advance_week(season, nxt)
+		look += 1
+	if profile != null:
+		profile.career = season
+		profile.save_season(season)
+	if menu != null:
+		menu.career_peek = 0
+		menu.open_screen("career")
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("career_home")
+	if menu != null and menu.career_table != null:
+		var page := menu.pages["career"] as Control
+		var scroll := page.get_child(0) as ScrollContainer
+		var y: float = menu.career_table.get_global_position().y - scroll.get_global_position().y + float(scroll.scroll_vertical) - 160.0
+		scroll.scroll_vertical = int(maxf(0.0, y))
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_quiet_chrome()
+		_dump_menu("career_table")
+	print("CAREERSHOT done")
 	get_tree().quit(0)
 
 

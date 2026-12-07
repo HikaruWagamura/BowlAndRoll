@@ -294,14 +294,24 @@ func season() -> Dictionary:
 
 func save_season(data: Dictionary) -> void:
 	career = ClubCareer.ensure(data)
+	_pay_career()
 	_grant_career_honours()
 	save_profile()
 
 
 func note_career(fixture: Dictionary, you_points: int, them_points: int, you_won: bool) -> void:
 	career = ClubCareer.record_player(season(), fixture, you_points, them_points, you_won)
+	_pay_career()
 	_grant_career_honours()
 	save_profile()
+
+
+func _pay_career() -> void:
+	var due := int(career.get("purse_due", 0))
+	if due <= 0:
+		return
+	wallet = ClubEconomy.grant_gold(purse(), due, "career")
+	career["purse_due"] = 0
 
 
 func _grant_career_honours() -> void:
