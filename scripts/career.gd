@@ -120,7 +120,7 @@ static func new_season(year: int = 1) -> Dictionary:
 	var people := names()
 	var table := {}
 	for name in people:
-		table[name] = {"played": 0, "won": 0, "lost": 0, "for": 0, "against": 0}
+		table[name] = {"played": 0, "won": 0, "drawn": 0, "lost": 0, "for": 0, "against": 0}
 	var cup: Array = []
 	for name in people:
 		cup.append(name)
@@ -202,17 +202,25 @@ static func format_line(fixture: Dictionary) -> String:
 	return "%s · %s." % [venue, race]
 
 
+static func table_rows(season: Dictionary) -> Array:
+	return _table_rows(season)
+
+
 static func standing_lines(season: Dictionary) -> PackedStringArray:
 	var rows: Array = _table_rows(season)
 	var lines := PackedStringArray()
 	for i in rows.size():
 		var rec: Dictionary = rows[i]
-		lines.append("%d  %s  %dW-%dL  %+d" % [
+		lines.append("%d  %s  %dP  %dW-%dD-%dL  SF%d SA%d  %dpts" % [
 			i + 1,
 			str(rec["name"]),
+			int(rec["played"]),
 			int(rec["won"]),
+			int(rec["drawn"]),
 			int(rec["lost"]),
-			int(rec["diff"]),
+			int(rec["for"]),
+			int(rec["against"]),
+			int(rec["pts"]),
 		])
 	return lines
 
@@ -560,24 +568,53 @@ static func _ordinal(n: int) -> String:
 	return "%dth" % n
 
 
+static func _blank_row() -> Dictionary:
+	return {"played": 0, "won": 0, "drawn": 0, "lost": 0, "for": 0, "against": 0}
+
+
+static func _points_of(rec: Dictionary) -> int:
+	return int(rec.get("won", 0)) * 3 + int(rec.get("drawn", 0))
+
+
+static func league_nights_played(season: Dictionary) -> int:
+	return int(season.get("table", {}).get(YOU, {}).get("played", 0))
+
+
+static func trophy_count(season: Dictionary) -> int:
+	var n := 0
+	if bool(season.get("club_champ", false)):
+		n += 1
+	if bool(season.get("county_champ", false)):
+		n += 1
+	if bool(season.get("national_champ", false)):
+		n += 1
+	if bool(season.get("country_champ", false)):
+		n += 1
+	return n
+
+
 static func _table_rows(season: Dictionary) -> Array:
 	var people := names()
 	var rows: Array = []
 	var table: Dictionary = season.get("table", {})
 	for name in people:
-		var rec: Dictionary = table.get(name, {"played": 0, "won": 0, "lost": 0, "for": 0, "against": 0})
-		var diff := int(rec.get("for", 0)) - int(rec.get("against", 0))
+		var rec: Dictionary = table.get(name, _blank_row())
+		var shots_for := int(rec.get("for", 0))
+		var shots_against := int(rec.get("against", 0))
 		rows.append({
 			"name": name,
 			"won": int(rec.get("won", 0)),
+			"drawn": int(rec.get("drawn", 0)),
 			"lost": int(rec.get("lost", 0)),
 			"played": int(rec.get("played", 0)),
-			"diff": diff,
-			"for": int(rec.get("for", 0)),
+			"diff": shots_for - shots_against,
+			"for": shots_for,
+			"against": shots_against,
+			"pts": _points_of(rec),
 		})
 	rows.sort_custom(func(a, b):
-		if int(a["won"]) != int(b["won"]):
-			return int(a["won"]) > int(b["won"])
+		if int(a["pts"]) != int(b["pts"]):
+			return int(a["pts"]) > int(b["pts"])
 		if int(a["diff"]) != int(b["diff"]):
 			return int(a["diff"]) > int(b["diff"])
 		return int(a["for"]) > int(b["for"])
@@ -587,15 +624,18 @@ static func _table_rows(season: Dictionary) -> Array:
 
 static func _apply_result(season: Dictionary, a: String, b: String, a_pts: int, b_pts: int, a_won: bool) -> void:
 	var table: Dictionary = season.get("table", {})
-	var left: Dictionary = table.get(a, {"played": 0, "won": 0, "lost": 0, "for": 0, "against": 0})
-	var right: Dictionary = table.get(b, {"played": 0, "won": 0, "lost": 0, "for": 0, "against": 0})
+	var left: Dictionary = table.get(a, _blank_row())
+	var right: Dictionary = table.get(b, _blank_row())
 	left["played"] = int(left.get("played", 0)) + 1
 	right["played"] = int(right.get("played", 0)) + 1
 	left["for"] = int(left.get("for", 0)) + a_pts
 	left["against"] = int(left.get("against", 0)) + b_pts
 	right["for"] = int(right.get("for", 0)) + b_pts
 	right["against"] = int(right.get("against", 0)) + a_pts
-	if a_won:
+	if a_pts == b_pts:
+		left["drawn"] = int(left.get("drawn", 0)) + 1
+		right["drawn"] = int(right.get("drawn", 0)) + 1
+	elif a_won:
 		left["won"] = int(left.get("won", 0)) + 1
 		right["lost"] = int(right.get("lost", 0)) + 1
 	else:
@@ -639,8 +679,18 @@ static func _simulate_table_week(season: Dictionary) -> String:
 
 static func _play_ai_pair(season: Dictionary, a: String, b: String) -> bool:
 	var a_chance := 0.5 + 0.12 * float(skill_of(a) - skill_of(b))
-	var a_won := randf() < clampf(a_chance, 0.22, 0.78)
-	var a_pts := randi_range(4, 12) if a_won else randi_range(1, 7)
-	var b_pts := randi_range(1, 7) if a_won else randi_range(4, 12)
+	var draw := randf() < 0.12
+	var a_won := false if draw else randf() < clampf(a_chance, 0.22, 0.78)
+	var a_pts := 0
+	var b_pts := 0
+	if draw:
+		a_pts = randi_range(6, 10)
+		b_pts = a_pts
+	elif a_won:
+		a_pts = randi_range(4, 12)
+		b_pts = randi_range(1, 7)
+	else:
+		a_pts = randi_range(1, 7)
+		b_pts = randi_range(4, 12)
 	_apply_result(season, a, b, a_pts, b_pts, a_won)
 	return a_won

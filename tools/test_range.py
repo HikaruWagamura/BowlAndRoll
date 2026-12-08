@@ -35,8 +35,9 @@ def const_int(source: str, name: str) -> int:
 
 class RangeTests(unittest.TestCase):
     def test_board_is_a_wide_readable_range(self) -> None:
-        self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 48.0)
+        self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 68.0)
         self.assertGreaterEqual(const_float(LAYOUT, "HALF_WIDTH"), 12.0)
+        self.assertEqual(const_float(LAYOUT, "NEAR_Z"), 6.0)
         self.assertEqual(const_int(LAYOUT, "BOWLS"), 6)
 
     def test_rings_pay_like_topgolf(self) -> None:
@@ -44,17 +45,22 @@ class RangeTests(unittest.TestCase):
             self.assertIn(str(gold), LAYOUT)
         self.assertIn("BONUS x2", LAYOUT)
         self.assertIn(', "bonus")', LAYOUT)
-        self.assertIn('kind = "super"', LAYOUT)
+        self.assertIn('"kind": "super"', LAYOUT)
         self.assertIn("func score_at(", LAYOUT)
         self.assertIn("func score_rest(", LAYOUT)
 
-    def test_half_and_dead_rings_cut_the_score(self) -> None:
-        self.assertIn(', "half")', LAYOUT)
-        self.assertIn(', "dead")', LAYOUT)
-        self.assertIn("½", LAYOUT)
-        self.assertIn("int(gold * 0.5)", LAYOUT)
-        self.assertIn('kind == "dead"', UI)
-        self.assertIn('kind == "half"', UI)
+    def test_zero_boxes_are_gone_and_minus_still_hurts(self) -> None:
+        self.assertNotIn(', "dead")', LAYOUT)
+        self.assertNotIn("_circle(\"0\"", LAYOUT)
+        self.assertNotIn("_rect(\"0\"", LAYOUT)
+        self.assertNotIn("½", LAYOUT)
+        self.assertIn("kind = \"minus\"", LAYOUT)
+        self.assertIn("GAP := 0.55", LAYOUT)
+        self.assertIn("func _fits(", LAYOUT)
+        self.assertIn("func _fill_board(", LAYOUT)
+        self.assertIn("BONUS x2", LAYOUT)
+        self.assertIn('kind == "minus"', UI)
+        self.assertGreaterEqual(LAYOUT.count("_try_add("), 4)
 
     def test_water_bunkers_and_banks_are_on_the_board(self) -> None:
         self.assertIn('"label": "WATER"', LAYOUT)
@@ -71,12 +77,39 @@ class RangeTests(unittest.TestCase):
         self.assertNotIn("func _build_ramps(", GREEN)
         self.assertNotIn("HIGH JUMP", GREEN)
 
-    def test_default_view_is_overview(self) -> None:
-        self.assertIn("var chase := false", GREEN)
+    def test_default_view_is_behind_the_bowl(self) -> None:
+        self.assertIn("var chase := true", GREEN)
         self.assertIn("func _overview_pos(", GREEN)
-        self.assertIn("OVERVIEW", MATCH)
+        self.assertIn("func _follow_pos(", GREEN)
+        self.assertIn("FOLLOW_BACK := 12.0", GREEN)
+        self.assertIn("FOLLOW_AHEAD := 15.0", GREEN)
+        self.assertIn("FOLLOW_FOV := 42.0", GREEN)
+        self.assertIn("PAINT_THICK := 0.01", GREEN)
         self.assertIn("green.chase = false", MATCH)
-        self.assertGreaterEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 44.0)
+        self.assertIn("func _reveal_follow(", MATCH)
+        self.assertNotIn("chat_box", UI)
+        self.assertNotIn("Say something", UI)
+        self.assertIn("emoji_box.visible = enabled and not _range_hud", UI)
+        self.assertIn("/ 5.0", UI)
+        self.assertIn("_layout_top_bar(", UI)
+        self.assertIn("show_range_camera(true)", UI)
+        self.assertIn("OVERVIEW", MATCH)
+        self.assertIn("FOLLOW", MATCH)
+        self.assertIn("_dump(\"range_overhead\")", MATCH)
+        self.assertIn("STOP ON A COLOUR TO SCORE", UI)
+
+    def test_patches_mix_shapes_and_minus_zones(self) -> None:
+        self.assertIn('"shape": "oval"', LAYOUT)
+        self.assertIn('"shape": "rect"', LAYOUT)
+        self.assertIn("kind = \"minus\"", LAYOUT)
+        self.assertIn('kind == "minus"', UI)
+        self.assertIn("func _paint_oval(", GREEN)
+        self.assertIn("func _paint_rect(", GREEN)
+        self.assertIn("GAP := 0.55", LAYOUT)
+        self.assertIn('"yaw"', LAYOUT)
+        self.assertIn("-LENGTH + 7.2", LAYOUT)
+        self.assertIn("randi_range", LAYOUT)
+        self.assertIn("PAINT_THICK", GREEN)
 
     def test_hub_opens_range_from_home_and_play_sheet(self) -> None:
         self.assertIn('"RANGE"', MENU)

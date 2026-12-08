@@ -8,6 +8,7 @@ const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
 const HUD_FONT := preload("res://assets/fonts/Inter-Bold.ttf")
 const SHOUT_FONT := preload("res://assets/fonts/Anton-Regular.ttf")
+const WeatherCompassScript := preload("res://scripts/weather_compass.gd")
 
 signal reset_requested
 signal next_level_requested
@@ -70,6 +71,7 @@ var board: Panel
 var board_you: Label
 var board_score: Label
 var board_them: Label
+var board_race: Label
 var _emoji_font: Font
 var callout: Control
 var callout_title: Label
@@ -81,9 +83,11 @@ var _power_home := Vector2(502.0, 108.0)
 var _power_paint := -1.0
 var _power_cap_box: StyleBoxFlat
 var weather_box: Panel
+var weather_compass: Control
 var weather_arrow: Label
 var weather_mph: Label
 var weather_rain: Label
+var _range_hud := false
 var special_box: Control
 var special_buttons: Array = []
 var special_note: Label
@@ -103,7 +107,7 @@ func _ready() -> void:
 	scrim.material = scrim_mat
 	add_child(scrim)
 
-	menu_button = _make_button("MENU", Vector2(10.0, 24.0), Vector2(62.0, 36.0))
+	menu_button = _make_button("MENU", Vector2(8.0, 24.0), Vector2(58.0, 34.0))
 	menu_button.add_theme_font_size_override("font_size", 12)
 	_paint_sync(menu_button, true)
 	menu_button.pressed.connect(_open_pause)
@@ -121,11 +125,13 @@ func _ready() -> void:
 
 	match_button = _make_button("TO 7", Vector2(12.0, 72.0), Vector2(78.0, 30.0))
 	match_button.add_theme_font_size_override("font_size", 12)
+	match_button.visible = false
 	_paint_sync(match_button, false)
 	match_button.pressed.connect(func() -> void: match_cycle_requested.emit())
 
-	camera_button = _make_button("FOLLOW", Vector2(96.0, 72.0), Vector2(70.0, 30.0))
+	camera_button = _make_button("OVERVIEW", Vector2(348.0, 4.0), Vector2(92.0, 34.0))
 	camera_button.add_theme_font_size_override("font_size", 11)
+	camera_button.visible = false
 	camera_button.pressed.connect(func() -> void: camera_requested.emit())
 	show_camera_mode(true)
 	_build_board()
@@ -134,7 +140,7 @@ func _ready() -> void:
 	_build_emojis()
 	_build_summary()
 	_build_callout()
-	sound_button = _make_button("SOUND", Vector2(432.0, 4.0), Vector2(92.0, 36.0))
+	sound_button = _make_button("SOUND", Vector2(450.0, 4.0), Vector2(72.0, 34.0))
 	sound_button.add_theme_font_size_override("font_size", 12)
 	sound_button.z_index = 24
 	_paint_sync(sound_button, true)
@@ -150,12 +156,12 @@ func _ready() -> void:
 	_build_pause()
 	_build_sound_sheet()
 
-	reset_button = _make_button("RESET", Vector2(76.0, 24.0), Vector2(62.0, 36.0))
+	reset_button = _make_button("RESET", Vector2(70.0, 24.0), Vector2(58.0, 34.0))
 	reset_button.add_theme_font_size_override("font_size", 12)
 	_paint_sync(reset_button, false)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
 
-	overview_button = _make_button("📷", Vector2(390.0, 4.0), Vector2(38.0, 36.0))
+	overview_button = _make_button("📷", Vector2(410.0, 4.0), Vector2(36.0, 34.0))
 	overview_button.add_theme_font_override("font", _camera_font())
 	overview_button.add_theme_font_size_override("font_size", 18)
 	_paint_sync(overview_button, false)
@@ -222,6 +228,7 @@ func set_power_ratio(power_ratio: float) -> void:
 
 
 func show_jack_prompt(end_number: int, match_label: String, score_line: String) -> void:
+	show_range_camera(false)
 	status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	score_label.text = "END %d  •  %s" % [end_number, match_label]
 	reset_button.visible = true
@@ -234,6 +241,8 @@ func show_jack_prompt(end_number: int, match_label: String, score_line: String) 
 func show_match(match_label: String) -> void:
 	if match_button != null:
 		match_button.text = match_label
+	if board_race != null:
+		board_race.text = match_label
 
 
 func show_live_ai(rival: String, score_line: String) -> void:
@@ -297,14 +306,29 @@ func show_camera_mode(chase: bool) -> void:
 	camera_chase = chase
 	if camera_button == null:
 		return
-	camera_button.text = "FOLLOW" if chase else "BEHIND"
+	camera_button.text = "FOLLOW" if chase else "OVERVIEW"
 	if chase:
 		_paint_selected(camera_button)
 	else:
 		_paint_sync(camera_button, false)
 
 
+func show_range_camera(on: bool) -> void:
+	_range_hud = on
+	if camera_button != null:
+		camera_button.visible = on
+		show_camera_mode(camera_chase)
+	if overview_button != null:
+		overview_button.visible = not on
+	if emoji_box != null and on:
+		emoji_box.visible = false
+	_layout_hud()
+
+
 func show_place_line(jack: bool) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	if jack:
 		status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	else:
@@ -332,6 +356,9 @@ func show_drag(metres: float, long_green: bool) -> void:
 
 
 func show_aim_ready(jack: bool) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	if jack:
 		status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	else:
@@ -339,6 +366,9 @@ func show_aim_ready(jack: bool) -> void:
 
 
 func show_take_shot(_jack: bool = false) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	status_label.text = "DRAG THE BOWL BACK  •  LET GO TO BOWL"
 
 
@@ -446,13 +476,12 @@ func show_crazy_holed(hole: Dictionary, strokes: int, to_par: int) -> void:
 
 func show_range_prompt(left: int, gold_total: int) -> void:
 	show_board_title("BOWL RANGE")
-	status_label.text = "DRAG BACK  •  LAND A RING"
+	status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
 	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
 	if throws_label != null:
 		throws_label.visible = true
 		throws_label.text = "%d LEFT" % left
-	if weather_box != null:
-		weather_box.visible = false
+	show_range_camera(true)
 	hide_summary()
 	next_button.visible = false
 	show_bowl_controls(true)
@@ -471,6 +500,8 @@ func show_range_result(scored: Dictionary, left: int, gold_total: int, travelled
 		status_label.text = "IN THE BUNKER  •  0 GOLD"
 	elif kind == "dead":
 		status_label.text = "DEAD RING  •  0 GOLD"
+	elif kind == "minus":
+		status_label.text = "%s  •  %d GOLD" % [label, gold]
 	elif kind == "half":
 		status_label.text = "%s  •  %d GOLD" % [label, gold]
 	elif kind == "super":
@@ -750,7 +781,7 @@ func show_bowl_controls(enabled: bool) -> void:
 	if special_box != null and not enabled:
 		special_box.visible = false
 	if emoji_box != null:
-		emoji_box.visible = enabled
+		emoji_box.visible = enabled and not _range_hud
 	if hand_switch != null:
 		hand_switch.visible = enabled
 	if fore_button != null:
@@ -784,12 +815,12 @@ func _build_power_meter() -> void:
 	power_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	power_track.clip_contents = true
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.07, 0.02, 0.10, 0.92)
-	track.border_color = Color(1.0, 0.32, 0.62, 0.95)
+	track.bg_color = Color(0.07, 0.10, 0.20, 0.92)
+	track.border_color = Color("#5CFFF2")
 	track.set_border_width_all(2)
 	track.set_corner_radius_all(14)
-	track.shadow_color = Color(1.0, 0.18, 0.55, 0.28)
-	track.shadow_size = 8
+	track.shadow_color = Color(0.36, 1.0, 0.95, 0.22)
+	track.shadow_size = 6
 	power_track.add_theme_stylebox_override("panel", track)
 	add_child(power_track)
 	power_fill = TextureRect.new()
@@ -820,13 +851,14 @@ func _build_power_meter() -> void:
 	power_cap.add_theme_stylebox_override("panel", cap)
 	power_track.add_child(power_cap)
 	power_label = Label.new()
-	power_label.text = "POWER"
+	power_label.text = ""
+	power_label.visible = false
 	power_label.position = Vector2(478.0, 392.0)
 	power_label.size = Vector2(56.0, 16.0)
 	power_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_label.add_theme_font_override("font", HUD_FONT)
 	power_label.add_theme_font_size_override("font_size", 10)
-	power_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.88, 0.95))
+	power_label.add_theme_color_override("font_color", Color(0.55, 0.86, 0.9))
 	power_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(power_label)
 	power_max = Label.new()
@@ -887,16 +919,7 @@ func _layout_hud() -> void:
 	var pad := _safe_pad()
 	var top := pad.x
 	var bottom := pad.y
-	if menu_button != null:
-		menu_button.position = Vector2(10.0, 4.0 + top)
-	if reset_button != null:
-		reset_button.position = Vector2(76.0, 4.0 + top)
-	if board != null:
-		board.position = Vector2(146.0, 2.0 + top)
-	if overview_button != null:
-		overview_button.position = Vector2(390.0, 4.0 + top)
-	if sound_button != null:
-		sound_button.position = Vector2(432.0, 4.0 + top)
+	_layout_top_bar(top)
 	if cue_button != null:
 		cue_button.visible = false
 		cue_button.position = Vector2(228.0, 4.0 + top)
@@ -905,11 +928,8 @@ func _layout_hud() -> void:
 	if throws_label != null:
 		throws_label.visible = false
 	if match_button != null:
-		match_button.position = Vector2(12.0, 46.0 + top)
-	if camera_button != null:
-		camera_button.position = Vector2(96.0, 46.0 + top)
-	if weather_box != null:
-		weather_box.position = Vector2(172.0, 46.0 + top)
+		match_button.visible = false
+		match_button.position = Vector2(12.0, 54.0 + top)
 	if ditch_button != null:
 		ditch_button.visible = false
 		ditch_button.position = Vector2(172.0, 46.0 + top)
@@ -1078,7 +1098,85 @@ func _build_emojis() -> void:
 
 func show_emojis(on: bool) -> void:
 	if emoji_box != null:
-		emoji_box.visible = on
+		emoji_box.visible = on and not _range_hud
+
+
+func _layout_top_bar(top: float) -> void:
+	var y := 4.0 + top
+	if _range_hud:
+		var edge := 10.0
+		var gap := 8.0
+		var slot := (540.0 - edge * 2.0 - gap * 4.0) / 5.0
+		var h := 34.0
+		_place_top_chip(menu_button, edge, y, slot, h, 11)
+		_place_top_chip(reset_button, edge + slot + gap, y, slot, h, 11)
+		if board != null:
+			board.position = Vector2(edge + (slot + gap) * 2.0, y)
+			board.size = Vector2(slot, h)
+			if board_you != null:
+				board_you.visible = false
+			if board_them != null:
+				board_them.visible = false
+			if board_race != null:
+				board_race.visible = false
+			if board_score != null:
+				board_score.visible = true
+				board_score.position = Vector2(4.0, 0.0)
+				board_score.size = Vector2(slot - 8.0, h)
+				board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				board_score.add_theme_font_override("font", HUD_FONT)
+				board_score.add_theme_font_size_override("font_size", 11)
+		_place_top_chip(camera_button, edge + (slot + gap) * 3.0, y, slot, h, 10)
+		if camera_button != null:
+			camera_button.visible = true
+		_place_top_chip(sound_button, edge + (slot + gap) * 4.0, y, slot, h, 11)
+		if overview_button != null:
+			overview_button.visible = false
+		if weather_box != null:
+			weather_box.visible = false
+		return
+	if menu_button != null:
+		menu_button.position = Vector2(8.0, y)
+		menu_button.size = Vector2(58.0, 34.0)
+		menu_button.add_theme_font_size_override("font_size", 12)
+	if reset_button != null:
+		reset_button.position = Vector2(70.0, y)
+		reset_button.size = Vector2(58.0, 34.0)
+		reset_button.add_theme_font_size_override("font_size", 12)
+	if board != null:
+		board.position = Vector2(132.0, 2.0 + top)
+		board.size = Vector2(216.0, 48.0)
+		if board_you != null:
+			board_you.visible = true
+		if board_them != null:
+			board_them.visible = true
+		if board_race != null:
+			board_race.visible = true
+		if board_score != null:
+			board_score.visible = true
+			board_score.position = Vector2(70.0, 0.0)
+			board_score.size = Vector2(76.0, 32.0)
+	if overview_button != null:
+		overview_button.visible = true
+		overview_button.position = Vector2(410.0, y)
+		overview_button.size = Vector2(36.0, 34.0)
+	if camera_button != null:
+		camera_button.visible = false
+	if sound_button != null:
+		sound_button.position = Vector2(450.0, y)
+		sound_button.size = Vector2(72.0, 34.0)
+		sound_button.add_theme_font_size_override("font_size", 12)
+	if weather_box != null:
+		weather_box.position = Vector2(348.0, 0.0 + top)
+
+
+func _place_top_chip(button: Button, x: float, y: float, w: float, h: float, font_size: int) -> void:
+	if button == null:
+		return
+	button.position = Vector2(x, y)
+	button.size = Vector2(w, h)
+	button.add_theme_font_size_override("font_size", font_size)
 
 
 func _emit_bias(index: int) -> void:
@@ -1187,9 +1285,9 @@ func _camera_font() -> Font:
 
 func _build_board() -> void:
 	board = Panel.new()
-	board.position = Vector2(146.0, 2.0)
-	board.size = Vector2(244.0, 44.0)
-	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.position = Vector2(132.0, 2.0)
+	board.size = Vector2(216.0, 48.0)
+	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.z_index = 22
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.07, 0.10, 0.20, 0.94)
@@ -1199,19 +1297,27 @@ func _build_board() -> void:
 	box.shadow_color = Color(0.96, 0.74, 0.22, 0.42)
 	box.shadow_size = 10
 	board.add_theme_stylebox_override("panel", box)
+	board.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			match_cycle_requested.emit()
+	)
 	add_child(board)
-	board_you = _board_label(Vector2(8.0, 4.0), Vector2(68.0, 36.0), 14, Color("#F5C84B"))
+	board_you = _board_label(Vector2(8.0, 2.0), Vector2(64.0, 28.0), 13, Color("#F5C84B"))
 	board_you.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	board_you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	board_score = _board_label(Vector2(76.0, 0.0), Vector2(92.0, 44.0), 26, Color("#FFF6E8"))
+	board_score = _board_label(Vector2(70.0, 0.0), Vector2(76.0, 32.0), 22, Color("#FFF6E8"))
 	board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	board_score.add_theme_font_override("font", SHOUT_FONT)
 	board_score.add_theme_color_override("font_outline_color", Color(0.10, 0.04, 0.02, 0.88))
-	board_score.add_theme_constant_override("outline_size", 6)
-	board_them = _board_label(Vector2(168.0, 4.0), Vector2(68.0, 36.0), 14, Color("#9BE7FF"))
+	board_score.add_theme_constant_override("outline_size", 4)
+	board_them = _board_label(Vector2(144.0, 2.0), Vector2(64.0, 28.0), 13, Color("#9BE7FF"))
 	board_them.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	board_them.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	board_race = _board_label(Vector2(8.0, 30.0), Vector2(200.0, 16.0), 9, Color("#F5C84B"))
+	board_race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	board_race.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	board_race.text = "4 ENDS"
 	show_board("You", 0, "AI", 0)
 
 
@@ -1232,19 +1338,24 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 
 func _build_weather_dial() -> void:
 	weather_box = Panel.new()
-	weather_box.position = Vector2(172.0, 46.0)
-	weather_box.size = Vector2(248.0, 30.0)
+	weather_box.position = Vector2(348.0, 0.0)
+	weather_box.size = Vector2(60.0, 62.0)
 	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.z_index = 22
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.07, 0.10, 0.20, 0.94)
-	box.border_color = Color("#F5C84B")
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(12)
+	box.bg_color = Color(0, 0, 0, 0)
+	box.border_color = Color(0, 0, 0, 0)
+	box.set_border_width_all(0)
 	weather_box.add_theme_stylebox_override("panel", box)
 	add_child(weather_box)
+	weather_compass = WeatherCompassScript.new()
+	weather_compass.position = Vector2(2.0, 0.0)
+	weather_compass.size = Vector2(56.0, 48.0)
+	weather_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	weather_box.add_child(weather_compass)
 	weather_arrow = Label.new()
 	weather_arrow.text = "▲"
+	weather_arrow.visible = false
 	weather_arrow.position = Vector2(6.0, 0.0)
 	weather_arrow.size = Vector2(28.0, 30.0)
 	weather_arrow.pivot_offset = Vector2(14.0, 15.0)
@@ -1256,17 +1367,19 @@ func _build_weather_dial() -> void:
 	weather_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_arrow)
 	weather_mph = Label.new()
-	weather_mph.text = "0 MPH"
-	weather_mph.position = Vector2(32.0, 0.0)
-	weather_mph.size = Vector2(72.0, 30.0)
+	weather_mph.text = "STILL"
+	weather_mph.position = Vector2(0.0, 46.0)
+	weather_mph.size = Vector2(60.0, 16.0)
+	weather_mph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weather_mph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_mph.add_theme_font_override("font", HUD_FONT)
-	weather_mph.add_theme_font_size_override("font_size", 12)
+	weather_mph.add_theme_font_size_override("font_size", 9)
 	weather_mph.add_theme_color_override("font_color", Color("#FFF6E8"))
 	weather_mph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_mph)
 	weather_rain = Label.new()
 	weather_rain.text = "CLEAR"
+	weather_rain.visible = false
 	weather_rain.position = Vector2(100.0, 0.0)
 	weather_rain.size = Vector2(140.0, 30.0)
 	weather_rain.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1286,10 +1399,14 @@ func show_weather(weather) -> void:
 		return
 	weather_box.visible = true
 	var mph := float(weather.live_mph())
-	weather_mph.text = "STILL" if mph < 0.4 else ("%d MPH" % int(round(mph)))
+	var heading := float(weather.compass())
+	var rain := int(weather.rain)
+	weather_mph.text = "STILL" if mph < 0.4 else ("%d" % int(round(mph)))
 	weather_rain.text = str(weather.hud_right()) if weather.has_method("hud_right") else str(weather.rain_name())
-	weather_arrow.rotation = deg_to_rad(float(weather.compass()))
+	weather_arrow.rotation = deg_to_rad(heading)
 	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#F5C84B")
+	if weather_compass != null and weather_compass.has_method("set_weather"):
+		weather_compass.set_weather({"wind": mph, "compass": heading, "rain": rain})
 
 
 func show_board(you_name: String, you_score: int, them_name: String, them_score: int) -> void:
@@ -1301,9 +1418,13 @@ func show_board(you_name: String, you_score: int, them_name: String, them_score:
 	if board_them != null:
 		board_them.text = _clip_name(them_name)
 	if board_score != null:
+		board_score.position = Vector2(70.0, 0.0)
+		board_score.size = Vector2(76.0, 32.0)
 		board_score.text = "%d – %d" % [you_score, them_score]
 		board_score.add_theme_font_override("font", SHOUT_FONT)
-		board_score.add_theme_font_size_override("font_size", 26)
+		board_score.add_theme_font_size_override("font_size", 22)
+	if board_race != null:
+		board_race.visible = true
 
 
 func show_board_title(title: String) -> void:
@@ -1315,9 +1436,14 @@ func show_board_title(title: String) -> void:
 	if board_them != null:
 		board_them.text = ""
 	if board_score != null:
+		board_score.position = Vector2(8.0, 4.0)
+		board_score.size = Vector2(200.0, 40.0)
 		board_score.text = title
 		board_score.add_theme_font_override("font", HUD_FONT)
-		board_score.add_theme_font_size_override("font_size", 15)
+		board_score.add_theme_font_size_override("font_size", 13)
+	if board_race != null:
+		board_race.text = ""
+		board_race.visible = false
 
 
 func _clip_name(value: String) -> String:
@@ -1655,7 +1781,7 @@ func _pill(fill: Color, border: Color) -> StyleBoxFlat:
 	var style := _button_style(fill, border)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(20)
-	style.shadow_color = Color(0.95, 0.72, 0.18, 0.28)
+	style.shadow_color = Color(0.36, 1.0, 0.95, 0.22)
 	style.shadow_size = 6
 	return style
 

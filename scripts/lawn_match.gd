@@ -230,6 +230,8 @@ func _ready() -> void:
 		call_deferred("_kitshot")
 	elif OS.get_cmdline_user_args().has("--rollshot"):
 		call_deferred("_rollshot")
+	elif OS.get_cmdline_user_args().has("--hudshot"):
+		call_deferred("_hudshot")
 	elif OS.get_cmdline_user_args().has("--aitest"):
 		call_deferred("_aitest")
 	elif OS.get_cmdline_user_args().has("--graphtest"):
@@ -3530,6 +3532,32 @@ func _kitshot() -> void:
 		await RenderingServer.frame_post_draw
 		await _dump_compare_shot("kit_bowl_photo_aim")
 	print("KITSHOT done")
+	get_tree().quit(0)
+
+
+func _hudshot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if ui != null:
+		ui.visible = true
+		ui.show_board("You", 4, "Ivy", 2)
+		ui.show_match("4 ENDS")
+		if weather != null:
+			weather.rain = WeatherScript.RAIN_CLEAR
+			weather.base_mph = 8.0
+			weather.dir = Vector2(0.0, 1.0)
+			weather._gust = 0.0
+			weather._wobble = 0.0
+			ui.show_weather(weather)
+		ui.set_power_ratio(0.62)
+	if rink != null:
+		rink.pose_lock = false
+		rink.hold_mat_view()
+	for _i in 18:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("club_hud")
+	print("HUDSHOT done")
 	get_tree().quit(0)
 
 
