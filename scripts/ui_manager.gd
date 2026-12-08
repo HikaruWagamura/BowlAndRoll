@@ -87,6 +87,7 @@ var weather_compass: Control
 var weather_arrow: Label
 var weather_mph: Label
 var weather_rain: Label
+var _range_hud := false
 var special_box: Control
 var special_buttons: Array = []
 var special_note: Label
@@ -128,7 +129,7 @@ func _ready() -> void:
 	_paint_sync(match_button, false)
 	match_button.pressed.connect(func() -> void: match_cycle_requested.emit())
 
-	camera_button = _make_button("FOLLOW", Vector2(96.0, 72.0), Vector2(70.0, 30.0))
+	camera_button = _make_button("OVERVIEW", Vector2(348.0, 4.0), Vector2(92.0, 34.0))
 	camera_button.add_theme_font_size_override("font_size", 11)
 	camera_button.visible = false
 	camera_button.pressed.connect(func() -> void: camera_requested.emit())
@@ -198,7 +199,7 @@ func set_power_ratio(power_ratio: float) -> void:
 		_power_paint = ratio
 	if power_cap != null:
 		power_cap.visible = true
-		var heat := Color("#C4A46A").lerp(Color("#C45A3A"), smoothstep(0.35, 1.0, ratio))
+		var heat := Color(0.36, 1.0, 0.95).lerp(Color(1.0, 0.12, 0.18), smoothstep(0.35, 1.0, ratio))
 		if _power_cap_box == null:
 			_power_cap_box = StyleBoxFlat.new()
 			_power_cap_box.set_border_width_all(2)
@@ -227,6 +228,7 @@ func set_power_ratio(power_ratio: float) -> void:
 
 
 func show_jack_prompt(end_number: int, match_label: String, score_line: String) -> void:
+	show_range_camera(false)
 	status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	score_label.text = "END %d  •  %s" % [end_number, match_label]
 	reset_button.visible = true
@@ -304,11 +306,21 @@ func show_camera_mode(chase: bool) -> void:
 	camera_chase = chase
 	if camera_button == null:
 		return
-	camera_button.text = "FOLLOW" if chase else "BEHIND"
+	camera_button.text = "FOLLOW" if chase else "OVERVIEW"
 	if chase:
 		_paint_selected(camera_button)
 	else:
 		_paint_sync(camera_button, false)
+
+
+func show_range_camera(on: bool) -> void:
+	_range_hud = on
+	if camera_button != null:
+		camera_button.visible = on
+		show_camera_mode(camera_chase)
+	if overview_button != null:
+		overview_button.visible = not on
+	_layout_hud()
 
 
 func show_place_line(jack: bool) -> void:
@@ -458,8 +470,7 @@ func show_range_prompt(left: int, gold_total: int) -> void:
 	if throws_label != null:
 		throws_label.visible = true
 		throws_label.text = "%d LEFT" % left
-	if weather_box != null:
-		weather_box.visible = false
+	show_range_camera(true)
 	hide_summary()
 	next_button.visible = false
 	show_bowl_controls(true)
@@ -793,12 +804,12 @@ func _build_power_meter() -> void:
 	power_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	power_track.clip_contents = true
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.16, 0.10, 0.05, 0.94)
-	track.border_color = Color("#C4A46A")
-	track.set_border_width_all(1)
-	track.set_corner_radius_all(8)
-	track.shadow_color = Color(0.08, 0.04, 0.02, 0.42)
-	track.shadow_size = 4
+	track.bg_color = Color(0.07, 0.10, 0.20, 0.92)
+	track.border_color = Color("#5CFFF2")
+	track.set_border_width_all(2)
+	track.set_corner_radius_all(14)
+	track.shadow_color = Color(0.36, 1.0, 0.95, 0.22)
+	track.shadow_size = 6
 	power_track.add_theme_stylebox_override("panel", track)
 	add_child(power_track)
 	power_fill = TextureRect.new()
@@ -822,10 +833,10 @@ func _build_power_meter() -> void:
 	power_cap.visible = true
 	power_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cap := StyleBoxFlat.new()
-	cap.bg_color = Color("#E8D7B0")
-	cap.border_color = Color("#C4A46A")
-	cap.set_border_width_all(1)
-	cap.set_corner_radius_all(7)
+	cap.bg_color = Color(0.85, 1.0, 1.0)
+	cap.border_color = Color(0.36, 1.0, 0.95)
+	cap.set_border_width_all(2)
+	cap.set_corner_radius_all(11)
 	power_cap.add_theme_stylebox_override("panel", cap)
 	power_track.add_child(power_cap)
 	power_label = Label.new()
@@ -836,7 +847,7 @@ func _build_power_meter() -> void:
 	power_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	power_label.add_theme_font_override("font", HUD_FONT)
 	power_label.add_theme_font_size_override("font_size", 10)
-	power_label.add_theme_color_override("font_color", Color("#C4A46A"))
+	power_label.add_theme_color_override("font_color", Color(0.55, 0.86, 0.9))
 	power_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(power_label)
 	power_max = Label.new()
@@ -858,15 +869,15 @@ func _paint_power_fill(ratio: float) -> void:
 	if power_fill == null:
 		return
 	var gradient := Gradient.new()
-	var cream := Color("#E8D7B0")
-	var brass := Color("#C4A46A")
-	var amber := Color("#C45A3A")
-	gradient.set_color(0, cream)
+	var cyan := Color(0.22, 0.95, 1.0)
+	var violet := Color(0.78, 0.28, 1.0)
+	var red := Color(1.0, 0.12, 0.18)
+	gradient.set_color(0, cyan)
 	if ratio < 0.45:
-		gradient.set_color(gradient.get_point_count() - 1, cream.lerp(brass, clampf(ratio / 0.45, 0.0, 1.0)))
+		gradient.set_color(gradient.get_point_count() - 1, cyan.lerp(violet, clampf(ratio / 0.45, 0.0, 1.0)))
 	else:
-		gradient.add_point(0.42, brass)
-		gradient.set_color(gradient.get_point_count() - 1, brass.lerp(amber, clampf((ratio - 0.45) / 0.55, 0.0, 1.0)))
+		gradient.add_point(0.42, violet)
+		gradient.set_color(gradient.get_point_count() - 1, violet.lerp(red, clampf((ratio - 0.45) / 0.55, 0.0, 1.0)))
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.width = 16
@@ -904,6 +915,7 @@ func _layout_hud() -> void:
 	if board != null:
 		board.position = Vector2(132.0, 2.0 + top)
 	if overview_button != null:
+		overview_button.visible = not _range_hud
 		overview_button.position = Vector2(410.0, 4.0 + top)
 	if sound_button != null:
 		sound_button.position = Vector2(450.0, 4.0 + top)
@@ -918,10 +930,13 @@ func _layout_hud() -> void:
 		match_button.visible = false
 		match_button.position = Vector2(12.0, 54.0 + top)
 	if camera_button != null:
-		camera_button.visible = false
-		camera_button.position = Vector2(96.0, 54.0 + top)
+		camera_button.visible = _range_hud
+		camera_button.position = Vector2(348.0, 4.0 + top)
+		camera_button.size = Vector2(92.0, 34.0)
 	if weather_box != null:
-		weather_box.position = Vector2(354.0, 0.0 + top)
+		weather_box.position = Vector2(348.0, 0.0 + top)
+		if _range_hud:
+			weather_box.visible = false
 	if ditch_button != null:
 		ditch_button.visible = false
 		ditch_button.position = Vector2(172.0, 46.0 + top)
@@ -1204,31 +1219,31 @@ func _build_board() -> void:
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.z_index = 22
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.16, 0.10, 0.05, 0.94)
-	box.border_color = Color("#C4A46A")
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(8)
-	box.shadow_color = Color(0.08, 0.04, 0.02, 0.45)
-	box.shadow_size = 6
+	box.bg_color = Color(0.07, 0.10, 0.20, 0.94)
+	box.border_color = Color("#F5C84B")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(16)
+	box.shadow_color = Color(0.96, 0.74, 0.22, 0.42)
+	box.shadow_size = 10
 	board.add_theme_stylebox_override("panel", box)
 	board.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			match_cycle_requested.emit()
 	)
 	add_child(board)
-	board_you = _board_label(Vector2(8.0, 2.0), Vector2(64.0, 28.0), 13, Color("#F3E6C8"))
+	board_you = _board_label(Vector2(8.0, 2.0), Vector2(64.0, 28.0), 13, Color("#F5C84B"))
 	board_you.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	board_you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	board_score = _board_label(Vector2(70.0, 0.0), Vector2(76.0, 32.0), 22, Color("#C4A46A"))
+	board_score = _board_label(Vector2(70.0, 0.0), Vector2(76.0, 32.0), 22, Color("#FFF6E8"))
 	board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	board_score.add_theme_font_override("font", SHOUT_FONT)
 	board_score.add_theme_color_override("font_outline_color", Color(0.10, 0.04, 0.02, 0.88))
 	board_score.add_theme_constant_override("outline_size", 4)
-	board_them = _board_label(Vector2(144.0, 2.0), Vector2(64.0, 28.0), 13, Color("#F3E6C8"))
+	board_them = _board_label(Vector2(144.0, 2.0), Vector2(64.0, 28.0), 13, Color("#9BE7FF"))
 	board_them.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	board_them.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	board_race = _board_label(Vector2(8.0, 30.0), Vector2(200.0, 16.0), 9, Color("#C4A46A"))
+	board_race = _board_label(Vector2(8.0, 30.0), Vector2(200.0, 16.0), 9, Color("#F5C84B"))
 	board_race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board_race.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	board_race.text = "4 ENDS"
@@ -1252,8 +1267,8 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 
 func _build_weather_dial() -> void:
 	weather_box = Panel.new()
-	weather_box.position = Vector2(354.0, 0.0)
-	weather_box.size = Vector2(52.0, 56.0)
+	weather_box.position = Vector2(348.0, 0.0)
+	weather_box.size = Vector2(60.0, 62.0)
 	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.z_index = 22
 	var box := StyleBoxFlat.new()
@@ -1264,7 +1279,7 @@ func _build_weather_dial() -> void:
 	add_child(weather_box)
 	weather_compass = WeatherCompassScript.new()
 	weather_compass.position = Vector2(2.0, 0.0)
-	weather_compass.size = Vector2(48.0, 42.0)
+	weather_compass.size = Vector2(56.0, 48.0)
 	weather_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_compass)
 	weather_arrow = Label.new()
@@ -1277,18 +1292,18 @@ func _build_weather_dial() -> void:
 	weather_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_arrow.add_theme_font_override("font", HUD_FONT)
 	weather_arrow.add_theme_font_size_override("font_size", 16)
-	weather_arrow.add_theme_color_override("font_color", Color("#C4A46A"))
+	weather_arrow.add_theme_color_override("font_color", Color("#F5C84B"))
 	weather_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_arrow)
 	weather_mph = Label.new()
 	weather_mph.text = "STILL"
-	weather_mph.position = Vector2(0.0, 40.0)
-	weather_mph.size = Vector2(52.0, 16.0)
+	weather_mph.position = Vector2(0.0, 46.0)
+	weather_mph.size = Vector2(60.0, 16.0)
 	weather_mph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weather_mph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_mph.add_theme_font_override("font", HUD_FONT)
 	weather_mph.add_theme_font_size_override("font_size", 9)
-	weather_mph.add_theme_color_override("font_color", Color("#F3E6C8"))
+	weather_mph.add_theme_color_override("font_color", Color("#FFF6E8"))
 	weather_mph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_mph)
 	weather_rain = Label.new()
@@ -1300,7 +1315,7 @@ func _build_weather_dial() -> void:
 	weather_rain.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_rain.add_theme_font_override("font", HUD_FONT)
 	weather_rain.add_theme_font_size_override("font_size", 11)
-	weather_rain.add_theme_color_override("font_color", Color("#C4A46A"))
+	weather_rain.add_theme_color_override("font_color", Color("#9BE7FF"))
 	weather_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_rain)
 
@@ -1318,7 +1333,7 @@ func show_weather(weather) -> void:
 	weather_mph.text = "STILL" if mph < 0.4 else ("%d" % int(round(mph)))
 	weather_rain.text = str(weather.hud_right()) if weather.has_method("hud_right") else str(weather.rain_name())
 	weather_arrow.rotation = deg_to_rad(heading)
-	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#C4A46A")
+	weather_arrow.modulate = Color("#9AA4B2") if mph < 0.4 else Color("#F5C84B")
 	if weather_compass != null and weather_compass.has_method("set_weather"):
 		weather_compass.set_weather({"wind": mph, "compass": heading, "rain": rain})
 
@@ -1669,14 +1684,14 @@ func _make_button(button_text: String, button_position: Vector2, button_size: Ve
 
 
 func _paint_sync(button: Button, hot: bool) -> void:
-	var fill := Color("#4A2E18") if hot else Color("#2A1C10")
-	var border := Color("#C4A46A")
+	var fill := Color("#2A7BFF") if hot else Color(0.08, 0.16, 0.34, 0.94)
+	var border := Color("#F5C84B") if hot else Color("#5CFFF2")
 	button.add_theme_stylebox_override("normal", _pill(fill, border))
-	button.add_theme_stylebox_override("hover", _pill(fill.lightened(0.10), border))
-	button.add_theme_stylebox_override("pressed", _pill(Color("#C4A46A"), Color("#F3E6C8")))
-	button.add_theme_color_override("font_color", Color("#F3E6C8"))
-	button.add_theme_color_override("font_hover_color", Color("#F3E6C8"))
-	button.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+	button.add_theme_stylebox_override("hover", _pill(fill.lightened(0.12), border))
+	button.add_theme_stylebox_override("pressed", _pill(Color("#E0A21A"), Color("#FFFFFF")))
+	button.add_theme_color_override("font_color", Color("#FFF6FF"))
+	button.add_theme_color_override("font_hover_color", Color("#FFF6FF"))
+	button.add_theme_color_override("font_pressed_color", Color("#1A0610"))
 
 
 func _paint_selected(button: Button) -> void:
@@ -1693,10 +1708,10 @@ func _premium_style(fill: Color, border: Color) -> StyleBoxFlat:
 
 func _pill(fill: Color, border: Color) -> StyleBoxFlat:
 	var style := _button_style(fill, border)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
-	style.shadow_color = Color(0.06, 0.03, 0.01, 0.40)
-	style.shadow_size = 4
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(20)
+	style.shadow_color = Color(0.36, 1.0, 0.95, 0.22)
+	style.shadow_size = 6
 	return style
 
 

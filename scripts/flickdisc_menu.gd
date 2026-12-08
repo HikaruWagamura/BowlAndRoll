@@ -1771,7 +1771,7 @@ func _build_career() -> void:
 	var you_col := VBoxContainer.new()
 	you_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	you_col.add_theme_constant_override("separation", 4)
-	career_you_fill = _face_chip(Vector2(78, 78), GOLD, "YO")
+	career_you_fill = _face_chip(Vector2(104, 104), GOLD, "YO")
 	career_you_fill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	career_you_mark = career_you_fill.get_node("Mark") as Label
 	you_col.add_child(career_you_fill)
@@ -1785,12 +1785,12 @@ func _build_career() -> void:
 	var vs := _label("VS", 28, GOLD, title_font)
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	vs.custom_minimum_size = Vector2(56, 78)
+	vs.custom_minimum_size = Vector2(56, 104)
 	bout.add_child(vs)
 	var them_col := VBoxContainer.new()
 	them_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	them_col.add_theme_constant_override("separation", 4)
-	career_them_fill = _face_chip(Vector2(78, 78), BLUE, "IV")
+	career_them_fill = _face_chip(Vector2(104, 104), BLUE, "IV")
 	career_them_fill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	career_them_mark = career_them_fill.get_node("Mark") as Label
 	them_col.add_child(career_them_fill)
@@ -2161,10 +2161,23 @@ func _paint_career_crest(chip: Panel, mark: Label, who: String) -> void:
 	if chip == null:
 		return
 	var fill := _career_fill(who)
-	chip.add_theme_stylebox_override("panel", _chrome(fill, Color("#FFE9A0"), 3, 39, 0, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
+	var wide := maxf(chip.custom_minimum_size.x, chip.size.x)
+	chip.add_theme_stylebox_override("panel", _chrome(fill, GOLD, 2, int(wide * 0.5), 0, 1.2, Color(0.96, 0.72, 0.12, 0.22)))
+	var photo := chip.get_node_or_null("Photo") as TextureRect
+	var portrait: Texture2D = null
+	var you := who == "" or who == ClubCareer.YOU or who == "You"
+	if you and profile != null and bool(profile.face_photo):
+		portrait = LiveFaces.load_photo()
+	if portrait == null:
+		portrait = _bowl_crest(fill)
+	if photo != null:
+		photo.texture = portrait
+		photo.visible = true
 	if mark != null:
 		mark.text = _career_mark(who)
 		mark.add_theme_color_override("font_color", LiveFaces.ink_for(fill))
+		mark.visible = not (you and portrait != null and profile != null and bool(profile.face_photo))
+		mark.add_theme_font_size_override("font_size", 34 if wide > 90.0 else 14)
 
 
 func _career_fill(who: String) -> Color:
@@ -2225,17 +2238,15 @@ func _career_table_line(pos: int, rec: Dictionary, header: bool) -> Control:
 	line.add_child(_career_cell("#" if header else str(pos), 22, size, GOLD if not header else MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	if header:
 		var gap := Control.new()
-		gap.custom_minimum_size = Vector2(22, 18)
+		gap.custom_minimum_size = Vector2(36, 28)
 		line.add_child(gap)
-		line.add_child(_career_cell("CLUB", 108, size, ink, HORIZONTAL_ALIGNMENT_LEFT))
+		line.add_child(_career_cell("CLUB", 96, size, ink, HORIZONTAL_ALIGNMENT_LEFT))
 	else:
-		var crest := _face_chip(Vector2(22, 22), _career_fill(str(rec.get("name", ""))), _career_mark(str(rec.get("name", ""))))
-		crest.custom_minimum_size = Vector2(22, 22)
-		var mark := crest.get_node_or_null("Mark") as Label
-		if mark != null:
-			mark.add_theme_font_size_override("font_size", 9)
+		var crest := _face_chip(Vector2(36, 36), _career_fill(str(rec.get("name", ""))), _career_mark(str(rec.get("name", ""))))
+		crest.custom_minimum_size = Vector2(36, 36)
+		_paint_career_crest(crest, crest.get_node_or_null("Mark") as Label, str(rec.get("name", "")))
 		line.add_child(crest)
-		line.add_child(_career_cell(str(rec.get("name", "")), 108, size, GOLD if you else ink, HORIZONTAL_ALIGNMENT_LEFT))
+		line.add_child(_career_cell(str(rec.get("name", "")), 96, 13, GOLD if you else ink, HORIZONTAL_ALIGNMENT_LEFT))
 	line.add_child(_career_cell("P" if header else str(int(rec.get("played", 0))), 24, size, ink, HORIZONTAL_ALIGNMENT_CENTER))
 	line.add_child(_career_cell("W" if header else str(int(rec.get("won", 0))), 24, size, ink, HORIZONTAL_ALIGNMENT_CENTER))
 	line.add_child(_career_cell("D" if header else str(int(rec.get("drawn", 0))), 24, size, ink, HORIZONTAL_ALIGNMENT_CENTER))
@@ -2249,7 +2260,7 @@ func _career_table_line(pos: int, rec: Dictionary, header: bool) -> Control:
 
 func _career_cell(text: String, width: float, font_size: int, color: Color, align: HorizontalAlignment) -> Label:
 	var label := _label(text, font_size, color, bold_font)
-	label.custom_minimum_size = Vector2(width, 18)
+	label.custom_minimum_size = Vector2(width, 28)
 	label.horizontal_alignment = align
 	label.clip_text = true
 	return label

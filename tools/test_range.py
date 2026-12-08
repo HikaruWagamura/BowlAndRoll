@@ -78,6 +78,11 @@ class RangeTests(unittest.TestCase):
         self.assertIn("0.96", GREEN)
         self.assertIn("2.55", GREEN)
         self.assertEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 42.0)
+        self.assertIn("show_range_camera(true)", UI)
+        self.assertIn("OVERVIEW", MATCH)
+        self.assertIn("FOLLOW", MATCH)
+        self.assertIn("_dump(\"range_overhead\")", MATCH)
+        self.assertIn("green.chase = false", MATCH)
 
     def test_patches_mix_shapes_and_minus_zones(self) -> None:
         self.assertIn('"shape": "oval"', LAYOUT)

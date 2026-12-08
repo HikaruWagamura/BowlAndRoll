@@ -3543,6 +3543,11 @@ func _hudshot() -> void:
 		ui.show_board("You", 4, "Ivy", 2)
 		ui.show_match("4 ENDS")
 		if weather != null:
+			weather.rain = WeatherScript.RAIN_CLEAR
+			weather.base_mph = 8.0
+			weather.dir = Vector2(0.0, 1.0)
+			weather._gust = 0.0
+			weather._wobble = 0.0
 			ui.show_weather(weather)
 		ui.set_power_ratio(0.62)
 	if rink != null:

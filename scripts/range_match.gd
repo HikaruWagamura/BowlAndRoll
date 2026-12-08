@@ -498,6 +498,16 @@ func _rangetest() -> void:
 	_dump("range_hero_edge")
 	if green != null:
 		green.pose_lock = false
+		green.chase = false
+		ui.show_camera_mode(false)
+		green.reset_view()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump("range_overhead")
+	if green != null:
+		green.chase = true
+		ui.show_camera_mode(true)
 		green.reset_view()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
