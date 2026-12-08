@@ -300,7 +300,7 @@ func save_season(data: Dictionary) -> void:
 
 
 func note_career(fixture: Dictionary, you_points: int, them_points: int, you_won: bool) -> void:
-	career = ClubCareer.record_player(season(), fixture, you_points, them_points, you_won)
+	career = ClubCareer.skip_idle_weeks(ClubCareer.record_player(season(), fixture, you_points, them_points, you_won))
 	_pay_career()
 	_grant_career_honours()
 	save_profile()

@@ -21,7 +21,8 @@ FACES = (ROOT / "scripts" / "live_faces.gd").read_text(encoding="utf-8")
 class CareerWeatherTests(unittest.TestCase):
     def test_home_board_tile_is_career(self) -> None:
         self.assertIn('"CAREER"', MENU)
-        self.assertIn("52 weeks · cups · weather", MENU)
+        self.assertIn("League · cup · weather", MENU)
+        self.assertIn("WEEK %d / 52", MENU)
         self.assertIn('"career"', MENU)
         self.assertNotIn('"THE BOARD", "Wins · ends · runs"', MENU)
 
@@ -226,6 +227,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("const LEAGUE_NIGHTS := 22", CAREER)
         self.assertIn("const DIVISION_SIZE := 12", CAREER)
         self.assertIn("func roll_year(", CAREER)
+        self.assertIn("func skip_idle_weeks(", CAREER)
         self.assertIn("func table_rows(", CAREER)
         self.assertIn("drawn", CAREER)
         self.assertIn("KIND_CUP", CAREER)

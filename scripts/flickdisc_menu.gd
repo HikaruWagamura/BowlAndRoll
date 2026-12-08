@@ -1335,7 +1335,7 @@ func _build_home() -> void:
 		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
 		_home_card(page, Rect2(28, 584, 236, 136), "RANGE", "Six bowls · gold zones", _home_art.get("practice") as Texture2D, "range", true),
-		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "52 weeks · cups · weather", _home_art.get("board") as Texture2D, "career", true),
+		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "League · cup · weather", _home_art.get("board") as Texture2D, "career", true),
 	]
 
 	home_record_box = Panel.new()
@@ -1412,11 +1412,12 @@ func _home_card(page: Control, rect: Rect2, title: String, body: String, art_tex
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(heading)
-	var detail := _label(body, 15, CREAM, body_font)
+	var detail := _label(body, 13, CREAM, body_font)
 	detail.name = "Detail"
-	detail.position = Vector2(14, 42)
-	detail.size = Vector2(rect.size.x - 28, 22)
+	detail.position = Vector2(10, 42)
+	detail.size = Vector2(rect.size.x - 20, 22)
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.clip_text = true
 	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(detail)
 	var well := Panel.new()
@@ -1879,14 +1880,15 @@ func _set_career_mode(mode: String) -> void:
 func _play_career_week() -> void:
 	if profile == null:
 		return
-	var season: Dictionary = profile.season()
+	var season: Dictionary = ClubCareer.skip_idle_weeks(profile.season())
+	profile.save_season(season)
 	var fixture: Dictionary = ClubCareer.next_fixture(season)
 	if fixture.is_empty():
 		profile.save_season(ClubCareer.roll_year(season))
 		_sync_career()
 		return
 	if not ClubCareer.is_playable(season, fixture):
-		profile.save_season(ClubCareer.advance_week(season, fixture))
+		profile.save_season(ClubCareer.skip_idle_weeks(ClubCareer.advance_week(season, fixture)))
 		_toast(str(profile.season().get("bulletin", "The table moved.")))
 		_sync_career()
 		return
@@ -1914,7 +1916,9 @@ func _play_career_week() -> void:
 func _sync_career() -> void:
 	if profile == null:
 		return
-	var season: Dictionary = profile.season()
+	var season: Dictionary = ClubCareer.skip_idle_weeks(profile.season())
+	profile.career = season
+	profile.save_profile()
 	var fixture: Dictionary = ClubCareer.next_fixture(season)
 	var week := int(season.get("week", 0))
 	if career_week_label != null:

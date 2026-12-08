@@ -286,6 +286,26 @@ static func next_fixture(season: Dictionary) -> Dictionary:
 	return {}
 
 
+static func skip_idle_weeks(season: Dictionary) -> Dictionary:
+	# Empty table weeks are not a game. Jump to the next night you can bowl,
+	# and keep the last real bulletin so a win is not replaced by "quiet week".
+	var keep := str(season.get("bulletin", ""))
+	var guard := 0
+	while guard < WEEKS:
+		var fixture := next_fixture(season)
+		if fixture.is_empty():
+			break
+		if str(fixture.get("stage", "")) == "end":
+			break
+		if is_playable(season, fixture):
+			break
+		advance_week(season, fixture)
+		guard += 1
+	if keep != "":
+		season["bulletin"] = keep
+	return season
+
+
 static func is_playable(season: Dictionary, fixture: Dictionary) -> bool:
 	if fixture.is_empty():
 		return false
