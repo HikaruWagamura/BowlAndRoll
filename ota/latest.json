@@ -1,10 +1,10 @@
 {
-  "version": "1.5.94",
-  "version_code": 103,
+  "version": "1.5.95",
+  "version_code": 104,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.94.pck",
-  "pck_sha256": "20b5039b4e3d19ac3fd6352de71f0c40a208489c7795cfed4b589e6e954fb890",
-  "notes": "The five bowls sit under the power bar. Specials stay one bowl until you tap it.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.95.pck",
+  "pck_sha256": "dca979a3ee74d077f0c13778a4005de86f89e1b11130550d18fb92f9b9c31e49",
+  "notes": "Range board, 12-club career, cyan HUD.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
