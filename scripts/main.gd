@@ -371,6 +371,22 @@ func _careershot() -> void:
 		await RenderingServer.frame_post_draw
 		_quiet_chrome()
 		_dump_menu("career_table")
+	if menu != null and menu.has_method("_open_career_sheet"):
+		menu._open_career_sheet()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_quiet_chrome()
+		_dump_menu("career_settings")
+		if menu.career_sheet != null:
+			menu.career_sheet.visible = false
+	if menu != null:
+		menu.open_screen("career_green")
+		if menu.has_method("_layout_shell"):
+			menu._layout_shell()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_quiet_chrome()
+		_dump_menu("career_green")
 	print("CAREERSHOT done")
 	get_tree().quit(0)
 

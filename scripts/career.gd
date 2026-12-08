@@ -6,6 +6,7 @@ extends RefCounted
 
 const LiveFaces := preload("res://scripts/live_faces.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
 
 const YOU := "You"
 const VERSION := 3
@@ -18,6 +19,23 @@ const WIN_PTS := 3
 const DRAW_PTS := 1
 const MODES: PackedStringArray = ["random", "still", "max_wind", "max_rain", "ultimate"]
 const MODE_NAMES: PackedStringArray = ["RANDOM", "STILL", "MAX WIND", "MAX RAIN", "ULTIMATE"]
+const RACES: PackedStringArray = ["to_11", "ends_4", "to_21"]
+const RACE_NAMES: PackedStringArray = ["FIRST TO 11", "4 ENDS", "FIRST TO 21"]
+const RINK_POOL: PackedStringArray = [
+	"club", "village", "garden", "coastal", "harbour", "county",
+	"alpine", "desert", "orchard", "meadow", "night", "stadium",
+]
+const MEND_GOLD := 40
+const MEND_WEAR := 36
+const PEOPLE: Array[String] = [
+	"😎", "🤓", "🤠", "🥳", "😇", "🧐", "😊", "🙂",
+	"😉", "😌", "😏", "😺", "🧑", "👨", "👩", "🧓",
+	"👴", "👵", "👱", "👨‍🦰", "👩‍🦰", "👨‍🦱", "👩‍🦱", "👨‍🦳",
+	"👩‍🦳", "🧔", "👨‍🍳", "👩‍🍳", "👨‍🌾", "👩‍🌾", "👨‍⚕️", "👩‍⚕️",
+	"👨‍🎓", "👩‍🎓", "👨‍🏫", "👩‍🏫", "👨‍💼", "👩‍💼", "👨‍🔬", "👩‍🔬",
+	"👨‍🎨", "👩‍🎨", "💂", "🕵️", "👷", "👨‍🔧", "👩‍🔧", "🧑‍🎤",
+	"🧑‍🚀", "🧑‍⚖️", "🦸", "🧚",
+]
 const MONTHS: PackedStringArray = [
 	"JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
 	"JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
@@ -92,6 +110,112 @@ static func names() -> PackedStringArray:
 	for row in CAST:
 		out.append(str(row["name"]))
 	return out
+
+
+static func _name_hash(ident: String) -> int:
+	var h := 2166136261
+	for b in ident.to_utf8_buffer():
+		h = (h ^ int(b)) * 16777619
+		h = h & 0x7fffffff
+	return h
+
+
+static func emoji_of(name: String) -> String:
+	var ident := name.strip_edges()
+	if ident == "" or ident == YOU:
+		return "🙂"
+	var assigned := {}
+	var used := { "🙂": true }
+	var roster: Array = []
+	for row in CAST:
+		roster.append(str(row["name"]))
+	for extra in RESERVE:
+		roster.append(str(extra))
+	for row in COUNTY:
+		var ident_c := str(row["name"])
+		if ident_c not in roster:
+			roster.append(ident_c)
+	for row in NATIONAL:
+		var ident_n := str(row["name"])
+		if ident_n not in roster:
+			roster.append(ident_n)
+	for row in COUNTRY:
+		var ident_k := str(row["name"])
+		if ident_k not in roster:
+			roster.append(ident_k)
+	roster.sort()
+	for who in roster:
+		var h := _name_hash(str(who))
+		var pick := PEOPLE[h % PEOPLE.size()]
+		var guard := 0
+		while used.has(pick) and guard < PEOPLE.size():
+			h += 1
+			pick = PEOPLE[h % PEOPLE.size()]
+			guard += 1
+		used[pick] = true
+		assigned[str(who)] = pick
+	if assigned.has(ident):
+		return str(assigned[ident])
+	return PEOPLE[_name_hash(ident) % PEOPLE.size()]
+
+
+static func rink_id_of(name: String, yours: String = "club") -> String:
+	if name == YOU or name.strip_edges() == "":
+		return yours if yours != "" else "club"
+	return str(RINK_POOL[_name_hash(name) % RINK_POOL.size()])
+
+
+static func rink_title_of(name: String, yours: String = "club") -> String:
+	var ident := rink_id_of(name, yours)
+	return str(ClubEconomy.arena_of(ident).get("name", "Club green"))
+
+
+static func venue_arena(season: Dictionary, fixture: Dictionary, yours: String = "club") -> String:
+	if bool(fixture.get("home", true)):
+		return yours if yours != "" else "club"
+	return rink_id_of(str(fixture.get("them", "")), yours)
+
+
+static func race_of(season: Dictionary) -> String:
+	var race := str(season.get("race", "to_11"))
+	if RACES.find(race) < 0:
+		return "to_11"
+	return race
+
+
+static func race_label(race: String) -> String:
+	var i := RACES.find(race)
+	if i < 0:
+		return "FIRST TO 11"
+	return str(RACE_NAMES[i])
+
+
+static func match_index_of(season: Dictionary) -> int:
+	match race_of(season):
+		"ends_4":
+			return 1
+		"to_21":
+			return 3
+		_:
+			return 4
+
+
+static func wear_of(season: Dictionary) -> int:
+	return clampi(int(season.get("green_wear", 0)), 0, 100)
+
+
+static func wear_line(season: Dictionary) -> String:
+	var wear := wear_of(season)
+	if wear >= 70:
+		return "Needs a cut"
+	if wear >= 35:
+		return "Worn"
+	return "Good"
+
+
+static func mend_green(season: Dictionary) -> Dictionary:
+	season["green_wear"] = maxi(0, wear_of(season) - MEND_WEAR)
+	return season
 
 
 static func mark_of(season: Dictionary, rival: String) -> float:
@@ -246,6 +370,8 @@ static func roll_year(season: Dictionary) -> Dictionary:
 	built["scouted"] = bool(moved.get("scouted", false))
 	built["bulletin"] = str(moved.get("bulletin", "A new year."))
 	built["purse_due"] = int(season.get("purse_due", 0)) + int(moved.get("gold", 0))
+	built["race"] = race_of(season)
+	built["green_wear"] = wear_of(season)
 	return built
 
 
@@ -269,6 +395,10 @@ static func ensure(data) -> Dictionary:
 		return fresh
 	if str(season.get("mode", "")) == "":
 		season["mode"] = "random"
+	if str(season.get("race", "")) == "" or RACES.find(str(season.get("race", ""))) < 0:
+		season["race"] = "to_11"
+	if not season.has("green_wear"):
+		season["green_wear"] = 0
 	if typeof(season.get("record", {})) != TYPE_DICTIONARY:
 		season["record"] = _fresh_record()
 	_ensure_marks(season)
@@ -317,20 +447,31 @@ static func is_playable(season: Dictionary, fixture: Dictionary) -> bool:
 	return str(fixture.get("them", "")) != ""
 
 
-static func format_line(fixture: Dictionary) -> String:
+static func format_line(fixture: Dictionary, season: Dictionary = {}) -> String:
 	var kind := str(fixture.get("kind", KIND_BYE))
 	var stage := stage_title(str(fixture.get("stage", "")))
 	var home := bool(fixture.get("home", true))
-	var venue := "Home" if home else "Away"
+	var them := str(fixture.get("them", ""))
+	var yours := str(season.get("arena", "club"))
+	var race := "First to 11"
+	match race_of(season):
+		"ends_4":
+			race = "4 ends"
+		"to_21":
+			race = "First to 21"
+		_:
+			race = "First to 11"
+	var green := rink_title_of(YOU if home else them, yours)
+	var venue := "Home · %s" % green if home else "Away · %s" % green
 	if kind == KIND_BYE:
 		if str(fixture.get("stage", "")) == "end":
 			return "The table is final. A new year waits."
 		return "No league night. The other clubs are resting."
 	if kind == KIND_LEAGUE:
-		return "%s · Four ends · %s." % [venue, division_title(int(fixture.get("division", 3))).to_lower().capitalize()]
+		return "%s · %s · %s." % [venue, race, division_title(int(fixture.get("division", 3))).to_lower().capitalize()]
 	if stage != "":
-		return "%s · %s · Four ends." % [stage, venue]
-	return "%s · Four ends." % venue
+		return "%s · %s · %s." % [stage, venue, race]
+	return "%s · %s." % [venue, race]
 
 
 static func standing_lines(season: Dictionary) -> PackedStringArray:
@@ -479,6 +620,8 @@ static func record_player(season: Dictionary, fixture: Dictionary, you_points: i
 	season["results"] = results
 	_note_form(season, won, draw)
 	_note_record(season, you_points, them_points, won, draw, kind)
+	if bool(fixture.get("home", true)):
+		season["green_wear"] = clampi(wear_of(season) + 8, 0, 100)
 	var scout_note := false
 	if kind == KIND_LEAGUE:
 		var div := int(fixture.get("division", division_of(season)))
@@ -669,6 +812,8 @@ static func _season_from_rosters(year: int, divisions: Dictionary, reserve: Arra
 		"purse_due": 0,
 		"marks": kept_marks,
 		"bulletin": "A new local year.",
+		"race": "to_11",
+		"green_wear": 0,
 	}
 
 

@@ -210,7 +210,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertNotIn("#C45A3A", compass)
         self.assertIn("#5CFFF2", compass)
         self.assertIn("#F5C84B", compass)
-        self.assertIn("Vector2(104, 104)", MENU)
+        self.assertIn("Vector2(88, 88)", MENU)
         self.assertIn("Vector2(36, 36)", MENU)
         self.assertIn("_bowl_crest(fill)", MENU)
 
@@ -248,6 +248,27 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertNotIn("for pass in", CAREER)
         self.assertIn("for tour in 2:", CAREER)
         self.assertIn("const MODES: PackedStringArray =", CAREER)
+
+    def test_career_faces_settings_and_home_green(self) -> None:
+        self.assertIn("func emoji_of(", CAREER)
+        self.assertIn("func rink_id_of(", CAREER)
+        self.assertIn("FIRST TO 11", CAREER)
+        self.assertIn("First to 11", CAREER)
+        self.assertIn("YOUR GREEN", MENU)
+        self.assertIn('_button("SET", 14)', MENU)
+        self.assertIn("func _open_career_sheet(", MENU)
+        self.assertIn("RESTART CAREER", MENU)
+        self.assertIn("MEND GREEN", MENU)
+        self.assertIn("career_table_scroll", MENU)
+        self.assertIn("fill_width", MENU)
+        self.assertIn("TO 11", LAWN)
+        self.assertIn("match_index_of", MENU)
+        self.assertNotIn("Still, max wind, max rain, or ultimate override the green.", MENU)
+        self.assertNotIn("_bowl_crest(GOLD)", MENU)
+        faces = set()
+        # CAST names in career.gd must each be handed to emoji_of.
+        self.assertIn('"Sally Quinn"', CAREER)
+        self.assertIn("const PEOPLE", CAREER)
 
     def test_twelve_club_circle_is_twenty_two_nights(self) -> None:
         n = 12

@@ -13,6 +13,8 @@ func _init() -> void:
 	failed += _check_relegation()
 	failed += _check_letter()
 	failed += _check_record_survives()
+	failed += _check_faces()
+	failed += _check_race()
 	if failed > 0:
 		push_error("CAREER_CHECK failed %d" % failed)
 		quit(1)
@@ -216,6 +218,40 @@ func _check_record_survives() -> int:
 		return _fail("season count should tick")
 	if ClubCareer.table_rows(rolled)[0].get("played", 1) != 0:
 		return _fail("the new year should open on a fresh table")
+	return 0
+
+
+func _check_faces() -> int:
+	var seen := {}
+	if ClubCareer.emoji_of("You") != "🙂":
+		return _fail("you should keep a simple face")
+	for row in ClubCareer.CAST:
+		var name := str(row["name"])
+		var face := ClubCareer.emoji_of(name)
+		if face == "":
+			return _fail("%s has no face" % name)
+		if face == "🙂":
+			return _fail("%s stole your face" % name)
+		if seen.has(face):
+			return _fail("%s and %s share a face" % [name, seen[face]])
+		seen[face] = name
+	if ClubCareer.emoji_of("Sally Quinn") == ClubCareer.emoji_of("Carl Voss"):
+		return _fail("Sally and Carl should not share a face")
+	return 0
+
+
+func _check_race() -> int:
+	var season := ClubCareer.new_season(1)
+	if ClubCareer.race_of(season) != "to_11":
+		return _fail("new career should be first to 11")
+	if ClubCareer.match_index_of(season) != 4:
+		return _fail("first to 11 should be match index 4")
+	season = ClubCareer.skip_idle_weeks(season)
+	var line := ClubCareer.format_line(ClubCareer.next_fixture(season), season)
+	if line.find("First to 11") < 0:
+		return _fail("fixture line should say first to 11, got %s" % line)
+	if ClubCareer.rink_id_of("Sally Quinn") == "":
+		return _fail("Sally needs a rink")
 	return 0
 
 

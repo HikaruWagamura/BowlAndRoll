@@ -34,6 +34,7 @@ const MATCHES := [
 	{"ends": 4, "points": 0, "label": "4 ENDS"},
 	{"ends": 0, "points": 10, "label": "TO 10"},
 	{"ends": 0, "points": 21, "label": "TO 21"},
+	{"ends": 0, "points": 11, "label": "TO 11"},
 ]
 
 var throws_left := BOWLS_PER_END
