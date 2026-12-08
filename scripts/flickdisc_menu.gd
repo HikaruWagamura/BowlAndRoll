@@ -1765,7 +1765,7 @@ func _build_chaos() -> void:
 
 
 func _build_career() -> void:
-	var built: Dictionary = _column_page(56, 36, false, true)
+	var built: Dictionary = _column_page(56, 36, false, true, 0)
 	var page := built["page"] as Control
 	var box := built["box"] as VBoxContainer
 	pages["career"] = page
@@ -1783,19 +1783,28 @@ func _build_career() -> void:
 	mark.anchor_left = 1.0
 	mark.anchor_right = 1.0
 	mark.offset_left = -132.0
-	mark.offset_top = 8.0
-	mark.offset_right = -12.0
-	mark.offset_bottom = 48.0
+	mark.offset_top = 10.0
+	mark.offset_right = -8.0
+	mark.offset_bottom = 54.0
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(mark)
-	box.add_child(_title("CAREER"))
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_left", 16)
+	inset.add_theme_constant_override("margin_right", 16)
+	var inner := VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.add_theme_constant_override("separation", 10)
+	inset.add_child(inner)
+	box.add_child(inset)
+	inner.add_child(_title("CAREER"))
 	career_week_label = _label("YEAR 1  ·  LOCAL DIVISION 3  ·  WEEK 1 / 52", 14, GOLD, bold_font)
 	career_week_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(career_week_label)
+	inner.add_child(career_week_label)
 	career_kind_label = _label("LEAGUE", 12, CREAM, bold_font)
 	career_kind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(career_kind_label)
-	box.add_child(_wrapped("Three points for a win. Top three go up. Club cup is a knockout."))
+	inner.add_child(career_kind_label)
+	inner.add_child(_wrapped("Three points for a win. Top three go up. Club cup is a knockout."))
 	career_path_row = HBoxContainer.new()
 	career_path_row.add_theme_constant_override("separation", 6)
 	for title in ["DIV 3", "DIV 2", "DIV 1", "CUP", "SCOUT"]:
@@ -1805,7 +1814,7 @@ func _build_career() -> void:
 		chip.set_meta("career_path", title)
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		career_path_row.add_child(chip)
-	box.add_child(career_path_row)
+	inner.add_child(career_path_row)
 	career_form = HBoxContainer.new()
 	career_form.add_theme_constant_override("separation", 6)
 	career_form.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1815,7 +1824,7 @@ func _build_career() -> void:
 		mark_dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mark_dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		career_form.add_child(mark_dot)
-	box.add_child(career_form)
+	inner.add_child(career_form)
 	var fixture := PanelContainer.new()
 	fixture.add_theme_stylebox_override("panel", _chrome(Color(0.10, 0.08, 0.16, 0.96), GOLD, 2, 18, 14, 1.4, Color(0.96, 0.72, 0.12, 0.28)))
 	var fix_col := VBoxContainer.new()
@@ -1842,18 +1851,18 @@ func _build_career() -> void:
 	career_forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	fix_col.add_child(career_forecast)
 	fixture.add_child(fix_col)
-	box.add_child(fixture)
+	inner.add_child(fixture)
 	career_bulletin = _wrapped("The local leagues are drawn. You start in Division 3.")
-	box.add_child(career_bulletin)
+	inner.add_child(career_bulletin)
 	career_play_btn = _primary("PLAY THIS WEEK", _play_career_week)
-	box.add_child(career_play_btn)
+	inner.add_child(career_play_btn)
 	var green_card := _wide_card("YOUR GREEN", "Play at home and away. Mend and upgrade with gold.", "OPEN")
 	green_card.pressed.connect(func() -> void:
 		_tap()
 		_show("career_green")
 	)
-	box.add_child(green_card)
-	box.add_child(_kicker("THE TABLE"))
+	inner.add_child(green_card)
+	inner.add_child(_kicker("THE TABLE"))
 	career_peek_row = HBoxContainer.new()
 	career_peek_row.add_theme_constant_override("separation", 6)
 	for div in [3, 2, 1]:
@@ -1863,31 +1872,47 @@ func _build_career() -> void:
 		peek.set_meta("career_div", div)
 		peek.pressed.connect(_peek_division.bind(div))
 		career_peek_row.add_child(peek)
-	box.add_child(career_peek_row)
+	inner.add_child(career_peek_row)
 	career_zone_label = _label("Top 3 are promoted. This is the floor.", 13, MUTED, bold_font)
 	career_zone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(career_zone_label)
+	inner.add_child(career_zone_label)
 	career_table_scroll = ScrollContainer.new()
 	career_table_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	career_table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	career_table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	career_table_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_table_scroll.custom_minimum_size = Vector2(0, 420)
-	career_table_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
-	box.add_child(career_table_scroll)
+	career_table_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var table_bleed := MarginContainer.new()
+	table_bleed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	table_bleed.add_theme_constant_override("margin_left", -16)
+	table_bleed.add_theme_constant_override("margin_right", -16)
+	table_bleed.add_child(career_table_scroll)
+	box.add_child(table_bleed)
 	career_table = VBoxContainer.new()
 	career_table.add_theme_constant_override("separation", 2)
-	career_table.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	career_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	career_table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	career_table.custom_minimum_size = Vector2(540, 0)
 	career_table_scroll.add_child(career_table)
+	var foot := MarginContainer.new()
+	foot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_theme_constant_override("margin_left", 16)
+	foot.add_theme_constant_override("margin_right", 16)
+	var foot_box := VBoxContainer.new()
+	foot_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot_box.add_theme_constant_override("separation", 10)
+	foot.add_child(foot_box)
+	box.add_child(foot)
 	career_record_label = _label("CAREER  0P  0W  0D  0L", 13, GOLD, bold_font)
 	career_record_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(career_record_label)
-	box.add_child(_gap(8))
+	foot_box.add_child(career_record_label)
+	foot_box.add_child(_gap(8))
 	var practice_card := _wide_card("PRACTICE", "Open green, pegs, draw to the jack. Nothing on the table.", "OPEN")
 	practice_card.pressed.connect(func() -> void:
 		_tap()
 		_show("practice")
 	)
-	box.add_child(practice_card)
+	foot_box.add_child(practice_card)
 	_build_career_sheet(page)
 
 
@@ -2049,9 +2074,9 @@ func _build_career_green() -> void:
 	mark.anchor_left = 1.0
 	mark.anchor_right = 1.0
 	mark.offset_left = -132.0
-	mark.offset_top = 8.0
-	mark.offset_right = -12.0
-	mark.offset_bottom = 48.0
+	mark.offset_top = 10.0
+	mark.offset_right = -8.0
+	mark.offset_bottom = 54.0
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(mark)
 	box.add_child(_title("YOUR GREEN"))
@@ -2381,12 +2406,17 @@ func _paint_career_table(season: Dictionary) -> void:
 
 func _career_table_row(cells: Array, fill: Color, ink: Color, strong: bool) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.add_theme_stylebox_override("panel", _flat(fill, fill, 0, 6, 2))
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _flat(fill, fill, 0, 0, 0))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_child(row)
-	var widths := [22, 30, 108, 22, 22, 22, 22, 26, 26, 30, 34]
+	var lead := Control.new()
+	lead.custom_minimum_size = Vector2(14, 30)
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lead)
+	var widths := [22, 28, 96, 22, 22, 22, 22, 26, 26, 30, 36]
 	for i in cells.size():
 		var label := _label(str(cells[i]), 14 if strong else 13, ink, bold_font)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2399,9 +2429,14 @@ func _career_table_row(cells: Array, fill: Color, ink: Color, strong: bool) -> P
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		elif i == 2:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		else:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(label)
+	var tail := Control.new()
+	tail.custom_minimum_size = Vector2(20, 30)
+	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(tail)
 	return panel
 
 
@@ -6643,7 +6678,7 @@ func _initial() -> String:
 	return trimmed.substr(0, 1).to_upper()
 
 
-func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool = false) -> Dictionary:
+func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool = false, side: int = 16) -> Dictionary:
 	var page := Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -6656,7 +6691,7 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	page.add_child(scroll)
 	var inner := PanelContainer.new()
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inner.custom_minimum_size = Vector2(0 if fill_width else 508, 720)
+	inner.custom_minimum_size = Vector2(540 if fill_width else 508, 720)
 	if hub:
 		var wash := StyleBoxTexture.new()
 		wash.texture = preload("res://assets/club_backdrop.png")
@@ -6666,14 +6701,14 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	scroll.add_child(inner)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_left", side)
+	margin.add_theme_constant_override("margin_right", side)
 	margin.add_theme_constant_override("margin_top", int(top))
 	margin.add_theme_constant_override("margin_bottom", int(bottom))
 	inner.add_child(margin)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.custom_minimum_size = Vector2(0 if fill_width else 508, 0)
+	box.custom_minimum_size = Vector2(540 if fill_width else 508, 0)
 	box.add_theme_constant_override("separation", 10)
 	margin.add_child(box)
 	if hub:

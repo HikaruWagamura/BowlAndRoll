@@ -174,14 +174,14 @@ func _ready() -> void:
 	_build_emojis()
 	_build_summary()
 	_build_callout()
-	sound_button = _make_button("SOUND", Vector2(450.0, 4.0), Vector2(72.0, 34.0))
+	sound_button = _make_button("SOUND", Vector2(474.0, 4.0), Vector2(58.0, 34.0))
 	sound_button.add_theme_font_size_override("font_size", 12)
 	sound_button.z_index = 24
 	_paint_sync(sound_button, true)
 	sound_button.pressed.connect(_toggle_sound_sheet)
 
-	status_label = _make_label(Vector2(16.0, 88.0), Vector2(470.0, 20.0), 13, Color(0.95, 0.99, 0.96))
-	score_label = _make_label(Vector2(16.0, 108.0), Vector2(470.0, 18.0), 12, Color(0.78, 0.92, 0.86))
+	status_label = _make_label(Vector2(16.0, 78.0), Vector2(470.0, 20.0), 13, Color(0.95, 0.99, 0.96))
+	score_label = _make_label(Vector2(16.0, 98.0), Vector2(470.0, 18.0), 12, Color(0.78, 0.92, 0.86))
 
 	_build_aim_dial()
 	_build_power_meter()
@@ -195,7 +195,7 @@ func _ready() -> void:
 	_paint_sync(reset_button, false)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
 
-	overview_button = _make_button("📷", Vector2(410.0, 4.0), Vector2(36.0, 34.0))
+	overview_button = _make_button("📷", Vector2(132.0, 4.0), Vector2(36.0, 34.0))
 	overview_button.add_theme_font_override("font", _camera_font())
 	overview_button.add_theme_font_size_override("font_size", 18)
 	_paint_sync(overview_button, false)
@@ -242,11 +242,14 @@ func set_power_ratio(power_ratio: float) -> void:
 			power_cap.add_theme_stylebox_override("panel", _power_cap_box)
 		_power_cap_box.bg_color = heat.lerp(Color(1.0, 0.96, 0.94), 0.35)
 		_power_cap_box.border_color = heat
-		_power_cap_box.shadow_color = Color(heat.r, heat.g, heat.b, 0.45)
+		_power_cap_box.shadow_color = Color(heat.r, heat.g, heat.b, 0.28 if ratio > 0.12 else 0.0)
+		_power_cap_box.shadow_size = 4 if ratio > 0.12 else 0
 		var cap_w := minf(fill_w + 2.0, power_track.size.x - 4.0) if power_track != null else fill_w
-		power_cap.size = Vector2(cap_w, 18.0)
-		power_cap.position = Vector2((power_track.size.x - cap_w) * 0.5 if power_track != null else 4.0, power_fill.position.y - 5.0)
-		power_cap.position.y = clampf(power_cap.position.y, 2.0, maxf(inner - 8.0, 2.0))
+		var cap_h := 14.0
+		power_cap.size = Vector2(cap_w, cap_h)
+		var cap_x := (power_track.size.x - cap_w) * 0.5 if power_track != null else 4.0
+		var floor_y := (power_track.size.y - cap_h - 8.0) if power_track != null else (inner - 10.0)
+		power_cap.position = Vector2(cap_x, clampf(power_fill.position.y - 4.0, 2.0, maxf(floor_y, 2.0)))
 	if power_max != null:
 		power_max.visible = ratio >= 0.94
 		if power_max.visible:
@@ -980,10 +983,10 @@ func _layout_hud() -> void:
 		ditch_button.visible = false
 		ditch_button.position = Vector2(172.0, 46.0 + top)
 	if status_label != null:
-		status_label.position = Vector2(16.0, 82.0 + top)
+		status_label.position = Vector2(16.0, 78.0 + top)
 		status_label.size = Vector2(470.0, 20.0)
 	if score_label != null:
-		score_label.position = Vector2(16.0, 102.0 + top)
+		score_label.position = Vector2(16.0, 98.0 + top)
 		score_label.size = Vector2(470.0, 18.0)
 	if power_track != null:
 		_power_home = Vector2(502.0, 88.0 + top)
@@ -1222,39 +1225,62 @@ func _layout_top_bar(top: float) -> void:
 		if weather_box != null:
 			weather_box.visible = false
 		return
+	# Match HUD: MENU / RESET / camera on the left, compass / SOUND on the
+	# right, Hikaru vs Marlow in the leftover centre of the 540-wide bar.
+	var hud_w := 540.0
+	var match_edge := 8.0
+	var match_gap := 4.0
+	var chip_w := 58.0
+	var chip_h := 34.0
+	var cam_w := 36.0
+	var compass_w := 72.0
 	if menu_button != null:
-		menu_button.position = Vector2(8.0, y)
-		menu_button.size = Vector2(58.0, 34.0)
+		menu_button.position = Vector2(match_edge, y)
+		menu_button.size = Vector2(chip_w, chip_h)
 		menu_button.add_theme_font_size_override("font_size", 12)
 	if reset_button != null:
-		reset_button.position = Vector2(70.0, y)
-		reset_button.size = Vector2(58.0, 34.0)
+		reset_button.position = Vector2(match_edge + chip_w + match_gap, y)
+		reset_button.size = Vector2(chip_w, chip_h)
 		reset_button.add_theme_font_size_override("font_size", 12)
+	if overview_button != null:
+		overview_button.visible = true
+		overview_button.position = Vector2(match_edge + (chip_w + match_gap) * 2.0, y)
+		overview_button.size = Vector2(cam_w, chip_h)
+	if camera_button != null:
+		camera_button.visible = false
+	var right_start := hud_w - match_edge - chip_w - match_gap - compass_w
 	if board != null:
-		board.position = Vector2(132.0, 2.0 + top)
-		board.size = Vector2(216.0, 48.0)
+		var board_w := 200.0
+		var board_x := (hud_w - board_w) * 0.5
+		board.position = Vector2(board_x, 2.0 + top)
+		board.size = Vector2(board_w, 48.0)
 		if board_you != null:
 			board_you.visible = true
 		if board_them != null:
 			board_them.visible = true
 		if board_race != null:
 			board_race.visible = true
+		if board_you != null:
+			board_you.position = Vector2(6.0, 2.0)
+			board_you.size = Vector2(56.0, 28.0)
+		if board_them != null:
+			board_them.position = Vector2(138.0, 2.0)
+			board_them.size = Vector2(56.0, 28.0)
+		if board_race != null:
+			board_race.position = Vector2(6.0, 30.0)
+			board_race.size = Vector2(188.0, 16.0)
 		if board_score != null:
 			board_score.visible = true
-			board_score.position = Vector2(70.0, 0.0)
+			board_score.position = Vector2(62.0, 0.0)
 			board_score.size = Vector2(76.0, 32.0)
-	if overview_button != null:
-		overview_button.visible = true
-		overview_button.position = Vector2(410.0, y)
-		overview_button.size = Vector2(36.0, 34.0)
-	if camera_button != null:
-		camera_button.visible = false
 	if sound_button != null:
-		sound_button.position = Vector2(450.0, y)
-		sound_button.size = Vector2(72.0, 34.0)
+		sound_button.position = Vector2(hud_w - match_edge - chip_w, y)
+		sound_button.size = Vector2(chip_w, chip_h)
 		sound_button.add_theme_font_size_override("font_size", 12)
 	if weather_box != null:
-		weather_box.position = Vector2(348.0, 0.0 + top)
+		weather_box.visible = true
+		weather_box.position = Vector2(right_start, maxf(0.0, top - 8.0))
+		weather_box.size = Vector2(compass_w, compass_w)
 
 
 func _place_top_chip(button: Button, x: float, y: float, w: float, h: float, font_size: int) -> void:
@@ -1371,8 +1397,8 @@ func _camera_font() -> Font:
 
 func _build_board() -> void:
 	board = Panel.new()
-	board.position = Vector2(132.0, 2.0)
-	board.size = Vector2(216.0, 48.0)
+	board.position = Vector2(170.0, 2.0)
+	board.size = Vector2(200.0, 48.0)
 	board.mouse_filter = Control.MOUSE_FILTER_STOP
 	board.z_index = 22
 	var box := StyleBoxFlat.new()
@@ -1388,19 +1414,19 @@ func _build_board() -> void:
 			match_cycle_requested.emit()
 	)
 	add_child(board)
-	board_you = _board_label(Vector2(8.0, 2.0), Vector2(64.0, 28.0), 13, Color("#F5C84B"))
+	board_you = _board_label(Vector2(6.0, 2.0), Vector2(56.0, 28.0), 13, Color("#F5C84B"))
 	board_you.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	board_you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	board_score = _board_label(Vector2(70.0, 0.0), Vector2(76.0, 32.0), 22, Color("#FFF6E8"))
+	board_score = _board_label(Vector2(62.0, 0.0), Vector2(76.0, 32.0), 22, Color("#FFF6E8"))
 	board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	board_score.add_theme_font_override("font", SHOUT_FONT)
 	board_score.add_theme_color_override("font_outline_color", Color(0.10, 0.04, 0.02, 0.88))
 	board_score.add_theme_constant_override("outline_size", 4)
-	board_them = _board_label(Vector2(144.0, 2.0), Vector2(64.0, 28.0), 13, Color("#9BE7FF"))
+	board_them = _board_label(Vector2(138.0, 2.0), Vector2(56.0, 28.0), 13, Color("#9BE7FF"))
 	board_them.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	board_them.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	board_race = _board_label(Vector2(8.0, 30.0), Vector2(200.0, 16.0), 9, Color("#F5C84B"))
+	board_race = _board_label(Vector2(6.0, 30.0), Vector2(188.0, 16.0), 9, Color("#F5C84B"))
 	board_race.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	board_race.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	board_race.text = "4 ENDS"
@@ -1424,8 +1450,8 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 
 func _build_weather_dial() -> void:
 	weather_box = Panel.new()
-	weather_box.position = Vector2(348.0, 0.0)
-	weather_box.size = Vector2(60.0, 62.0)
+	weather_box.position = Vector2(350.0, 0.0)
+	weather_box.size = Vector2(72.0, 72.0)
 	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.z_index = 22
 	var box := StyleBoxFlat.new()
@@ -1435,15 +1461,16 @@ func _build_weather_dial() -> void:
 	weather_box.add_theme_stylebox_override("panel", box)
 	add_child(weather_box)
 	weather_compass = WeatherCompassScript.new()
-	weather_compass.position = Vector2(2.0, 0.0)
-	weather_compass.size = Vector2(56.0, 48.0)
+	weather_compass.position = Vector2(0.0, 0.0)
+	weather_compass.size = Vector2(72.0, 72.0)
 	weather_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_compass)
 	weather_arrow = weather_compass
 	weather_mph = Label.new()
 	weather_mph.text = "STILL"
-	weather_mph.position = Vector2(0.0, 46.0)
-	weather_mph.size = Vector2(60.0, 16.0)
+	weather_mph.visible = false
+	weather_mph.position = Vector2(0.0, 0.0)
+	weather_mph.size = Vector2(72.0, 16.0)
 	weather_mph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weather_mph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_mph.add_theme_font_override("font", HUD_FONT)
@@ -1490,7 +1517,7 @@ func show_board(you_name: String, you_score: int, them_name: String, them_score:
 	if board_them != null:
 		board_them.text = _clip_name(them_name)
 	if board_score != null:
-		board_score.position = Vector2(70.0, 0.0)
+		board_score.position = Vector2(62.0, 0.0)
 		board_score.size = Vector2(76.0, 32.0)
 		board_score.text = "%d – %d" % [you_score, them_score]
 		board_score.add_theme_font_override("font", SHOUT_FONT)

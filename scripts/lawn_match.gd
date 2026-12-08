@@ -3613,25 +3613,50 @@ func _kitshot() -> void:
 
 
 func _hudshot() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if ui != null:
 		ui.visible = true
-		ui.show_board("You", 4, "Ivy", 2)
+		ui.show_board("Hikaru", 0, "Marlow", 0)
 		ui.show_match("4 ENDS")
 		if weather != null:
 			weather.rain = WeatherScript.RAIN_CLEAR
 			weather.base_mph = 8.0
-			weather.dir = Vector2(0.0, 1.0)
+			weather.dir = Vector2(0.72, -0.55).normalized()
 			weather._gust = 0.0
 			weather._wobble = 0.0
 			ui.show_weather(weather)
-		ui.set_power_ratio(0.62)
+		ui.set_power_ratio(0.0)
+		ui.show_computer("Marlow", 1)
 	if rink != null:
 		rink.pose_lock = false
 		rink.hold_mat_view()
+	if ui != null and ui.has_method("_layout_hud"):
+		ui._layout_hud()
+	if ui != null:
+		print("HUDSHOT_V2 cam_x=%.1f board_x=%.1f sound_w=%.1f compass=%s" % [
+			ui.overview_button.position.x if ui.overview_button != null else -1.0,
+			ui.board.position.x if ui.board != null else -1.0,
+			ui.sound_button.size.x if ui.sound_button != null else -1.0,
+			str(ui.weather_compass.size) if ui.weather_compass != null else "none",
+		])
 	for _i in 18:
 		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("club_hud_empty")
+	if ui != null:
+		ui.set_power_ratio(0.62)
+		ui.show_board("Hikaru", 0, "Marlow", 0)
+		ui.show_match("4 ENDS")
+		ui.show_computer("Marlow", 1)
+		if ui.has_method("_layout_hud"):
+			ui._layout_hud()
+	for _j in 6:
+		await get_tree().process_frame
+	if ui != null and ui.has_method("_layout_hud"):
+		ui._layout_hud()
 	await RenderingServer.frame_post_draw
 	await _dump_compare_shot("club_hud")
 	print("HUDSHOT done")
