@@ -3636,10 +3636,11 @@ func _hudshot() -> void:
 	if ui != null and ui.has_method("_layout_hud"):
 		ui._layout_hud()
 	if ui != null:
-		print("HUDSHOT_V2 cam_x=%.1f board_x=%.1f sound_w=%.1f compass=%s" % [
+		print("HUDSHOT_V2 cam_x=%.1f board_x=%.1f compass_x=%.1f sound_x=%.1f compass=%s" % [
 			ui.overview_button.position.x if ui.overview_button != null else -1.0,
 			ui.board.position.x if ui.board != null else -1.0,
-			ui.sound_button.size.x if ui.sound_button != null else -1.0,
+			ui.weather_box.position.x if ui.weather_box != null else -1.0,
+			ui.sound_button.position.x if ui.sound_button != null else -1.0,
 			str(ui.weather_compass.size) if ui.weather_compass != null else "none",
 		])
 	for _i in 18:

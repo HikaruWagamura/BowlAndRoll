@@ -1233,7 +1233,7 @@ func _layout_top_bar(top: float) -> void:
 	var chip_w := 58.0
 	var chip_h := 34.0
 	var cam_w := 36.0
-	var compass_w := 72.0
+	var compass_w := 48.0
 	if menu_button != null:
 		menu_button.position = Vector2(match_edge, y)
 		menu_button.size = Vector2(chip_w, chip_h)
@@ -1248,7 +1248,6 @@ func _layout_top_bar(top: float) -> void:
 		overview_button.size = Vector2(cam_w, chip_h)
 	if camera_button != null:
 		camera_button.visible = false
-	var right_start := hud_w - match_edge - chip_w - match_gap - compass_w
 	if board != null:
 		var board_w := 200.0
 		var board_x := (hud_w - board_w) * 0.5
@@ -1279,8 +1278,16 @@ func _layout_top_bar(top: float) -> void:
 		sound_button.add_theme_font_size_override("font_size", 12)
 	if weather_box != null:
 		weather_box.visible = true
-		weather_box.position = Vector2(right_start, maxf(0.0, top - 8.0))
+		var board_right := 370.0
+		if board != null:
+			board_right = board.position.x + board.size.x
+		var sound_left := hud_w - match_edge - chip_w
+		var compass_x := board_right + (sound_left - board_right - compass_w) * 0.5
+		weather_box.position = Vector2(compass_x, 2.0 + top)
 		weather_box.size = Vector2(compass_w, compass_w)
+		if weather_compass != null:
+			weather_compass.position = Vector2.ZERO
+			weather_compass.size = Vector2(compass_w, compass_w)
 
 
 func _place_top_chip(button: Button, x: float, y: float, w: float, h: float, font_size: int) -> void:
@@ -1450,8 +1457,8 @@ func _board_label(pos: Vector2, box: Vector2, font_size: int, color: Color) -> L
 
 func _build_weather_dial() -> void:
 	weather_box = Panel.new()
-	weather_box.position = Vector2(350.0, 0.0)
-	weather_box.size = Vector2(72.0, 72.0)
+	weather_box.position = Vector2(398.0, 2.0)
+	weather_box.size = Vector2(48.0, 48.0)
 	weather_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.z_index = 22
 	var box := StyleBoxFlat.new()
@@ -1462,7 +1469,7 @@ func _build_weather_dial() -> void:
 	add_child(weather_box)
 	weather_compass = WeatherCompassScript.new()
 	weather_compass.position = Vector2(0.0, 0.0)
-	weather_compass.size = Vector2(72.0, 72.0)
+	weather_compass.size = Vector2(48.0, 48.0)
 	weather_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weather_box.add_child(weather_compass)
 	weather_arrow = weather_compass
@@ -1470,7 +1477,7 @@ func _build_weather_dial() -> void:
 	weather_mph.text = "STILL"
 	weather_mph.visible = false
 	weather_mph.position = Vector2(0.0, 0.0)
-	weather_mph.size = Vector2(72.0, 16.0)
+	weather_mph.size = Vector2(48.0, 16.0)
 	weather_mph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weather_mph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	weather_mph.add_theme_font_override("font", HUD_FONT)
