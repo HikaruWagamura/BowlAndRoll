@@ -26,7 +26,6 @@ signal cue_cycle_requested
 signal overview_requested
 signal special_picked(ident: String)
 signal emoji_sent(ident: String)
-signal chat_sent(text: String)
 
 var status_label: Label
 var score_label: Label
@@ -93,9 +92,6 @@ var special_box: Control
 var special_buttons: Array = []
 var special_note: Label
 var emoji_box: Control
-var chat_box: Panel
-var chat_log: Label
-var chat_input: LineEdit
 
 const POWER_WIDTH := 250.0
 
@@ -142,7 +138,6 @@ func _ready() -> void:
 	_build_weather_dial()
 	_build_specials()
 	_build_emojis()
-	_build_chat()
 	_build_summary()
 	_build_callout()
 	sound_button = _make_button("SOUND", Vector2(450.0, 4.0), Vector2(72.0, 34.0))
@@ -325,10 +320,8 @@ func show_range_camera(on: bool) -> void:
 		show_camera_mode(camera_chase)
 	if overview_button != null:
 		overview_button.visible = not on
-	if emoji_box != null:
-		emoji_box.visible = false if on else emoji_box.visible
-	if chat_box != null:
-		chat_box.visible = on
+	if emoji_box != null and on:
+		emoji_box.visible = false
 	_layout_hud()
 
 
@@ -757,8 +750,6 @@ func blocks_shot_at(screen: Vector2) -> bool:
 		return true
 	if emoji_box != null and emoji_box.visible and _rect_hits(emoji_box, screen, 4.0):
 		return true
-	if chat_box != null and chat_box.visible and _rect_hits(chat_box, screen, 4.0):
-		return true
 	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button, sound_button]:
 		if _rect_hits(node, screen, 4.0):
 			return true
@@ -782,8 +773,6 @@ func show_bowl_controls(enabled: bool) -> void:
 		special_box.visible = false
 	if emoji_box != null:
 		emoji_box.visible = enabled and not _range_hud
-	if chat_box != null:
-		chat_box.visible = _range_hud
 	if hand_switch != null:
 		hand_switch.visible = enabled
 	if fore_button != null:
@@ -921,17 +910,7 @@ func _layout_hud() -> void:
 	var pad := _safe_pad()
 	var top := pad.x
 	var bottom := pad.y
-	if menu_button != null:
-		menu_button.position = Vector2(8.0, 4.0 + top)
-	if reset_button != null:
-		reset_button.position = Vector2(70.0, 4.0 + top)
-	if board != null:
-		board.position = Vector2(132.0, 2.0 + top)
-	if overview_button != null:
-		overview_button.visible = not _range_hud
-		overview_button.position = Vector2(410.0, 4.0 + top)
-	if sound_button != null:
-		sound_button.position = Vector2(450.0, 4.0 + top)
+	_layout_top_bar(top)
 	if cue_button != null:
 		cue_button.visible = false
 		cue_button.position = Vector2(228.0, 4.0 + top)
@@ -942,14 +921,6 @@ func _layout_hud() -> void:
 	if match_button != null:
 		match_button.visible = false
 		match_button.position = Vector2(12.0, 54.0 + top)
-	if camera_button != null:
-		camera_button.visible = _range_hud
-		camera_button.position = Vector2(348.0, 4.0 + top)
-		camera_button.size = Vector2(92.0, 34.0)
-	if weather_box != null:
-		weather_box.position = Vector2(348.0, 0.0 + top)
-		if _range_hud:
-			weather_box.visible = false
 	if ditch_button != null:
 		ditch_button.visible = false
 		ditch_button.position = Vector2(172.0, 46.0 + top)
@@ -970,12 +941,6 @@ func _layout_hud() -> void:
 		special_box.position = Vector2(388.0, 410.0 + top)
 	if emoji_box != null:
 		emoji_box.position = Vector2(12.0, 786.0 + top)
-	if chat_box != null:
-		var tall_chat := 960.0
-		if is_inside_tree():
-			tall_chat = get_viewport().get_visible_rect().size.y
-		chat_box.position = Vector2(12.0, tall_chat - 126.0 - bottom)
-		chat_box.visible = _range_hud
 	var tall := 960.0
 	if is_inside_tree():
 		tall = get_viewport().get_visible_rect().size.y
@@ -1127,86 +1092,82 @@ func show_emojis(on: bool) -> void:
 		emoji_box.visible = on and not _range_hud
 
 
-func _build_chat() -> void:
-	chat_box = Panel.new()
-	chat_box.position = Vector2(12.0, 834.0)
-	chat_box.size = Vector2(248.0, 88.0)
-	chat_box.visible = false
-	chat_box.z_index = 16
-	var bubble := StyleBoxFlat.new()
-	bubble.bg_color = Color(0.07, 0.10, 0.20, 0.94)
-	bubble.border_color = Color("#5CFFF2")
-	bubble.set_border_width_all(2)
-	bubble.set_corner_radius_all(16)
-	bubble.shadow_color = Color(0.36, 1.0, 0.95, 0.18)
-	bubble.shadow_size = 6
-	chat_box.add_theme_stylebox_override("panel", bubble)
-	add_child(chat_box)
-	chat_log = Label.new()
-	chat_log.position = Vector2(10.0, 6.0)
-	chat_log.size = Vector2(228.0, 36.0)
-	chat_log.text = "Chat"
-	chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	chat_log.clip_text = true
-	chat_log.add_theme_font_override("font", HUD_FONT)
-	chat_log.add_theme_font_size_override("font_size", 10)
-	chat_log.add_theme_color_override("font_color", Color("#FFF6E8"))
-	chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chat_box.add_child(chat_log)
-	chat_input = LineEdit.new()
-	chat_input.position = Vector2(10.0, 46.0)
-	chat_input.size = Vector2(172.0, 32.0)
-	chat_input.placeholder_text = "Say something…"
-	chat_input.max_length = 80
-	chat_input.add_theme_font_override("font", HUD_FONT)
-	chat_input.add_theme_font_size_override("font_size", 11)
-	chat_input.add_theme_color_override("font_color", Color("#FFF6E8"))
-	chat_input.add_theme_color_override("font_placeholder_color", Color("#8AA0B8"))
-	chat_input.add_theme_color_override("caret_color", Color("#F5C84B"))
-	var field := StyleBoxFlat.new()
-	field.bg_color = Color(0.05, 0.08, 0.16, 0.96)
-	field.border_color = Color("#F5C84B")
-	field.set_border_width_all(1)
-	field.set_corner_radius_all(12)
-	field.content_margin_left = 10
-	field.content_margin_right = 8
-	chat_input.add_theme_stylebox_override("normal", field)
-	chat_input.add_theme_stylebox_override("focus", field)
-	chat_input.text_submitted.connect(_send_chat)
-	chat_box.add_child(chat_input)
-	var send := Button.new()
-	send.text = "SEND"
-	send.position = Vector2(186.0, 46.0)
-	send.size = Vector2(52.0, 32.0)
-	send.add_theme_font_override("font", HUD_FONT)
-	send.add_theme_font_size_override("font_size", 9)
-	_paint_sync(send, true)
-	send.pressed.connect(func() -> void: _send_chat(chat_input.text))
-	chat_box.add_child(send)
-
-
-func _send_chat(raw: String) -> void:
-	var text := raw.strip_edges()
-	if text == "":
+func _layout_top_bar(top: float) -> void:
+	var y := 4.0 + top
+	if _range_hud:
+		var edge := 10.0
+		var gap := 8.0
+		var slot := (540.0 - edge * 2.0 - gap * 4.0) / 5.0
+		var h := 34.0
+		_place_top_chip(menu_button, edge, y, slot, h, 11)
+		_place_top_chip(reset_button, edge + slot + gap, y, slot, h, 11)
+		if board != null:
+			board.position = Vector2(edge + (slot + gap) * 2.0, y)
+			board.size = Vector2(slot, h)
+			if board_you != null:
+				board_you.visible = false
+			if board_them != null:
+				board_them.visible = false
+			if board_race != null:
+				board_race.visible = false
+			if board_score != null:
+				board_score.visible = true
+				board_score.position = Vector2(4.0, 0.0)
+				board_score.size = Vector2(slot - 8.0, h)
+				board_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				board_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				board_score.add_theme_font_override("font", HUD_FONT)
+				board_score.add_theme_font_size_override("font_size", 11)
+		_place_top_chip(camera_button, edge + (slot + gap) * 3.0, y, slot, h, 10)
+		if camera_button != null:
+			camera_button.visible = true
+		_place_top_chip(sound_button, edge + (slot + gap) * 4.0, y, slot, h, 11)
+		if overview_button != null:
+			overview_button.visible = false
+		if weather_box != null:
+			weather_box.visible = false
 		return
-	if chat_input != null:
-		chat_input.text = ""
-		chat_input.release_focus()
-	push_chat("You", text)
-	chat_sent.emit(text)
+	if menu_button != null:
+		menu_button.position = Vector2(8.0, y)
+		menu_button.size = Vector2(58.0, 34.0)
+		menu_button.add_theme_font_size_override("font_size", 12)
+	if reset_button != null:
+		reset_button.position = Vector2(70.0, y)
+		reset_button.size = Vector2(58.0, 34.0)
+		reset_button.add_theme_font_size_override("font_size", 12)
+	if board != null:
+		board.position = Vector2(132.0, 2.0 + top)
+		board.size = Vector2(216.0, 48.0)
+		if board_you != null:
+			board_you.visible = true
+		if board_them != null:
+			board_them.visible = true
+		if board_race != null:
+			board_race.visible = true
+		if board_score != null:
+			board_score.visible = true
+			board_score.position = Vector2(70.0, 0.0)
+			board_score.size = Vector2(76.0, 32.0)
+	if overview_button != null:
+		overview_button.visible = true
+		overview_button.position = Vector2(410.0, y)
+		overview_button.size = Vector2(36.0, 34.0)
+	if camera_button != null:
+		camera_button.visible = false
+	if sound_button != null:
+		sound_button.position = Vector2(450.0, y)
+		sound_button.size = Vector2(72.0, 34.0)
+		sound_button.add_theme_font_size_override("font_size", 12)
+	if weather_box != null:
+		weather_box.position = Vector2(348.0, 0.0 + top)
 
 
-func push_chat(who: String, text: String) -> void:
-	if chat_log == null:
+func _place_top_chip(button: Button, x: float, y: float, w: float, h: float, font_size: int) -> void:
+	if button == null:
 		return
-	var line := "%s: %s" % [who, text]
-	var bits := PackedStringArray()
-	if chat_log.text != "Chat" and chat_log.text != "":
-		bits = PackedStringArray(chat_log.text.split("\n"))
-	bits.append(line)
-	while bits.size() > 2:
-		bits.remove_at(0)
-	chat_log.text = "\n".join(bits)
+	button.position = Vector2(x, y)
+	button.size = Vector2(w, h)
+	button.add_theme_font_size_override("font_size", font_size)
 
 
 func _emit_bias(index: int) -> void:

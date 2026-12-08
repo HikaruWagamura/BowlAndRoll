@@ -29,9 +29,9 @@ var _white_line: StandardMaterial3D
 var _gold: StandardMaterial3D
 var _leaf_mats: Array[StandardMaterial3D] = []
 var _trunk_mat: StandardMaterial3D
-var _cam_pos := Vector3(0.0, 7.8, 2.6)
-var _cam_look := Vector3(0.0, 0.18, -24.2)
-var _cam_fov := 46.0
+var _cam_pos := Vector3(0.0, 6.6, 5.0)
+var _cam_look := Vector3(0.0, 0.20, -12.2)
+var _cam_fov := 50.0
 var _cam_ready := false
 var _shot_pos := Vector3.ZERO
 var _shot_live := false
@@ -154,39 +154,39 @@ func reset_view() -> void:
 
 
 func _overview_pos() -> Vector3:
-	return Vector3(0.0, 42.0, tee.z + 22.0)
+	return Vector3(0.0, 36.0, tee.z + 8.0)
 
 
 func _overview_look() -> Vector3:
-	return Vector3(0.0, 0.0, FAR_Z * 0.52)
+	return Vector3(0.0, 0.0, FAR_Z * 0.64)
 
 
 func _process(delta: float) -> void:
 	if _camera == null or pose_lock:
 		return
-	var goal_pos := Vector3(0.0, 7.8, tee.z + 4.8)
-	var goal_look := Vector3(0.0, 0.18, tee.z - 22.0)
-	var goal_fov := 46.0
+	var goal_pos := Vector3(0.0, 6.6, tee.z + 7.2)
+	var goal_look := Vector3(0.0, 0.20, tee.z - 9.5)
+	var goal_fov := 50.0
 	var response := 4.2
 	if not chase:
 		goal_pos = _overview_pos()
 		goal_look = _overview_look()
-		goal_fov = 46.0
+		goal_fov = 48.0
 	if _head_hold:
-		goal_pos = _head + Vector3(0.0, 8.4, 10.2)
-		goal_look = _head + Vector3(0.0, 0.12, -4.0)
-		goal_fov = 42.0
+		goal_pos = _head + Vector3(0.0, 6.2, 8.4)
+		goal_look = _head + Vector3(0.0, 0.12, -3.2)
+		goal_fov = 44.0
 		response = 2.8
 	elif chase and _shot_live:
 		var cam_x := clampf(_shot_pos.x, -HALF_WIDTH * 0.45, HALF_WIDTH * 0.45)
-		goal_pos = Vector3(cam_x, 6.4, _shot_pos.z + 5.4)
-		goal_look = Vector3(cam_x, 0.18, _shot_pos.z - 16.0)
-		goal_fov = 46.0
+		goal_pos = Vector3(cam_x, 6.0, _shot_pos.z + 6.4)
+		goal_look = Vector3(cam_x, 0.18, _shot_pos.z - 10.0)
+		goal_fov = 50.0
 		response = 3.6
 	elif chase and _aiming and not _shot_live:
-		goal_pos = Vector3(0.0, 7.8, _shot_pos.z + 4.8)
-		goal_look = Vector3(0.0, 0.18, _shot_pos.z - 22.0)
-		goal_fov = 46.0
+		goal_pos = Vector3(0.0, 6.6, tee.z + 7.2)
+		goal_look = Vector3(0.0, 0.20, tee.z - 9.5)
+		goal_fov = 50.0
 		response = 3.2
 	goal_pos.y = maxf(goal_pos.y, 0.5)
 	if not _cam_ready:
@@ -243,7 +243,7 @@ func _build_lights() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "GameCamera"
-	_camera.fov = 46.0
+	_camera.fov = 50.0
 	_camera.near = 0.08
 	_camera.far = 280.0
 	_camera.current = true
@@ -370,21 +370,25 @@ func _paint_patch(patch: Dictionary) -> void:
 	var gold := int(patch["gold"])
 	var kind := str(patch.get("kind", "zone"))
 	if shape == "rect":
-		_paint_rect(at, float(patch["hx"]), float(patch["hz"]), color, caption, gold, kind)
+		_paint_rect(at, float(patch["hx"]), float(patch["hz"]), color, caption, gold, kind, float(patch.get("yaw", 0.0)))
 	elif shape == "oval":
 		_paint_oval(at, float(patch["rx"]), float(patch["rz"]), color, caption, gold, kind)
 	else:
 		_paint_ring(at, float(patch.get("radius", 1.0)), color, caption, gold, kind)
 
 
-func _paint_rect(at: Vector3, hx: float, hz: float, color: Color, caption: String, gold: int, kind: String) -> void:
+func _paint_rect(at: Vector3, hx: float, hz: float, color: Color, caption: String, gold: int, kind: String, yaw: float = 0.0) -> void:
 	var y := height_at(at.x, at.z) + 0.035
+	var holder := Node3D.new()
+	holder.position = Vector3(at.x, y, at.z)
+	holder.rotation.y = yaw
+	add_child(holder)
 	var outer := _lit(Color(color.r, color.g, color.b, 0.90), 0.28, 0.12, color, 0.85)
 	outer.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var inner := _lit(Color(color.r * 0.55, color.g * 0.55, color.b * 0.55, 0.82), 0.35, 0.08, color * 0.7, 0.45)
 	inner.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_box(self, Vector3(at.x, y, at.z), Vector3(hx * 2.0, 0.045, hz * 2.0), outer)
-	_box(self, Vector3(at.x, y + 0.012, at.z), Vector3(hx * 1.45, 0.04, hz * 1.45), inner)
+	_box(holder, Vector3.ZERO, Vector3(hx * 2.0, 0.045, hz * 2.0), outer)
+	_box(holder, Vector3(0.0, 0.012, 0.0), Vector3(hx * 1.45, 0.04, hz * 1.45), inner)
 	_stamp_patch_label(Vector3(at.x, y + 0.06, at.z), caption, gold, kind)
 
 

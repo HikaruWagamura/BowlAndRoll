@@ -90,16 +90,26 @@ static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array,
 	var minus_i := 0
 	var z := -7.4
 	var row := 0
-	while z > -48.4:
+	while z > -47.2:
 		var odd := row % 2 == 1
 		var xs: Array = [-11.0, -6.6, -2.2, 2.2, 6.6, 11.0]
 		if odd:
 			xs = [-8.8, -4.4, 0.0, 4.4, 8.8]
+		var minus_left := false
+		var minus_right := false
 		for col in xs.size():
 			var x := float(xs[col]) + rng.randf_range(-0.18, 0.18)
 			var at_z := z + rng.randf_range(-0.12, 0.12)
 			var depth := clampf((absf(at_z) - 7.0) / 41.0, 0.0, 1.0)
-			var take_minus := rng.randf() < (0.16 + depth * 0.10)
+			var take_minus := col == (row * 2) % xs.size()
+			if x < 0.0 and minus_left:
+				take_minus = false
+			if x >= 0.0 and minus_right:
+				take_minus = false
+			if take_minus and x < 0.0:
+				minus_left = true
+			elif take_minus:
+				minus_right = true
 			var gold := 50
 			if take_minus:
 				var bag_m: Array = [-25, -50]
@@ -127,32 +137,32 @@ static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array,
 			var tall := lerpf(1.42, 1.12, depth)
 			if absf(x) > 9.4:
 				wide = minf(wide, 1.55)
-			if not _try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide, tall):
-				_try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide * 0.78, tall * 0.78)
+			var yaw := rng.randf_range(-0.30, 0.30) if shape == "rect" else 0.0
+			if not _try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide, tall, "", yaw):
+				_try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide * 0.78, tall * 0.78, "", yaw)
 		z -= 3.72
 		row += 1
-	_try_add(placed, blockers, "oval", 400, Vector3(rng.randf_range(-1.2, 1.2), 0.0, -22.4), 2.05, 1.38, "bonus")
-	for i in 18:
-		var at := Vector3(rng.randf_range(-11.2, 11.2), 0.0, rng.randf_range(-8.0, -47.5))
+	_try_add(placed, blockers, "oval", 400, Vector3(0.0, 0.0, -22.4), 2.05, 1.38, "bonus")
+	for i in 14:
+		var at := Vector3(rng.randf_range(-11.2, 11.2), 0.0, rng.randf_range(-8.0, -46.0))
 		var d2 := clampf((absf(at.z) - 7.0) / 41.0, 0.0, 1.0)
 		var gold2 := 75 if d2 < 0.4 else (200 if d2 < 0.7 else 400)
-		if i % 4 == 0:
-			gold2 = -50 if d2 < 0.5 else -100
 		var shape2 := "circle"
 		if i % 3 == 1:
 			shape2 = "oval"
 		elif i % 3 == 2:
 			shape2 = "rect"
-		_try_add(placed, blockers, shape2, gold2, at, rng.randf_range(1.15, 1.55), rng.randf_range(0.95, 1.28))
+		var yaw2 := rng.randf_range(-0.28, 0.28) if shape2 == "rect" else 0.0
+		_try_add(placed, blockers, shape2, gold2, at, rng.randf_range(1.15, 1.55), rng.randf_range(0.95, 1.28), "", yaw2)
 	return placed
 
 
-static func _try_add(placed: Array, blockers: Array, shape: String, gold: int, pos: Vector3, wide: float, tall: float, kind: String = "") -> bool:
+static func _try_add(placed: Array, blockers: Array, shape: String, gold: int, pos: Vector3, wide: float, tall: float, kind: String = "", yaw: float = 0.0) -> bool:
 	if kind == "":
 		kind = "minus" if gold < 0 else "zone"
 	var patch: Dictionary
 	if shape == "rect":
-		patch = _rect(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, tall, kind)
+		patch = _rect(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, tall, kind, yaw)
 	elif shape == "oval":
 		patch = _oval(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, tall, kind)
 	else:
@@ -190,7 +200,16 @@ static func _blocker(at: Vector3, hx: float, hz: float) -> Rect2:
 static func _rect_of(patch: Dictionary, pad: float) -> Rect2:
 	var at: Vector3 = patch["pos"]
 	var half := _half(patch)
-	return Rect2(at.x - half.x - pad, at.z - half.y - pad, (half.x + pad) * 2.0, (half.y + pad) * 2.0)
+	var hx := half.x + pad
+	var hz := half.y + pad
+	var yaw := float(patch.get("yaw", 0.0))
+	if absf(yaw) > 0.001:
+		var c := absf(cos(yaw))
+		var s := absf(sin(yaw))
+		var bx := hx * c + hz * s
+		var bz := hx * s + hz * c
+		return Rect2(at.x - bx, at.z - bz, bx * 2.0, bz * 2.0)
+	return Rect2(at.x - hx, at.z - hz, hx * 2.0, hz * 2.0)
 
 
 static func _half(patch: Dictionary) -> Vector2:
@@ -228,9 +247,9 @@ static func _super_holes(rng: RandomNumberGenerator) -> Array:
 	return [{
 		"name": "1000",
 		"gold": 1000,
-		"pos": Vector3(rng.randf_range(-0.5, 0.5), 0.0, -46.0),
-		"radius": 2.25,
-		"color": Color(1.0, 0.62, 0.12),
+		"pos": Vector3(0.0, 0.0, -49.6),
+		"radius": 1.35,
+		"color": Color(1.0, 0.72, 0.12),
 	}]
 
 
@@ -299,7 +318,7 @@ static func _oval(name: String, gold: int, color: Color, pos: Vector3, rx: float
 	}
 
 
-static func _rect(name: String, gold: int, color: Color, pos: Vector3, hx: float, hz: float, kind: String = "zone") -> Dictionary:
+static func _rect(name: String, gold: int, color: Color, pos: Vector3, hx: float, hz: float, kind: String = "zone", yaw: float = 0.0) -> Dictionary:
 	return {
 		"name": name,
 		"gold": gold,
@@ -309,6 +328,7 @@ static func _rect(name: String, gold: int, color: Color, pos: Vector3, hx: float
 		"pos": pos,
 		"hx": hx,
 		"hz": hz,
+		"yaw": yaw,
 		"radius": maxf(hx, hz),
 	}
 
@@ -317,7 +337,8 @@ static func _in_patch(pos: Vector3, patch: Dictionary) -> bool:
 	var shape := str(patch.get("shape", "circle"))
 	var at: Vector3 = patch["pos"]
 	if shape == "rect":
-		return absf(pos.x - at.x) <= float(patch["hx"]) and absf(pos.z - at.z) <= float(patch["hz"])
+		var local := Vector2(pos.x - at.x, pos.z - at.z).rotated(-float(patch.get("yaw", 0.0)))
+		return absf(local.x) <= float(patch["hx"]) and absf(local.y) <= float(patch["hz"])
 	if shape == "oval":
 		var dx := (pos.x - at.x) / maxf(float(patch["rx"]), 0.2)
 		var dz := (pos.z - at.z) / maxf(float(patch["rz"]), 0.2)
