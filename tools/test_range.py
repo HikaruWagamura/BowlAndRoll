@@ -35,8 +35,9 @@ def const_int(source: str, name: str) -> int:
 
 class RangeTests(unittest.TestCase):
     def test_board_is_a_wide_readable_range(self) -> None:
-        self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 48.0)
+        self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 68.0)
         self.assertGreaterEqual(const_float(LAYOUT, "HALF_WIDTH"), 12.0)
+        self.assertEqual(const_float(LAYOUT, "NEAR_Z"), 6.0)
         self.assertEqual(const_int(LAYOUT, "BOWLS"), 6)
 
     def test_rings_pay_like_topgolf(self) -> None:
@@ -79,11 +80,13 @@ class RangeTests(unittest.TestCase):
     def test_default_view_is_behind_the_bowl(self) -> None:
         self.assertIn("var chase := true", GREEN)
         self.assertIn("func _overview_pos(", GREEN)
-        self.assertIn("green.chase = true", MATCH)
-        self.assertIn("6.6", GREEN)
-        self.assertIn("7.2", GREEN)
-        self.assertIn("tee.z - 9.5", GREEN)
-        self.assertEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 50.0)
+        self.assertIn("func _follow_pos(", GREEN)
+        self.assertIn("FOLLOW_BACK := 12.0", GREEN)
+        self.assertIn("FOLLOW_AHEAD := 15.0", GREEN)
+        self.assertIn("FOLLOW_FOV := 42.0", GREEN)
+        self.assertIn("PAINT_THICK := 0.01", GREEN)
+        self.assertIn("green.chase = false", MATCH)
+        self.assertIn("func _reveal_follow(", MATCH)
         self.assertNotIn("chat_box", UI)
         self.assertNotIn("Say something", UI)
         self.assertIn("emoji_box.visible = enabled and not _range_hud", UI)
@@ -93,7 +96,7 @@ class RangeTests(unittest.TestCase):
         self.assertIn("OVERVIEW", MATCH)
         self.assertIn("FOLLOW", MATCH)
         self.assertIn("_dump(\"range_overhead\")", MATCH)
-        self.assertIn("green.chase = false", MATCH)
+        self.assertIn("STOP ON A COLOUR TO SCORE", UI)
 
     def test_patches_mix_shapes_and_minus_zones(self) -> None:
         self.assertIn('"shape": "oval"', LAYOUT)
@@ -104,8 +107,9 @@ class RangeTests(unittest.TestCase):
         self.assertIn("func _paint_rect(", GREEN)
         self.assertIn("GAP := 0.55", LAYOUT)
         self.assertIn('"yaw"', LAYOUT)
-        self.assertIn("Vector3(0.0, 0.0, -49.6)", LAYOUT)
-        self.assertIn("1.35", LAYOUT)
+        self.assertIn("-LENGTH + 7.2", LAYOUT)
+        self.assertIn("randi_range", LAYOUT)
+        self.assertIn("PAINT_THICK", GREEN)
 
     def test_hub_opens_range_from_home_and_play_sheet(self) -> None:
         self.assertIn('"RANGE"', MENU)

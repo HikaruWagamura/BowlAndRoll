@@ -326,6 +326,9 @@ func show_range_camera(on: bool) -> void:
 
 
 func show_place_line(jack: bool) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	if jack:
 		status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	else:
@@ -353,6 +356,9 @@ func show_drag(metres: float, long_green: bool) -> void:
 
 
 func show_aim_ready(jack: bool) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	if jack:
 		status_label.text = "DRAG THE JACK BACK  •  LET GO TO BOWL"
 	else:
@@ -360,6 +366,9 @@ func show_aim_ready(jack: bool) -> void:
 
 
 func show_take_shot(_jack: bool = false) -> void:
+	if _range_hud:
+		status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
+		return
 	status_label.text = "DRAG THE BOWL BACK  •  LET GO TO BOWL"
 
 
@@ -467,7 +476,7 @@ func show_crazy_holed(hole: Dictionary, strokes: int, to_par: int) -> void:
 
 func show_range_prompt(left: int, gold_total: int) -> void:
 	show_board_title("BOWL RANGE")
-	status_label.text = "DRAG BACK  •  LAND A RING"
+	status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
 	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
 	if throws_label != null:
 		throws_label.visible = true

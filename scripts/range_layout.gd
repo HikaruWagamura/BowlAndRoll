@@ -1,13 +1,15 @@
 class_name RangeLayout
 extends RefCounted
 
-## A Topgolf-style bowls range you can see in one look: scoring patches
-## of mixed shapes, water, bunkers, and a clubhouse. Six bowls.
+## A Topgolf-style bowls range you can see in one look: painted scoring
+## patches of mixed shapes, water, bunkers, and a clubhouse. Six bowls.
+## Paint is score-on-rest only — it does not bump or slow the bowl.
 ## Gold for the landings. Live Elo never reads this file.
 
-const LENGTH := 54.0
+const LENGTH := 72.0
 const HALF_WIDTH := 14.5
-const TEE := Vector3(0.0, 0.0, -2.2)
+const NEAR_Z := 6.0
+const TEE := Vector3(0.0, 0.0, -3.2)
 const BOWLS := 6
 const PACE := 0.80
 const DRAG := 2.28
@@ -26,6 +28,7 @@ static func deal(round_seed: int) -> Dictionary:
 	return {
 		"length": LENGTH,
 		"half": HALF_WIDTH,
+		"near": NEAR_Z,
 		"tee": TEE,
 		"bowls": BOWLS,
 		"patches": patches,
@@ -88,20 +91,22 @@ static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array,
 	var placed: Array = []
 	var plus_i := 0
 	var minus_i := 0
-	var z := -7.4
+	var z := rng.randf_range(-12.4, -13.6)
 	var row := 0
-	while z > -47.2:
+	var far_row := -LENGTH + 5.4
+	while z > far_row:
 		var odd := row % 2 == 1
-		var xs: Array = [-11.0, -6.6, -2.2, 2.2, 6.6, 11.0]
-		if odd:
-			xs = [-8.8, -4.4, 0.0, 4.4, 8.8]
+		var xs: Array = [-10.6, -6.4, -2.1, 2.1, 6.4, 10.6]
+		if odd or rng.randf() < 0.22:
+			xs = [-8.6, -4.3, 0.0, 4.3, 8.6]
+		var minus_col := rng.randi_range(0, xs.size() - 1)
 		var minus_left := false
 		var minus_right := false
 		for col in xs.size():
-			var x := float(xs[col]) + rng.randf_range(-0.18, 0.18)
-			var at_z := z + rng.randf_range(-0.12, 0.12)
-			var depth := clampf((absf(at_z) - 7.0) / 41.0, 0.0, 1.0)
-			var take_minus := col == (row * 2) % xs.size()
+			var x := float(xs[col]) + rng.randf_range(-0.62, 0.62)
+			var at_z := z + rng.randf_range(-0.42, 0.42)
+			var depth := clampf((absf(at_z) - 12.0) / maxf(LENGTH - 18.0, 1.0), 0.0, 1.0)
+			var take_minus := col == minus_col
 			if x < 0.0 and minus_left:
 				take_minus = false
 			if x >= 0.0 and minus_right:
@@ -127,25 +132,25 @@ static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array,
 					bag_p = [300, 350, 400, 500, 750]
 				gold = int(bag_p[plus_i % bag_p.size()])
 				plus_i += 1
-			var shape_pick := (row + col + int(round(absf(at_z)))) % 3
+			var shape_pick := rng.randi_range(0, 2)
 			var shape := "circle"
 			if shape_pick == 1:
 				shape = "oval"
 			elif shape_pick == 2:
 				shape = "rect"
-			var wide := lerpf(1.95, 1.42, depth)
-			var tall := lerpf(1.42, 1.12, depth)
-			if absf(x) > 9.4:
-				wide = minf(wide, 1.55)
-			var yaw := rng.randf_range(-0.30, 0.30) if shape == "rect" else 0.0
+			var wide := lerpf(1.85, 1.38, depth)
+			var tall := lerpf(1.28, 1.08, depth)
+			if absf(x) > 9.0:
+				wide = minf(wide, 1.42)
+			var yaw := rng.randf_range(-0.28, 0.28) if shape == "rect" else 0.0
 			if not _try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide, tall, "", yaw):
 				_try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide * 0.78, tall * 0.78, "", yaw)
-		z -= 3.72
+		z -= rng.randf_range(3.55, 4.25)
 		row += 1
-	_try_add(placed, blockers, "oval", 400, Vector3(0.0, 0.0, -22.4), 2.05, 1.38, "bonus")
-	for i in 14:
-		var at := Vector3(rng.randf_range(-11.2, 11.2), 0.0, rng.randf_range(-8.0, -46.0))
-		var d2 := clampf((absf(at.z) - 7.0) / 41.0, 0.0, 1.0)
+	_try_add(placed, blockers, "oval", 400, Vector3(rng.randf_range(-1.6, 1.6), 0.0, -LENGTH * 0.38), 2.05, 1.38, "bonus")
+	for i in 16:
+		var at := Vector3(rng.randf_range(-10.8, 10.8), 0.0, rng.randf_range(-14.0, -LENGTH + 6.0))
+		var d2 := clampf((absf(at.z) - 12.0) / maxf(LENGTH - 18.0, 1.0), 0.0, 1.0)
 		var gold2 := 75 if d2 < 0.4 else (200 if d2 < 0.7 else 400)
 		var shape2 := "circle"
 		if i % 3 == 1:
@@ -153,7 +158,12 @@ static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array,
 		elif i % 3 == 2:
 			shape2 = "rect"
 		var yaw2 := rng.randf_range(-0.28, 0.28) if shape2 == "rect" else 0.0
-		_try_add(placed, blockers, shape2, gold2, at, rng.randf_range(1.15, 1.55), rng.randf_range(0.95, 1.28), "", yaw2)
+		_try_add(placed, blockers, shape2, gold2, at, rng.randf_range(1.12, 1.48), rng.randf_range(0.95, 1.22), "", yaw2)
+	for i in 10:
+		var at := Vector3(rng.randf_range(-10.2, 10.2), 0.0, rng.randf_range(-LENGTH + 8.8, -LENGTH + 4.0))
+		var gold3 := 400 if i % 3 == 0 else (500 if i % 3 == 1 else 750)
+		var shape3 := "circle" if i % 2 == 0 else "oval"
+		_try_add(placed, blockers, shape3, gold3, at, rng.randf_range(1.08, 1.38), rng.randf_range(0.92, 1.18))
 	return placed
 
 
@@ -178,11 +188,11 @@ static func _try_add(placed: Array, blockers: Array, shape: String, gold: int, p
 static func _fits(patch: Dictionary, placed: Array, blockers: Array) -> bool:
 	var box := _rect_of(patch, GAP * 0.5)
 	var half := _half(patch)
-	if absf(patch["pos"].x) + half.x > HALF_WIDTH - 1.05:
+	if absf(patch["pos"].x) + half.x > HALF_WIDTH - 1.55:
 		return false
-	if float(patch["pos"].z) + half.y > -6.4:
+	if float(patch["pos"].z) + half.y > -11.2:
 		return false
-	if float(patch["pos"].z) - half.y < -LENGTH + 3.4:
+	if float(patch["pos"].z) - half.y < -LENGTH + 2.6:
 		return false
 	for other in placed:
 		if box.intersects(_rect_of(other, GAP * 0.5)):
@@ -247,34 +257,35 @@ static func _super_holes(rng: RandomNumberGenerator) -> Array:
 	return [{
 		"name": "1000",
 		"gold": 1000,
-		"pos": Vector3(0.0, 0.0, -49.6),
-		"radius": 1.35,
+		"pos": Vector3(rng.randf_range(-1.1, 1.1), 0.0, -LENGTH + 7.2),
+		"radius": 1.55,
 		"color": Color(1.0, 0.72, 0.12),
 	}]
 
 
 static func _waters() -> Array:
-	return [{"pos": Vector3(0.0, 0.0, -27.2), "radius": 3.15, "rx": 3.55, "rz": 2.65}]
+	return [{"pos": Vector3(0.0, 0.0, -LENGTH * 0.5), "radius": 3.15, "rx": 3.55, "rz": 2.65}]
 
 
 static func _sands(rng: RandomNumberGenerator) -> Array:
+	var pond_z := -LENGTH * 0.5
 	return [
-		{"pos": Vector3(-11.2, 0.0, -26.4 + rng.randf_range(-0.3, 0.3)), "radius": 1.75},
-		{"pos": Vector3(11.2, 0.0, -27.0 + rng.randf_range(-0.3, 0.3)), "radius": 1.75},
+		{"pos": Vector3(-11.2, 0.0, pond_z + 0.8 + rng.randf_range(-0.4, 0.4)), "radius": 1.75},
+		{"pos": Vector3(11.2, 0.0, pond_z - 0.4 + rng.randf_range(-0.4, 0.4)), "radius": 1.75},
 	]
 
 
 static func _bumps(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
-	for i in 6:
-		var z := rng.randf_range(-8.0, -50.0)
+	for i in 5:
+		var z := rng.randf_range(-16.0, -LENGTH + 8.0)
 		var x := rng.randf_range(-HALF_WIDTH + 3.0, HALF_WIDTH - 3.0)
-		if absf(x) < 4.0 and z < -23.0 and z > -32.0:
+		if absf(x) < 4.0 and absf(z + LENGTH * 0.5) < 6.0:
 			continue
 		out.append({
 			"pos": Vector3(x, 0.0, z),
 			"radius": rng.randf_range(3.2, 6.5),
-			"height": rng.randf_range(-0.12, 0.22),
+			"height": rng.randf_range(-0.04, 0.05),
 		})
 	return out
 
@@ -282,8 +293,8 @@ static func _bumps(rng: RandomNumberGenerator) -> Array:
 static func _trees(rng: RandomNumberGenerator) -> Array:
 	var out: Array = []
 	for side in [-1.0, 1.0]:
-		for i in 8:
-			var z := -4.0 - float(i) * 6.2
+		for i in 12:
+			var z := 2.0 - float(i) * 6.4
 			out.append({
 				"pos": Vector3(side * (HALF_WIDTH + 2.9), 0.0, z + rng.randf_range(-1.2, 1.2)),
 				"radius": 0.42,

@@ -37,6 +37,7 @@ var bowls_used := 0
 var gold_total := 0
 var card: Array = []
 var settled: Array = []
+var _intro_follow := false
 
 
 func _ready() -> void:
@@ -100,14 +101,14 @@ func _open_round() -> void:
 	green = GreenScript.new()
 	green.name = "Green"
 	green.setup_course(course)
-	green.chase = true
+	green.chase = false
 	add_child(green)
 	_wire_shot()
 	if gesture != null:
 		gesture.camera = green.view_camera()
 	disc.set_pace(Layout.PACE, Layout.DRAG)
 	disc.ditch_mode = false
-	disc.set_green(Vector2(-green.HALF_WIDTH, green.FAR_Z), Vector2(green.HALF_WIDTH, 2.6))
+	disc.set_green(Vector2(-green.HALF_WIDTH, green.FAR_Z), Vector2(green.HALF_WIDTH, green.NEAR_Z))
 	disc.set_cup(Vector3.ZERO, 0.0)
 	disc.set_course(Callable(green, "height_at"), green.water_spots, green.tree_spots, green.sand_spots)
 	disc.configure_bowl(bias_index, hand_sign)
@@ -130,6 +131,9 @@ func _open_round() -> void:
 	ui.show_hand(hand_sign < 0.0, _bowl_name())
 	ui.show_range_prompt(bowls_left, gold_total)
 	_begin_ready()
+	_intro_follow = not OS.get_cmdline_user_args().has("--rangetest")
+	if _intro_follow:
+		_reveal_follow()
 
 
 func _wire_shot() -> void:
@@ -343,8 +347,21 @@ func _on_bias(index: int) -> void:
 	ui.show_hand(hand_sign < 0.0, _bowl_name())
 
 
+func _reveal_follow() -> void:
+	var token := shot_token
+	await get_tree().create_timer(2.2).timeout
+	if not _intro_follow or token != shot_token or round_done or green == null:
+		return
+	_intro_follow = false
+	green.chase = true
+	ui.show_camera_mode(true)
+	if ui.camera_button != null:
+		ui.camera_button.text = "FOLLOW"
+
+
 func _on_camera() -> void:
 	feel.tap()
+	_intro_follow = false
 	if green != null:
 		green.chase = not green.chase
 		ui.show_camera_mode(green.chase)
@@ -471,9 +488,9 @@ func _rangetest() -> void:
 		var hole_at: Vector3 = green.holes[0]["pos"]
 		var hole_cam: Camera3D = green.view_camera()
 		if hole_cam != null:
-			hole_cam.position = hole_at + Vector3(4.2, 6.4, 7.2)
-			hole_cam.look_at(hole_at + Vector3(0.0, 0.2, 0.0), Vector3.UP)
-			hole_cam.fov = 34.0
+			hole_cam.position = hole_at + Vector3(0.4, 8.2, 9.5)
+			hole_cam.look_at(hole_at + Vector3(0.0, 0.05, 0.0), Vector3.UP)
+			hole_cam.fov = 32.0
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump("range_hero_super")
@@ -527,8 +544,8 @@ func _rangetest() -> void:
 
 func tee_cam_z() -> float:
 	if green == null:
-		return 6.5
-	return green.tee.z + 6.8
+		return 8.8
+	return green.tee.z + green.FOLLOW_BACK
 
 
 func _dump(name: String) -> void:
