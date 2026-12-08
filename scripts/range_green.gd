@@ -29,9 +29,9 @@ var _white_line: StandardMaterial3D
 var _gold: StandardMaterial3D
 var _leaf_mats: Array[StandardMaterial3D] = []
 var _trunk_mat: StandardMaterial3D
-var _cam_pos := Vector3(0.0, 0.96, 0.35)
-var _cam_look := Vector3(0.0, 0.08, -18.2)
-var _cam_fov := 42.0
+var _cam_pos := Vector3(0.0, 7.8, 2.6)
+var _cam_look := Vector3(0.0, 0.18, -24.2)
+var _cam_fov := 46.0
 var _cam_ready := false
 var _shot_pos := Vector3.ZERO
 var _shot_live := false
@@ -164,29 +164,29 @@ func _overview_look() -> Vector3:
 func _process(delta: float) -> void:
 	if _camera == null or pose_lock:
 		return
-	var goal_pos := Vector3(0.0, 0.96, tee.z + 2.55)
-	var goal_look := Vector3(0.0, 0.08, tee.z - 16.0)
-	var goal_fov := 42.0
+	var goal_pos := Vector3(0.0, 7.8, tee.z + 4.8)
+	var goal_look := Vector3(0.0, 0.18, tee.z - 22.0)
+	var goal_fov := 46.0
 	var response := 4.2
 	if not chase:
 		goal_pos = _overview_pos()
 		goal_look = _overview_look()
 		goal_fov = 46.0
 	if _head_hold:
-		goal_pos = _head + Vector3(0.0, 7.2, 9.5)
-		goal_look = _head + Vector3(0.0, 0.08, 0.0)
-		goal_fov = 40.0
+		goal_pos = _head + Vector3(0.0, 8.4, 10.2)
+		goal_look = _head + Vector3(0.0, 0.12, -4.0)
+		goal_fov = 42.0
 		response = 2.8
 	elif chase and _shot_live:
 		var cam_x := clampf(_shot_pos.x, -HALF_WIDTH * 0.45, HALF_WIDTH * 0.45)
-		goal_pos = Vector3(cam_x, 1.35, _shot_pos.z + 3.4)
-		goal_look = Vector3(cam_x, 0.14, _shot_pos.z - 8.0)
-		goal_fov = 42.0
+		goal_pos = Vector3(cam_x, 6.4, _shot_pos.z + 5.4)
+		goal_look = Vector3(cam_x, 0.18, _shot_pos.z - 16.0)
+		goal_fov = 46.0
 		response = 3.6
 	elif chase and _aiming and not _shot_live:
-		goal_pos = Vector3(0.0, 0.96, _shot_pos.z + 2.55)
-		goal_look = Vector3(0.0, 0.08, _shot_pos.z - 16.0)
-		goal_fov = 42.0
+		goal_pos = Vector3(0.0, 7.8, _shot_pos.z + 4.8)
+		goal_look = Vector3(0.0, 0.18, _shot_pos.z - 22.0)
+		goal_fov = 46.0
 		response = 3.2
 	goal_pos.y = maxf(goal_pos.y, 0.5)
 	if not _cam_ready:
@@ -243,7 +243,7 @@ func _build_lights() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "GameCamera"
-	_camera.fov = 42.0
+	_camera.fov = 46.0
 	_camera.near = 0.08
 	_camera.far = 280.0
 	_camera.current = true
@@ -405,12 +405,14 @@ func _paint_oval(at: Vector3, rx: float, rz: float, color: Color, caption: Strin
 
 func _stamp_patch_label(at: Vector3, caption: String, gold: int, kind: String) -> void:
 	var text := caption
-	if kind == "zone" or kind == "super":
+	if kind == "bonus":
+		text = "BONUS x2"
+	elif kind != "half":
 		text = str(gold)
 	var size := 0.62
-	if gold >= 500 or gold <= -100:
+	if abs(gold) >= 500:
 		size = 0.88
-	elif kind == "half" or kind == "dead" or kind == "minus":
+	elif kind == "bonus" or kind == "minus":
 		size = 0.70
 	elif abs(gold) >= 200:
 		size = 0.72
@@ -435,25 +437,22 @@ func _paint_ring(at: Vector3, radius: float, color: Color, caption: String, gold
 	outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mid_mat := _lit(inner, 0.35, 0.08, color * 0.7, 0.45)
 	mid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var trap := kind == "half" or kind == "dead"
-	if trap:
-		_ring(Vector3(at.x, y + 0.02, at.z), radius, radius * 0.62, outer_mat)
-		_ring(Vector3(at.x, y + 0.03, at.z), radius * 0.62, radius * 0.42, mid_mat)
-	else:
-		var core := _lit(Color(color.r, color.g, color.b, 0.55), 0.4, 0.0, color, 0.25)
-		core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_cylinder(self, Vector3(at.x, y, at.z), radius, 0.045, outer_mat, Vector3.ZERO, 36, false)
-		_cylinder(self, Vector3(at.x, y + 0.012, at.z), radius * 0.72, 0.04, mid_mat, Vector3.ZERO, 32, false)
-		_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 0.42, 0.035, core, Vector3.ZERO, 24, false)
+	var core := _lit(Color(color.r, color.g, color.b, 0.55), 0.4, 0.0, color, 0.25)
+	core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cylinder(self, Vector3(at.x, y, at.z), radius, 0.045, outer_mat, Vector3.ZERO, 36, false)
+	_cylinder(self, Vector3(at.x, y + 0.012, at.z), radius * 0.72, 0.04, mid_mat, Vector3.ZERO, 32, false)
+	_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 0.42, 0.035, core, Vector3.ZERO, 24, false)
 	var text := caption
-	if kind == "zone" or kind == "super":
+	if kind == "bonus":
+		text = "BONUS x2"
+	elif kind != "half":
 		text = str(gold)
 	var size := 0.62
-	if gold >= 500:
+	if abs(gold) >= 500:
 		size = 0.88
-	elif trap:
+	elif kind == "bonus" or kind == "minus":
 		size = 0.70
-	elif gold >= 200:
+	elif abs(gold) >= 200:
 		size = 0.72
 	var tag := _flat_label(text, size)
 	tag.position = Vector3(at.x, y + 0.06, at.z)

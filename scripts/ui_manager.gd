@@ -26,6 +26,7 @@ signal cue_cycle_requested
 signal overview_requested
 signal special_picked(ident: String)
 signal emoji_sent(ident: String)
+signal chat_sent(text: String)
 
 var status_label: Label
 var score_label: Label
@@ -92,6 +93,9 @@ var special_box: Control
 var special_buttons: Array = []
 var special_note: Label
 var emoji_box: Control
+var chat_box: Panel
+var chat_log: Label
+var chat_input: LineEdit
 
 const POWER_WIDTH := 250.0
 
@@ -138,6 +142,7 @@ func _ready() -> void:
 	_build_weather_dial()
 	_build_specials()
 	_build_emojis()
+	_build_chat()
 	_build_summary()
 	_build_callout()
 	sound_button = _make_button("SOUND", Vector2(450.0, 4.0), Vector2(72.0, 34.0))
@@ -320,6 +325,10 @@ func show_range_camera(on: bool) -> void:
 		show_camera_mode(camera_chase)
 	if overview_button != null:
 		overview_button.visible = not on
+	if emoji_box != null:
+		emoji_box.visible = false if on else emoji_box.visible
+	if chat_box != null:
+		chat_box.visible = on
 	_layout_hud()
 
 
@@ -748,6 +757,8 @@ func blocks_shot_at(screen: Vector2) -> bool:
 		return true
 	if emoji_box != null and emoji_box.visible and _rect_hits(emoji_box, screen, 4.0):
 		return true
+	if chat_box != null and chat_box.visible and _rect_hits(chat_box, screen, 4.0):
+		return true
 	for node in [menu_button, reset_button, overview_button, ditch_button, match_button, camera_button, cue_button, next_button, sound_button]:
 		if _rect_hits(node, screen, 4.0):
 			return true
@@ -770,7 +781,9 @@ func show_bowl_controls(enabled: bool) -> void:
 	if special_box != null and not enabled:
 		special_box.visible = false
 	if emoji_box != null:
-		emoji_box.visible = enabled
+		emoji_box.visible = enabled and not _range_hud
+	if chat_box != null:
+		chat_box.visible = _range_hud
 	if hand_switch != null:
 		hand_switch.visible = enabled
 	if fore_button != null:
@@ -957,6 +970,12 @@ func _layout_hud() -> void:
 		special_box.position = Vector2(388.0, 410.0 + top)
 	if emoji_box != null:
 		emoji_box.position = Vector2(12.0, 786.0 + top)
+	if chat_box != null:
+		var tall_chat := 960.0
+		if is_inside_tree():
+			tall_chat = get_viewport().get_visible_rect().size.y
+		chat_box.position = Vector2(12.0, tall_chat - 126.0 - bottom)
+		chat_box.visible = _range_hud
 	var tall := 960.0
 	if is_inside_tree():
 		tall = get_viewport().get_visible_rect().size.y
@@ -1105,7 +1124,89 @@ func _build_emojis() -> void:
 
 func show_emojis(on: bool) -> void:
 	if emoji_box != null:
-		emoji_box.visible = on
+		emoji_box.visible = on and not _range_hud
+
+
+func _build_chat() -> void:
+	chat_box = Panel.new()
+	chat_box.position = Vector2(12.0, 834.0)
+	chat_box.size = Vector2(248.0, 88.0)
+	chat_box.visible = false
+	chat_box.z_index = 16
+	var bubble := StyleBoxFlat.new()
+	bubble.bg_color = Color(0.07, 0.10, 0.20, 0.94)
+	bubble.border_color = Color("#5CFFF2")
+	bubble.set_border_width_all(2)
+	bubble.set_corner_radius_all(16)
+	bubble.shadow_color = Color(0.36, 1.0, 0.95, 0.18)
+	bubble.shadow_size = 6
+	chat_box.add_theme_stylebox_override("panel", bubble)
+	add_child(chat_box)
+	chat_log = Label.new()
+	chat_log.position = Vector2(10.0, 6.0)
+	chat_log.size = Vector2(228.0, 36.0)
+	chat_log.text = "Chat"
+	chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chat_log.clip_text = true
+	chat_log.add_theme_font_override("font", HUD_FONT)
+	chat_log.add_theme_font_size_override("font_size", 10)
+	chat_log.add_theme_color_override("font_color", Color("#FFF6E8"))
+	chat_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chat_box.add_child(chat_log)
+	chat_input = LineEdit.new()
+	chat_input.position = Vector2(10.0, 46.0)
+	chat_input.size = Vector2(172.0, 32.0)
+	chat_input.placeholder_text = "Say something…"
+	chat_input.max_length = 80
+	chat_input.add_theme_font_override("font", HUD_FONT)
+	chat_input.add_theme_font_size_override("font_size", 11)
+	chat_input.add_theme_color_override("font_color", Color("#FFF6E8"))
+	chat_input.add_theme_color_override("font_placeholder_color", Color("#8AA0B8"))
+	chat_input.add_theme_color_override("caret_color", Color("#F5C84B"))
+	var field := StyleBoxFlat.new()
+	field.bg_color = Color(0.05, 0.08, 0.16, 0.96)
+	field.border_color = Color("#F5C84B")
+	field.set_border_width_all(1)
+	field.set_corner_radius_all(12)
+	field.content_margin_left = 10
+	field.content_margin_right = 8
+	chat_input.add_theme_stylebox_override("normal", field)
+	chat_input.add_theme_stylebox_override("focus", field)
+	chat_input.text_submitted.connect(_send_chat)
+	chat_box.add_child(chat_input)
+	var send := Button.new()
+	send.text = "SEND"
+	send.position = Vector2(186.0, 46.0)
+	send.size = Vector2(52.0, 32.0)
+	send.add_theme_font_override("font", HUD_FONT)
+	send.add_theme_font_size_override("font_size", 9)
+	_paint_sync(send, true)
+	send.pressed.connect(func() -> void: _send_chat(chat_input.text))
+	chat_box.add_child(send)
+
+
+func _send_chat(raw: String) -> void:
+	var text := raw.strip_edges()
+	if text == "":
+		return
+	if chat_input != null:
+		chat_input.text = ""
+		chat_input.release_focus()
+	push_chat("You", text)
+	chat_sent.emit(text)
+
+
+func push_chat(who: String, text: String) -> void:
+	if chat_log == null:
+		return
+	var line := "%s: %s" % [who, text]
+	var bits := PackedStringArray()
+	if chat_log.text != "Chat" and chat_log.text != "":
+		bits = PackedStringArray(chat_log.text.split("\n"))
+	bits.append(line)
+	while bits.size() > 2:
+		bits.remove_at(0)
+	chat_log.text = "\n".join(bits)
 
 
 func _emit_bias(index: int) -> void:

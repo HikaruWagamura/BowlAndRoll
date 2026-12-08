@@ -520,6 +520,7 @@ func _rangetest() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	_dump("range_rest")
+	print("RANGE_PACK n=%d" % int(course.get("patches", []).size()))
 	print("RANGETEST done gold=%d bowls=%d" % [gold_total, bowls_used])
 	get_tree().quit(0)
 

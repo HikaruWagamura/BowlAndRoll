@@ -1,8 +1,8 @@
 class_name RangeLayout
 extends RefCounted
 
-## A Topgolf-style bowls range you can see in one look: scoring rings,
-## half and dead traps, water, bunkers, and a clubhouse. Six bowls.
+## A Topgolf-style bowls range you can see in one look: scoring patches
+## of mixed shapes, water, bunkers, and a clubhouse. Six bowls.
 ## Gold for the landings. Live Elo never reads this file.
 
 const LENGTH := 54.0
@@ -11,15 +11,16 @@ const TEE := Vector3(0.0, 0.0, -2.2)
 const BOWLS := 6
 const PACE := 0.80
 const DRAG := 2.28
+const GAP := 0.55
 
 
 static func deal(round_seed: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([round_seed, 77011])
-	var patches: Array = _patches(rng)
-	var holes: Array = _super_holes(rng)
 	var waters: Array = _waters()
 	var sands: Array = _sands(rng)
+	var holes: Array = _super_holes(rng)
+	var patches: Array = _fill_board(rng, waters, sands, holes)
 	var bumps: Array = _bumps(rng)
 	var trees: Array = _trees(rng)
 	return {
@@ -60,92 +61,167 @@ static func score_at(course: Dictionary, pos: Vector3, wet: bool, sand: bool) ->
 		return {"gold": 0, "label": "WATER", "kind": "water"}
 	if sand:
 		return {"gold": 0, "label": "BUNKER", "kind": "sand"}
-	if _in_kind(course, pos, "dead"):
-		return {"gold": 0, "label": "0", "kind": "dead"}
-	if _in_kind(course, pos, "minus"):
-		for patch in course.get("patches", []):
-			if str(patch.get("kind", "")) != "minus":
-				continue
-			if _in_patch(pos, patch):
-				return {"gold": int(patch["gold"]), "label": str(patch["name"]), "kind": "minus"}
-	var gold := 0
-	var label := "MISS"
-	var kind := "miss"
 	for hole in course.get("holes", []):
 		if _in_circle(pos, hole["pos"], float(hole["radius"])):
-			gold = int(hole["gold"])
-			label = str(hole["name"])
-			kind = "super"
-			break
-	if kind != "super":
-		for patch in course.get("patches", []):
-			var patch_kind := str(patch.get("kind", "zone"))
-			if patch_kind == "bonus" or patch_kind == "half" or patch_kind == "dead" or patch_kind == "minus":
-				continue
-			if int(patch["gold"]) <= gold:
-				continue
-			if _in_patch(pos, patch):
-				gold = int(patch["gold"])
-				label = str(patch["name"])
-				kind = patch_kind
-	if gold > 0 and _in_kind(course, pos, "bonus"):
-		gold *= 2
-		if kind != "super":
-			label = "BONUS x2"
-			kind = "bonus"
-	if gold > 0 and _in_kind(course, pos, "half"):
-		gold = int(gold * 0.5)
-		label = "½ × %s" % label
-		kind = "half"
-	return {"gold": gold, "label": label, "kind": kind}
-
-
-static func _in_kind(course: Dictionary, pos: Vector3, kind: String) -> bool:
+			return {"gold": int(hole["gold"]), "label": str(hole["name"]), "kind": "super"}
 	for patch in course.get("patches", []):
-		if str(patch.get("kind", "")) != kind:
+		if not _in_patch(pos, patch):
 			continue
-		if _in_patch(pos, patch):
-			return true
-	return false
+		var gold := int(patch["gold"])
+		var kind := str(patch.get("kind", "zone"))
+		if gold < 0:
+			kind = "minus"
+		return {"gold": gold, "label": str(patch["name"]), "kind": kind}
+	return {"gold": 0, "label": "MISS", "kind": "miss"}
 
 
-static func _in_bonus(course: Dictionary, pos: Vector3) -> bool:
-	return _in_kind(course, pos, "bonus")
+static func _fill_board(rng: RandomNumberGenerator, waters: Array, sands: Array, holes: Array) -> Array:
+	var blockers: Array = []
+	for pond in waters:
+		blockers.append(_blocker(pond["pos"], float(pond.get("rx", pond["radius"])) + 0.85, float(pond.get("rz", pond["radius"])) + 0.85))
+	for trap in sands:
+		var rad := float(trap["radius"]) + 0.45
+		blockers.append(_blocker(trap["pos"], rad, rad))
+	for hole in holes:
+		var rad := float(hole["radius"]) + 0.55
+		blockers.append(_blocker(hole["pos"], rad, rad))
+	var placed: Array = []
+	var plus_i := 0
+	var minus_i := 0
+	var z := -7.4
+	var row := 0
+	while z > -48.4:
+		var odd := row % 2 == 1
+		var xs: Array = [-11.0, -6.6, -2.2, 2.2, 6.6, 11.0]
+		if odd:
+			xs = [-8.8, -4.4, 0.0, 4.4, 8.8]
+		for col in xs.size():
+			var x := float(xs[col]) + rng.randf_range(-0.18, 0.18)
+			var at_z := z + rng.randf_range(-0.12, 0.12)
+			var depth := clampf((absf(at_z) - 7.0) / 41.0, 0.0, 1.0)
+			var take_minus := rng.randf() < (0.16 + depth * 0.10)
+			var gold := 50
+			if take_minus:
+				var bag_m: Array = [-25, -50]
+				if depth > 0.38:
+					bag_m = [-50, -75, -100]
+				if depth > 0.68:
+					bag_m = [-100, -150, -200]
+				gold = int(bag_m[minus_i % bag_m.size()])
+				minus_i += 1
+			else:
+				var bag_p: Array = [50, 75, 100, 125]
+				if depth > 0.38:
+					bag_p = [150, 175, 200, 250]
+				if depth > 0.68:
+					bag_p = [300, 350, 400, 500, 750]
+				gold = int(bag_p[plus_i % bag_p.size()])
+				plus_i += 1
+			var shape_pick := (row + col + int(round(absf(at_z)))) % 3
+			var shape := "circle"
+			if shape_pick == 1:
+				shape = "oval"
+			elif shape_pick == 2:
+				shape = "rect"
+			var wide := lerpf(1.95, 1.42, depth)
+			var tall := lerpf(1.42, 1.12, depth)
+			if absf(x) > 9.4:
+				wide = minf(wide, 1.55)
+			if not _try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide, tall):
+				_try_add(placed, blockers, shape, gold, Vector3(x, 0.0, at_z), wide * 0.78, tall * 0.78)
+		z -= 3.72
+		row += 1
+	_try_add(placed, blockers, "oval", 400, Vector3(rng.randf_range(-1.2, 1.2), 0.0, -22.4), 2.05, 1.38, "bonus")
+	for i in 18:
+		var at := Vector3(rng.randf_range(-11.2, 11.2), 0.0, rng.randf_range(-8.0, -47.5))
+		var d2 := clampf((absf(at.z) - 7.0) / 41.0, 0.0, 1.0)
+		var gold2 := 75 if d2 < 0.4 else (200 if d2 < 0.7 else 400)
+		if i % 4 == 0:
+			gold2 = -50 if d2 < 0.5 else -100
+		var shape2 := "circle"
+		if i % 3 == 1:
+			shape2 = "oval"
+		elif i % 3 == 2:
+			shape2 = "rect"
+		_try_add(placed, blockers, shape2, gold2, at, rng.randf_range(1.15, 1.55), rng.randf_range(0.95, 1.28))
+	return placed
 
 
-static func _patches(rng: RandomNumberGenerator) -> Array:
-	var sway := rng.randf_range(-0.45, 0.45)
-	var out: Array = []
-	out.append(_circle("50", 50, Color(0.55, 0.82, 1.0), Vector3(-5.0 + sway * 0.2, 0.0, -7.8), 1.25))
-	out.append(_rect("50", 50, Color(0.55, 0.82, 1.0), Vector3(5.0, 0.0, -8.1), 1.35, 0.95))
-	out.append(_oval("100", 100, Color(0.18, 0.78, 1.0), Vector3(-5.2 + sway, 0.0, -12.4), 2.05, 1.45))
-	out.append(_circle("100", 100, Color(0.18, 0.78, 1.0), Vector3(5.2, 0.0, -12.7), 1.85))
-	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(rng.randf_range(-0.4, 0.4), 0.0, -14.9), 0.88, "dead"))
-	out.append(_rect("0", 0, Color(0.52, 0.06, 0.12), Vector3(-6.6, 0.0, -15.4), 0.95, 0.70, "dead"))
-	out.append(_circle("150", 150, Color(0.22, 0.88, 0.62), Vector3(-8.0, 0.0, -16.6), 1.32))
-	out.append(_oval("150", 150, Color(0.22, 0.88, 0.62), Vector3(8.0, 0.0, -16.9), 1.55, 1.05))
-	out.append(_oval("-100", -100, Color(0.42, 0.05, 0.10), Vector3(0.2, 0.0, -18.4), 1.45, 0.88, "minus"))
-	out.append(_circle("250", 250, Color(0.28, 0.95, 0.32), Vector3(-5.0 - sway * 0.3, 0.0, -19.5), 1.82))
-	out.append(_rect("250", 250, Color(0.28, 0.95, 0.32), Vector3(5.1, 0.0, -19.8), 1.70, 1.20))
-	out.append(_rect("½", 0, Color(1.0, 0.42, 0.10), Vector3(-7.5, 0.0, -22.2), 1.20, 0.78, "half"))
-	out.append(_oval("BONUS x2", 200, Color(0.22, 0.92, 0.38), Vector3(rng.randf_range(-0.5, 0.5), 0.0, -22.6), 2.10, 1.40, "bonus"))
-	out.append(_rect("½", 0, Color(1.0, 0.42, 0.10), Vector3(7.5, 0.0, -23.0), 1.20, 0.78, "half"))
-	out.append(_oval("200", 200, Color(0.40, 0.92, 0.28), Vector3(-9.6, 0.0, -24.0), 1.35, 0.95))
-	out.append(_oval("200", 200, Color(0.40, 0.92, 0.28), Vector3(9.6, 0.0, -24.3), 1.35, 0.95))
-	out.append(_rect("-50", -50, Color(0.55, 0.08, 0.12), Vector3(-10.4, 0.0, -27.4), 1.15, 0.72, "minus"))
-	out.append(_rect("-50", -50, Color(0.55, 0.08, 0.12), Vector3(10.4, 0.0, -27.8), 1.15, 0.72, "minus"))
-	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(rng.randf_range(-0.35, 0.35), 0.0, -31.2), 0.90, "dead"))
-	out.append(_rect("300", 300, Color(0.96, 0.28, 0.88), Vector3(-5.3, 0.0, -33.6), 1.65, 1.15))
-	out.append(_circle("300", 300, Color(0.96, 0.28, 0.88), Vector3(5.3, 0.0, -34.0), 1.72))
-	out.append(_circle("½", 0, Color(1.0, 0.42, 0.10), Vector3(0.0, 0.0, -35.8), 1.05, "half"))
-	out.append(_oval("400", 400, Color(0.98, 0.38, 0.82), Vector3(-7.8 + sway * 0.3, 0.0, -36.6), 1.45, 1.05))
-	out.append(_circle("400", 400, Color(0.98, 0.38, 0.82), Vector3(7.8, 0.0, -37.0), 1.28))
-	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(6.4, 0.0, -40.6), 0.86, "dead"))
-	out.append(_rect("0", 0, Color(0.52, 0.06, 0.12), Vector3(-9.0, 0.0, -34.4), 0.90, 0.68, "dead"))
-	out.append(_circle("500", 500, Color(1.0, 0.22, 0.78), Vector3(rng.randf_range(-0.4, 0.4), 0.0, -38.8), 1.92))
-	out.append(_oval("750", 750, Color(1.0, 0.84, 0.18), Vector3(-5.1 + sway, 0.0, -43.2), 2.00, 1.40))
-	out.append(_circle("750", 750, Color(1.0, 0.84, 0.18), Vector3(5.1, 0.0, -43.6), 1.78))
-	return out
+static func _try_add(placed: Array, blockers: Array, shape: String, gold: int, pos: Vector3, wide: float, tall: float, kind: String = "") -> bool:
+	if kind == "":
+		kind = "minus" if gold < 0 else "zone"
+	var patch: Dictionary
+	if shape == "rect":
+		patch = _rect(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, tall, kind)
+	elif shape == "oval":
+		patch = _oval(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, tall, kind)
+	else:
+		patch = _circle(str(gold) if kind != "bonus" else "BONUS x2", gold, _color_of(gold, kind), pos, wide, kind)
+	if kind == "bonus":
+		patch["name"] = "BONUS x2"
+	if not _fits(patch, placed, blockers):
+		return false
+	placed.append(patch)
+	return true
+
+
+static func _fits(patch: Dictionary, placed: Array, blockers: Array) -> bool:
+	var box := _rect_of(patch, GAP * 0.5)
+	var half := _half(patch)
+	if absf(patch["pos"].x) + half.x > HALF_WIDTH - 1.05:
+		return false
+	if float(patch["pos"].z) + half.y > -6.4:
+		return false
+	if float(patch["pos"].z) - half.y < -LENGTH + 3.4:
+		return false
+	for other in placed:
+		if box.intersects(_rect_of(other, GAP * 0.5)):
+			return false
+	for wall in blockers:
+		if box.intersects(wall):
+			return false
+	return true
+
+
+static func _blocker(at: Vector3, hx: float, hz: float) -> Rect2:
+	return Rect2(at.x - hx, at.z - hz, hx * 2.0, hz * 2.0)
+
+
+static func _rect_of(patch: Dictionary, pad: float) -> Rect2:
+	var at: Vector3 = patch["pos"]
+	var half := _half(patch)
+	return Rect2(at.x - half.x - pad, at.z - half.y - pad, (half.x + pad) * 2.0, (half.y + pad) * 2.0)
+
+
+static func _half(patch: Dictionary) -> Vector2:
+	var shape := str(patch.get("shape", "circle"))
+	if shape == "rect":
+		return Vector2(float(patch["hx"]), float(patch["hz"]))
+	if shape == "oval":
+		return Vector2(float(patch["rx"]), float(patch["rz"]))
+	var r := float(patch.get("radius", 1.0))
+	return Vector2(r, r)
+
+
+static func _color_of(gold: int, kind: String) -> Color:
+	if kind == "bonus":
+		return Color(0.18, 0.92, 0.42)
+	if gold < 0:
+		var t := clampf(float(-gold) / 180.0, 0.0, 1.0)
+		return Color(0.78, 0.18, 0.20).lerp(Color(0.42, 0.05, 0.10), t)
+	if gold <= 75:
+		return Color(0.55, 0.82, 1.0)
+	if gold <= 125:
+		return Color(0.18, 0.78, 1.0)
+	if gold <= 200:
+		return Color(0.22, 0.88, 0.62)
+	if gold <= 300:
+		return Color(0.32, 0.95, 0.34)
+	if gold <= 450:
+		return Color(0.96, 0.32, 0.86)
+	if gold <= 600:
+		return Color(1.0, 0.22, 0.78)
+	return Color(1.0, 0.84, 0.18)
 
 
 static func _super_holes(rng: RandomNumberGenerator) -> Array:
