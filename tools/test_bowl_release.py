@@ -249,6 +249,44 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("i_think_we_should_all_be_allowed_one_day_a", bank["pools"]["banter"])
         self.assertIn("ive_just_googled_how_to_become_a_millionaire_apparently_step", bank["pools"]["banter"])
 
+    def test_short_bowl_is_not_called_dreadful(self) -> None:
+        bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
+        compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
+        retired = (
+            "that_is_absolutely_dreadful_ive_seen_better_shots_from_a",
+            "well_hes_certainly_made_a_statement_unfortunately_its_a_statement",
+            "that_was_ambitious_stupid_but_ambitious",
+            "oh_dear_hes_bowled_that_like_hes_never_seen_a",
+            "hes_bowled_that_with_all_the_precision_of_a_blindfolded",
+            "oh_thats_a_shocker_an_absolute_unmitigated_shocker",
+            "hes_missed_the_jack_by_approximately_the_length_of_the",
+            "i_think_the_jack_was_safer_before_he_started_playing",
+            "hes_managed_to_find_a_completely_different_game_of_bowls",
+            "i_wouldnt_trust_him_to_bowl_a_ball_into_a",
+            "hes_playing_with_the_confidence_of_someone_who_has_absolutely",
+            "if_confidence_won_games_hed_be_world_champion_unfortunately_theres",
+            "hes_released_that_bowl_with_the_confidence_of_a_man",
+            "hes_managed_to_miss_the_jack_the_head_and_the",
+            "this_is_becoming_less_of_a_sporting_contest_and_more",
+            "im_not_sure_whether_to_applaud_or_ask_for_a",
+            "the_pressure_is_enormous_hes_either_going_to_be_a",
+            "this_is_where_champions_are_made_and_where_ordinary_players",
+        )
+        held = json.dumps(bank["pools"])
+        for stem in retired:
+            self.assertNotIn(stem, held)
+            self.assertIn(f"{stem}.ogg", bank["files"])
+        for pool_name in ("short", "heavy", "miss", "near", "ditch"):
+            self.assertGreater(len(bank["pools"][pool_name]), 0)
+            self.assertIn(f'"{pool_name}":', compiled)
+        self.assertIn("thats_a_good_line_just_needs_a_little_more_weight", bank["pools"]["short"])
+        self.assertIn('"thats_a_good_line_just_needs_a_little_more_weight"', compiled)
+        self.assertIn("oh_just_a_touch_too_much_weight_weve_all_been", bank["pools"]["heavy"])
+        self.assertNotIn("that_is_absolutely_dreadful_ive_seen_better_shots_from_a", bank["pools"]["miss"])
+        lawn = (ROOT / "scripts" / "lawn_match.gd").read_text(encoding="utf-8")
+        self.assertIn('return "short"', lawn)
+        self.assertIn('return "heavy"', lawn)
+
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")
         if not pack.is_file():

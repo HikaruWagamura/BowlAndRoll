@@ -1134,6 +1134,14 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 			else:
 				feel.rib("ditch", true)
 		return true
+	# A bowl that is only short, or only a touch heavy, used to share the
+	# terrible-shots pool with a bowl that missed the green. That is how a
+	# slightly short draw was called absolutely dreadful.
+	if yours and feel != null:
+		var weight_pool := _weight_pool(rest_pos, distance)
+		if weight_pool != "":
+			feel.rib(weight_pool, true)
+			return true
 	if yours and feel != null and travelled < 5.0:
 		feel.rib("fragile", true)
 		return true
@@ -1466,6 +1474,21 @@ func _went_through_jack(rest_pos: Vector3) -> bool:
 		return false
 	# Delivery runs toward -z. Past the jack is further down the green.
 	return rest_pos.z < jack.global_position.z - 0.12
+
+
+func _weight_pool(rest_pos: Vector3, distance: float) -> String:
+	# Close bowls keep the praise lines. A wide bowl keeps the miss lines.
+	if jack == null or not jack.visible or distance < 1.32:
+		return ""
+	if absf(rest_pos.x - jack.global_position.x) >= 3.2:
+		return ""
+	# Short sits back toward the mat. That needs weight, not a telling-off.
+	if rest_pos.z > jack.global_position.z + 0.45 and distance >= 3.20:
+		return "short"
+	# A few metres through is heavy. A bowl in the next parish stays a miss.
+	if rest_pos.z < jack.global_position.z - 0.45 and distance < 12.0:
+		return "heavy"
+	return ""
 
 
 func _is_side_ditch(rest_pos: Vector3) -> bool:
@@ -3808,7 +3831,7 @@ func _callouttest() -> void:
 	var loaded: PackedStringArray = PackedStringArray()
 	if feel != null and feel.announcer != null:
 		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
-		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
+		for key in ["ditch", "miss", "short", "heavy", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
 			if feel.announcer.POOLS.has(key):
 				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))

@@ -385,7 +385,7 @@ func _hubshot() -> void:
 	add_child(voice)
 	await get_tree().process_frame
 	print("ANNOUNCER files=%d clips=%d" % [int(voice.FILES.size()), int(voice.clip_count())])
-	for pool_name in PackedStringArray(["ditch", "miss", "show", "jack", "near", "tension", "aim", "roast", "colour", "come_on", "lead_1", "last_bowl", "banter"]):
+	for pool_name in PackedStringArray(["ditch", "miss", "short", "heavy", "show", "jack", "near", "tension", "aim", "roast", "colour", "come_on", "lead_1", "last_bowl", "banter"]):
 		var keys: Array = voice.POOLS.get(pool_name, [])
 		print("ANNOUNCER pool %s %d" % [pool_name, keys.size()])
 	print("ANNOUNCER said show=%s jack=%s tension=%s" % [

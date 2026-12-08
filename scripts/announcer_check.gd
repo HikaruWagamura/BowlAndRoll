@@ -23,7 +23,7 @@ const KEEP := [
 ]
 
 const NEED_POOLS := [
-	"ditch", "side_ditch", "miss", "knock", "smash", "show", "come_on",
+	"ditch", "side_ditch", "miss", "short", "heavy", "knock", "smash", "show", "come_on",
 	"fragile", "near", "jack", "tactical", "unexpected", "tension",
 	"roast", "colour", "finish", "ahead", "behind", "aim",
 	"lead_1", "trail_1", "lead_2", "trail_2", "last_bowl", "match_point",
@@ -38,6 +38,19 @@ const GONE := [
 	"one_way_ticket_to_the_nursing_home",
 	"instant_vegetable",
 	"and_i_call_that_move_the_feeding_tube",
+]
+
+# Clips stay on disk. They must not be drawn for a bowl.
+const RETIRED := [
+	"that_is_absolutely_dreadful_ive_seen_better_shots_from_a",
+	"well_hes_certainly_made_a_statement_unfortunately_its_a_statement",
+	"that_was_ambitious_stupid_but_ambitious",
+	"oh_dear_hes_bowled_that_like_hes_never_seen_a",
+	"hes_bowled_that_with_all_the_precision_of_a_blindfolded",
+	"oh_thats_a_shocker_an_absolute_unmitigated_shocker",
+	"i_wouldnt_trust_him_to_bowl_a_ball_into_a",
+	"hes_playing_with_the_confidence_of_someone_who_has_absolutely",
+	"hes_released_that_bowl_with_the_confidence_of_a_man",
 ]
 
 
@@ -69,6 +82,9 @@ func _report(voice: Node) -> void:
 	var leaked: PackedStringArray = PackedStringArray()
 	for key in GONE:
 		if bool(voice.has_clip(key)) or bool(listed.get(key, false)):
+			leaked.append(key)
+	for key in RETIRED:
+		if bool(listed.get(key, false)):
 			leaked.append(key)
 	var music_n := 0
 	for name in PackedStringArray(["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]):
