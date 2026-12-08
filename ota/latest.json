@@ -1,10 +1,10 @@
 {
-  "version": "1.5.97",
-  "version_code": 106,
+  "version": "1.5.98",
+  "version_code": 107,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.97.pck",
-  "pck_sha256": "ea2b3d6be2b8ba29e350faa72636667cc7d0926302876a5b2895b1da4e2a657f",
-  "notes": "Hikaru vs Marlow centered, camera left, compass and range sit.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.98.pck",
+  "pck_sha256": "c15a46d5297020505905086a04363836da73e8e80c358ce13d12d4d42577476e",
+  "notes": "Simple wind arrow, centered between the scoreboard and Sound.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
