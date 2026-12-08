@@ -1797,6 +1797,9 @@ func _build_career() -> void:
 	if you_pic != null:
 		you_pic.texture = _bowl_crest(GOLD)
 		you_pic.visible = true
+	var you_mark := you_crest.get_node_or_null("Mark") as Label
+	if you_mark != null:
+		you_mark.visible = false
 	crests.add_child(you_crest)
 	fix_col.add_child(crests)
 	career_fixture_title = _label("Quinn", 26, CREAM, title_font)
