@@ -349,10 +349,11 @@ func _on_bias(index: int) -> void:
 
 func _reveal_follow() -> void:
 	var token := shot_token
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(0.38).timeout
 	if not _intro_follow or token != shot_token or round_done or green == null:
 		return
 	_intro_follow = false
+	green.drop_fast = true
 	green.chase = true
 	ui.show_camera_mode(true)
 	if ui.camera_button != null:
@@ -458,6 +459,9 @@ func _sync_fan() -> void:
 
 
 func _rangetest() -> void:
+	print("RANGECAM_V2 follow_y=0.92 back=2.45")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().create_timer(0.55).timeout
@@ -468,9 +472,9 @@ func _rangetest() -> void:
 		var cam: Camera3D = green.view_camera()
 		if cam != null:
 			cam.current = true
-			cam.position = Vector3(0.0, 8.5, tee_cam_z())
-			cam.look_at(Vector3(0.0, 0.2, -18.0), Vector3.UP)
-			cam.fov = 42.0
+			cam.position = green._follow_pos()
+			cam.look_at(green._follow_look(), Vector3.UP)
+			cam.fov = green.FOLLOW_FOV
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -526,9 +530,43 @@ func _rangetest() -> void:
 		green.chase = true
 		ui.show_camera_mode(true)
 		green.reset_view()
-	await get_tree().process_frame
+		green.pose_lock = true
+		var ready_cam: Camera3D = green.view_camera()
+		if ready_cam != null:
+			ready_cam.position = green._follow_pos()
+			ready_cam.look_at(green._follow_look(), Vector3.UP)
+			ready_cam.fov = green.FOLLOW_FOV
+	for _wait in 10:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump("range_ready")
+	_dump_bowl_frame("idle")
+	if gesture != null and disc != null:
+		gesture.phase = "pull"
+		gesture.direct_hold = disc.start_position + Vector3(0.0, 0.0, 0.72)
+		gesture._raw_hold = gesture.direct_hold
+		gesture.direct_aim = Vector3(0.0, 0.0, -1.0)
+		gesture._raw_aim = gesture.direct_aim
+		gesture.direct_power = 1.0
+		gesture._raw_power = 1.0
+		disc.global_position = gesture.direct_hold
+		disc.is_aiming = true
+	for _pull in 8:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump("range_full_pull")
+	_dump_bowl_frame("pull")
+	if gesture != null:
+		gesture.phase = "idle"
+		gesture.direct_power = 0.0
+		gesture._raw_power = 0.0
+		gesture.direct_hold = disc.start_position
+		gesture._raw_hold = disc.start_position
+	if disc != null:
+		disc.global_position = disc.start_position
+		disc.is_aiming = false
+	if green != null:
+		green.pose_lock = false
 	disc.fire_taken(Vector3(-0.18, 0.0, -1.0), 0.18)
 	var waited := 0.0
 	while disc.shot_in_progress and waited < 10.0:
@@ -544,8 +582,25 @@ func _rangetest() -> void:
 
 func tee_cam_z() -> float:
 	if green == null:
-		return 8.8
+		return 1.4
 	return green.tee.z + green.FOLLOW_BACK
+
+
+func _dump_bowl_frame(tag: String) -> void:
+	if green == null or disc == null:
+		return
+	var cam: Camera3D = green.view_camera()
+	if cam == null:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var px := cam.unproject_position(disc.global_position)
+	print("RANGECAM %s bowl_y=%.3f cam_y=%.2f cam_z=%.2f fov=%.1f" % [
+		tag,
+		px.y / maxf(view.y, 1.0),
+		cam.position.y,
+		cam.position.z,
+		cam.fov,
+	])
 
 
 func _dump(name: String) -> void:
