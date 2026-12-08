@@ -10,6 +10,7 @@ const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
 const Kit := preload("res://scripts/kit.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
+const ClubCareer := preload("res://scripts/career.gd")
 
 var profile
 var menu
@@ -36,6 +37,9 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--hubshot"):
 		_hubshot()
 		return
+	if OS.get_cmdline_user_args().has("--clubshot"):
+		_clubshot()
+		return
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
@@ -57,7 +61,7 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--crokshot") or OS.get_cmdline_user_args().has("--crokrules"):
 		_play({"rink": "crokinole", "back": "home", "level": 0})
 		return
-	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest"):
+	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest") or OS.get_cmdline_user_args().has("--hudshot"):
 		_play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
 		return
 	if OS.get_cmdline_user_args().has("--livespin"):
@@ -269,6 +273,59 @@ func _quiet_chrome() -> void:
 		menu.ota_banner.visible = false
 	if menu.toast != null:
 		menu.toast.visible = false
+
+
+func _clubshot() -> void:
+	_quiet_chrome()
+	_fill_android_phone()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if menu != null and menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	if profile != null:
+		var season: Dictionary = ClubCareer.new_season(1)
+		var table: Dictionary = season.get("table", {})
+		table["You"] = {"played": 6, "won": 4, "drawn": 1, "lost": 1, "for": 72, "against": 48}
+		table["Marlow"] = {"played": 6, "won": 4, "drawn": 0, "lost": 2, "for": 61, "against": 50}
+		table["Vesper"] = {"played": 6, "won": 3, "drawn": 2, "lost": 1, "for": 58, "against": 49}
+		table["Nash"] = {"played": 6, "won": 3, "drawn": 1, "lost": 2, "for": 55, "against": 52}
+		table["Sable"] = {"played": 6, "won": 3, "drawn": 0, "lost": 3, "for": 50, "against": 54}
+		table["Quinn"] = {"played": 6, "won": 2, "drawn": 1, "lost": 3, "for": 47, "against": 56}
+		table["Rook"] = {"played": 6, "won": 1, "drawn": 2, "lost": 3, "for": 41, "against": 58}
+		table["Ivy"] = {"played": 6, "won": 1, "drawn": 1, "lost": 4, "for": 38, "against": 63}
+		season["table"] = table
+		season["week"] = 0
+		for row in season.get("fixtures", []):
+			if str(row.get("kind", "")) == "league" and str(row.get("them", "")) != "":
+				season["week"] = int(row.get("week", 0))
+				if int(row.get("week", 0)) >= 4:
+					break
+		season["bulletin"] = "THE ROAD TO NATIONALS"
+		profile.career = season
+	menu.open_screen("career")
+	if menu.get("career_pane") != null:
+		menu.career_pane = "season"
+	if menu.has_method("_sync_career"):
+		menu._sync_career()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("career_hub")
+	if menu.get("career_pane") != null:
+		menu.career_pane = "table"
+	if menu.has_method("_paint_career_nav"):
+		menu._paint_career_nav()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("career_table")
+	menu.open_screen("clubhouse")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_quiet_chrome()
+	_dump_menu("career_clubhouse")
+	print("CLUBSHOT done")
+	get_tree().quit(0)
 
 
 func _hubshot() -> void:

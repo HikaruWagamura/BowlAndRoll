@@ -56,6 +56,7 @@ func _ready() -> void:
 	ui.hand_selected.connect(_on_hand)
 	ui.bias_selected.connect(_on_bias)
 	ui.camera_requested.connect(_on_camera)
+	ui.overview_requested.connect(_on_camera)
 	ui.cue_cycle_requested.connect(_on_cue)
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
@@ -99,7 +100,7 @@ func _open_round() -> void:
 	green = GreenScript.new()
 	green.name = "Green"
 	green.setup_course(course)
-	green.chase = false
+	green.chase = true
 	add_child(green)
 	_wire_shot()
 	if gesture != null:

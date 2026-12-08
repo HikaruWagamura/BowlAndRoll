@@ -91,7 +91,7 @@ func restart() -> void:
 
 func _skip_network() -> bool:
 	var args := OS.get_cmdline_user_args()
-	return args.has("--menutest") or args.has("--layouttest") or args.has("--otadump") or args.has("--callouttest") or args.has("--cuetest") or args.has("--pulltest")
+	return args.has("--menutest") or args.has("--layouttest") or args.has("--otadump") or args.has("--callouttest") or args.has("--cuetest") or args.has("--pulltest") or args.has("--clubshot") or args.has("--rangetest") or args.has("--rollshot") or args.has("--hubshot") or args.has("--hudshot")
 
 
 func _request_manifest() -> void:

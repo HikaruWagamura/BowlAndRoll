@@ -29,6 +29,15 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("func _build_career()", MENU)
         self.assertIn("PLAY THIS WEEK", MENU)
         self.assertIn("CONTINUE WEEK", MENU)
+        self.assertIn("NEXT FIXTURE", MENU)
+        self.assertIn("YOUR SEASON JOURNEY", MENU)
+        self.assertIn("LEAGUE STANDINGS", MENU)
+        self.assertIn("func _fill_career_table(", MENU)
+        self.assertIn('"SF"', MENU)
+        self.assertIn('"SA"', MENU)
+        self.assertIn('"Pts"', MENU)
+        self.assertIn("PLAY MATCH", MENU)
+        self.assertIn("func _build_clubhouse()", MENU)
 
     def test_gear_uses_hero_and_switches_not_blue_rows(self) -> None:
         self.assertIn("func _switch_row(", MENU)
@@ -129,6 +138,9 @@ class CareerWeatherTests(unittest.TestCase):
     def test_career_is_a_fifty_two_week_year(self) -> None:
         self.assertIn("const WEEKS := 52", CAREER)
         self.assertIn("const LEAGUE_NIGHTS := 14", CAREER)
+        self.assertIn("func _points_of(", CAREER)
+        self.assertIn('"drawn": 0', CAREER)
+        self.assertIn("func table_rows(", CAREER)
         self.assertIn("KIND_CUP", CAREER)
         self.assertIn("KIND_COUNTY", CAREER)
         self.assertIn("KIND_NATIONALS", CAREER)

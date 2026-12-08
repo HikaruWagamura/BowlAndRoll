@@ -71,12 +71,23 @@ class RangeTests(unittest.TestCase):
         self.assertNotIn("func _build_ramps(", GREEN)
         self.assertNotIn("HIGH JUMP", GREEN)
 
-    def test_default_view_is_overview(self) -> None:
-        self.assertIn("var chase := false", GREEN)
+    def test_default_view_is_behind_the_bowl(self) -> None:
+        self.assertIn("var chase := true", GREEN)
         self.assertIn("func _overview_pos(", GREEN)
-        self.assertIn("OVERVIEW", MATCH)
-        self.assertIn("green.chase = false", MATCH)
-        self.assertGreaterEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 44.0)
+        self.assertIn("green.chase = true", MATCH)
+        self.assertIn("0.96", GREEN)
+        self.assertIn("2.55", GREEN)
+        self.assertEqual(float(re.search(r"goal_fov := (\d+(?:\.\d+)?)", GREEN).group(1)), 42.0)
+
+    def test_patches_mix_shapes_and_minus_zones(self) -> None:
+        self.assertIn('"shape": "oval"', LAYOUT)
+        self.assertIn('"shape": "rect"', LAYOUT)
+        self.assertIn(', "minus")', LAYOUT)
+        self.assertIn('kind == "minus"', UI)
+        self.assertIn("func _paint_oval(", GREEN)
+        self.assertIn("func _paint_rect(", GREEN)
+        self.assertNotIn("Vector3(-8.1, 0.0, -27.5)", LAYOUT)
+        self.assertIn("Vector3(-9.6, 0.0, -24.0)", LAYOUT)
 
     def test_hub_opens_range_from_home_and_play_sheet(self) -> None:
         self.assertIn('"RANGE"', MENU)

@@ -62,6 +62,12 @@ static func score_at(course: Dictionary, pos: Vector3, wet: bool, sand: bool) ->
 		return {"gold": 0, "label": "BUNKER", "kind": "sand"}
 	if _in_kind(course, pos, "dead"):
 		return {"gold": 0, "label": "0", "kind": "dead"}
+	if _in_kind(course, pos, "minus"):
+		for patch in course.get("patches", []):
+			if str(patch.get("kind", "")) != "minus":
+				continue
+			if _in_patch(pos, patch):
+				return {"gold": int(patch["gold"]), "label": str(patch["name"]), "kind": "minus"}
 	var gold := 0
 	var label := "MISS"
 	var kind := "miss"
@@ -74,7 +80,7 @@ static func score_at(course: Dictionary, pos: Vector3, wet: bool, sand: bool) ->
 	if kind != "super":
 		for patch in course.get("patches", []):
 			var patch_kind := str(patch.get("kind", "zone"))
-			if patch_kind == "bonus" or patch_kind == "half" or patch_kind == "dead":
+			if patch_kind == "bonus" or patch_kind == "half" or patch_kind == "dead" or patch_kind == "minus":
 				continue
 			if int(patch["gold"]) <= gold:
 				continue
@@ -111,27 +117,33 @@ static func _patches(rng: RandomNumberGenerator) -> Array:
 	var sway := rng.randf_range(-0.45, 0.45)
 	var out: Array = []
 	out.append(_circle("50", 50, Color(0.55, 0.82, 1.0), Vector3(-5.0 + sway * 0.2, 0.0, -7.8), 1.25))
-	out.append(_circle("50", 50, Color(0.55, 0.82, 1.0), Vector3(5.0, 0.0, -8.1), 1.25))
-	out.append(_circle("100", 100, Color(0.18, 0.78, 1.0), Vector3(-5.2 + sway, 0.0, -12.4), 1.85))
+	out.append(_rect("50", 50, Color(0.55, 0.82, 1.0), Vector3(5.0, 0.0, -8.1), 1.35, 0.95))
+	out.append(_oval("100", 100, Color(0.18, 0.78, 1.0), Vector3(-5.2 + sway, 0.0, -12.4), 2.05, 1.45))
 	out.append(_circle("100", 100, Color(0.18, 0.78, 1.0), Vector3(5.2, 0.0, -12.7), 1.85))
 	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(rng.randf_range(-0.4, 0.4), 0.0, -14.9), 0.88, "dead"))
+	out.append(_rect("0", 0, Color(0.52, 0.06, 0.12), Vector3(-6.6, 0.0, -15.4), 0.95, 0.70, "dead"))
 	out.append(_circle("150", 150, Color(0.22, 0.88, 0.62), Vector3(-8.0, 0.0, -16.6), 1.32))
-	out.append(_circle("150", 150, Color(0.22, 0.88, 0.62), Vector3(8.0, 0.0, -16.9), 1.32))
+	out.append(_oval("150", 150, Color(0.22, 0.88, 0.62), Vector3(8.0, 0.0, -16.9), 1.55, 1.05))
+	out.append(_oval("-100", -100, Color(0.42, 0.05, 0.10), Vector3(0.2, 0.0, -18.4), 1.45, 0.88, "minus"))
 	out.append(_circle("250", 250, Color(0.28, 0.95, 0.32), Vector3(-5.0 - sway * 0.3, 0.0, -19.5), 1.82))
-	out.append(_circle("250", 250, Color(0.28, 0.95, 0.32), Vector3(5.1, 0.0, -19.8), 1.82))
-	out.append(_circle("½", 0, Color(1.0, 0.42, 0.10), Vector3(-7.5, 0.0, -22.2), 1.12, "half"))
-	out.append(_circle("BONUS x2", 200, Color(0.22, 0.92, 0.38), Vector3(rng.randf_range(-0.5, 0.5), 0.0, -22.6), 1.85, "bonus"))
-	out.append(_circle("½", 0, Color(1.0, 0.42, 0.10), Vector3(7.5, 0.0, -23.0), 1.12, "half"))
-	out.append(_circle("200", 200, Color(0.40, 0.92, 0.28), Vector3(-8.1, 0.0, -27.5), 1.28))
-	out.append(_circle("200", 200, Color(0.40, 0.92, 0.28), Vector3(8.1, 0.0, -27.9), 1.28))
+	out.append(_rect("250", 250, Color(0.28, 0.95, 0.32), Vector3(5.1, 0.0, -19.8), 1.70, 1.20))
+	out.append(_rect("½", 0, Color(1.0, 0.42, 0.10), Vector3(-7.5, 0.0, -22.2), 1.20, 0.78, "half"))
+	out.append(_oval("BONUS x2", 200, Color(0.22, 0.92, 0.38), Vector3(rng.randf_range(-0.5, 0.5), 0.0, -22.6), 2.10, 1.40, "bonus"))
+	out.append(_rect("½", 0, Color(1.0, 0.42, 0.10), Vector3(7.5, 0.0, -23.0), 1.20, 0.78, "half"))
+	out.append(_oval("200", 200, Color(0.40, 0.92, 0.28), Vector3(-9.6, 0.0, -24.0), 1.35, 0.95))
+	out.append(_oval("200", 200, Color(0.40, 0.92, 0.28), Vector3(9.6, 0.0, -24.3), 1.35, 0.95))
+	out.append(_rect("-50", -50, Color(0.55, 0.08, 0.12), Vector3(-10.4, 0.0, -27.4), 1.15, 0.72, "minus"))
+	out.append(_rect("-50", -50, Color(0.55, 0.08, 0.12), Vector3(10.4, 0.0, -27.8), 1.15, 0.72, "minus"))
 	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(rng.randf_range(-0.35, 0.35), 0.0, -31.2), 0.90, "dead"))
-	out.append(_circle("300", 300, Color(0.96, 0.28, 0.88), Vector3(-5.3, 0.0, -33.6), 1.72))
+	out.append(_rect("300", 300, Color(0.96, 0.28, 0.88), Vector3(-5.3, 0.0, -33.6), 1.65, 1.15))
 	out.append(_circle("300", 300, Color(0.96, 0.28, 0.88), Vector3(5.3, 0.0, -34.0), 1.72))
 	out.append(_circle("½", 0, Color(1.0, 0.42, 0.10), Vector3(0.0, 0.0, -35.8), 1.05, "half"))
-	out.append(_circle("400", 400, Color(0.98, 0.38, 0.82), Vector3(-7.8 + sway * 0.3, 0.0, -36.6), 1.28))
+	out.append(_oval("400", 400, Color(0.98, 0.38, 0.82), Vector3(-7.8 + sway * 0.3, 0.0, -36.6), 1.45, 1.05))
 	out.append(_circle("400", 400, Color(0.98, 0.38, 0.82), Vector3(7.8, 0.0, -37.0), 1.28))
+	out.append(_circle("0", 0, Color(0.62, 0.08, 0.14), Vector3(6.4, 0.0, -40.6), 0.86, "dead"))
+	out.append(_rect("0", 0, Color(0.52, 0.06, 0.12), Vector3(-9.0, 0.0, -34.4), 0.90, 0.68, "dead"))
 	out.append(_circle("500", 500, Color(1.0, 0.22, 0.78), Vector3(rng.randf_range(-0.4, 0.4), 0.0, -38.8), 1.92))
-	out.append(_circle("750", 750, Color(1.0, 0.84, 0.18), Vector3(-5.1 + sway, 0.0, -43.2), 1.78))
+	out.append(_oval("750", 750, Color(1.0, 0.84, 0.18), Vector3(-5.1 + sway, 0.0, -43.2), 2.00, 1.40))
 	out.append(_circle("750", 750, Color(1.0, 0.84, 0.18), Vector3(5.1, 0.0, -43.6), 1.78))
 	return out
 
@@ -194,6 +206,34 @@ static func _circle(name: String, gold: int, color: Color, pos: Vector3, radius:
 		"kind": kind,
 		"pos": pos,
 		"radius": radius,
+	}
+
+
+static func _oval(name: String, gold: int, color: Color, pos: Vector3, rx: float, rz: float, kind: String = "zone") -> Dictionary:
+	return {
+		"name": name,
+		"gold": gold,
+		"color": color,
+		"shape": "oval",
+		"kind": kind,
+		"pos": pos,
+		"rx": rx,
+		"rz": rz,
+		"radius": maxf(rx, rz),
+	}
+
+
+static func _rect(name: String, gold: int, color: Color, pos: Vector3, hx: float, hz: float, kind: String = "zone") -> Dictionary:
+	return {
+		"name": name,
+		"gold": gold,
+		"color": color,
+		"shape": "rect",
+		"kind": kind,
+		"pos": pos,
+		"hx": hx,
+		"hz": hz,
+		"radius": maxf(hx, hz),
 	}
 
 
