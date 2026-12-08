@@ -1,10 +1,10 @@
 {
-  "version": "1.5.96",
-  "version_code": 105,
+  "version": "1.5.97",
+  "version_code": 106,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.96.pck",
-  "pck_sha256": "07fe7650f4f9a58293d56d4fe292ab165fa01246dcd8d2fb78dccbaf201a95b5",
-  "notes": "Career faces, scrollable table, home green.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.97.pck",
+  "pck_sha256": "ea2b3d6be2b8ba29e350faa72636667cc7d0926302876a5b2895b1da4e2a657f",
+  "notes": "Hikaru vs Marlow centered, camera left, compass and range sit.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
