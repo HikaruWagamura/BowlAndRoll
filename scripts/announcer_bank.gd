@@ -759,24 +759,36 @@ static func files() -> PackedStringArray:
 static func pools() -> Dictionary:
 	return {
 		"ditch": [
-			"hes_released_that_bowl_with_the_confidence_of_a_man",
 			"oh_thats_gone_horribly_wrong_i_think_hes_just_invented",
 			"hes_bowled_that_into_the_postcode_next_door",
 			"the_line_was_questionable_the_weight_was_questionable_and_the",
 			"that_bowl_has_gone_on_an_adventure_and_unfortunately_its",
 			"ive_seen_more_controlled_movement_from_a_tumble_dryer",
-			"hes_managed_to_miss_the_jack_the_head_and_the",
 			"that_was_so_far_off_line_even_the_spectators_are",
 			"hes_delivered_that_with_all_the_grace_of_a_wardrobe",
-			"well_thats_one_bowl_hell_be_hoping_nobody_remembers"
+			"well_thats_one_bowl_hell_be_hoping_nobody_remembers",
 		],
 		"side_ditch": [
-			"hes_released_that_bowl_with_the_confidence_of_a_man",
 			"oh_thats_gone_horribly_wrong_i_think_hes_just_invented",
 			"hes_bowled_that_into_the_postcode_next_door",
-			"the_line_was_questionable_the_weight_was_questionable_and_the"
+			"the_line_was_questionable_the_weight_was_questionable_and_the",
+			"ive_seen_more_controlled_movement_from_a_tumble_dryer",
+			"that_was_so_far_off_line_even_the_spectators_are",
+			"hes_delivered_that_with_all_the_grace_of_a_wardrobe",
 		],
 		"miss": [
+			"oh_my_goodness_where_on_earth_was_that_going",
+			"well_thats_one_way_of_doing_it_not_necessarily_the",
+			"that_was_an_interesting_line_not_a_useful_one_but",
+			"its_taken_the_scenic_route_very_scenic_perhaps_a_little",
+			"not_quite_the_destination_but_certainly_a_scenic_journey",
+			"a_little_wide_but_the_confidence_was_absolutely_spot_on",
+			"oh_thats_unlucky_it_was_looking_rather_promising",
+			"hes_given_that_a_good_go_cant_ask_for_much",
+			"thats_a_very_respectable_effort_the_bowl_had_other_ideas",
+			"well_thats_one_bowl_hell_be_hoping_nobody_remembers",
+		],
+		"awful": [
 			"oh_dear_hes_bowled_that_like_hes_never_seen_a",
 			"that_is_absolutely_dreadful_ive_seen_better_shots_from_a",
 			"well_hes_certainly_made_a_statement_unfortunately_its_a_statement",
@@ -786,7 +798,42 @@ static func pools() -> Dictionary:
 			"hes_bowled_that_with_all_the_precision_of_a_blindfolded",
 			"oh_thats_a_shocker_an_absolute_unmitigated_shocker",
 			"i_think_the_jack_was_safer_before_he_started_playing",
-			"hes_managed_to_find_a_completely_different_game_of_bowls"
+			"hes_managed_to_find_a_completely_different_game_of_bowls",
+			"i_thought_he_was_good_at_bowls_this_shot_has",
+			"hes_got_the_confidence_of_a_champion_and_the_accuracy",
+			"somewhere_a_bowling_coach_is_crying",
+			"i_wouldnt_trust_him_to_bowl_a_ball_into_a",
+			"hes_got_the_touch_of_a_man_wearing_oven_gloves",
+			"hes_playing_with_the_confidence_of_someone_who_has_absolutely",
+			"if_confidence_won_games_hed_be_world_champion_unfortunately_theres",
+			"hes_released_that_bowl_with_the_confidence_of_a_man",
+			"hes_managed_to_miss_the_jack_the_head_and_the",
+			"this_is_becoming_less_of_a_sporting_contest_and_more",
+			"im_not_sure_whether_to_applaud_or_ask_for_a",
+		],
+		"short": [
+			"thats_a_good_line_just_needs_a_little_more_weight",
+			"thats_a_fine_effort_a_little_more_weight_and_wed",
+			"oh_thats_close_just_needs_a_little_more_encouragement",
+			"hes_nearly_there_the_next_one_could_be_a_beauty",
+			"a_lovely_attempt_just_a_little_nudge_in_the_right",
+			"hes_not_far_off_at_all_keep_that_confidence_going",
+			"thats_a_very_promising_shot_were_getting_there",
+			"oh_thats_a_lovely_effort_just_a_little_holiday_for",
+			"hes_given_that_a_good_go_cant_ask_for_much",
+			"not_quite_the_destination_but_certainly_a_scenic_journey",
+			"a_little_more_weight_might_be_required",
+			"hes_got_the_idea_now_its_just_a_question_of",
+		],
+		"heavy": [
+			"oh_just_a_touch_too_much_weight_weve_all_been",
+			"thats_a_very_respectable_effort_the_bowl_had_other_ideas",
+			"oh_thats_unlucky_it_was_looking_rather_promising",
+			"not_quite_the_destination_but_certainly_a_scenic_journey",
+			"hes_given_that_a_good_go_cant_ask_for_much",
+			"oh_thats_a_lovely_effort_just_a_little_holiday_for",
+			"a_whisker_away_the_bowls_clearly_teasing_us",
+			"oh_so_close_the_jacks_playing_hard_to_get",
 		],
 		"knock": [
 			"oh_i_did_not_see_that_coming_neither_i_suspect",
@@ -808,19 +855,16 @@ static func pools() -> Dictionary:
 			"that_bowls_got_more_curve_than_a_banana",
 			"its_rolled_in_like_it_owns_the_place",
 			"hes_found_a_route_to_the_jack_that_even_google",
-			"well_thats_certainly_not_how_they_teach_it_in_the"
+			"well_thats_certainly_not_how_they_teach_it_in_the",
 		],
 		"smash": [
-			"ladies_and_gentlemen_we_are_witnessing_history_not_particularly_good",
-			"i_dont_think_ive_ever_seen_anything_quite_like_that",
 			"the_crowd_is_on_its_feet_well_one_person_is",
 			"this_is_absolutely_extraordinary_i_have_no_words_which_is",
 			"hes_just_produced_a_moment_that_will_be_talked_about",
 			"the_tension_is_unbearable_i_may_need_to_sit_down",
-			"this_is_bowls_at_its_absolute_finest_or_its_absolute",
 			"someone_needs_to_call_the_authorities_that_shot_was_criminal",
 			"i_havent_been_this_excited_since_the_kettle_boiled",
-			"this_is_the_greatest_sporting_event_ive_ever_witnessed_admittedly"
+			"this_is_the_greatest_sporting_event_ive_ever_witnessed_admittedly",
 		],
 		"show": [
 			"oh_what_a_shot_what_an_absolutely_outrageous_piece_of",
@@ -856,15 +900,13 @@ static func pools() -> Dictionary:
 			"hes_found_the_line_found_the_weight_and_found_a",
 			"what_a_finish_someones_earned_themselves_a_nice_cup_of",
 			"a_lovely_game_a_lovely_shot_and_a_very_happy",
-			"and_thats_how_you_do_it_a_little_skill_a"
+			"and_thats_how_you_do_it_a_little_skill_a",
 		],
 		"come_on": [
 			"i_really_dont_know_what_to_say_about_that_and",
 			"im_starting_to_think_the_bowl_has_a_mind_of",
 			"weve_seen_some_strange_things_today_that_has_just_joined",
 			"i_was_going_to_compliment_that_shot_but_then_it",
-			"im_not_sure_whether_to_applaud_or_ask_for_a",
-			"this_is_becoming_less_of_a_sporting_contest_and_more",
 			"i_think_we_need_to_take_a_short_break_and",
 			"at_this_point_im_just_grateful_the_green_is_still",
 			"ive_lost_track_of_whats_happening_and_i_suspect_the",
@@ -878,25 +920,21 @@ static func pools() -> Dictionary:
 			"the_bowl_hasnt_moved_but_weve_certainly_aged_a_little",
 			"hes_taking_his_time_the_rest_of_us_are_developing",
 			"i_admire_the_patience_im_not_sure_i_possess_quite",
-			"hes_still_lining_it_up_i_think_the_bowls_starting"
+			"hes_still_lining_it_up_i_think_the_bowls_starting",
 		],
 		"fragile": [
 			"i_really_dont_know_what_to_say_about_that_and",
 			"im_starting_to_think_the_bowl_has_a_mind_of",
 			"weve_seen_some_strange_things_today_that_has_just_joined",
-			"i_was_going_to_compliment_that_shot_but_then_it"
+			"i_was_going_to_compliment_that_shot_but_then_it",
 		],
 		"near": [
-			"oh_hes_so_close_so_close_and_yet_so_painfully",
-			"hes_missed_by_a_whisker_a_rather_large_rather_embarrassing",
 			"that_was_almost_brilliant_almost",
 			"oh_the_agony_hes_done_everything_right_except_the_bit",
-			"a_fraction_too_wide_the_sort_of_mistake_that_keeps",
 			"hes_just_brushed_past_greatness_and_carried_on_walking",
 			"that_was_centimetres_away_from_being_a_masterpiece",
 			"oh_thats_cruel_absolutely_cruel",
 			"hes_missed_the_target_by_the_smallest_margin_imaginable_still",
-			"you_can_see_the_disappointment_written_all_over_his_face",
 			"hes_getting_closer_the_jacks_starting_to_feel_the_pressure",
 			"oh_thats_close_just_needs_a_little_more_encouragement",
 			"hes_nearly_there_the_next_one_could_be_a_beauty",
@@ -907,7 +945,7 @@ static func pools() -> Dictionary:
 			"thats_a_very_promising_shot_were_getting_there",
 			"a_lovely_attempt_just_a_little_nudge_in_the_right",
 			"hes_not_far_off_at_all_keep_that_confidence_going",
-			"oh_thats_a_near_miss_the_bowl_was_almost_having"
+			"oh_thats_a_near_miss_the_bowl_was_almost_having",
 		],
 		"jack": [
 			"oh_hes_moved_the_jack_hes_moved_the_entire_situation",
@@ -939,7 +977,7 @@ static func pools() -> Dictionary:
 			"a_little_tap_on_the_jack_and_suddenly_its_a",
 			"thats_a_lovely_bit_of_teamwork_between_bowl_and_jack",
 			"hes_made_a_little_space_there_very_tidy_bowling",
-			"well_the_jacks_certainly_having_an_interesting_afternoon"
+			"well_the_jacks_certainly_having_an_interesting_afternoon",
 		],
 		"tactical": [
 			"hes_put_a_blocker_in_the_way_very_clever_very",
@@ -951,7 +989,7 @@ static func pools() -> Dictionary:
 			"hes_playing_chess_while_everyone_else_is_playing_bowls",
 			"a_very_clever_move_his_opponent_is_going_to_need",
 			"hes_shut_the_door_hes_locked_it_hes_thrown_away",
-			"thats_the_sort_of_shot_that_makes_your_opponent_start"
+			"thats_the_sort_of_shot_that_makes_your_opponent_start",
 		],
 		"unexpected": [
 			"oh_i_did_not_see_that_coming_neither_i_suspect",
@@ -973,7 +1011,7 @@ static func pools() -> Dictionary:
 			"that_bowls_got_more_curve_than_a_banana",
 			"its_rolled_in_like_it_owns_the_place",
 			"hes_found_a_route_to_the_jack_that_even_google",
-			"well_thats_certainly_not_how_they_teach_it_in_the"
+			"well_thats_certainly_not_how_they_teach_it_in_the",
 		],
 		"start_of_match": [
 			"welcome_everyone_and_were_just_about_ready_to_get_things",
@@ -1025,7 +1063,7 @@ static func pools() -> Dictionary:
 			"its_a_clean_slate_for_everyone_now_lets_see_who",
 			"the_green_is_yours_the_game_is_yours_lets_make",
 			"were_all_set_for_another_exciting_encounter_best_of_luck",
-			"and_were_off_lets_get_this_match_underway"
+			"and_were_off_lets_get_this_match_underway",
 		],
 		"end_open": [
 			"here_we_go_hes_settled_himself_this_is_the_moment",
@@ -1043,19 +1081,16 @@ static func pools() -> Dictionary:
 			"a_chance_to_reset_take_a_breath_and_get_those",
 			"the_players_have_a_moment_to_regroup_before_we_get",
 			"its_still_early_days_so_theres_no_need_for_anyone",
-			"and_away_it_goes_lets_see_if_weve_got_a"
+			"and_away_it_goes_lets_see_if_weve_got_a",
 		],
 		"tension": [
 			"this_is_the_moment_everything_comes_down_to_this_one",
-			"the_pressure_is_enormous_hes_either_going_to_be_a",
 			"hes_got_to_get_this_right_no_pressure_of_course",
 			"one_bowl_one_chance_one_very_nervous_player",
 			"the_tension_is_absolutely_unbearable_im_sweating_and_im_not",
 			"hes_lining_it_up_hes_taking_his_time_hes_probably",
-			"this_is_where_champions_are_made_and_where_ordinary_players",
 			"hes_delivered_and_oh_dear_that_was_not_the_plan",
 			"hes_got_the_shot_hes_got_the_game_hes_got",
-			"the_pressure_has_got_to_him_weve_all_been_there",
 			"hes_taking_a_deep_breath_i_think_we_all_need",
 			"the_green_has_gone_quiet_you_could_hear_a_pin",
 			"hes_lining_up_the_shot_hes_calculating_the_angle_hes",
@@ -1085,28 +1120,21 @@ static func pools() -> Dictionary:
 			"hes_got_to_get_close_the_jacks_not_going_to",
 			"this_could_be_a_game_changer_lets_see_if_hes",
 			"hes_got_a_big_chance_here_a_little_bit_of",
-			"the_scoreboard_is_asking_questions_hes_got_a_bowl_to"
+			"the_scoreboard_is_asking_questions_hes_got_a_bowl_to",
 		],
 		"roast": [
-			"i_thought_he_was_good_at_bowls_this_shot_has",
 			"hes_got_the_confidence_of_a_champion_and_the_accuracy",
 			"i_think_his_bowl_has_just_resigned",
 			"hes_bowled_that_like_hes_trying_to_get_rid_of",
 			"somewhere_a_bowling_coach_is_crying",
 			"hes_making_this_look_considerably_harder_than_it_needs_to",
-			"i_wouldnt_trust_him_to_bowl_a_ball_into_a",
 			"hes_got_the_touch_of_a_man_wearing_oven_gloves",
-			"hes_playing_with_the_confidence_of_someone_who_has_absolutely",
-			"if_confidence_won_games_hed_be_world_champion_unfortunately_theres"
 		],
 		"colour": [
 			"a_fascinating_shot_im_not_entirely_sure_what_it_was",
-			"hes_bowled_that_with_real_determination_unfortunately_determination_isnt_a",
 			"the_bowl_is_rolling_the_bowl_is_rolling_the_bowl",
-			"hes_taken_his_time_over_that_one_clearly_he_needed",
 			"thats_a_lovely_bit_of_bowling_i_would_say_that",
 			"hes_found_the_line_hes_found_the_weight_hes_found",
-			"a_moment_of_brilliance_in_an_otherwise_fairly_questionable_performance",
 			"hes_played_that_with_the_elegance_of_a_ballet_dancer",
 			"well_thats_the_beauty_of_bowls_you_never_quite_know",
 			"you_can_see_the_opponents_face_thats_the_expression_of",
@@ -1143,7 +1171,7 @@ static func pools() -> Dictionary:
 			"hes_getting_the_hang_of_it_now_watch_this_space",
 			"oh_thats_a_cheeky_little_bowl_i_rather_like_it",
 			"not_bad_at_all_the_greens_starting_to_cooperate",
-			"thats_a_fine_effort_a_little_more_weight_and_wed"
+			"thats_a_fine_effort_a_little_more_weight_and_wed",
 		],
 		"finish": [
 			"and_thats_the_end_of_that_a_game_of_skill",
@@ -1156,7 +1184,7 @@ static func pools() -> Dictionary:
 			"hes_finished_that_in_style_a_little_too_late_perhaps",
 			"the_crowds_delighted_the_opponents_devastated_and_the_commentators_running",
 			"thats_the_sort_of_finish_that_makes_you_want_to",
-			"and_there_it_is_a_magnificent_finish_to_a_thoroughly"
+			"and_there_it_is_a_magnificent_finish_to_a_thoroughly",
 		],
 		"ahead": [
 			"hes_got_a_narrow_lead_here_can_he_protect_it",
@@ -1173,7 +1201,7 @@ static func pools() -> Dictionary:
 			"leading_by_1_a_good_opportunity_to_strengthen_his_position",
 			"hell_be_hoping_to_keep_that_scoreboard_ticking",
 			"the_advantage_is_his_but_only_just",
-			"another_good_bowl_could_make_all_the_difference"
+			"another_good_bowl_could_make_all_the_difference",
 		],
 		"behind": [
 			"hes_trailing_by_just_one_a_good_opportunity_to_level",
@@ -1190,19 +1218,15 @@ static func pools() -> Dictionary:
 			"hell_be_desperate_to_get_something_on_the_board",
 			"one_point_separates_these_two_its_finely_balanced",
 			"a_chance_to_turn_the_tables",
-			"he_needs_to_find_that_perfect_line_and_length"
+			"he_needs_to_find_that_perfect_line_and_length",
 		],
 		"aim": [
 			"hes_walking_back_like_hes_just_won_the_world_championship",
 			"thats_a_confident_look_lets_see_if_the_bowling_matches",
 			"hes_clearly_pleased_with_himself_the_jack_less_so",
 			"hes_giving_it_the_big_celebration_lets_not_get_carried",
-			"hes_got_the_swagger_of_a_superstar_and_the_scoreboard",
 			"hes_looking_very_relaxed_almost_suspiciously_relaxed",
-			"that_was_a_bold_attempt_the_sort_of_attempt_that",
 			"hes_certainly_enjoying_himself_whether_the_opponent_is_remains_to",
-			"hes_celebrating_like_hes_just_won_the_lottery_hes_actually",
-			"the_confidence_is_impressive_the_execution_not_quite_so_much",
 			"hes_studying_the_line_clearly_this_is_a_very_complicated",
 			"hes_taking_a_good_look_at_the_head_the_jack",
 			"hes_checking_the_weight_checking_the_line_checking_absolutely_everything",
@@ -1222,7 +1246,7 @@ static func pools() -> Dictionary:
 			"hes_committed_now_theres_no_turning_back",
 			"a_lovely_smooth_approach_the_bowl_is_on_its_way",
 			"hes_released_it_all_that_thinking_has_finally_paid_off",
-			"and_away_it_goes_lets_see_if_weve_got_a"
+			"and_away_it_goes_lets_see_if_weve_got_a",
 		],
 		"lead_1": [
 			"hes_got_a_narrow_lead_here_can_he_protect_it",
@@ -1239,7 +1263,7 @@ static func pools() -> Dictionary:
 			"leading_by_1_a_good_opportunity_to_strengthen_his_position",
 			"hell_be_hoping_to_keep_that_scoreboard_ticking",
 			"the_advantage_is_his_but_only_just",
-			"another_good_bowl_could_make_all_the_difference"
+			"another_good_bowl_could_make_all_the_difference",
 		],
 		"trail_1": [
 			"hes_trailing_by_just_one_a_good_opportunity_to_level",
@@ -1256,7 +1280,7 @@ static func pools() -> Dictionary:
 			"hell_be_desperate_to_get_something_on_the_board",
 			"one_point_separates_these_two_its_finely_balanced",
 			"a_chance_to_turn_the_tables",
-			"he_needs_to_find_that_perfect_line_and_length"
+			"he_needs_to_find_that_perfect_line_and_length",
 		],
 		"lead_2": [
 			"hes_two_ahead_can_he_extend_that_advantage",
@@ -1273,7 +1297,7 @@ static func pools() -> Dictionary:
 			"hell_be_looking_to_build_on_that_advantage",
 			"can_he_keep_the_momentum_going",
 			"hes_got_a_little_breathing_room_now",
-			"this_is_a_good_chance_to_take_control_of_the"
+			"this_is_a_good_chance_to_take_control_of_the",
 		],
 		"trail_2": [
 			"two_behind_now_he_really_needs_a_response",
@@ -1289,7 +1313,7 @@ static func pools() -> Dictionary:
 			"the_comeback_starts_with_a_good_delivery",
 			"hell_want_to_make_this_one_count",
 			"its_not_looking_comfortable_but_its_certainly_not_over",
-			"he_needs_a_little_bit_of_magic_here"
+			"he_needs_a_little_bit_of_magic_here",
 		],
 		"last_bowl": [
 			"this_is_the_final_bowl_of_the_end_everything_comes",
@@ -1306,7 +1330,7 @@ static func pools() -> Dictionary:
 			"the_final_delivery_hes_got_to_get_this_right",
 			"its_all_down_to_this_one",
 			"a_big_moment_in_the_match",
-			"lets_see_what_hes_got_in_the_locker"
+			"lets_see_what_hes_got_in_the_locker",
 		],
 		"match_point": [
 			"hes_one_point_away_from_victory_can_he_finish_the",
@@ -1323,7 +1347,7 @@ static func pools() -> Dictionary:
 			"the_crowd_would_be_on_their_feet_for_this_one",
 			"can_he_deliver_when_it_matters",
 			"just_one_more_point_could_be_enough",
-			"this_is_what_the_game_is_all_about"
+			"this_is_what_the_game_is_all_about",
 		],
 		"pressure": [
 			"hes_taking_his_time_over_this_one",
@@ -1335,7 +1359,7 @@ static func pools() -> Dictionary:
 			"a_little_more_weight_might_be_required",
 			"hell_be_studying_the_head_very_carefully",
 			"this_one_needs_a_delicate_touch",
-			"lets_see_if_he_can_produce_the_perfect_bowl"
+			"lets_see_if_he_can_produce_the_perfect_bowl",
 		],
 		"banter": [
 			"i_brushed_my_teeth_this_morning_and_im_pleased_to",
@@ -1487,7 +1511,7 @@ static func pools() -> Dictionary:
 			"they_say_money_cant_buy_happiness_but_it_can_buy",
 			"well_thats_enough_wisdom_for_one_afternoon_i_wouldnt_want",
 			"why_do_we_park_on_driveways_and_drive_on_parkways",
-			"why_is_it_that_the_last_biscuit_in_the_tin"
+			"why_is_it_that_the_last_biscuit_in_the_tin",
 		],
 		"end_win": [
 			"thats_another_good_end_for_them_theyll_be_very_happy",
@@ -1504,7 +1528,7 @@ static func pools() -> Dictionary:
 			"theyre_having_a_good_spell_here_lets_see_if_they",
 			"another_end_another_positive_result_things_are_going_rather_nicely",
 			"theyre_making_life_difficult_for_their_opponents_and_the_scoreboard",
-			"thats_the_sort_of_end_that_gives_a_team_confidence"
+			"thats_the_sort_of_end_that_gives_a_team_confidence",
 		],
 		"end_lose": [
 			"not_quite_the_end_they_were_looking_for_but_theres",
@@ -1521,7 +1545,7 @@ static func pools() -> Dictionary:
 			"a_little_more_work_required_from_them_if_theyre_going",
 			"theyll_be_disappointed_with_that_return_but_the_match_isnt",
 			"time_to_put_that_end_behind_them_and_focus_on",
-			"theyre_going_to_need_a_good_response_here_lets_see"
+			"theyre_going_to_need_a_good_response_here_lets_see",
 		],
 		"end_close": [
 			"theres_absolutely_nothing_in_it_this_one_could_go_either",
@@ -1532,20 +1556,20 @@ static func pools() -> Dictionary:
 			"the_scoreboard_remains_close_and_the_tension_is_beginning_to",
 			"neither_side_is_prepared_to_give_an_inch_excellent_stuff",
 			"thats_another_end_done_and_were_still_no_closer_to",
-			"if_you_enjoy_a_close_game_youre_certainly_getting_your"
+			"if_you_enjoy_a_close_game_youre_certainly_getting_your",
 		],
 		"end_early": [
 			"its_still_early_days_so_theres_no_need_for_anyone",
 			"the_scoreboard_is_interesting_but_its_far_too_early_to",
 			"theres_a_long_way_to_go_weve_seen_stranger_things",
-			"one_end_at_a_time_thats_the_approach_from_here"
+			"one_end_at_a_time_thats_the_approach_from_here",
 		],
 		"end_business": [
 			"the_remaining_ends_are_becoming_increasingly_important_now",
 			"every_point_matters_at_this_stage_theres_very_little_room",
 			"the_pressure_is_building_and_the_players_will_know_just",
 			"were_getting_towards_the_business_end_of_the_match_now",
-			"the_next_end_could_make_a_significant_difference_to_the"
+			"the_next_end_could_make_a_significant_difference_to_the",
 		],
 		"end_general": [
 			"and_thats_the_end_of_that_end_lets_see_what",
@@ -1597,7 +1621,7 @@ static func pools() -> Dictionary:
 			"thats_another_end_finished_and_well_soon_find_out_whether",
 			"the_players_have_done_their_work_for_that_end_now",
 			"a_brief_pause_in_proceedings_but_dont_go_anywhere_theres",
-			"and_with_that_end_complete_we_turn_the_page_and"
+			"and_with_that_end_complete_we_turn_the_page_and",
 		],
 		"end_of_match": [
 			"and_thats_it_the_final_bowl_has_been_played_and",
@@ -1649,6 +1673,6 @@ static func pools() -> Dictionary:
 			"a_disappointing_finish_for_one_side_but_theyll_be_back",
 			"and_thats_the_match_concluded_time_for_the_players_to",
 			"a_well_deserved_result_and_a_great_way_to_finish",
-			"thats_all_from_this_one_congratulations_to_our_winners_commiserations"
+			"thats_all_from_this_one_congratulations_to_our_winners_commiserations",
 		]
 	}

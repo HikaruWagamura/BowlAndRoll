@@ -128,6 +128,10 @@ const CURSOR_SPAN := 0.05
 ## Crystal Mark Fourth Edition. Law 10.1.3 minimum jack; Law 19.1.3 dead jack.
 const MIN_JACK_LENGTH := 23.0
 const MIN_LIVE_JACK := 20.0
+# A few metres short is a weight miss. The strong lines wait until the
+# bowl is nowhere near the head, or it has left the rink.
+const AWFUL_DISTANCE := 15.0
+const AWFUL_WIDE := 4.5
 
 
 func _ready() -> void:
@@ -1150,6 +1154,10 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 	var travelled := _distance(rest_pos, disc.start_position)
 	if ditched:
 		if yours and feel != null:
+			# Leaving the rink is a terrible bowl, so the strong lines
+			# share the call with the ditch jokes.
+			if randf() < 0.5 and feel.rib("awful", true) != "":
+				return true
 			if _is_side_ditch(rest_pos):
 				if feel.rib("side_ditch", true) == "":
 					feel.rib("ditch", true)
@@ -1159,6 +1167,15 @@ func _cheer_rest(distance: float, ditched: bool, yours: bool, rest_pos: Vector3 
 			else:
 				feel.rib("ditch", true)
 		return true
+	if yours and feel != null and _is_awful(rest_pos, distance):
+		feel.rib("awful", true)
+		return true
+	# Still on the green, and only a little short or a little heavy.
+	if yours and feel != null:
+		var weight_pool := _weight_pool(rest_pos, distance)
+		if weight_pool != "":
+			feel.rib(weight_pool, true)
+			return true
 	if yours and feel != null and travelled < 5.0:
 		feel.rib("fragile", true)
 		return true
@@ -1491,6 +1508,32 @@ func _went_through_jack(rest_pos: Vector3) -> bool:
 		return false
 	# Delivery runs toward -z. Past the jack is further down the green.
 	return rest_pos.z < jack.global_position.z - 0.12
+
+
+func _is_awful(rest_pos: Vector3, distance: float) -> bool:
+	# Fifteen metres from the jack is not a short bowl. Nor is a bowl
+	# that has wandered off toward the side of the rink.
+	if distance >= AWFUL_DISTANCE:
+		return true
+	if jack == null or not jack.visible:
+		return false
+	var wide := absf(rest_pos.x - jack.global_position.x)
+	return wide >= AWFUL_WIDE and distance >= 8.0
+
+
+func _weight_pool(rest_pos: Vector3, distance: float) -> String:
+	# Close bowls keep the praise lines. A wide bowl keeps the miss lines.
+	if jack == null or not jack.visible or distance < 1.32 or distance >= AWFUL_DISTANCE:
+		return ""
+	if absf(rest_pos.x - jack.global_position.x) >= 3.2:
+		return ""
+	# Short sits back toward the mat. A little short needs weight.
+	if rest_pos.z > jack.global_position.z + 0.45 and distance >= 3.20:
+		return "short"
+	# A few metres through is heavy. Much further is an awful bowl.
+	if rest_pos.z < jack.global_position.z - 0.45:
+		return "heavy"
+	return ""
 
 
 func _is_side_ditch(rest_pos: Vector3) -> bool:
@@ -3972,7 +4015,7 @@ func _callouttest() -> void:
 	var loaded: PackedStringArray = PackedStringArray()
 	if feel != null and feel.announcer != null:
 		print("ANNOUNCER clips=%d files=%d" % [int(feel.announcer.clip_count()), int(feel.announcer.FILES.size())])
-		for key in ["ditch", "miss", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
+		for key in ["ditch", "miss", "awful", "short", "heavy", "show", "jack", "near", "start_of_match", "end_open", "end_of_match", "tension", "aim", "knock", "come_on", "finish"]:
 			if feel.announcer.POOLS.has(key):
 				loaded.append("%s:%d" % [key, (feel.announcer.POOLS[key] as Array).size()])
 	print("VOICE loaded=%s" % ",".join(loaded))
