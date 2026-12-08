@@ -202,6 +202,17 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn('"you_win_match", "they_win_match"', feel)
         self.assertIn('return "end_of_match"', feel)
 
+    def test_compass_is_navy_gold_without_rain_pip(self) -> None:
+        compass = (ROOT / "scripts" / "weather_compass.gd").read_text(encoding="utf-8")
+        self.assertIn('"N"', compass)
+        self.assertIn("No rain pip", compass)
+        self.assertNotIn("#C45A3A", compass)
+        self.assertIn("#5CFFF2", compass)
+        self.assertIn("#F5C84B", compass)
+        self.assertIn("Vector2(104, 104)", MENU)
+        self.assertIn("Vector2(36, 36)", MENU)
+        self.assertIn("_bowl_crest(fill)", MENU)
+
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
         self.assertIn("disc.weather = weather", LAWN)

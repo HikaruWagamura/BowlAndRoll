@@ -1,17 +1,23 @@
 class_name RangeGreen
 extends Node3D
 
-## Topgolf-style bowls range. Overview camera, scoring rings, banks, water.
+## Topgolf-style bowls range. Behind-the-bowl camera, mixed patches, banks, water.
 
 const SURFACE_Y := 0.0
-const NEAR_Z := 2.6
+const FOLLOW_Y := 8.5
+const FOLLOW_BACK := 12.0
+const FOLLOW_AHEAD := 15.0
+const FOLLOW_FOV := 42.0
+const PAINT_LIFT := 0.008
+const PAINT_THICK := 0.01
 
 var course: Dictionary = {}
-var tee := Vector3(0.0, 0.0, -2.2)
-var LENGTH := 54.0
+var tee := Vector3(0.0, 0.0, -3.2)
+var LENGTH := 72.0
 var HALF_WIDTH := 14.5
-var FAR_Z := -54.0
-var chase := false
+var NEAR_Z := 6.0
+var FAR_Z := -72.0
+var chase := true
 var pose_lock := false
 var water_spots: Array = []
 var sand_spots: Array = []
@@ -29,9 +35,9 @@ var _white_line: StandardMaterial3D
 var _gold: StandardMaterial3D
 var _leaf_mats: Array[StandardMaterial3D] = []
 var _trunk_mat: StandardMaterial3D
-var _cam_pos := Vector3(0.0, 18.0, 8.0)
-var _cam_look := Vector3(0.0, 0.0, -28.0)
-var _cam_fov := 38.0
+var _cam_pos := Vector3(0.0, 8.5, 8.8)
+var _cam_look := Vector3(0.0, 0.20, -18.2)
+var _cam_fov := 42.0
 var _cam_ready := false
 var _shot_pos := Vector3.ZERO
 var _shot_live := false
@@ -46,6 +52,7 @@ func setup_course(next: Dictionary) -> void:
 	tee = next["tee"]
 	LENGTH = float(next["length"])
 	HALF_WIDTH = float(next["half"])
+	NEAR_Z = float(next.get("near", 6.0))
 	FAR_Z = -LENGTH
 	patches = next["patches"]
 	holes = next["holes"]
@@ -153,36 +160,48 @@ func reset_view() -> void:
 	_shot_pos = tee
 
 
+func _follow_pos() -> Vector3:
+	return Vector3(0.0, FOLLOW_Y, tee.z + FOLLOW_BACK)
+
+
+func _follow_look() -> Vector3:
+	return Vector3(0.0, 0.18, tee.z - FOLLOW_AHEAD)
+
+
 func _overview_pos() -> Vector3:
-	return Vector3(0.0, 42.0, tee.z + 22.0)
+	return Vector3(0.0, 72.0, tee.z + 12.0)
 
 
 func _overview_look() -> Vector3:
-	return Vector3(0.0, 0.0, FAR_Z * 0.52)
+	return Vector3(0.0, 0.0, FAR_Z * 0.48)
 
 
 func _process(delta: float) -> void:
 	if _camera == null or pose_lock:
 		return
-	var goal_pos := _overview_pos()
-	var goal_look := _overview_look()
-	var goal_fov := 46.0
+	var goal_pos := _follow_pos()
+	var goal_look := _follow_look()
+	var goal_fov := FOLLOW_FOV
 	var response := 4.2
+	if not chase:
+		goal_pos = _overview_pos()
+		goal_look = _overview_look()
+		goal_fov = 48.0
 	if _head_hold:
-		goal_pos = _head + Vector3(0.0, 7.2, 9.5)
-		goal_look = _head + Vector3(0.0, 0.08, 0.0)
+		goal_pos = _head + Vector3(0.0, 6.4, 11.0)
+		goal_look = _head + Vector3(0.0, 0.12, -5.0)
 		goal_fov = 40.0
 		response = 2.8
 	elif chase and _shot_live:
 		var cam_x := clampf(_shot_pos.x, -HALF_WIDTH * 0.45, HALF_WIDTH * 0.45)
-		goal_pos = Vector3(cam_x, 8.5, _shot_pos.z + 9.0)
-		goal_look = Vector3(cam_x, 0.12, _shot_pos.z - 14.0)
+		goal_pos = Vector3(cam_x, 7.4, _shot_pos.z + 10.5)
+		goal_look = Vector3(cam_x, 0.16, _shot_pos.z - 20.0)
 		goal_fov = 42.0
 		response = 3.6
 	elif chase and _aiming and not _shot_live:
-		goal_pos = Vector3(_shot_pos.x, 2.2, _shot_pos.z + 4.4)
-		goal_look = Vector3(0.0, 0.2, _shot_pos.z - 16.0)
-		goal_fov = 46.0
+		goal_pos = _follow_pos()
+		goal_look = _follow_look()
+		goal_fov = FOLLOW_FOV
 		response = 3.2
 	goal_pos.y = maxf(goal_pos.y, 0.5)
 	if not _cam_ready:
@@ -239,9 +258,9 @@ func _build_lights() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "GameCamera"
-	_camera.fov = 46.0
+	_camera.fov = FOLLOW_FOV
 	_camera.near = 0.08
-	_camera.far = 280.0
+	_camera.far = 360.0
 	_camera.current = true
 	add_child(_camera)
 
@@ -253,7 +272,7 @@ func _build_outfield() -> void:
 
 func _build_fairway() -> void:
 	var nx := 22
-	var nz := 48
+	var nz := 60
 	var min_x := -HALF_WIDTH
 	var max_x := HALF_WIDTH
 	var min_z := FAR_Z
@@ -355,7 +374,66 @@ func _build_banks() -> void:
 
 func _build_zones() -> void:
 	for patch in patches:
-		_paint_ring(patch["pos"], float(patch["radius"]), patch["color"], str(patch["name"]), int(patch["gold"]), str(patch.get("kind", "zone")))
+		_paint_patch(patch)
+
+
+func _paint_patch(patch: Dictionary) -> void:
+	var shape := str(patch.get("shape", "circle"))
+	var at: Vector3 = patch["pos"]
+	var color: Color = patch["color"]
+	var caption := str(patch["name"])
+	var gold := int(patch["gold"])
+	var kind := str(patch.get("kind", "zone"))
+	if shape == "rect":
+		_paint_rect(at, float(patch["hx"]), float(patch["hz"]), color, caption, gold, kind, float(patch.get("yaw", 0.0)))
+	elif shape == "oval":
+		_paint_oval(at, float(patch["rx"]), float(patch["rz"]), color, caption, gold, kind)
+	else:
+		_paint_ring(at, float(patch.get("radius", 1.0)), color, caption, gold, kind)
+
+
+func _paint_rect(at: Vector3, hx: float, hz: float, color: Color, caption: String, gold: int, kind: String, yaw: float = 0.0) -> void:
+	var y := height_at(at.x, at.z) + PAINT_LIFT
+	var holder := Node3D.new()
+	holder.position = Vector3(at.x, y, at.z)
+	holder.rotation.y = yaw
+	add_child(holder)
+	var outer := _paint_mat(color, 0.88)
+	var inner := _paint_mat(color.darkened(0.22), 0.80)
+	_box(holder, Vector3.ZERO, Vector3(hx * 2.0, PAINT_THICK, hz * 2.0), outer)
+	_box(holder, Vector3(0.0, 0.001, 0.0), Vector3(hx * 1.58, PAINT_THICK, hz * 1.58), inner)
+	_stamp_patch_label(Vector3(at.x, y + 0.03, at.z), caption, gold, kind)
+
+
+func _paint_oval(at: Vector3, rx: float, rz: float, color: Color, caption: String, gold: int, kind: String) -> void:
+	var y := height_at(at.x, at.z) + PAINT_LIFT
+	var holder := Node3D.new()
+	holder.position = Vector3(at.x, y, at.z)
+	holder.scale = Vector3(maxf(rx, 0.2), 1.0, maxf(rz, 0.2))
+	add_child(holder)
+	var outer := _paint_mat(color, 0.88)
+	var inner := _paint_mat(color.darkened(0.22), 0.80)
+	_cylinder(holder, Vector3.ZERO, 1.0, PAINT_THICK, outer, Vector3.ZERO, 36, false)
+	_cylinder(holder, Vector3(0.0, 0.001, 0.0), 0.78, PAINT_THICK, inner, Vector3.ZERO, 32, false)
+	_stamp_patch_label(Vector3(at.x, y + 0.03, at.z), caption, gold, kind)
+
+
+func _stamp_patch_label(at: Vector3, caption: String, gold: int, kind: String) -> void:
+	var text := caption
+	if kind == "bonus":
+		text = "BONUS x2"
+	elif kind != "half":
+		text = str(gold)
+	var size := 0.46
+	if abs(gold) >= 500:
+		size = 0.68
+	elif kind == "bonus" or kind == "minus":
+		size = 0.50
+	elif abs(gold) >= 200:
+		size = 0.54
+	var tag := _flat_label(text, size)
+	tag.position = at
+	add_child(tag)
 
 
 func _build_holes() -> void:
@@ -366,36 +444,35 @@ func _build_holes() -> void:
 		_cylinder(self, Vector3(at.x, y - 0.12, at.z), float(hole["radius"]) * 0.22, 0.28, _lit(Color(0.04, 0.02, 0.01), 0.95), Vector3.ZERO, 18, false, true, true)
 
 
+func _paint_mat(color: Color, alpha: float) -> StandardMaterial3D:
+	var mat := _lit(Color(color.r, color.g, color.b, alpha), 0.62, 0.0, color, 0.42)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mat
+
+
 func _paint_ring(at: Vector3, radius: float, color: Color, caption: String, gold: int, kind: String = "zone") -> void:
-	var y := height_at(at.x, at.z) + 0.035
-	var glow := Color(color.r, color.g, color.b, 0.92)
-	var inner := Color(color.r * 0.55, color.g * 0.55, color.b * 0.55, 0.88)
-	var outer_mat := _lit(glow, 0.28, 0.12, color, 0.85)
-	outer_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var mid_mat := _lit(inner, 0.35, 0.08, color * 0.7, 0.45)
-	mid_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var trap := kind == "half" or kind == "dead"
-	if trap:
-		_ring(Vector3(at.x, y + 0.02, at.z), radius, radius * 0.62, outer_mat)
-		_ring(Vector3(at.x, y + 0.03, at.z), radius * 0.62, radius * 0.42, mid_mat)
-	else:
-		var core := _lit(Color(color.r, color.g, color.b, 0.55), 0.4, 0.0, color, 0.25)
-		core.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_cylinder(self, Vector3(at.x, y, at.z), radius, 0.045, outer_mat, Vector3.ZERO, 36, false)
-		_cylinder(self, Vector3(at.x, y + 0.012, at.z), radius * 0.72, 0.04, mid_mat, Vector3.ZERO, 32, false)
-		_cylinder(self, Vector3(at.x, y + 0.02, at.z), radius * 0.42, 0.035, core, Vector3.ZERO, 24, false)
+	var y := height_at(at.x, at.z) + PAINT_LIFT
+	var outer_mat := _paint_mat(color, 0.90)
+	var mid_mat := _paint_mat(color.darkened(0.18), 0.84)
+	var core := _paint_mat(color.lightened(0.08), 0.72)
+	var thick := 0.04 if kind == "super" else PAINT_THICK
+	_cylinder(self, Vector3(at.x, y, at.z), radius, thick, outer_mat, Vector3.ZERO, 36, false)
+	_cylinder(self, Vector3(at.x, y + 0.001, at.z), radius * 0.78, thick, mid_mat, Vector3.ZERO, 32, false)
+	_cylinder(self, Vector3(at.x, y + 0.002, at.z), radius * 0.48, thick, core, Vector3.ZERO, 24, false)
 	var text := caption
-	if kind == "zone" or kind == "super":
+	if kind == "bonus":
+		text = "BONUS x2"
+	elif kind != "half":
 		text = str(gold)
-	var size := 0.62
-	if gold >= 500:
-		size = 0.88
-	elif trap:
-		size = 0.70
-	elif gold >= 200:
-		size = 0.72
+	var size := 0.46
+	if abs(gold) >= 500:
+		size = 0.68
+	elif kind == "bonus" or kind == "minus":
+		size = 0.50
+	elif abs(gold) >= 200:
+		size = 0.54
 	var tag := _flat_label(text, size)
-	tag.position = Vector3(at.x, y + 0.06, at.z)
+	tag.position = Vector3(at.x, y + 0.03, at.z)
 	add_child(tag)
 
 

@@ -1778,7 +1778,7 @@ func _build_career() -> void:
 	career_form.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in 5:
 		var mark := _label("·", 14, CREAM, bold_font)
-		mark.custom_minimum_size = Vector2(36, 28)
+		mark.custom_minimum_size = Vector2(36, 36)
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		career_form.add_child(mark)
@@ -1788,6 +1788,17 @@ func _build_career() -> void:
 	var fix_col := VBoxContainer.new()
 	fix_col.add_theme_constant_override("separation", 6)
 	fix_col.add_child(_kicker("THIS WEEK"))
+	var crests := HBoxContainer.new()
+	crests.alignment = BoxContainer.ALIGNMENT_CENTER
+	crests.add_theme_constant_override("separation", 18)
+	var you_crest := _face_chip(Vector2(104, 104), GOLD, "YO")
+	you_crest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var you_pic := you_crest.get_node_or_null("Photo") as TextureRect
+	if you_pic != null:
+		you_pic.texture = _bowl_crest(GOLD)
+		you_pic.visible = true
+	crests.add_child(you_crest)
+	fix_col.add_child(crests)
 	career_fixture_title = _label("Quinn", 26, CREAM, title_font)
 	fix_col.add_child(career_fixture_title)
 	career_fixture_body = _wrapped("Home. Four ends.")

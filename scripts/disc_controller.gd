@@ -13,11 +13,15 @@ signal impacted(speed: float, hit_jack: bool, hit_bank: bool)
 
 const DISC_RADIUS := 0.20
 const MAX_DRAG_PIXELS := 210.0
-## Draw weight lives on most of the bar. The last 14% is extra fire —
-## a full pull must clear the far ditch and still have drive left.
+## Draw weight lives on most of the bar. 86–96% is a gentle lip for the
+## last ten feet of a long rink, so 90% can sit there without 95% flying
+## the ditch. The last 4% is extra fire — a full pull still has drive left.
 const MIN_SPEED := 8.2
-const CRUISE_SPEED := 16.0
+const CRUISE_SPEED := 16.68
+const LIP_SPEED := 17.22
 const FIRE_SPEED := 23.52
+const DRAW_END := 0.86
+const LIP_END := 0.96
 const MAX_SPEED := FIRE_SPEED
 const AIM_RESPONSE := 10.5
 ## Face the actual send. The pull is already dead opposite, so do not
@@ -412,14 +416,19 @@ func set_pace(scale: float, slowdown: float) -> void:
 
 func reach_for(power: float) -> float:
 	var speed := _launch_speed(power) * pace_scale * bowl_pace
-	return speed * speed / (2.0 * drag)
+	var extra := 0.0
+	if weather != null:
+		extra = float(weather.extra_drag(Vector2(0.0, -speed), is_jack or delivering_jack))
+	return speed * speed / (2.0 * maxf(drag + extra, 0.2))
 
 
 func _launch_speed(power: float) -> float:
 	var p := clampf(power, 0.0, 1.0)
-	if p <= 0.86:
-		return lerpf(MIN_SPEED, CRUISE_SPEED, p / 0.86)
-	return lerpf(CRUISE_SPEED, FIRE_SPEED, (p - 0.86) / 0.14)
+	if p <= DRAW_END:
+		return lerpf(MIN_SPEED, CRUISE_SPEED, p / DRAW_END)
+	if p <= LIP_END:
+		return lerpf(CRUISE_SPEED, LIP_SPEED, (p - DRAW_END) / (LIP_END - DRAW_END))
+	return lerpf(LIP_SPEED, FIRE_SPEED, (p - LIP_END) / (1.0 - LIP_END))
 
 
 func _delivery_velocity(aim: Vector3, power: float) -> Vector3:

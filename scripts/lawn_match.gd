@@ -227,12 +227,16 @@ func _ready() -> void:
 		call_deferred("_pulltest")
 	elif OS.get_cmdline_user_args().has("--drawtest"):
 		call_deferred("_drawtest")
+	elif OS.get_cmdline_user_args().has("--reachtest"):
+		call_deferred("_reachtest")
 	elif OS.get_cmdline_user_args().has("--endtest"):
 		call_deferred("_endtest")
 	elif OS.get_cmdline_user_args().has("--kitshot"):
 		call_deferred("_kitshot")
 	elif OS.get_cmdline_user_args().has("--rollshot"):
 		call_deferred("_rollshot")
+	elif OS.get_cmdline_user_args().has("--hudshot"):
+		call_deferred("_hudshot")
 	elif OS.get_cmdline_user_args().has("--aitest"):
 		call_deferred("_aitest")
 	elif OS.get_cmdline_user_args().has("--graphtest"):
@@ -3049,7 +3053,7 @@ func _print_fire_take(from: Vector3) -> void:
 	disc.configure_bowl(3, -1.0)
 	var bias: float = disc.bias_ratio
 	var aim := Vector3(0.0, 0.0, -1.0)
-	for power in [0.55, 0.86, 0.95, 1.0]:
+	for power in [0.55, 0.86, 0.90, 0.95, 1.0]:
 		var pos := from
 		var vel: Vector3 = disc._delivery_velocity(aim, power)
 		var launch := Vector2(vel.x, vel.z).length()
@@ -3074,6 +3078,74 @@ func _print_fire_take(from: Vector3) -> void:
 			vel = moved[1]
 		var rest: Vector3 = disc.predict_rest(from, aim, power, bias)
 		print("FIRETAKE power=%.2f rest_x=%.2f along=%.1f" % [power, rest.x, from.z - rest.z])
+
+
+func _reachtest() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	weather = WeatherScript.roll("still")
+	disc.weather = weather
+	rink.apply_weather(weather)
+	if ui != null:
+		ui.show_weather(weather)
+	delivering_jack = false
+	var from := Vector3(0.0, 0.0, line_z)
+	disc.start_position = from
+	disc.global_position = from
+	disc.configure_bowl(0, 0.0)
+	var tee_z: float = rink.tee_z()
+	var ditch_z: float = rink.FAR_Z
+	var last10_z: float = ditch_z + 3.05
+	jack.rest_at(Vector3(0.0, 0.0, tee_z))
+	jack.visible = true
+	rink.place_head(Vector2(0.0, tee_z))
+	var aim := Vector3(0.0, 0.0, -1.0)
+	var failed := false
+	for power in [0.86, 0.90, 0.95, 1.0]:
+		var rest: Vector3 = disc.predict_rest(from, aim, power, 0.0)
+		var along := from.z - rest.z
+		var ditched: bool = disc.will_ditch(from, aim, power, 0.0)
+		print("REACHTEST dry power=%.2f reach=%.1f along=%.1f rest_z=%.2f tee=%.2f last10=%.2f ditch=%.2f ditched=%s" % [
+			power, disc.reach_for(power), along, rest.z, tee_z, last10_z, ditch_z, str(ditched)
+		])
+		if power == 0.90:
+			if ditched or rest.z > last10_z + 0.8 or rest.z < ditch_z + 0.4:
+				print("REACHTEST FAIL 90%% should sit in the last ten feet")
+				failed = true
+		if power == 0.95:
+			if ditched or rest.z < ditch_z + 0.4:
+				print("REACHTEST FAIL 95%% should stay on the grass")
+				failed = true
+	var wet: GreenWeather = WeatherScript.roll("max_rain")
+	wet.base_mph = 0.0
+	wet.dir = Vector2(1.0, 0.0)
+	disc.weather = wet
+	print("REACHTEST rain90=%.1f rain95=%.1f" % [disc.reach_for(0.90), disc.reach_for(0.95)])
+	disc.weather = weather
+	if gesture != null:
+		gesture.busy()
+	disc.obstacles = []
+	disc.reset_to_start()
+	for shot in [{"power": 0.90, "file": "reach_90", "title": "90%  •  LAST TEN FEET"}, {"power": 0.95, "file": "reach_95", "title": "95%  •  STILL ON THE GRASS"}]:
+		_clear_settled()
+		await get_tree().process_frame
+		var rest: Vector3 = disc.predict_rest(from, aim, float(shot["power"]), 0.0)
+		var shown: Bowl = BowlScript.new()
+		shown.name = "ReachBowl"
+		shown.setup_disc(0, 0.0, 0)
+		add_child(shown)
+		shown.rest_at(rest)
+		settled.append(shown)
+		print("REACHTEST placed power=%.2f z=%.2f" % [float(shot["power"]), rest.z])
+		rink.place_head(Vector2(rest.x, rest.z))
+		rink.focus_pair(Vector3(0.0, 0.0, tee_z), rest)
+		for _i in 36:
+			await get_tree().process_frame
+		_set_compare_banner(str(shot["title"]))
+		await _dump_compare_shot(str(shot["file"]))
+	print("REACHTEST done fail=%s" % str(failed))
+	get_tree().quit(2 if failed else 0)
 
 
 func _drawtest() -> void:
@@ -3109,7 +3181,7 @@ func _drawtest() -> void:
 		await get_tree().create_timer(0.35).timeout
 		await _dump_compare_shot("draw_cue_%s" % _bowl_name(index).to_lower())
 	disc.configure_bowl(1, -1.0)
-	print("DRAWTEST reach cruise=%.1f fire=%.1f green=%.1f" % [disc.reach_for(0.86), disc.reach_for(1.0), -rink.FAR_Z + line_z])
+	print("DRAWTEST reach cruise=%.1f ninety=%.1f ninetyfive=%.1f fire=%.1f green=%.1f" % [disc.reach_for(0.86), disc.reach_for(0.90), disc.reach_for(0.95), disc.reach_for(1.0), -rink.FAR_Z + line_z])
 	_print_fire_take(from)
 	disc.configure_bowl(3, 1.0)
 	_compare_aim = Vector3(-0.18, 0.0, -1.0).normalized()
@@ -3493,6 +3565,32 @@ func _kitshot() -> void:
 		await RenderingServer.frame_post_draw
 		await _dump_compare_shot("kit_bowl_photo_aim")
 	print("KITSHOT done")
+	get_tree().quit(0)
+
+
+func _hudshot() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if ui != null:
+		ui.visible = true
+		ui.show_board("You", 4, "Ivy", 2)
+		ui.show_match("4 ENDS")
+		if weather != null:
+			weather.rain = WeatherScript.RAIN_CLEAR
+			weather.base_mph = 8.0
+			weather.dir = Vector2(0.0, 1.0)
+			weather._gust = 0.0
+			weather._wobble = 0.0
+			ui.show_weather(weather)
+		ui.set_power_ratio(0.62)
+	if rink != null:
+		rink.pose_lock = false
+		rink.hold_mat_view()
+	for _i in 18:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("club_hud")
+	print("HUDSHOT done")
 	get_tree().quit(0)
 
 
