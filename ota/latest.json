@@ -1,10 +1,10 @@
 {
-  "version": "1.5.95",
-  "version_code": 104,
+  "version": "1.5.96",
+  "version_code": 105,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.95.pck",
-  "pck_sha256": "dca979a3ee74d077f0c13778a4005de86f89e1b11130550d18fb92f9b9c31e49",
-  "notes": "Range board, 12-club career, cyan HUD.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.96.pck",
+  "pck_sha256": "07fe7650f4f9a58293d56d4fe292ab165fa01246dcd8d2fb78dccbaf201a95b5",
+  "notes": "Career faces, scrollable table, home green.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
