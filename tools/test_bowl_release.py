@@ -252,7 +252,7 @@ class ReleaseTests(unittest.TestCase):
     def test_short_bowl_is_not_called_dreadful(self) -> None:
         bank = json.loads((ROOT / "assets/audio/announcer/bank.json").read_text(encoding="utf-8"))
         compiled = (ROOT / "scripts" / "announcer_bank.gd").read_text(encoding="utf-8")
-        retired = (
+        harsh = (
             "that_is_absolutely_dreadful_ive_seen_better_shots_from_a",
             "well_hes_certainly_made_a_statement_unfortunately_its_a_statement",
             "that_was_ambitious_stupid_but_ambitious",
@@ -269,23 +269,23 @@ class ReleaseTests(unittest.TestCase):
             "hes_managed_to_miss_the_jack_the_head_and_the",
             "this_is_becoming_less_of_a_sporting_contest_and_more",
             "im_not_sure_whether_to_applaud_or_ask_for_a",
-            "the_pressure_is_enormous_hes_either_going_to_be_a",
-            "this_is_where_champions_are_made_and_where_ordinary_players",
         )
-        held = json.dumps(bank["pools"])
-        for stem in retired:
-            self.assertNotIn(stem, held)
-            self.assertIn(f"{stem}.ogg", bank["files"])
-        for pool_name in ("short", "heavy", "miss", "near", "ditch"):
-            self.assertGreater(len(bank["pools"][pool_name]), 0)
-            self.assertIn(f'"{pool_name}":', compiled)
+        gentle = (
+            "short", "heavy", "miss", "near", "come_on", "fragile",
+            "colour", "tension", "aim", "smash", "show", "ditch", "side_ditch",
+        )
+        for stem in harsh:
+            self.assertIn(stem, bank["pools"]["awful"])
+            self.assertIn(f'"{stem}"', compiled)
+            for pool_name in gentle:
+                self.assertNotIn(stem, bank["pools"][pool_name], pool_name)
         self.assertIn("thats_a_good_line_just_needs_a_little_more_weight", bank["pools"]["short"])
-        self.assertIn('"thats_a_good_line_just_needs_a_little_more_weight"', compiled)
         self.assertIn("oh_just_a_touch_too_much_weight_weve_all_been", bank["pools"]["heavy"])
-        self.assertNotIn("that_is_absolutely_dreadful_ive_seen_better_shots_from_a", bank["pools"]["miss"])
         lawn = (ROOT / "scripts" / "lawn_match.gd").read_text(encoding="utf-8")
         self.assertIn('return "short"', lawn)
         self.assertIn('return "heavy"', lawn)
+        self.assertIn('feel.rib("awful", true)', lawn)
+        self.assertIn("const AWFUL_DISTANCE := 15.0", lawn)
 
     def test_exported_pack_leaves_the_loader_in_the_app(self) -> None:
         pack = Path("/tmp/ota-out/test.pck")
