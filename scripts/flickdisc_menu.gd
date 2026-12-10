@@ -277,6 +277,8 @@ var _quick_glow := 0.0
 var lobby_back: Button
 var setup_back: Button
 var setup_mark: TextureRect
+var setup_scroll: ScrollContainer
+var setup_body: Control
 var friend_search_box: VBoxContainer
 var profile_search_box: VBoxContainer
 var invite_layer: Control
@@ -626,7 +628,11 @@ func _layout_shell() -> void:
 			scroller.offset_bottom = 0.0
 	for item in hub_scroll_inners:
 		if item is Control:
-			(item as Control).custom_minimum_size = Vector2(wide, tall)
+			var panel := item as Control
+			panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			# Floor is the screen so the wash fills; SHRINK_BEGIN lets
+			# shop / settings / career grow past that and actually scroll.
+			panel.custom_minimum_size = Vector2(wide, tall)
 	_layout_home(view, pad)
 	_layout_live(view, pad)
 	_layout_lobby(view, pad)
@@ -1625,6 +1631,35 @@ func _build_setup() -> void:
 	join_edit = LineEdit.new()
 	join_edit.visible = false
 	_place(online_box, join_edit, Vector2(0, 0), Vector2(20, 20))
+	_wrap_setup_scroll(page)
+
+
+func _wrap_setup_scroll(page: Control) -> void:
+	if page == null or setup_scroll != null:
+		return
+	setup_scroll = ScrollContainer.new()
+	setup_scroll.name = "SetupScroll"
+	setup_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	setup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	setup_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	setup_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	setup_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	setup_body = Control.new()
+	setup_body.name = "SetupBody"
+	setup_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	setup_body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	setup_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var kids: Array = page.get_children()
+	for child in kids:
+		if child == setup_back:
+			continue
+		page.remove_child(child)
+		setup_body.add_child(child)
+	page.add_child(setup_scroll)
+	setup_scroll.add_child(setup_body)
+	if setup_back != null:
+		page.move_child(setup_back, page.get_child_count() - 1)
+		setup_back.z_index = 8
 
 
 func _build_lobby() -> void:
@@ -1891,7 +1926,7 @@ func _build_career() -> void:
 	career_table = VBoxContainer.new()
 	career_table.add_theme_constant_override("separation", 2)
 	career_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	career_table.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	career_table.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	career_table.custom_minimum_size = Vector2(540, 0)
 	career_table_scroll.add_child(career_table)
 	var foot := MarginContainer.new()
@@ -3926,23 +3961,8 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 		btn_gap += leftover * 0.22
 		gap_card += leftover * 0.12
 		gap_sub += leftover * 0.10
-	else:
-		while used > floor - top:
-			if logo_h > 96.0:
-				logo_h -= 4.0
-			elif card_h > 136.0:
-				card_h -= 4.0
-			elif chip_h > 38.0:
-				chip_h -= 1.0
-			elif gap_play > 8.0:
-				gap_play -= 2.0
-			elif chip_gap > 6.0:
-				chip_gap -= 1.0
-			elif btn_gap > 6.0:
-				btn_gap -= 1.0
-			else:
-				break
-			used = _setup_used(logo_h, gap_logo, title_h, gap_title, sub_h, gap_sub, card_h, gap_card, rows, kicker + kicker_pad, chip_h, chip_gap, gap_play, play_h, btn_gap, tail_h, extra_h)
+	# Too much for the screen: keep comfortable sizes and let setup_scroll
+	# carry the rest. Shrinking used to hide Play a Friend under the fold.
 	if setup_mark != null:
 		setup_mark.clip_contents = true
 		_set_box(setup_mark, Vector2(56.0, top), Vector2(wide - 112.0, logo_h))
@@ -4040,9 +4060,13 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	y += play_h + btn_gap
 	if friend_button != null:
 		_set_box(friend_button, Vector2(x, y), Vector2(w, friend_h))
-		_pin_last(friend_button, big_play, floor)
+		y += friend_h
 	if duo_note != null:
 		_set_box(duo_note, Vector2(x, y), Vector2(w, 40.0))
+	if setup_body != null:
+		var end_y := y + 36.0
+		setup_body.custom_minimum_size = Vector2(wide, end_y)
+		setup_body.size = Vector2(wide, end_y)
 
 
 func _fit_rink_card(card: Button, card_w: float, card_h: float, art_bottom: float) -> void:
@@ -6691,6 +6715,7 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	page.add_child(scroll)
 	var inner := PanelContainer.new()
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	inner.custom_minimum_size = Vector2(540 if fill_width else 508, 720)
 	if hub:
 		var wash := StyleBoxTexture.new()
@@ -6701,6 +6726,7 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	scroll.add_child(inner)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	margin.add_theme_constant_override("margin_left", side)
 	margin.add_theme_constant_override("margin_right", side)
 	margin.add_theme_constant_override("margin_top", int(top))
@@ -6708,6 +6734,7 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	inner.add_child(margin)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	box.custom_minimum_size = Vector2(540 if fill_width else 508, 0)
 	box.add_theme_constant_override("separation", 10)
 	margin.add_child(box)

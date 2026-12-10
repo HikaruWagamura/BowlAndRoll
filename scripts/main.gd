@@ -863,6 +863,11 @@ func _menutest() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_setup")
+	if menu.setup_scroll != null:
+		menu.setup_scroll.scroll_vertical = 560
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("menu_setup_scrolled")
 	menu.rink = "crokinole"
 	menu.open_screen("setup")
 	await get_tree().process_frame
@@ -961,6 +966,10 @@ func _shopshot() -> void:
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_featured")
 	_dump_menu("shop_bowls")
+	_scroll_shop(720)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_bowls_scrolled")
 	menu._set_shop_cat("rinks")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
