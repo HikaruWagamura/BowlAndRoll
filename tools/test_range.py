@@ -38,7 +38,7 @@ class RangeTests(unittest.TestCase):
         self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 68.0)
         self.assertGreaterEqual(const_float(LAYOUT, "HALF_WIDTH"), 12.0)
         self.assertEqual(const_float(LAYOUT, "NEAR_Z"), 6.0)
-        self.assertEqual(const_int(LAYOUT, "BOWLS"), 6)
+        self.assertEqual(const_int(LAYOUT, "BOWLS"), 5)
 
     def test_rings_pay_like_topgolf(self) -> None:
         for gold in (50, 100, 150, 200, 250, 300, 400, 500, 750, 1000):
@@ -119,7 +119,15 @@ class RangeTests(unittest.TestCase):
 
     def test_hub_opens_range_from_home_not_play(self) -> None:
         self.assertIn('"RANGE"', MENU)
-        self.assertIn("Six bowls · gold zones", MENU)
+        self.assertIn("Five bowls · gold zones", MENU)
+        self.assertNotIn("Six bowls · gold zones", MENU)
+        self.assertIn("func _range_table(", MATCH)
+        self.assertIn("disc.obstacles = _range_table()", MATCH)
+        self.assertIn("fastest * delta / 0.10", DISC)
+        self.assertIn('a.get("frozen") == true', DISC)
+        self.assertNotIn('bool(a.get("frozen"))', DISC)
+        self.assertIn("FIVE BOWLS ON THE LONG GREEN", UI)
+        self.assertIn("var bowls_left := 5", MATCH)
         self.assertIn("func _launch_range(", MENU)
         self.assertIn('"rink": "range"', MENU)
         self.assertIn("RANGE_SCENE", MAIN)

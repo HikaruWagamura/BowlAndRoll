@@ -1354,7 +1354,7 @@ func _build_home() -> void:
 	home_cards = [
 		_home_card(page, Rect2(28, 444, 236, 136), "LIVE GAME", "First to 7 · lobby", _home_art.get("crazy") as Texture2D, "live", true),
 		_home_card(page, Rect2(276, 444, 236, 136), "SOLO ENDS", "One bowl · the jack", _home_art.get("solo") as Texture2D, "solo", false),
-		_home_card(page, Rect2(28, 584, 236, 136), "RANGE", "Six bowls · gold zones", _home_art.get("practice") as Texture2D, "range", true),
+		_home_card(page, Rect2(28, 584, 236, 136), "RANGE", "Five bowls · gold zones", _home_art.get("practice") as Texture2D, "range", true),
 		_home_card(page, Rect2(276, 584, 236, 136), "CAREER", "League · cup · weather", _home_art.get("board") as Texture2D, "career", true),
 	]
 
@@ -2483,8 +2483,8 @@ func _build_practice() -> void:
 	root.add_child(page)
 	_back_on(page, "career")
 	box.add_child(_title("PRACTICE"))
-	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. The range is six bowls on the long wide green. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
-	box.add_child(_wide_card("BOWL RANGE", "Six bowls. Rings, half-score traps, water and sand. Gold for the landings.", "PLAY"))
+	box.add_child(_wrapped("Nothing is on the line except the shot. Solo ends keep a tally. The range is five bowls on the long wide green. Live Game opens a lobby: set the match, then search, invite a friend, or just play."))
+	box.add_child(_wide_card("BOWL RANGE", "Five bowls. Rings, half-score traps, water and sand. Gold for the landings.", "PLAY"))
 	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_range)
 	box.add_child(_wide_card("SOLO ENDS", "Three bowls are already down. One bowl to be the shot.", "PLAY"))
 	box.get_child(box.get_child_count() - 1).pressed.connect(_launch_solo)

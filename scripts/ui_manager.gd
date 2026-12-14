@@ -554,7 +554,7 @@ func show_range_done(gold_total: int, card: Array) -> void:
 	_open_summary()
 	summary_title.text = "BOWL RANGE"
 	summary_shots.text = "%d GOLD" % gold_total
-	summary_detail.text = "SIX BOWLS ON THE LONG GREEN\n%s" % _range_card_line(card)
+	summary_detail.text = "FIVE BOWLS ON THE LONG GREEN\n%s" % _range_card_line(card)
 	status_label.text = "ROUND COMPLETE"
 	score_label.text = "LAND THE ZONES  •  FIND THE SUPER HOLES"
 	next_button.text = "NEW ROUND"
