@@ -42,7 +42,9 @@ func _report(feel: Node) -> void:
 		rolling_db,
 	])
 	_dump_cue(feel._streams.get("ding"), "result_ting.wav")
+	_dump_cue(feel._streams.get("ding"), "jack_first_bowl.wav")
 	_dump_cue(feel._streams.get("chime"), "result_bing.wav")
+	_dump_cue(feel._streams.get("tick"), "take_tick.wav")
 	var ok: bool = (
 		not hit_wav
 		and has_ding
