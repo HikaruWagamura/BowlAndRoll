@@ -111,6 +111,13 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("setup_body.custom_minimum_size", MENU)
         self.assertIn("shop / settings / career grow past", MENU)
         self.assertIn("keep comfortable sizes and let setup_scroll", MENU)
+        self.assertTrue((ROOT / "scripts" / "touch_scroll.gd").is_file())
+        self.assertIn("TouchScrollScript.new()", MENU)
+        touch = (ROOT / "scripts" / "touch_scroll.gd").read_text(encoding="utf-8")
+        self.assertIn("class_name TouchScroll", touch)
+        self.assertIn("MOUSE_FILTER_PASS", touch)
+        self.assertIn("InputEventScreenDrag", touch)
+        self.assertIn("ACTION_MODE_BUTTON_RELEASE", touch)
 
     def test_shop_has_gold_catalogue_not_flick_coins(self) -> None:
         self.assertIn("CLUB GOLD", MENU)

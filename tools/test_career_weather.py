@@ -232,6 +232,25 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("func show_weather(", UI)
         self.assertIn("_green_mat", (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8"))
 
+    def test_rain_does_not_preprocess_a_blue_flash(self) -> None:
+        rink = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
+        self.assertIn("rain.preprocess = 0.0", rink)
+        self.assertIn("rain.explosiveness = 0.0", rink)
+        self.assertIn("a wet match does not flash blue", rink)
+        self.assertIn("first frame is the green, not a sky flash", rink)
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn("default_clear_color=Color(0.027, 0.063, 0.110, 1)", project)
+        self.assertNotIn("Color(0.08, 0.10, 0.28, 1)", project)
+
+    def test_jack_set_plays_the_polite_ding(self) -> None:
+        jack_fn = LAWN.split("func _finish_jack")[1].split("func _tee_spot")[0]
+        self.assertIn("feel.set_roll(0.0)", jack_fn)
+        self.assertIn("feel.ding()", jack_fn)
+        self.assertNotIn("feel.crowd_for(0)", jack_fn)
+        take = LAWN.split("func _on_take_opened")[1].split("func _on_pull_cancelled")[0]
+        self.assertIn("feel.ding()", take)
+        self.assertNotIn("feel.tap()", take)
+
     def test_career_is_a_fifty_two_week_year(self) -> None:
         self.assertIn("const WEEKS := 52", CAREER)
         self.assertIn("const LEAGUE_NIGHTS := 22", CAREER)

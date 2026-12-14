@@ -240,6 +240,7 @@ const ClubRating := preload("res://scripts/club_rating.gd")
 const ClubCareer := preload("res://scripts/career.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
+const TouchScrollScript := preload("res://scripts/touch_scroll.gd")
 const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 30.0
 const LIVE_SPIN_ACCEL := 240.0
@@ -1637,12 +1638,13 @@ func _build_setup() -> void:
 func _wrap_setup_scroll(page: Control) -> void:
 	if page == null or setup_scroll != null:
 		return
-	setup_scroll = ScrollContainer.new()
+	setup_scroll = TouchScrollScript.new()
 	setup_scroll.name = "SetupScroll"
 	setup_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	setup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	setup_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	setup_scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	setup_scroll.scroll_deadzone = 24
 	setup_scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	setup_body = Control.new()
 	setup_body.name = "SetupBody"
@@ -2003,7 +2005,7 @@ func _build_career_sheet(page: Control) -> void:
 	panel.offset_bottom = -48.0
 	panel.add_theme_stylebox_override("panel", _chrome(Color(0.07, 0.10, 0.18, 0.98), GOLD, 2, 18, 16, 1.2, Color(0.96, 0.72, 0.12, 0.22)))
 	career_sheet.add_child(panel)
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = TouchScrollScript.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.offset_left = 16.0
 	scroll.offset_top = 16.0
@@ -6243,7 +6245,7 @@ func _build_photo_gallery() -> void:
 	note.position = Vector2(20, 54)
 	note.size = Vector2(452, 40)
 	panel.add_child(note)
-	var scroller := ScrollContainer.new()
+	var scroller: ScrollContainer = TouchScrollScript.new()
 	scroller.name = "Scroller"
 	scroller.position = Vector2(16, 100)
 	scroller.size = Vector2(460, 430)
@@ -6706,11 +6708,12 @@ func _column_page(top: float, bottom: float, hub: bool = false, fill_width: bool
 	var page := Control.new()
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var scroll := ScrollContainer.new()
+	var scroll: ScrollContainer = TouchScrollScript.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	scroll.scroll_deadzone = 24
 	scroll.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	page.add_child(scroll)
 	var inner := PanelContainer.new()

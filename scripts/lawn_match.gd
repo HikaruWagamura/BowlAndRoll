@@ -242,6 +242,8 @@ func _ready() -> void:
 		call_deferred("_rollshot")
 	elif OS.get_cmdline_user_args().has("--hudshot"):
 		call_deferred("_hudshot")
+	elif OS.get_cmdline_user_args().has("--rainstart"):
+		call_deferred("_rainstart")
 	elif OS.get_cmdline_user_args().has("--aitest"):
 		call_deferred("_aitest")
 	elif OS.get_cmdline_user_args().has("--graphtest"):
@@ -605,7 +607,7 @@ func _on_take_opened() -> void:
 	disc.global_position = Vector3(place_x, 0.0, line_z)
 	ui.show_take_shot(delivering_jack)
 	ui.set_power_ratio(0.0)
-	feel.tap()
+	feel.ding()
 
 
 func _on_pull_cancelled() -> void:
@@ -1871,8 +1873,12 @@ func _finish_jack(rest_pos: Vector3) -> void:
 	ui.show_hand(hand_sign < 0.0, _bowl_name(bias_index))
 	_place_rack()
 	ui.show_jack_set(jack_length, _bowl_name(bias_index), _side_name(0), note)
-	if note == "" and feel != null:
-		feel.crowd_for(0)
+	if feel != null:
+		# Kill the grass bed before the camera comes back to the mat.
+		# The live generator used to crank here; the polite ding is the
+		# same cue overview already uses.
+		feel.set_roll(0.0)
+		feel.ding()
 	_begin_ready()
 
 
@@ -3661,6 +3667,57 @@ func _hudshot() -> void:
 	await RenderingServer.frame_post_draw
 	await _dump_compare_shot("club_hud")
 	print("HUDSHOT done")
+	get_tree().quit(0)
+
+
+func _rainstart() -> void:
+	# First frames of a wet match, then the jack-to-bowl ding.
+	printerr("RAINSTART begin")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
+	weather = WeatherScript.roll("max_rain")
+	if disc != null:
+		disc.weather = weather
+	if rink != null:
+		rink.apply_weather(weather)
+		rink.reset_view()
+	if ui != null:
+		ui.show_weather(weather)
+		ui.show_jack_prompt(1, "4 ENDS", "0-0")
+	for _i in 4:
+		await get_tree().process_frame
+	await _dump_compare_shot("rain_start_1")
+	await get_tree().process_frame
+	await _dump_compare_shot("rain_start_2")
+	for _j in 10:
+		await get_tree().process_frame
+	await _dump_compare_shot("rain_start_12")
+	var rain_on := rink != null and rink._rain != null and bool(rink._rain.emitting)
+	var preprocess := 0.0
+	if rink != null and rink._rain != null:
+		preprocess = float(rink._rain.preprocess)
+	print("RAINSTART emitting=%s preprocess=%.2f wet=%.2f" % [
+		"1" if rain_on else "0",
+		preprocess,
+		float(weather.rain_amount()) if weather != null else 0.0,
+	])
+	var jack_at := Vector3(0.0, 0.0, rink.tee_z() + 6.0 if rink != null else -40.0)
+	if jack != null:
+		jack.rest_at(jack_at)
+		jack.visible = true
+	_finish_jack(jack_at)
+	if feel != null and feel._streams.has("ding"):
+		var ding_stream: Variant = feel._streams.get("ding")
+		if ding_stream is AudioStreamWAV:
+			(ding_stream as AudioStreamWAV).save_to_wav("/opt/cursor/artifacts/jack_first_bowl.wav")
+			print("JACKDING wav=/opt/cursor/artifacts/jack_first_bowl.wav")
+	print("JACKDING cue=ding")
+	_on_take_opened()
+	print("TAKEOPEN cue=ding")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("jack_set_first_bowl")
+	print("RAINSTART done")
 	get_tree().quit(0)
 
 

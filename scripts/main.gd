@@ -72,7 +72,7 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--crokshot") or OS.get_cmdline_user_args().has("--crokrules"):
 		_play({"rink": "crokinole", "back": "home", "level": 0})
 		return
-	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest") or OS.get_cmdline_user_args().has("--hudshot"):
+	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest") or OS.get_cmdline_user_args().has("--hudshot") or OS.get_cmdline_user_args().has("--rainstart"):
 		_play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
 		return
 	if OS.get_cmdline_user_args().has("--livespin"):
@@ -966,6 +966,10 @@ func _shopshot() -> void:
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_featured")
 	_dump_menu("shop_bowls")
+	_drag_shop(720)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_bowls_dragged")
 	_scroll_shop(720)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -1005,6 +1009,18 @@ func _scroll_shop(y: int) -> void:
 	for child in shop_page.get_children():
 		if child is ScrollContainer:
 			(child as ScrollContainer).scroll_vertical = y
+
+
+func _drag_shop(pixels: int) -> void:
+	if menu == null or not menu.pages.has("shop"):
+		return
+	var shop_page := menu.pages["shop"] as Control
+	for child in shop_page.get_children():
+		if child is ScrollContainer:
+			var motion := InputEventMouseMotion.new()
+			motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+			motion.relative = Vector2(0.0, -float(pixels))
+			child._gui_input(motion)
 
 
 func _dump_menu(name: String) -> void:
