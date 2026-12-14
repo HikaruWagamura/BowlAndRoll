@@ -1,10 +1,10 @@
 {
-  "version": "1.5.100",
-  "version_code": 109,
+  "version": "1.5.101",
+  "version_code": 110,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.100.pck",
-  "pck_sha256": "a0750b6ba182f38e54bab669394cf55edb3e422290c57acf8824ad4a022d4e83",
-  "notes": "Five bowls on the Range, and they hit each other.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.101.pck",
+  "pck_sha256": "83c69fda148023b80337d169ee5cf59aac4fdef4543829492185051f6f85389f",
+  "notes": "Shop pages scroll with a finger. Rain no longer flashes blue. Jack-to-bowl uses the polite ding.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
