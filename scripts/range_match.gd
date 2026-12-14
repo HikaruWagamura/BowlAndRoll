@@ -1,6 +1,6 @@
 extends Node3D
 
-## Bowl Range: six bowls on a long, wide green. Zones pay gold. Super
+## Bowl Range: five bowls on a long, wide green. Zones pay gold. Super
 ## holes pay more. Water and bunkers score nothing. Elo never reads this.
 
 signal tally_range(gold: int, label: String, kind: String)
@@ -32,7 +32,7 @@ var place_x := 0.0
 var line_z := 0.0
 var shot_token := 0
 var round_done := false
-var bowls_left := 6
+var bowls_left := 5
 var bowls_used := 0
 var gold_total := 0
 var card: Array = []
@@ -171,6 +171,7 @@ func _begin_ready() -> void:
 	disc.start_position = Vector3(place_x, y, line_z)
 	disc.global_position = disc.start_position
 	disc.in_sand = false
+	disc.obstacles = _range_table()
 	disc.configure_bowl(bias_index, hand_sign)
 	if gesture != null:
 		gesture.arm()
@@ -304,6 +305,16 @@ func _clear_settled() -> void:
 		if body != null:
 			body.queue_free()
 	settled.clear()
+	if disc != null:
+		disc.obstacles = []
+
+
+func _range_table() -> Array:
+	var bodies: Array = []
+	for body in settled:
+		if body != null and is_instance_valid(body):
+			bodies.append(body)
+	return bodies
 
 
 func _score_line() -> String:
@@ -575,9 +586,77 @@ func _rangetest() -> void:
 	await get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	_dump("range_rest")
+	await _dump_knock()
 	print("RANGE_PACK n=%d" % int(course.get("patches", []).size()))
 	print("RANGETEST done gold=%d bowls=%d" % [gold_total, bowls_used])
 	get_tree().quit(0)
+
+
+func _dump_knock() -> void:
+	if green == null or disc == null:
+		return
+	shot_token += 1
+	_clear_settled()
+	disc.reset_to_start()
+	disc.bowl_bias = 0.0
+	disc.bias_ratio = 0.0
+	disc.shot_bias = 0.0
+	var sit: Vector3 = Vector3(disc.start_position.x, 0.0, disc.start_position.z - 0.95)
+	sit.y = green.height_at(sit.x, sit.z)
+	var other = BowlScript.new()
+	other.setup_disc(1, 1.0)
+	other.side = 1
+	add_child(other)
+	other.rest_at(sit)
+	other.global_position = sit
+	settled.append(other)
+	disc.obstacles = _range_table()
+	var before: Vector3 = other.global_position
+	var look: Camera3D = green.view_camera()
+	if look != null:
+		green.pose_lock = true
+		look.position = sit + Vector3(-0.35, 1.55, 3.1)
+		look.look_at(sit + Vector3(0.0, 0.12, -0.2), Vector3.UP)
+		look.fov = 46.0
+	for _settle in 8:
+		await get_tree().physics_frame
+	await RenderingServer.frame_post_draw
+	_dump("range_knock_ready")
+	print("RANGE_KNOCK fire pos=(%.2f,%.2f) sit=(%.2f,%.2f) n=%d" % [
+		disc.global_position.x, disc.global_position.z,
+		other.global_position.x, other.global_position.z,
+		disc.obstacles.size(),
+	])
+	for _cool in 6:
+		await get_tree().physics_frame
+	disc.fire_taken(Vector3(0.0, 0.0, -1.0), 0.55)
+	var frames := 0
+	while disc.shot_in_progress and frames < 300:
+		await get_tree().physics_frame
+		frames += 1
+		if frames == 10:
+			await RenderingServer.frame_post_draw
+			_dump("range_knock_hit")
+			print("RANGE_KNOCK mid disc=(%.2f,%.2f) sit=(%.2f,%.2f) moving=%s" % [
+				disc.global_position.x,
+				disc.global_position.z,
+				other.global_position.x,
+				other.global_position.z,
+				str(other.moving),
+			])
+	await get_tree().create_timer(0.2).timeout
+	await RenderingServer.frame_post_draw
+	_dump("range_knock")
+	print("RANGE_KNOCK moved=%.3f disc=(%.2f,%.2f) sit=(%.2f,%.2f) obstacles=%d" % [
+		before.distance_to(other.global_position),
+		disc.global_position.x,
+		disc.global_position.z,
+		other.global_position.x,
+		other.global_position.z,
+		disc.obstacles.size(),
+	])
+	if green != null:
+		green.pose_lock = false
 
 
 func tee_cam_z() -> float:

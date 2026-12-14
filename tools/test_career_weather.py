@@ -161,7 +161,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertNotIn('_rink_card("RANGE"', MENU)
         self.assertNotIn("▶  PLAY RANGE", MENU)
         self.assertIn("Range is a hub tab, not a PLAY table.", MENU)
-        self.assertIn("Six bowls · gold zones", MENU)
+        self.assertIn("Five bowls · gold zones", MENU)
 
     def test_mid_game_quips_are_off(self) -> None:
         self.assertNotIn("ClubEconomy.EMOJIS.slice(0, 4)", UI)
