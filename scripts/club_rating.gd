@@ -7,7 +7,12 @@ const START := 1000
 const FLOOR := 100
 const LIVE_K := 32.0
 const CLUB_K := 16.0
-const AI_RATING := [880, 1080, 1280]
+## Easy sits under the base. Medium is the base. Hard is above it.
+const AI_RATING := [880, 1000, 1280]
+const MONTHS: PackedStringArray = [
+	"JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+	"JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER",
+]
 
 const DIVISIONS := [
 	{"min": 0, "name": "Lead", "tag": "X"},
@@ -38,7 +43,21 @@ static func delta(you: int, them: int, won: bool, live: bool) -> int:
 
 
 static func note() -> String:
-	return "Beat a stronger player, take more. Lose to a weaker player, drop more. Live games move up to 32. Club AI moves up to 16."
+	return "Everyone starts at 1000. Beat a stronger player, take more. Lose to a weaker player, drop more. Live games move up to 32. Club players move up to 16. A calendar month is an online season: that month's wins reset on the 1st, and the rating stays."
+
+
+static func month_key() -> String:
+	var dt := Time.get_datetime_dict_from_system(true)
+	return "%04d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1))]
+
+
+static func month_title(key: String = "") -> String:
+	var raw := key if key != "" else month_key()
+	var parts := raw.split("-")
+	var year := parts[0] if parts.size() > 0 else ""
+	var month := int(parts[1]) if parts.size() > 1 else 1
+	var name := MONTHS[clampi(month - 1, 0, MONTHS.size() - 1)]
+	return "%s %s" % [name, year]
 
 
 static func ai_rating(skill: int) -> int:
@@ -57,7 +76,12 @@ static func division_name(rating: int) -> String:
 	return str(division_at(rating)["name"])
 
 
+static func face_line(rating: int) -> String:
+	var shown := rating if rating > 0 else START
+	return "%s  ·  %d" % [division_name(shown), shown]
+
+
 static func line(rating: int, games: int) -> String:
 	if games <= 0:
-		return "UNRANKED  ·  %s" % division_name(START)
-	return "%s  ·  %d" % [division_name(rating), rating]
+		return "%s  ·  BASE" % face_line(START)
+	return face_line(rating)
