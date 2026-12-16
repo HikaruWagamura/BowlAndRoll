@@ -54,6 +54,10 @@ var club_rating := ClubRating.START
 var club_games := 0
 var last_rating_delta := 0
 var last_rating_vs := 0
+var club_month := ""
+var month_wins := 0
+var month_losses := 0
+var month_games := 0
 var honours: PackedStringArray = PackedStringArray()
 var face_id := 0
 var face_photo := false
@@ -186,6 +190,13 @@ func load_profile() -> void:
 	club_games = int(cfg.get_value("player", "club_games", 0))
 	last_rating_delta = int(cfg.get_value("player", "last_rating_delta", 0))
 	last_rating_vs = int(cfg.get_value("player", "last_rating_vs", 0))
+	club_month = str(cfg.get_value("player", "club_month", ""))
+	month_wins = int(cfg.get_value("player", "month_wins", 0))
+	month_losses = int(cfg.get_value("player", "month_losses", 0))
+	month_games = int(cfg.get_value("player", "month_games", 0))
+	if club_games <= 0:
+		club_rating = ClubRating.START
+	roll_month()
 	honours = PackedStringArray()
 	var medals := str(cfg.get_value("player", "honours", ""))
 	if medals != "":
@@ -272,6 +283,10 @@ func save_profile() -> void:
 	cfg.set_value("player", "club_games", club_games)
 	cfg.set_value("player", "last_rating_delta", last_rating_delta)
 	cfg.set_value("player", "last_rating_vs", last_rating_vs)
+	cfg.set_value("player", "club_month", club_month)
+	cfg.set_value("player", "month_wins", month_wins)
+	cfg.set_value("player", "month_losses", month_losses)
+	cfg.set_value("player", "month_games", month_games)
 	cfg.set_value("player", "honours", ",".join(honours))
 	cfg.set_value("player", "face_id", face_id)
 	cfg.set_value("player", "face_photo", face_photo)
@@ -331,6 +346,7 @@ func _grant_career_honours() -> void:
 
 
 func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> void:
+	note_month(you_won)
 	if you_won:
 		wins += 1
 		_push_result("Match won  ·  %d wins" % wins)
@@ -425,18 +441,85 @@ func live_text() -> String:
 
 
 func rating_line() -> String:
-	var record := "%d-%d" % [live_wins, live_losses] if live_wins + live_losses > 0 else "0-0"
+	var record := "%dW-%dL" % [wins, losses]
+	var month := "MONTH %dW" % month_wins
 	if last_rating_delta != 0:
-		return "%s  ·  %+d" % [live_text(), last_rating_delta]
-	return "%s  ·  %s" % [live_text(), record]
+		return "%s  ·  %+d  ·  %s" % [live_text(), last_rating_delta, month]
+	return "%s  ·  %s  ·  %s" % [live_text(), record, month]
 
 
 func rating_detail() -> String:
+	roll_month()
+	var season := "Online season %s. Wins on the monthly board reset on the 1st. The rating stays. New players start at %d." % [ClubRating.month_title(club_month), ClubRating.START]
 	if club_games <= 0:
-		return ClubRating.note()
+		return "%s %s" % [season, ClubRating.note()]
 	var last := "even" if last_rating_delta == 0 else "%+d" % last_rating_delta
 	var vs := last_rating_vs if last_rating_vs > 0 else ClubRating.START
-	return "Last game %s vs %d. %s" % [last, vs, ClubRating.note()]
+	return "%s Last game %s vs %d. This month %d-%d." % [season, last, vs, month_wins, month_losses]
+
+
+func roll_month() -> void:
+	var key := ClubRating.month_key()
+	if club_month != key:
+		club_month = key
+		month_wins = 0
+		month_losses = 0
+		month_games = 0
+
+
+func note_month(you_won: bool) -> void:
+	roll_month()
+	month_games += 1
+	if you_won:
+		month_wins += 1
+	else:
+		month_losses += 1
+
+
+func rating_card() -> Dictionary:
+	roll_month()
+	var shown := ClubRating.START if club_games <= 0 else club_rating
+	return {
+		"rating": shown,
+		"games": club_games,
+		"wins": wins,
+		"losses": losses,
+		"month": club_month,
+		"month_wins": month_wins,
+		"month_losses": month_losses,
+		"month_games": month_games,
+	}
+
+
+func apply_server_card(card: Dictionary) -> void:
+	if card.is_empty():
+		return
+	roll_month()
+	var changed := false
+	var games := int(card.get("games", 0))
+	if games >= club_games:
+		var next := ClubRating.START if games <= 0 else int(card.get("rating", ClubRating.START))
+		if next != club_rating or games != club_games:
+			club_rating = next
+			club_games = games
+			changed = true
+	var server_wins := int(card.get("wins", 0))
+	var server_losses := int(card.get("losses", 0))
+	if server_wins >= wins and server_losses >= losses and (server_wins != wins or server_losses != losses):
+		wins = server_wins
+		losses = server_losses
+		changed = true
+	if str(card.get("month", "")) == club_month and int(card.get("month_games", 0)) >= month_games:
+		var next_wins := int(card.get("month_wins", 0))
+		var next_losses := int(card.get("month_losses", 0))
+		var next_games := int(card.get("month_games", 0))
+		if next_wins != month_wins or next_losses != month_losses or next_games != month_games:
+			month_wins = next_wins
+			month_losses = next_losses
+			month_games = next_games
+			changed = true
+	if changed:
+		save_profile()
 
 
 func has_honour(ident: String) -> bool:
@@ -551,6 +634,7 @@ func apply_rating(you_won: bool, them_rating: int, live: bool) -> bool:
 
 
 func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live: bool = true) -> void:
+	note_month(you_won)
 	var vs := rival.strip_edges()
 	if vs == "":
 		vs = "the table"

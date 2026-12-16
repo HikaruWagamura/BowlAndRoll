@@ -173,6 +173,10 @@ var live_friend_button: Button
 var live_copy_button: Button
 var live_cancel_button: Button
 var live_ai_button: Button
+var live_gate: Panel
+var live_offer: Panel
+var live_peer_rating := 1000
+var live_peer_games := 0
 var live_wash: TextureRect
 var live_dim: ColorRect
 var live_logo: TextureRect
@@ -205,6 +209,11 @@ var face_layer: Control
 var profile_live: Label
 var profile_honours: GridContainer
 var board_elo_note: Label
+var board_season: Label
+var board_rating_box: VBoxContainer
+var board_month_box: VBoxContainer
+var last_board: Dictionary = {}
+var club_standings := {}
 var career_week_label: Label
 var career_fixture_title: Label
 var career_fixture_body: Label
@@ -527,6 +536,9 @@ func _show(next: String) -> void:
 		_paint_shop()
 	if next == "friends":
 		_paint_friends()
+	if next == "rankings":
+		_paint_rating_board(_local_board_payload())
+		_request_rating_board()
 	_sync_identity()
 	if next == "career":
 		_sync_career()
@@ -805,8 +817,13 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		live_you_name.position = Vector2(24.0, you_y + you_d + 4.0)
 		live_you_name.size = Vector2(wide - 48.0, 22.0)
 		live_you_name.add_theme_font_size_override("font_size", 14)
+	if live_you_rating != null and not friend:
+		live_you_rating.text = _you_rating_line()
+		live_you_rating.position = Vector2(24.0, you_y + you_d + 26.0)
+		live_you_rating.size = Vector2(wide - 48.0, 22.0)
+		live_you_rating.add_theme_font_size_override("font_size", 15)
 	var tag_h := 20.0
-	var reel_top := you_y + you_d + 28.0
+	var reel_top := you_y + you_d + 52.0
 	var reel_x := 0.0
 	var reel_w := wide
 	if friend:
@@ -821,6 +838,8 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 		_layout_friend_hold(wide, top, floor_y)
 	else:
 		_dress_live_stage(false)
+		if live_you_rating != null:
+			live_you_rating.visible = true
 		if live_rival_tag != null:
 			live_rival_tag.visible = true
 			live_rival_tag.position = Vector2(24.0, floor_y - tag_h)
@@ -844,6 +863,8 @@ func _layout_live(view: Vector2, pad: Vector2) -> void:
 			live_focus.position = Vector2(14.0, focus_y)
 			live_focus.size = Vector2(reel_w - 28.0, focus_h)
 		_place_live_sights(reel_w, reel_h, focus_y, focus_h)
+		_place_live_choice(live_gate, wide, reel_top, reel_h)
+		_place_live_choice(live_offer, wide, reel_top, reel_h)
 		if live_hold != null:
 			live_hold.visible = false
 		if live_them_chip != null:
@@ -1009,7 +1030,8 @@ func _paint_friend_hold() -> void:
 	if live_them_name != null:
 		live_them_name.text = who.to_upper()
 	if live_them_rating != null:
-		live_them_rating.text = "LISTED  ·  LIVE" if in_now else "LISTED  ·  WAITING"
+		var rating := live_peer_rating if live_peer_rating > 0 else ClubRating.START
+		live_them_rating.text = ClubRating.line(rating, live_peer_games)
 	if live_them_tag != null:
 		live_them_tag.text = "THEY'RE IN" if in_now else "THEIR MAT"
 	if live_them_letter != null:
@@ -2493,7 +2515,20 @@ func _build_rankings() -> void:
 	root.add_child(page)
 	_back_on(page, "home")
 	box.add_child(_title("THE BOARD"))
-	box.add_child(_wrapped("The tally on this device. Matches won, solo ends cleared, the longest bowl, and the nearest you have been to the mark."))
+	box.add_child(_wrapped("Online season is the calendar month. Total wins this month are the monthly board. The rating starts at 1000 and does not reset."))
+	board_season = _wrapped(ClubRating.note())
+	box.add_child(board_season)
+	box.add_child(_kicker("RATING"))
+	board_rating_box = VBoxContainer.new()
+	board_rating_box.add_theme_constant_override("separation", 8)
+	box.add_child(board_rating_box)
+	box.add_child(_kicker("THIS MONTH · TOTAL WINS"))
+	board_month_box = VBoxContainer.new()
+	board_month_box.add_theme_constant_override("separation", 8)
+	box.add_child(board_month_box)
+	box.add_child(_gap(8))
+	box.add_child(_kicker("ON THIS DEVICE"))
+	box.add_child(_wrapped("Matches won, solo ends cleared, the longest bowl, and the nearest you have been to the mark."))
 	var row := _wide_card("PLAYER", "Most matches won", "0 WINS")
 	rank_name = row.get_node("Heading") as Label
 	rank_record = row.get_node("Trail") as Label
@@ -2503,7 +2538,7 @@ func _build_rankings() -> void:
 	board_solo = solo_row.get_node("Trail") as Label
 	solo_row.disabled = true
 	box.add_child(solo_row)
-	var drive_row := _wide_card("CLUB RATING", "Beat stronger, take more", "UNRANKED")
+	var drive_row := _wide_card("CLUB RATING", "Starts at 1000", "VICE  ·  1000  ·  BASE")
 	board_drive = drive_row.get_node("Trail") as Label
 	drive_row.disabled = true
 	box.add_child(drive_row)
@@ -3229,6 +3264,18 @@ func _build_live_layer() -> void:
 	live_them_rating.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	live_them_rating.visible = false
 	live_panel.add_child(live_them_rating)
+	live_gate = _live_choice_panel(
+		"WHO ARE YOU PLAYING?",
+		"Play a live player in the club now, or play a club player straight away. New players start at 1000.",
+		true
+	)
+	live_panel.add_child(live_gate)
+	live_offer = _live_choice_panel(
+		"PLAY A CLUB PLAYER",
+		"Still looking for a live player. A club player can start this match now.",
+		false
+	)
+	live_panel.add_child(live_offer)
 
 
 func _build_toast() -> void:
@@ -4145,7 +4192,27 @@ func _launch_live() -> void:
 		_toast("Pick your unique nickname first.")
 		return
 	_tap()
-	var token := _open_live_board("Searching the club for a live player.", true)
+	_open_live_board("Play a live player, or a club player.", false)
+	_show_play_gate(true)
+
+
+func _choose_live_search() -> void:
+	if live_found_live:
+		return
+	if live_spin_phase == "land" or live_spin_phase == "locked":
+		return
+	_tap()
+	_show_play_gate(false)
+	live_searching = true
+	live_spin_phase = "spin"
+	if live_title != null:
+		live_title.text = "LIVE GAME"
+	if live_body != null:
+		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
+	if live_rival_tag != null:
+		live_rival_tag.text = "SPINNING THE CLUB"
+	_paint_live_stage()
+	var token := live_token
 	_ensure_live_net()
 	var me: String = str(profile.player_name) if profile != null else "Flicker"
 	var device: String = str(profile.device_id()) if profile != null else ""
@@ -4177,6 +4244,8 @@ func _open_live_board(line: String, hunt: bool) -> int:
 		live_rival_tag.text = "SPINNING THE CLUB"
 	if live_ai_button != null:
 		live_ai_button.visible = false
+	_show_play_gate(false)
+	_show_club_offer(false)
 	_paint_live_stage()
 	_ask_for_notifications()
 	return live_token
@@ -4190,11 +4259,7 @@ func _wait_for_live(token: int) -> void:
 		return
 	if live_mode != "open":
 		return
-	if live_body != null:
-		live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
-	if live_ai_button != null:
-		live_ai_button.visible = true
-		_layout_live(_view_size(), _safe_pad())
+	_show_club_offer(true)
 
 
 func _play_club_ai() -> void:
@@ -4203,8 +4268,100 @@ func _play_club_ai() -> void:
 	if live_spin_phase == "land" or live_spin_phase == "locked":
 		return
 	_tap()
+	_show_play_gate(false)
+	_show_club_offer(false)
 	var rival: Dictionary = LiveFaces.random_rival()
 	_lock_live_rival(false, str(rival["name"]), rival, true)
+
+
+func _live_choice_panel(title: String, body: String, both: bool) -> Panel:
+	var panel := Panel.new()
+	panel.visible = false
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.z_index = 8
+	panel.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.09, 0.18, 0.96), GOLD, 3, 28, 16, 2.2, Color(0.96, 0.72, 0.12, 0.45)))
+	var heading := _label(title, 26, GOLD, title_font)
+	heading.name = "Title"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(heading)
+	var copy := _label(body, 16, CREAM, body_font)
+	copy.name = "Body"
+	copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	copy.add_theme_constant_override("line_spacing", 2)
+	panel.add_child(copy)
+	if both:
+		var live := _button("PLAY A LIVE PLAYER", 20)
+		live.name = "Live"
+		_paint_button(live, GOLD, Color("#FFE9A0"), Color("#1A1208"), 20, 14, 2)
+		live.add_theme_color_override("font_hover_color", Color("#1A1208"))
+		live.add_theme_color_override("font_pressed_color", Color("#1A1208"))
+		live.pressed.connect(_choose_live_search)
+		panel.add_child(live)
+	var club := _button("PLAY A CLUB PLAYER", 20)
+	club.name = "Club"
+	_paint_button(club, Color(0.08, 0.16, 0.34, 0.98), GOLD, CREAM, 20, 14, 2)
+	club.pressed.connect(_play_club_ai)
+	panel.add_child(club)
+	return panel
+
+
+func _show_play_gate(on: bool) -> void:
+	if live_gate != null:
+		live_gate.visible = on
+	if on:
+		_show_club_offer(false)
+	if live_layer != null:
+		_layout_live(_view_size(), _safe_pad())
+
+
+func _show_club_offer(on: bool) -> void:
+	if live_gate != null and live_gate.visible and on:
+		return
+	if live_offer != null:
+		live_offer.visible = on
+	if live_ai_button != null:
+		live_ai_button.visible = false
+	if on and live_body != null:
+		live_body.text = "Still looking. Play a club player, or keep waiting.\n%s" % _live_rules_line()
+	if live_layer != null:
+		_layout_live(_view_size(), _safe_pad())
+
+
+func _place_live_choice(panel: Control, wide: float, reel_top: float, reel_h: float) -> void:
+	if panel == null:
+		return
+	if not panel.visible:
+		return
+	var card_w := minf(wide - 32.0, 560.0)
+	var both := panel.get_node_or_null("Live") != null
+	var card_h := minf(340.0 if both else 280.0, maxf(240.0, reel_h * 0.72))
+	var y := reel_top + maxf(8.0, (reel_h - card_h) * 0.42)
+	panel.position = Vector2((wide - card_w) * 0.5, y)
+	panel.size = Vector2(card_w, card_h)
+	panel.z_index = 8
+	var pad := 18.0
+	var cursor := 18.0
+	var title := panel.get_node_or_null("Title") as Control
+	var body := panel.get_node_or_null("Body") as Control
+	var live := panel.get_node_or_null("Live") as Control
+	var club := panel.get_node_or_null("Club") as Control
+	if title != null:
+		title.position = Vector2(pad, cursor)
+		title.size = Vector2(card_w - pad * 2.0, 64.0)
+		cursor += 68.0
+	if body != null:
+		body.position = Vector2(pad, cursor)
+		body.size = Vector2(card_w - pad * 2.0, 78.0)
+	var btn_h := 68.0
+	var btn_w := card_w - pad * 2.0
+	if club != null:
+		club.position = Vector2(pad, card_h - 16.0 - btn_h)
+		club.size = Vector2(btn_w, btn_h)
+	if live != null:
+		live.position = Vector2(pad, card_h - 16.0 - btn_h - 12.0 - btn_h)
+		live.size = Vector2(btn_w, btn_h)
 
 
 func _on_live_pulse(_code: String) -> void:
@@ -4214,8 +4371,8 @@ func _on_live_pulse(_code: String) -> void:
 		return
 	if live_mode == "host" or live_mode == "join":
 		return
-	if live_ai_button != null and live_ai_button.visible:
-		live_body.text = "Still looking. Wait, or play a club player now.\n%s" % _live_rules_line()
+	if live_offer != null and live_offer.visible:
+		live_body.text = "Still looking. Play a club player, or keep waiting.\n%s" % _live_rules_line()
 	else:
 		live_body.text = "Searching the club for a live player.\n%s" % _live_rules_line()
 
@@ -4255,6 +4412,17 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	live_token += 1
 	var token := live_token
 	live_searching = false
+	_show_play_gate(false)
+	_show_club_offer(false)
+	if not is_live:
+		var skill_now := int(rival.get("skill", 1))
+		live_peer_rating = ClubRating.ai_rating(skill_now)
+		live_peer_games = 1
+	elif live_net != null:
+		live_peer_rating = live_net.peer_rating if live_net.peer_rating > 0 else ClubRating.START
+		live_peer_games = live_net.peer_games
+	elif live_peer_rating <= 0:
+		live_peer_rating = ClubRating.START
 	live_found_live = is_live
 	live_found_name = rival_name
 	if live_net != null:
@@ -4369,6 +4537,8 @@ func _start_live_table(is_live: bool, rival_name: String, skill: int) -> void:
 func _cancel_live_search() -> void:
 	live_token += 1
 	live_searching = false
+	_show_play_gate(false)
+	_show_club_offer(false)
 	_reset_live_spin()
 	if live_net != null:
 		live_net.close_table()
@@ -4492,6 +4662,9 @@ func _begin_live_land(is_live: bool, who: String, fill: Color, mark: String, tag
 				continue
 			rows.append(rival)
 	var win_idx := rows.size()
+	var shown_rating := live_peer_rating if is_live else ClubRating.ai_rating(skill)
+	if shown_rating <= 0:
+		shown_rating = ClubRating.START
 	rows.append({
 		"name": who,
 		"mark": mark,
@@ -4499,6 +4672,7 @@ func _begin_live_land(is_live: bool, who: String, fill: Color, mark: String, tag
 		"fill": fill,
 		"live": is_live,
 		"tag": tag,
+		"rating": shown_rating,
 	})
 	# Cards under the winner fill the window now; they roll off the bottom
 	# as the winner drops in from above.
@@ -4554,7 +4728,10 @@ func _rebuild_live_strip(rows: Array) -> void:
 		var item: Dictionary = row
 		var skill: int = int(item.get("skill", 1))
 		var fill: Color = item.get("fill", LiveFaces.color_at(int(item.get("color", 0))))
-		var tag := str(item.get("tag", "CLUB  ·  %s" % ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]))
+		var shown_rating := int(item.get("rating", ClubRating.ai_rating(skill)))
+		if shown_rating <= 0:
+			shown_rating = ClubRating.ai_rating(skill)
+		var tag := str(item.get("tag", ["EASY", "MEDIUM", "HARD"][clampi(skill, 0, 2)]))
 		var card := _live_rival_card(
 			card_w,
 			step - 8.0,
@@ -4563,7 +4740,8 @@ func _rebuild_live_strip(rows: Array) -> void:
 			str(item.get("name", "Club")),
 			tag,
 			skill,
-			bool(item.get("live", false))
+			bool(item.get("live", false)),
+			shown_rating
 		)
 		card.position = Vector2(pad_x, y + 4.0)
 		live_strip.add_child(card)
@@ -4634,7 +4812,7 @@ func _light_live_cards() -> void:
 			row.scale = Vector2(s, s)
 
 
-func _live_rival_card(wide: float, tall: float, fill: Color, mark: String, who: String, tag: String, skill: int = 1, is_live: bool = false) -> Panel:
+func _live_rival_card(wide: float, tall: float, fill: Color, mark: String, who: String, tag: String, skill: int = 1, is_live: bool = false, rating: int = -1) -> Panel:
 	var card := Panel.new()
 	card.size = Vector2(wide, tall)
 	card.custom_minimum_size = Vector2(wide, tall)
@@ -4697,10 +4875,18 @@ func _live_rival_card(wide: float, tall: float, fill: Color, mark: String, who: 
 	col.add_child(name_lab)
 	var tag_lab := _label(tag, 13, MUTED, bold_font)
 	tag_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tag_lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tag_lab.custom_minimum_size = Vector2(0, 18.0)
 	tag_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tag_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(tag_lab)
+	var shown_rating := rating if rating > 0 else ClubRating.ai_rating(skill)
+	var rate_lab := _label(ClubRating.face_line(shown_rating), 18, CREAM, bold_font)
+	rate_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rate_lab.custom_minimum_size = Vector2(0, 24.0)
+	rate_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rate_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(rate_lab)
 	var filled := _skill_stars(skill)
 	var stars := ""
 	for i in 5:
@@ -5433,6 +5619,8 @@ func _ensure_live_net() -> void:
 	live_net.invite_failed.connect(_on_invite_failed)
 	live_net.name_taken.connect(_on_name_taken)
 	live_net.name_free.connect(_on_name_free)
+	live_net.standing_ready.connect(_on_standing)
+	live_net.board_ready.connect(_on_board)
 	_sign_live_net()
 
 
@@ -5441,6 +5629,7 @@ func _sign_live_net() -> void:
 		return
 	if profile.needs_username():
 		return
+	live_net.set_card(profile.rating_card())
 	live_net.sign_in(profile.player_name, profile.device_id())
 
 
@@ -5584,25 +5773,39 @@ func _fill_search_box(box: VBoxContainer, matches: Array) -> void:
 	for item in matches:
 		var who := ""
 		var online := false
+		var rating := -1
+		var games := 0
+		var won := 0
 		if typeof(item) == TYPE_DICTIONARY:
 			who = str(item.get("name", ""))
 			online = bool(item.get("online", false))
+			if item.has("rating") or item.has("games"):
+				rating = int(item.get("rating", ClubRating.START))
+				games = int(item.get("games", 0))
+				won = int(item.get("wins", 0))
 		else:
 			who = str(item)
 		if who == "":
 			continue
-		box.add_child(_search_hit_row(who, online))
+		box.add_child(_search_hit_row(who, online, rating, games, won))
 
 
-func _search_hit_row(who: String, online: bool) -> Control:
+func _search_hit_row(who: String, online: bool, rating: int = -1, games: int = 0, won: int = 0) -> Control:
 	var row := PanelContainer.new()
 	row.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 14, 10))
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
+	var name_stack := VBoxContainer.new()
+	name_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_lab := _label(who, 16, CREAM, bold_font)
-	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(name_lab)
+	name_stack.add_child(name_lab)
+	var rate_text := "RATING PENDING"
+	if rating > 0 or games > 0:
+		rate_text = "%s  ·  %dW" % [ClubRating.line(rating, games), won]
+	var rate_lab := _label(rate_text, 12, GOLD, bold_font)
+	name_stack.add_child(rate_lab)
+	bar.add_child(name_stack)
 	var tag := _label("ONLINE" if online else "OFFLINE", 11, GOLD if online else MUTED, bold_font)
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bar.add_child(tag)
@@ -5746,10 +5949,14 @@ func _friend_row(who: String) -> Control:
 	row.add_theme_stylebox_override("panel", _flat(PLUM, GOLD, 1, 14, 10))
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
+	var name_stack := VBoxContainer.new()
+	name_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_lab := _label(who, 16, CREAM, bold_font)
-	name_lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	bar.add_child(name_lab)
+	name_stack.add_child(name_lab)
+	var rate_lab := _label(_standing_line(who), 12, GOLD, bold_font)
+	name_stack.add_child(rate_lab)
+	bar.add_child(name_stack)
 	var play := _button("PLAY", 13)
 	play.custom_minimum_size = Vector2(96, 44)
 	_paint_button(play, GOLD, Color("#FFE9A0"), Color("#1A1208"), 12, 8)
@@ -5789,6 +5996,167 @@ func _make_code() -> String:
 	for _i in 5:
 		code += alphabet[randi() % alphabet.length()]
 	return code
+
+
+func post_rating() -> void:
+	if profile == null:
+		return
+	_ensure_live_net()
+	if live_net != null:
+		live_net.post_card(profile.rating_card())
+
+
+func _request_rating_board() -> void:
+	_ensure_live_net()
+	if live_net != null:
+		live_net.request_board()
+
+
+func _on_standing(card: Dictionary) -> void:
+	if profile == null:
+		return
+	profile.apply_server_card(card)
+	_sync_identity()
+	if screen == "rankings":
+		var payload := last_board if not last_board.is_empty() else _local_board_payload()
+		_paint_rating_board(payload)
+
+
+func _on_board(msg: Dictionary) -> void:
+	last_board = msg
+	_index_standings(msg)
+	_paint_rating_board(msg)
+	_paint_friends()
+
+
+func _you_board_row() -> Dictionary:
+	var card := {}
+	if profile != null:
+		card = profile.rating_card()
+	else:
+		card = {"rating": ClubRating.START, "games": 0, "wins": 0, "losses": 0, "month_wins": 0, "month_losses": 0, "month_games": 0}
+	card["name"] = str(profile.player_name) if profile != null else "You"
+	return card
+
+
+func _local_board_payload() -> Dictionary:
+	var you := _you_board_row()
+	return {
+		"month": str(you.get("month", ClubRating.month_key())),
+		"month_title": ClubRating.month_title(str(you.get("month", ""))),
+		"rating": [you],
+		"month_wins": [you],
+	}
+
+
+func _preview_board() -> Dictionary:
+	var month := ClubRating.month_title()
+	return {
+		"month_title": month,
+		"rating": [
+			{"name": "Sable", "rating": 1280, "games": 22, "wins": 16, "losses": 6, "month_wins": 4},
+			{"name": "Vesper", "rating": 1000, "games": 0, "wins": 0, "losses": 0, "month_wins": 0},
+			{"name": "Marlow", "rating": 880, "games": 9, "wins": 3, "losses": 6, "month_wins": 1},
+			_you_board_row(),
+		],
+		"month_wins": [
+			{"name": "Sable", "rating": 1280, "games": 22, "wins": 16, "losses": 6, "month_wins": 4, "month_losses": 1, "month_games": 5},
+			{"name": "Marlow", "rating": 880, "games": 9, "wins": 3, "losses": 6, "month_wins": 1, "month_losses": 2, "month_games": 3},
+			_you_board_row(),
+		],
+	}
+
+
+func _index_standings(payload: Dictionary) -> void:
+	club_standings = {}
+	for key in ["rating", "month_wins"]:
+		var rows: Variant = payload.get(key, [])
+		if typeof(rows) != TYPE_ARRAY:
+			continue
+		for item in rows:
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var who := str(item.get("name", "")).strip_edges().to_lower()
+			if who != "":
+				club_standings[who] = item
+
+
+func _standing_line(who: String) -> String:
+	var key := who.strip_edges().to_lower()
+	if not club_standings.has(key):
+		return ClubRating.line(ClubRating.START, 0)
+	var row: Dictionary = club_standings[key]
+	return "%s  ·  %dW" % [ClubRating.line(int(row.get("rating", ClubRating.START)), int(row.get("games", 0))), int(row.get("wins", 0))]
+
+
+func _with_you(rows: Array) -> Array:
+	var you := _you_board_row()
+	var ident := str(you.get("name", "")).strip_edges().to_lower()
+	for item in rows:
+		if typeof(item) == TYPE_DICTIONARY and str(item.get("name", "")).strip_edges().to_lower() == ident:
+			return rows
+	var copy := rows.duplicate()
+	copy.append(you)
+	return copy
+
+
+func _paint_rating_board(payload: Dictionary) -> void:
+	if payload.is_empty():
+		return
+	last_board = payload
+	_index_standings(payload)
+	if board_season != null:
+		var title := str(payload.get("month_title", ClubRating.month_title()))
+		var you := _you_board_row()
+		board_season.text = "%s is the online season. You are %s. This month %d wins and %d losses in %d games. All-time %d wins and %d losses. Wins on this board reset on the 1st. The rating stays." % [
+			title,
+			ClubRating.line(int(you.get("rating", ClubRating.START)), int(you.get("games", 0))),
+			int(you.get("month_wins", 0)),
+			int(you.get("month_losses", 0)),
+			int(you.get("month_games", 0)),
+			int(you.get("wins", 0)),
+			int(you.get("losses", 0)),
+		]
+	_fill_board_box(board_rating_box, _with_you(payload.get("rating", []) if typeof(payload.get("rating", [])) == TYPE_ARRAY else []), false)
+	_fill_board_box(board_month_box, _with_you(payload.get("month_wins", []) if typeof(payload.get("month_wins", [])) == TYPE_ARRAY else []), true)
+
+
+func _fill_board_box(box: VBoxContainer, rows: Array, monthly: bool) -> void:
+	if box == null:
+		return
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+	if rows.is_empty():
+		box.add_child(_wrapped("Nobody is on this board yet. A new player starts at 1000."))
+		return
+	var place := 1
+	for item in rows:
+		if typeof(item) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = item
+		var rating := int(row.get("rating", ClubRating.START))
+		var games := int(row.get("games", 0))
+		var wins := int(row.get("wins", 0))
+		var losses := int(row.get("losses", 0))
+		var heading := "%d  %s" % [place, str(row.get("name", "Player")).to_upper()]
+		var trail := ""
+		if monthly:
+			trail = "%d WINS  ·  %d GAMES" % [int(row.get("month_wins", 0)), int(row.get("month_games", games))]
+		else:
+			trail = "%s  ·  %dW-%dL  ·  %d GAMES" % [ClubRating.line(rating, games), wins, losses, games]
+		var card := _wide_card(heading, trail, "")
+		var trail_lab := card.get_node_or_null("Trail") as Label
+		if trail_lab != null:
+			trail_lab.text = ""
+		for child in card.get_children():
+			if child is Label and str(child.name) != "Heading" and str(child.name) != "Trail":
+				var detail := child as Label
+				detail.size = Vector2(640, 40)
+				detail.clip_text = true
+		card.disabled = true
+		box.add_child(card)
+		place += 1
 
 
 func _sync_identity() -> void:

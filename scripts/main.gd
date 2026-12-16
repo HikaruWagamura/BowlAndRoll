@@ -892,10 +892,29 @@ func _livespin() -> void:
 		push_error("livespin: menu cannot search")
 		get_tree().quit(1)
 		return
+	if menu.profile != null:
+		menu.profile.player_name = "Scott"
+		menu.profile.name_claimed = true
+		menu.profile.club_games = 0
+		menu.profile.club_rating = ClubRating.START
+		menu.profile.wins = 0
+		menu.profile.losses = 0
+		menu.profile.roll_month()
 	menu._launch_live()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	_dump_menu("live_play_gate")
+	if menu.has_method("_choose_live_search"):
+		menu._choose_live_search()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_start")
+	if menu.has_method("_show_club_offer"):
+		menu._show_club_offer(true)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		_dump_menu("live_club_offer")
+		menu._show_club_offer(false)
 	await get_tree().create_timer(1.45).timeout
 	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_fast")
@@ -917,6 +936,16 @@ func _livespin() -> void:
 		await get_tree().create_timer(0.12).timeout
 		await RenderingServer.frame_post_draw
 		_dump_menu("live_spin_landed")
+	menu._cancel_live_search()
+	menu.open_screen("rankings")
+	if menu.has_method("_paint_rating_board") and menu.has_method("_preview_board"):
+		menu._paint_rating_board(menu._preview_board())
+	await get_tree().process_frame
+	if menu.has_method("_layout_shell"):
+		menu._layout_shell()
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("menu_board_season")
 	print("LIVESPIN done")
 	get_tree().quit(0)
 
@@ -1031,6 +1060,8 @@ func _on_match(you_won: bool) -> void:
 		var them := ClubRating.ai_rating(skill)
 		if live:
 			them = ClubRating.START
+			if menu != null and menu.live_net != null and int(menu.live_net.peer_rating) > 0:
+				them = int(menu.live_net.peer_rating)
 		profile.record_live(you_won, rival, them, live)
 		var players := _obj_int(current, "player_count", 2)
 		if you_won:
@@ -1059,6 +1090,8 @@ func _on_match(you_won: bool) -> void:
 			if bool(current.get("career_play")):
 				_note_career_result(you_won)
 		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
+	if menu != null and menu.has_method("post_rating"):
+		menu.post_rating()
 
 
 func _note_career_result(you_won: bool) -> void:

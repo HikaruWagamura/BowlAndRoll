@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { createPushService, createTransport } from "./push.mjs";
+import { START, adoptCard, monthKey, monthTitle, viewStanding } from "./rating.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IMAGE_OTA_PATH = path.join(HERE, "ota.json");
@@ -125,12 +126,22 @@ function persistNames() {
     if (!record?.name) {
       continue;
     }
+    const standing = viewStanding(record);
     stored[key] = {
       name: record.name,
       device: record.device || "",
       photo: Boolean(record.photo),
       flagged: Boolean(record.flagged),
       seen: record.seen || now(),
+      rating: standing.rating,
+      games: standing.games,
+      wins: standing.wins,
+      losses: standing.losses,
+      month: standing.month,
+      month_wins: standing.month_wins,
+      month_losses: standing.month_losses,
+      month_games: standing.month_games,
+      rated: Boolean(record.rated),
     };
   }
   fs.mkdirSync(path.dirname(namesPath), { recursive: true });
@@ -151,14 +162,28 @@ function loadNames() {
         continue;
       }
       const display = cleanName(value.name) || key;
-      names.set(nameKey(display), {
+      const loaded = {
         name: display,
         ws: null,
         seen: Number(value.seen) || now(),
         device: cleanDevice(value.device),
         photo: Boolean(value.photo),
         flagged: Boolean(value.flagged),
-      });
+        rating: Number(value.rating) || START,
+        games: Number(value.games) || 0,
+        wins: Number(value.wins) || 0,
+        losses: Number(value.losses) || 0,
+        month: String(value.month || ""),
+        month_wins: Number(value.month_wins) || 0,
+        month_losses: Number(value.month_losses) || 0,
+        month_games: Number(value.month_games) || 0,
+        rated: Boolean(value.rated) || Number(value.games) > 0 || Number(value.rating) > 0,
+      };
+      if (!value.rated && !(Number(value.games) > 0)) {
+        loaded.rated = false;
+        loaded.rating = START;
+      }
+      names.set(nameKey(display), loaded);
     }
   } catch (err) {
     console.error("club names ignored", err instanceof Error ? err.message : err);
@@ -184,10 +209,72 @@ function nameBusy(record, ws, device) {
 }
 
 function publicPlayer(record) {
+  const standing = viewStanding(record);
   return {
     name: record.name,
     online: onlineOf(record),
     photo: Boolean(record.photo) && !record.flagged,
+    rating: standing.rating,
+    games: standing.games,
+    wins: standing.wins,
+    losses: standing.losses,
+    month_wins: standing.month_wins,
+    month_losses: standing.month_losses,
+    month_games: standing.month_games,
+  };
+}
+
+function peerCard(name) {
+  const record = names.get(nameKey(name));
+  if (!record) {
+    return { peer_rating: START, peer_games: 0, peer_wins: 0, peer_losses: 0 };
+  }
+  const standing = viewStanding(record);
+  return {
+    peer_rating: standing.rating,
+    peer_games: standing.games,
+    peer_wins: standing.wins,
+    peer_losses: standing.losses,
+  };
+}
+
+function matchedBody(code, role, peer, options) {
+  return {
+    type: "matched",
+    code,
+    role,
+    peer,
+    options: options || {},
+    ...peerCard(peer),
+  };
+}
+
+function postCard(ws, card) {
+  const seat = playerOf(ws);
+  const record = seat ? names.get(seat.key) : null;
+  if (!record) {
+    send(ws, { type: "error", error: "no_hello" });
+    return;
+  }
+  adoptCard(record, card);
+  record.seen = now();
+  persistNames();
+  send(ws, { type: "standing", standing: viewStanding(record) });
+}
+
+function buildBoard() {
+  const rows = [...names.values()].filter((record) => record?.name).map((record) => viewStanding(record));
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+  const rating = [...rows].sort((a, b) => b.rating - a.rating || b.wins - a.wins || byName(a, b)).slice(0, 20);
+  const monthWins = [...rows]
+    .sort((a, b) => b.month_wins - a.month_wins || b.wins - a.wins || b.rating - a.rating || byName(a, b))
+    .slice(0, 20);
+  return {
+    type: "board",
+    month: monthKey(),
+    month_title: monthTitle(),
+    rating,
+    month_wins: monthWins,
   };
 }
 
@@ -205,7 +292,7 @@ function checkName(ws, name, device) {
   send(ws, { type: "name_free", name: display });
 }
 
-function hello(ws, name, device) {
+function hello(ws, name, device, card) {
   if (!validName(name)) {
     send(ws, { type: "error", error: "bad_name" });
     return;
@@ -228,18 +315,24 @@ function hello(ws, name, device) {
       names.delete(previous.key);
     }
   }
-  names.set(key, {
-    name: display,
-    ws,
-    seen: now(),
-    device: cleanDevice(device) || taken?.device || "",
-    photo: Boolean(taken?.photo),
-    flagged: Boolean(taken?.flagged),
-  });
+  const record = taken || { name: display };
+  record.name = display;
+  record.ws = ws;
+  record.seen = now();
+  record.device = cleanDevice(device) || record.device || "";
+  record.photo = Boolean(record.photo);
+  record.flagged = Boolean(record.flagged);
+  adoptCard(record, card);
+  names.set(key, record);
   seats.set(ws, { name: display, key });
   persistNames();
   push.noteHello(key, display);
-  send(ws, { type: "hello_ok", name: display, photo: Boolean(taken?.photo) && !taken?.flagged });
+  send(ws, {
+    type: "hello_ok",
+    name: display,
+    photo: Boolean(record.photo) && !record.flagged,
+    standing: viewStanding(record),
+  });
   const pending = push.takePendingInvite(key);
   if (pending && tables.has(pending.code)) {
     send(ws, { type: "invite", from: pending.from, code: pending.code, options: pending.options || {} });
@@ -442,8 +535,8 @@ function hostTable(ws, code, name) {
   send(ws, { type: "hosted", code: key, name: who });
   if (table.guest) {
     push.noteSeat(nameKey(table.guest.name), key);
-    send(ws, { type: "matched", code: key, role: "host", peer: table.guest.name });
-    send(table.guest.ws, { type: "matched", code: key, role: "guest", peer: who });
+    send(ws, matchedBody(key, "host", table.guest.name, table.options));
+    send(table.guest.ws, matchedBody(key, "guest", who, table.options));
     announceStart(table, key);
   }
   return table;
@@ -462,8 +555,8 @@ function joinTable(ws, code, name) {
   push.noteSeat(nameKey(who), key);
   push.noteSeat(nameKey(table.host.name), key);
   push.takePendingInvite(nameKey(who));
-  send(ws, { type: "matched", code: key, role: "guest", peer: table.host.name, options: table.options || {} });
-  send(table.host.ws, { type: "matched", code: key, role: "host", peer: who, options: table.options || {} });
+  send(ws, matchedBody(key, "guest", table.host.name, table.options));
+  send(table.host.ws, matchedBody(key, "host", who, table.options));
   announceStart(table, key);
 }
 
@@ -481,8 +574,8 @@ function openSearch(ws, name) {
     tables.set(code, table);
     push.noteSeat(nameKey(waiting.name), code);
     push.noteSeat(nameKey(who), code);
-    send(waiting.ws, { type: "matched", code, role: "host", peer: who, options: table.options });
-    send(ws, { type: "matched", code, role: "guest", peer: waiting.name, options: table.options });
+    send(waiting.ws, matchedBody(code, "host", who, table.options));
+    send(ws, matchedBody(code, "guest", waiting.name, table.options));
     announceStart(table, code);
     return;
   }
@@ -926,7 +1019,7 @@ export function createClub(options = {}) {
       const type = String(msg.type || "");
       prune();
       if (type === "hello") {
-        hello(ws, msg.name, msg.device);
+        hello(ws, msg.name, msg.device, msg.card);
       } else if (type === "check_name") {
         checkName(ws, msg.name, msg.device);
       } else if (type === "face") {
@@ -976,6 +1069,10 @@ export function createClub(options = {}) {
         joinTable(ws, msg.code, msg.name);
       } else if (type === "search") {
         openSearch(ws, msg.name);
+      } else if (type === "post_card") {
+        postCard(ws, msg.card);
+      } else if (type === "board") {
+        send(ws, buildBoard());
       } else if (type === "relay") {
         const found = seatOf(ws);
         if (found?.table) {
