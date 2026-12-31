@@ -285,6 +285,15 @@ func _trail_ready() -> void:
 	paint.vertex_color_use_as_albedo = true
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Strongest down the middle, nothing at the sides.
+	var fall := Gradient.new()
+	fall.offsets = PackedFloat32Array([0.0, 0.32, 0.5, 0.68, 1.0])
+	fall.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.75), Color.WHITE, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+	var soft := GradientTexture2D.new()
+	soft.gradient = fall
+	soft.width = 32
+	soft.height = 4
+	paint.albedo_texture = soft
 	_trail.material_override = paint
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trail.custom_aabb = AABB(Vector3(-half, -1, far_z), Vector3(half * 2.0, 2, -far_z))
@@ -310,12 +319,14 @@ func track(at: Vector3, rolling: bool) -> void:
 		var along := ahead - behind
 		if along.length() < 0.0001:
 			along = Vector3.FORWARD
-		var across := along.normalized().cross(Vector3.UP) * 0.075
+		var across := along.normalized().cross(Vector3.UP) * 0.105
 		var fresh := 1.0 - (now - float(_run[i][1])) / 3.2
-		var tint := Color(0.92, 1.0, 0.70, 0.42 * clampf(fresh, 0.0, 1.0))
+		var tint := Color(0.90, 1.0, 0.66, 0.26 * clampf(fresh, 0.0, 1.0))
 		_trail_tool.surface_set_color(tint)
+		_trail_tool.surface_set_uv(Vector2(0.0, 0.5))
 		_trail_tool.surface_add_vertex(here - across)
 		_trail_tool.surface_set_color(tint)
+		_trail_tool.surface_set_uv(Vector2(1.0, 0.5))
 		_trail_tool.surface_add_vertex(here + across)
 	_trail_tool.surface_end()
 
