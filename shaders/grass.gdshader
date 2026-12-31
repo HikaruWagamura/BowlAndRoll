@@ -31,6 +31,29 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+
+// Lines painted on the turf. z is near end, far end; w is half the width.
+uniform vec4 chalk_lines = vec4(0.0);
+uniform float chalk_tee = 0.0;
+
+float stripe_of(float away, float px) {
+	float half_line = 0.019;
+	return (1.0 - smoothstep(half_line, half_line + px, abs(away))) * min(1.0, half_line * 2.0 / px);
+}
+
+float painted(vec2 p, vec2 px) {
+	if (chalk_lines.w <= 0.0) {
+		return 0.0;
+	}
+	float side = chalk_lines.x;
+	float inside = step(chalk_lines.z + 0.55, p.y) * step(p.y, chalk_lines.y - 0.55);
+	float middle = stripe_of(p.x, px.x) * step(chalk_lines.z + 1.2, p.y) * step(p.y, -6.2) * 0.72;
+	float sides = stripe_of(abs(p.x) - side, px.x) * inside;
+	float ends = max(stripe_of(p.y - chalk_lines.z - 0.55, px.y), stripe_of(p.y - chalk_lines.y + 0.55, px.y)) * step(abs(p.x), side);
+	float tee = stripe_of(p.y - chalk_tee, px.y) * step(abs(p.x), 0.6);
+	return max(max(middle, sides), max(ends, tee));
+}
+
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -92,6 +115,12 @@ void fragment() {
 	}
 	if (carpet) {
 		color *= 0.74;
+	}
+	float paint = painted(world_position.xz, max(fwidth(world_position.xz), vec2(0.002)));
+	if (paint > 0.0) {
+		// It takes on the tips and misses the gaps, and wears where people walk.
+		float worn = mix(0.50, 1.0, value_noise(world_position.xz * vec2(120.0, 70.0))) * mix(0.62, 1.0, value_noise(world_position.xz * 2.3));
+		color = mix(color, vec3(0.43, 0.46, 0.40), paint * worn * 0.80);
 	}
 	ALBEDO = color;
 	float pile_n = clamp(pile / 1.6, 0.12, 1.0);

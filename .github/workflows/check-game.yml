@@ -11,6 +11,7 @@ on:
       - claude/premium-menus-ranked
       - claude/match-graphics
       - claude/combined
+      - claude/match-polish
 
 permissions:
   contents: read

@@ -1,38 +1,31 @@
 shader_type spatial;
-// The aim line: a band of light with arrows running up it and a proper head.
+// The aim line: light lying on the ground. A fine bright thread with a soft
+// wash of colour round it, thinning away in the distance. No outlines.
 // UV.x runs across from -1 to 1, UV.y is metres from the start.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha, fog_disabled;
 
 uniform vec3 tint : source_color = vec3(0.2, 0.9, 1.0);
 uniform float total = 6.0;
 uniform float half_wide = 0.09;
-uniform float pace = 1.0;
+uniform float pace = 0.0;
+// 0 on grass, 1 on pale wood, where light needs some shade behind it.
+uniform float on_wood = 0.0;
 
 void fragment() {
-	float u = abs(UV.x);
-	float d = UV.y;
-	float head = half_wide * 2.9;
-	float neck = total - head;
-	// How far inside the arrow this spot is, 0 at its edge.
-	float body = 0.40 - u;
-	float tip = (1.0 - (d - neck) / head) * 0.96 - u;
-	float inside = d < neck ? body : tip;
-	float aa = max(fwidth(u) * 1.2, 0.012);
-	float shape = smoothstep(-aa, aa, inside);
-	float edge = smoothstep(-aa, aa, inside) - smoothstep(-aa, aa, inside - 0.10);
-	float halo = exp(-max(-inside, 0.0) * 7.0) * (1.0 - shape) * smoothstep(1.0, 0.72, u);
-	// Arrows that run away from you, faster as you pull harder.
-	float step_long = half_wide * 3.0;
-	float run = fract((d + u * half_wide * 1.5) / step_long - TIME * (0.9 + pace * 1.6));
-	float beat = smoothstep(0.0, 0.10, run) * smoothstep(0.56, 0.42, run);
-	beat = d < neck ? beat : 1.0;
-	float lead = smoothstep(0.0, half_wide * 2.2, d);
-	vec3 color = mix(tint * 0.50, mix(tint, vec3(1.0), 0.42), beat);
-	color = mix(color, vec3(1.0), edge * 0.80);
-	float fill = mix(0.46, 0.98, max(beat, edge));
-	// A soft dark rim keeps it readable on pale wood.
-	float rim = smoothstep(-0.22, 0.0, inside) * (1.0 - shape);
-	vec3 round_it = mix(tint * 0.9, vec3(0.0, 0.07, 0.14), rim);
-	ALBEDO = mix(round_it, color, shape);
-	ALPHA = clamp(shape * fill + max(halo * 0.36, rim * 0.50), 0.0, 1.0) * lead;
+	float t = clamp(UV.y / max(total, 0.01), 0.0, 1.0);
+	float narrow = mix(1.0, 0.42, t);
+	float u = abs(UV.x) / narrow;
+	float aa = max(fwidth(u), 0.01);
+	float ends = smoothstep(0.0, 0.07, t) * pow(1.0 - t, 0.75);
+	float thread = 1.0 - smoothstep(0.085, 0.085 + aa * 1.5, u);
+	float wash = exp(-u * u * 9.0) * (1.0 - smoothstep(0.75, 1.0, u));
+	// One slow glint travels up it, quicker with a harder pull.
+	float glint = exp(-pow((t - fract(TIME * (0.38 + pace * 0.5)) * 1.3 + 0.12) * 9.0, 2.0));
+	vec3 core = mix(vec3(1.0), tint, 0.18);
+	vec3 light = core * thread * (0.80 + glint * 0.20) + tint * wash * (0.34 + glint * 0.30);
+	float shade = on_wood * wash * 0.55;
+	float cover = clamp(thread * 0.88 + wash * mix(0.10, 0.20, on_wood) + shade * (1.0 - thread), 0.0, 1.0);
+	vec3 wood_ink = tint * vec3(0.10, 0.34, 0.62) * wash * 0.9 + core * thread;
+	ALBEDO = mix(light, wood_ink, on_wood) * ends;
+	ALPHA = cover * ends;
 }
