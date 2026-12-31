@@ -91,10 +91,13 @@ func fall(height: float) -> void:
 
 ## Tips over the lip, then lies in the cup.
 func sink(heading: Vector3) -> void:
+	if _fall != null:
+		_fall.kill()
 	get_node("Shade").visible = false
 	var lean := heading if heading.length() > 0.05 else Vector3(0.0, 0.0, -1.0)
 	var axis := Vector3.UP.cross(lean.normalized())
 	var drop := create_tween()
+	_fall = drop
 	drop.tween_method(func(t: float) -> void:
 		_body.transform = Transform3D(Basis(axis, 0.42 * sin(t * PI * 0.62)), Vector3(0.0, -0.030 * t, 0.0))
 	, 0.0, 1.0, 0.26).set_ease(Tween.EASE_IN)
@@ -103,7 +106,12 @@ func sink(heading: Vector3) -> void:
 	, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+var _fall: Tween
+
+
 func lift_out() -> void:
+	if _fall != null:
+		_fall.kill()
 	get_node("Shade").visible = true
 	_body.transform = Transform3D.IDENTITY
 

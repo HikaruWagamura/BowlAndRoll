@@ -178,6 +178,11 @@ static func plain(line: String) -> String:
 func _process(_delta: float) -> void:
 	if ui == null or _card == null:
 		return
+	var race := str(ui.board_race.text)
+	if race.begins_with("TO "):
+		ui.board_race.text = "First to " + race.substr(3)
+	elif race.ends_with("ENDS") or race.ends_with("END"):
+		ui.board_race.text = race.to_lower()
 	var key := "%s|%s|%s|%s" % [ui.status_label.text, ui.score_label.text, ui.status_label.visible, ui.weather_mph.text]
 	if key == _seen:
 		return

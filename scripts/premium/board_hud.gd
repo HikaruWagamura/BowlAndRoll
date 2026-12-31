@@ -132,6 +132,7 @@ func _refresh() -> void:
 	if _score == null:
 		return
 	_score.text = "%d – %d" % [int(_shown["you"]), int(_shown["them"])]
+	_score.add_theme_font_size_override("font_size", int((24.0 if _score.text.length() < 7 else 20.0) * Kit.S))
 	_round.text = "Round %d of 4" % int(_shown["round"])
 	_say.text = str(_shown["say"])
 	_more.text = str(_shown["more"])

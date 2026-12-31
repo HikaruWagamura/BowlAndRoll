@@ -79,7 +79,7 @@ func _board(tag: String) -> void:
 		return
 	# A hard hit.
 	game.gesture.busy()
-	var struck = game.pucks[1]
+	var struck = game.pucks[2]
 	var was: Vector3 = struck.global_position
 	game.disc.fire_at(aim, 0.75)
 	await get_tree().create_timer(0.36).timeout
@@ -103,6 +103,13 @@ func _board(tag: String) -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	_expect(bool(twenty.sunk), "a disc drops in the hole")
+	# The held test parks it at once. Play the drop again for the camera.
+	await _wait_table(game, 6.0)
+	twenty.sunk = false
+	twenty.velocity = Vector3(0.0, 0.0, -0.6)
+	twenty.position = Vector3(0.0, Metrics.DISC_CENTER_Y, 0.02)
+	twenty.sink_into_hole()
+	game.table.twenty()
 	game._show_twenty()
 	await get_tree().create_timer(0.95).timeout
 	await _shot("board_twenty")

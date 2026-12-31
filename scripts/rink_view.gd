@@ -125,6 +125,7 @@ var _marquee: Node3D
 
 ## The banks, the lights and the short grass. Not on the long green.
 var arena_set
+var _hills: Array = []
 var _sky_top := Color(0.34, 0.60, 0.95)
 var _sky_low := Color(0.62, 0.80, 0.96)
 var _sun_tint := Color(1.0, 0.96, 0.88)
@@ -368,7 +369,7 @@ var _turf_wide := 1.4
 func _dress_turf(wet: float = 0.0) -> void:
 	if arena_set == null:
 		return
-	arena_set.turf(_grass_a.lerp(Color(0.25, 0.56, 0.20), wet), _grass_b.lerp(Color(0.11, 0.42, 0.14), wet), _turf_wide, _turf_plain)
+	arena_set.turf(_grass_a.lerp(Color(0.30, 0.68, 0.24), wet), _grass_b.lerp(Color(0.14, 0.51, 0.17), wet), _turf_wide, _turf_plain)
 
 
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
@@ -504,6 +505,11 @@ func _paint_outdoor_theme(theme: String) -> void:
 	if arena_set != null:
 		arena_set.light(theme)
 		_theme_stands.visible = false
+		for beam in _flood_beams:
+			if beam != null:
+				beam.visible = false
+		for hill in _hills:
+			hill.visible = theme != "club" and theme != "night"
 		_clubhouse.visible = _clubhouse.visible and theme != "club" and theme != "night"
 	for cloud in _cloud_bits:
 		if cloud != null:
@@ -572,7 +578,7 @@ func _paint_theme(theme: String) -> void:
 		"stadium":
 			_sky_mat.sky_top_color = Color(0.22, 0.32, 0.48)
 			_sky_mat.sky_horizon_color = Color(0.48, 0.56, 0.64)
-			_set_floods(5.2)
+			_set_floods(1.6)
 			_paint_leaves([Color(0.14, 0.42, 0.22), Color(0.08, 0.30, 0.16), Color(0.22, 0.50, 0.24), Color(0.10, 0.36, 0.18)])
 			_paint_hills([Color(0.28, 0.32, 0.38), Color(0.22, 0.26, 0.32), Color(0.32, 0.36, 0.42)])
 			_paint_clubhouse(Color(0.18, 0.20, 0.24), Color(0.28, 0.30, 0.34), Color(0.12, 0.12, 0.14), Color(0.10, 0.10, 0.12), "CHAMPIONSHIP")
@@ -587,7 +593,7 @@ func _paint_theme(theme: String) -> void:
 				_sun.light_energy = 0.02
 				_sun.light_color = Color(0.35, 0.42, 0.62)
 			if _fill != null:
-				_fill.light_energy = 0.04
+				_fill.light_energy = 0.42
 			_set_floods(4.2)
 			_paint_leaves([Color(0.10, 0.28, 0.16), Color(0.06, 0.18, 0.12), Color(0.14, 0.34, 0.18), Color(0.08, 0.22, 0.14)])
 			_paint_hills([Color(0.16, 0.20, 0.28), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.30)])
@@ -712,7 +718,7 @@ func _paint_leaves(colors: Array) -> void:
 
 func _paint_hills(colors: Array) -> void:
 	for i in mini(_hill_mats.size(), colors.size()):
-		_hill_mats[i].albedo_color = colors[i]
+		_hill_mats[i].albedo_color = Color(colors[i]).darkened(0.42)
 
 
 func _paint_clubhouse(wall: Color, trim: Color, roof: Color, door: Color, sign: String) -> void:
@@ -824,8 +830,8 @@ func apply_weather(weather) -> void:
 		if arena_set != null:
 			arena_set.wet(wet)
 	if _green_mat != null:
-		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.25, 0.56, 0.20), wet))
-		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.11, 0.42, 0.14), wet))
+		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.30, 0.68, 0.24), wet))
+		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.14, 0.51, 0.17), wet))
 		_dress_turf(wet)
 	if _rain != null:
 		var heavy := wet >= 0.7
@@ -1585,7 +1591,7 @@ func _hill(pos: Vector3, radius: float, color: Color) -> void:
 	var dress := _outdoor_dress if _outdoor_dress != null else self
 	var mat := _lit(color, 1.0)
 	_hill_mats.append(mat)
-	_sphere(dress, pos, radius, mat, 12, false)
+	_hills.append(_sphere(dress, pos, radius, mat, 12, false))
 
 
 func _build_indoor_hall() -> void:

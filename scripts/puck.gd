@@ -25,6 +25,7 @@ var tint := Color("#d4222a")
 var _kit_index := 0
 var _visual: Node3D
 var _disc
+var _drop: Tween
 
 func setup(player_disc: bool, disc_tint: Color = Color("#d4222a"), kit_index: int = 0) -> void:
 	is_player = player_disc
@@ -63,6 +64,8 @@ func in_15_or_20() -> bool:
 
 
 func park_twenty(index: int) -> void:
+	if _drop != null:
+		_drop.kill()
 	sunk = true
 	moving = false
 	in_ditch = false
@@ -132,6 +135,7 @@ func sink_into_hole() -> void:
 	velocity = Vector3.ZERO
 	shot_bias = 0.0
 	var drop := create_tween()
+	_drop = drop
 	drop.set_parallel(true)
 	drop.tween_property(self, "position:x", 0.0, 0.10)
 	drop.tween_property(self, "position:z", 0.0, 0.10)

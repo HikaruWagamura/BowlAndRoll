@@ -90,6 +90,9 @@ void fragment() {
 		float cut = mix(texture(grass_tex, tile).g, texture(grass_tex, other).g, mixer);
 		color *= tone * mix(0.52, 1.48, cut);
 	}
+	if (carpet) {
+		color *= 0.74;
+	}
 	ALBEDO = color;
 	float pile_n = clamp(pile / 1.6, 0.12, 1.0);
 	ROUGHNESS = carpet ? mix(0.28, 0.78, pile_n) : 0.78;
