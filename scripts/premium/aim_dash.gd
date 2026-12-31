@@ -3,6 +3,7 @@ extends MeshInstance3D
 ## The arrow of light in front of your disc or bowl.
 
 const RIBBON := preload("res://shaders/aim_ribbon.gdshader")
+const ARROW := preload("res://shaders/aim_arrow.gdshader")
 const STEPS := 64
 
 var _tool := ImmediateMesh.new()
@@ -11,11 +12,17 @@ var _paint := ShaderMaterial.new()
 
 func _ready() -> void:
 	mesh = _tool
-	_paint.shader = RIBBON
+	if _paint.shader == null:
+		_paint.shader = RIBBON
 	_paint.render_priority = 4
 	material_override = _paint
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-40, -2, -90), Vector3(80, 6, 100))
+
+
+## The board uses one short solid arrow instead of a running line.
+func use_arrow() -> void:
+	_paint.shader = ARROW
 
 
 func clear() -> void:

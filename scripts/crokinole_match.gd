@@ -592,6 +592,7 @@ func _wire_shot() -> void:
 	cue.set_size_scale(0.34)
 	add_child(cue)
 	dash = DashScript.new()
+	dash.use_arrow()
 	dash.name = "AimDash"
 	add_child(dash)
 
@@ -809,12 +810,13 @@ func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
 		dash.clear()
 		return
 	cue.clear()
-	# Starts with bare board between it and the disc, and grows with the pull.
+	# Starts with bare board between it and the disc. It points, and says how
+	# hard. It does not draw the shot for you.
 	var from := _rest_pos()
 	from.y = 0.0
 	var toward := Vector3(aim.x, 0.0, aim.z).normalized()
-	var reach := 0.56 if not pulling else lerpf(0.52, 1.85, power)
-	dash.lay(PackedVector3Array([from, from + toward * reach]), CUE_CLEAR, reach, 0.125, 0.006, power if pulling else 0.0, DashScript.wood_tint(power if pulling else 0.0))
+	var reach := CUE_CLEAR + (0.25 if not pulling else lerpf(0.25, 0.44, power))
+	dash.lay(PackedVector3Array([from, from + toward * reach]), CUE_CLEAR, reach, 0.128, 0.006, power if pulling else 0.0, DashScript.wood_tint(power if pulling else 0.0))
 
 
 func _clear_pucks() -> void:

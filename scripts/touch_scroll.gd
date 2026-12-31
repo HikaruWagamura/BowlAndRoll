@@ -35,6 +35,10 @@ func _on_child(node: Node) -> void:
 func _pass_control(node: Control) -> void:
 	if node is LineEdit or node is TextEdit or node is OptionButton or node is SpinBox:
 		return
+	if node.has_meta("hold_touch"):
+		# A pad you draw on keeps the finger. The page must not slide under it.
+		node.mouse_filter = MOUSE_FILTER_STOP
+		return
 	node.mouse_filter = MOUSE_FILTER_PASS
 	if node is BaseButton:
 		(node as BaseButton).action_mode = BaseButton.ACTION_MODE_BUTTON_RELEASE

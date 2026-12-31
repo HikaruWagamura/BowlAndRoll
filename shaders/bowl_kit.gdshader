@@ -17,6 +17,9 @@ uniform vec3 pole_axis = vec3(1.0, 0.0, 0.0);
 uniform vec3 mesh_center = vec3(0.0);
 uniform float pole_half = 1.0;
 uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
+// 1 on the menus: flecked colour and the ringed face, as the painted bowls
+// have. Matches leave it at 0.
+uniform float dress = 0.0;
 
 varying vec3 obj_pos;
 varying vec3 obj_n;
@@ -108,6 +111,7 @@ void fragment() {
 	vec2 suv = UV * max(graphic_scale, 0.25);
 	vec4 graphic = texture(graphic_tex, suv);
 	vec3 paint = color_a.rgb;
+
 	if (look == 0) {
 		vec3 colored = mix(color_a.rgb, graphic.rgb * graphic_tint, graphic.a * graphic_mix);
 		paint = mix(color_b.rgb, colored, side);
@@ -115,7 +119,11 @@ void fragment() {
 	if (look == 1) {
 		paint = color_a.rgb;
 	}
-	if (look == 2) {
+	if (dress > 0.0 && (look == 1 || look >= 3)) {
+		vec3 fleck = rel / max(pole_half, 0.001);
+		float bits = chips(fleck * 9.0, 0.6) * 0.9 + chips(fleck * 17.0 + 4.0, 0.55) * 0.6;
+		paint = mix(paint * 0.62, mix(paint, vec3(1.0), 0.42), clamp(bits, 0.0, 1.0) * 0.55);
+	}	if (look == 2) {
 		vec2 wuv = _wrap_uv(radial, along_n, tanv, bitv);
 		vec4 wrap = texture(graphic_tex, wuv);
 		paint = mix(color_a.rgb, wrap.rgb * graphic_tint, wrap.a * graphic_mix);
@@ -158,6 +166,21 @@ void fragment() {
 		paint *= 1.0 - max(lip, 0.0) * 0.55;
 		shine = 1.0 + inlay * 1.4;
 	}
+	if (dress > 0.0 && look < 3) {
+		float out_r = length(radial) / max(pole_half, 0.001);
+		float ra = max(fwidth(out_r), 0.003);
+		float cap = smoothstep(0.35, 0.45, abs(along_n));
+		float rings = 1.0 - smoothstep(0.105, 0.105 + ra, out_r);
+		rings += smoothstep(0.20 - ra, 0.20, out_r) * (1.0 - smoothstep(0.285, 0.285 + ra, out_r));
+		rings += smoothstep(0.385 - ra, 0.385, out_r) * (1.0 - smoothstep(0.47, 0.47 + ra, out_r));
+		float thin = smoothstep(0.66 - ra, 0.66, out_r) * (1.0 - smoothstep(0.682, 0.682 + ra, out_r));
+		// One ink for the whole face, picked from the bowl and not the spot.
+		vec3 ground = look == 2 ? mix(color_a.rgb, textureLod(graphic_tex, vec2(0.5), 9.0).rgb, graphic_mix) : color_a.rgb;
+		float pale_on = look == 0 ? 1.0 - side : smoothstep(0.622, 0.634, dot(ground, vec3(0.3, 0.6, 0.1)) + (look == 2 ? 0.16 : 0.0));
+		vec3 ring_ink = mix(vec3(0.72, 0.71, 0.68), look == 0 ? color_a.rgb * 0.8 : vec3(0.03), pale_on);
+		paint = mix(paint, ring_ink, clamp(rings, 0.0, 1.0) * cap * dress);
+		paint = mix(paint, vec3(0.72, 0.44, 0.12), thin * cap * dress);
+	}
 	float crease = clamp(length(fwidth(n)) * 3.4, 0.0, 0.50);
 	paint *= 1.0 - crease;
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -168,7 +191,9 @@ void fragment() {
 	float strip = smoothstep(0.984, 0.992, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
 	coat = grounds(r) * (0.020 + 0.40 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.26 + strip * 0.18);
 	coat *= 1.0 - crease;
-	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint;
+	// Indoors there is no sky or grass to mirror.
+	coat *= mix(1.0, 0.35, dress);
+	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint * (1.0 - dress);
 	ALBEDO = paint;
 	ROUGHNESS = roughness_val;
 	METALLIC = metallic_val;

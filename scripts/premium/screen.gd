@@ -15,6 +15,8 @@ var H := 844.0
 var T := 0.0
 var B := 0.0
 var col: Control
+var hall_k := 1.0
+var kept: Array = []
 var _content: Control
 var _scroll_at := 0
 
@@ -41,6 +43,13 @@ func rebuild() -> void:
 		if hold != null:
 			_scroll_at = hold.scroll_vertical
 	_content = null
+	# The turning bowl and anything you type in outlive a redraw.
+	var typing: Control = null
+	for node in kept + ([menu.stand] if menu.stand != null and is_ancestor_of(menu.stand) else []):
+		if node is LineEdit and node.has_focus():
+			typing = node
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -49,6 +58,8 @@ func rebuild() -> void:
 	night.mouse_filter = MOUSE_FILTER_IGNORE
 	Kit.put(self, night, 0, 0, W, H)
 	build()
+	if typing != null and typing.is_inside_tree():
+		typing.grab_focus()
 
 
 func build() -> void:
@@ -120,5 +131,104 @@ func form_chips(parent: Node, marks: Array, right: float, y: float, side: float)
 		x += side + 7.0
 
 
+## Your bowl for a small picture. A plain colour has its own painting. Anything
+## else is a photograph of the bowl itself.
 func your_bowl() -> String:
-	return menu.profile.bowl_ident() if menu != null and menu.profile != null else "royal"
+	return menu.bowl_face() if menu != null and menu.profile != null else "royal"
+
+
+## The hall with the light on. low is where its grass should sit.
+func hall(low: float, dim: float = 1.0) -> void:
+	# Always big enough to reach the top of the screen.
+	hall_k = maxf(W / 390.0, low / 421.0)
+	var y := low - 421.0 * hall_k
+	Kit.art(self, Kit.tex("scenes/hall.webp"), (W - 390.0 * hall_k) * 0.5, y, 390.0 * hall_k, 500.0 * hall_k, "cover").modulate = Color(dim, dim, dim)
+	Kit.fade(self, 0, 0, W, T + 130.0, Color(0.02, 0.04, 0.125, 0.86), Color(0.02, 0.04, 0.125, 0))
+	Kit.fade(self, 0, y + 352.0 * hall_k, W, 150.0 * hall_k, Color(Kit.NIGHT, 0), Kit.NIGHT)
+
+
+## The turning bowl, standing with its foot at y.
+func stand_bowl(foot: float, side: float, kit: Dictionary, kind: String = "bowl") -> void:
+	Kit.art(self, Kit.tex("ui/shadow.png"), W * 0.5 - side * 0.42, foot - side * 0.12, side * 0.84, side * 0.24, "fill")
+	if menu.stand.get_parent() != null:
+		menu.stand.get_parent().remove_child(menu.stand)
+	# The camera leaves a little air round the bowl.
+	var box := side * 1.19
+	Kit.put(self, menu.stand, (W - box) * 0.5, foot - side - (box - side) * 0.5, box, box)
+	menu.stand.wear(kit, kind)
+
+
+## A row of choices with the one you picked lit up.
+func choice(parent: Node, names: Array, current: int, x: float, y: float, w: float, h: float, pick: Callable) -> void:
+	Kit.plate(parent, "track", x, y, w, h)
+	var each := (w - 6.0) / float(names.size())
+	for i in names.size():
+		var hit := Kit.button(parent, "", x + 3.0 + each * i, y + 3.0, each, h - 6.0, pick.bind(i), str(names[i]))
+		if i == current:
+			Kit.plate(hit.face, "lit", 0, 0, each, h - 6.0)
+		Kit.text(hit.face, str(names[i]), 0, 0, each, h - 6.0, 15 if names.size() < 5 else 14, Kit.WHITE if i == current else Color("#A9BCEB"), "extra", HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## A strip you press to go somewhere, with a picture at the front.
+func strip(parent: Node, y: float, h: float, title: String, sub: String, go: Callable, plate_name: String = "card") -> Button:
+	var hit := Kit.button(parent, plate_name, 14, y, 362, h, go, title)
+	Kit.icon(hit.face, "right", 330, h * 0.5 - 11.0, 22, Color("#FFD866"))
+	Kit.text(hit.face, title, 18, h * 0.5 - 23.0, 300, 24, 17)
+	Kit.text(hit.face, sub, 18, h * 0.5 + 1.0, 300, 20, 13, Color("#C9D8FF"), "bold")
+	return hit
+
+
+func dim_sheet(tall: float, title: String, close: Callable) -> Control:
+	var shade := ColorRect.new()
+	shade.color = Color(0.01, 0.02, 0.07, 0.78)
+	Kit.put(self, shade, 0, 0, W, H)
+	shade.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			close.call()
+	)
+	var sheet := Kit.area(self, (W - 390.0) * 0.5, H - B - tall - 12.0, 390, tall)
+	sheet.mouse_filter = MOUSE_FILTER_STOP
+	Kit.plate(sheet, "card", 10, 0, 370, tall)
+	Kit.text(sheet, title, 28, 14, 300, 30, 22)
+	return sheet
+
+
+## A sheet of named choices with one button to shut it.
+func option_sheet(title: String, rows: Array, close: Callable, done: String = "Done", on_done := Callable()) -> void:
+	var sheet := dim_sheet(62.0 + rows.size() * 54.0 + 72.0, title, close)
+	var y := 56.0
+	for row in rows:
+		Kit.text(sheet, str(row[0]), 28, y, 86, 44, 15, Kit.SOFT, "extra")
+		choice(sheet, row[1], int(row[2]), 112, y, 252, 44, row[3])
+		y += 54.0
+	Kit.big_button(sheet, done, 24, y + 4.0, 342, 52, on_done if on_done.is_valid() else close)
+
+
+## One player, stood up on a card in their colour.
+func versus_card(parent: Node, x: float, y: float, h: float, plate_name: String, bowl: String, who: String, rating: int, line: String, stranger: String = "") -> Control:
+	var node := Kit.area(parent, x, y, 172, h)
+	Kit.plate(node, plate_name, 0, 0, 172, h)
+	var side := minf(h - 78.0, 166.0)
+	Kit.art(node, Kit.tex("ui/halo.png"), 86.0 - side * 0.8, -side * 0.30, side * 1.6, side * 1.6)
+	Kit.bowl(node, bowl, 86.0 - side * 0.5, -10, side, stranger)
+	var size := 21.0
+	while size > 14.0 and Kit.width_of(who, size) > 156.0:
+		size -= 1.0
+	Kit.text(node, who, 6, h - 74.0, 160, 28, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	var tag := line if line != "" else "%s %d" % [str(Ranked.ClubRating.division_name(rating)), rating]
+	var w := Kit.width_of(tag, 14.0, "extra")
+	Kit.crest(node, Ranked.tier(rating), 86.0 - w * 0.5 - 19.0, h - 49.0, 34)
+	Kit.text(node, tag, 86.0 - w * 0.5 + 16.0, h - 44.0, w + 6.0, 24, 14, Kit.GOLD_SOFT, "extra")
+	return node
+
+
+func mystery_card(parent: Node, x: float, y: float, h: float, words: String) -> Control:
+	var node := Kit.area(parent, x, y, 172, h)
+	Kit.plate(node, "tier_national", 0, 0, 172, h)
+	var side := minf(h - 78.0, 166.0)
+	Kit.art(node, Kit.tex("ui/halo.png"), 86.0 - side * 0.8, -side * 0.30, side * 1.6, side * 1.6)
+	Kit.bowl(node, "black", 86.0 - side * 0.5, -10, side).modulate = Color(0.30, 0.10, 0.14)
+	Kit.foil(Kit.text(node, "?", 86.0 - side * 0.5, -14, side, side, side * 0.56, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	Kit.text(node, words, 6, h - 74.0, 160, 28, 20, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(node, "A live player", 6, h - 45.0, 160, 24, 14, Kit.GOLD_SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	return node

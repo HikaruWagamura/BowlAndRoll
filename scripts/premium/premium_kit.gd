@@ -90,6 +90,9 @@ const BOWLS := {
 ## Handed out to people with no colour of their own. All easy to tell apart.
 const LENT: PackedStringArray = ["royal", "forest", "tangerine", "violet", "teal", "chalk", "magenta", "gold", "red", "black", "mint", "navy", "coral"]
 
+## Your bowl when a plain colour is not the whole story. "me" draws it.
+static var mine: Texture2D
+
 static var _tex := {}
 static var _box := {}
 static var _tight := {}
@@ -129,6 +132,8 @@ static func bowl_id(ident: String, who: String = "") -> String:
 
 
 static func bowl_tex(ident: String, who: String = "") -> Texture2D:
+	if ident == "me" and mine != null:
+		return mine
 	return tex("bowls/bowl_%s.webp" % bowl_id(ident, who))
 
 
@@ -151,6 +156,17 @@ static func area(parent: Node, x: float, y: float, w: float, h: float) -> Contro
 
 static func plate(parent: Node, name: String, x: float, y: float, w: float, h: float, tint := Color.WHITE) -> Control:
 	var node: Control = PlateScript.new()
+	if name == "lit":
+		# The one you picked: lit blue with a bright lip.
+		var glow := StyleBoxFlat.new()
+		glow.bg_color = Color("#2F6BFF")
+		glow.border_color = Color("#9CC2FF")
+		glow.border_width_top = 3
+		glow.set_corner_radius_all(int(minf(h * 0.5, 15.0) * S * 2.0))
+		glow.shadow_color = Color(0.18, 0.42, 1.0, 0.55)
+		glow.shadow_size = 12
+		node.dress(glow, 0.0)
+		return put(parent, node, x, y, w, h)
 	if name == "track" and h < 40.0:
 		# The drawn trough has corners taller than this. Cut a plain one.
 		var trough := StyleBoxFlat.new()
@@ -284,6 +300,8 @@ static func big_button(parent: Node, caption: String, x: float, y: float, w: flo
 
 static func icon_button(parent: Node, name: String, spoken: String, x: float, y: float, side: float, on_press: Callable) -> Button:
 	var node := button(parent, "navy", x, y, side, side, on_press, spoken)
+	if name == "":
+		return node
 	icon(node.face, name, side * 0.24, side * 0.22, side * 0.52)
 	return node
 
@@ -339,6 +357,40 @@ static func graph(parent: Node, values: Array, x: float, y: float, w: float, h: 
 	return node
 
 
+## A picture with rounded corners.
+static func picture(parent: Node, image: Texture2D, x: float, y: float, w: float, h: float, round_by: float = 18.0, fill := Color("#0B1738")) -> Panel:
+	var frame := Panel.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = fill
+	skin.set_corner_radius_all(int(round_by * S))
+	frame.add_theme_stylebox_override("panel", skin)
+	put(parent, frame, x, y, w, h)
+	if image != null:
+		art(frame, image, 0, 0, w, h, "cover")
+	return frame
+
+
+static func gem(parent: Node, x: float, y: float, side: float) -> Control:
+	var node := area(parent, x, y, side, side)
+	node.draw.connect(func() -> void:
+		var u := side * S
+		var at := func(px: float, py: float) -> Vector2: return Vector2(px, py) * u
+		var faces := [
+			[[0.24, 0.16], [0.40, 0.42], [0.04, 0.42], "#8FDCFF"], [[0.24, 0.16], [0.76, 0.16], [0.40, 0.42], "#D8F6FF"],
+			[[0.76, 0.16], [0.60, 0.42], [0.40, 0.42], "#A9E8FF"], [[0.76, 0.16], [0.96, 0.42], [0.60, 0.42], "#5FBCFF"],
+			[[0.04, 0.42], [0.40, 0.42], [0.50, 0.92], "#3C9BFF"], [[0.40, 0.42], [0.60, 0.42], [0.50, 0.92], "#7FD0FF"],
+			[[0.60, 0.42], [0.96, 0.42], [0.50, 0.92], "#1F6FE0"],
+		]
+		for f in faces:
+			node.draw_colored_polygon(PackedVector2Array([at.call(f[0][0], f[0][1]), at.call(f[1][0], f[1][1]), at.call(f[2][0], f[2][1])]), Color(str(f[3])))
+		var edge := PackedVector2Array([at.call(0.24, 0.16), at.call(0.76, 0.16), at.call(0.96, 0.42), at.call(0.5, 0.92), at.call(0.04, 0.42), at.call(0.24, 0.16)])
+		node.draw_polyline(edge, Color("#E9FBFF"), maxf(1.0, u * 0.05), true)
+	)
+	return node
+
+
 static func bar(parent: Node, x: float, y: float, w: float, h: float, part: float, plate_name: String = "bar_blue") -> Control:
 	plate(parent, "track", x, y, w, h)
 	var inside := w - 6.0
@@ -361,10 +413,7 @@ static func scroll_done(content: Control, at: int = 0) -> void:
 	hold.call("_watch", hold)
 	if at > 0:
 		# The page has no height until it has been laid out once.
-		hold.get_tree().process_frame.connect(func() -> void:
-			if is_instance_valid(hold):
-				hold.scroll_vertical = at
-		, CONNECT_ONE_SHOT)
+		hold.get_tree().process_frame.connect(hold.set.bind("scroll_vertical", at), CONNECT_ONE_SHOT)
 
 
 static func thousands(value: int) -> String:

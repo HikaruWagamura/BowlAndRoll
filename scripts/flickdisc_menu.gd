@@ -215,6 +215,9 @@ const TouchScrollScript := preload("res://scripts/touch_scroll.gd")
 const RankedData := preload("res://scripts/premium/ranked_data.gd")
 const NavBar := preload("res://scripts/premium/nav_bar.gd")
 const ResultLayer := preload("res://scripts/premium/result_layer.gd")
+const MatchLayer := preload("res://scripts/premium/match_layer.gd")
+const BowlStand := preload("res://scripts/premium/bowl_stand.gd")
+const PremiumKit := preload("res://scripts/premium/premium_kit.gd")
 const PREMIUM_PAGES := {
 	"home": preload("res://scripts/premium/home_screen.gd"),
 	"rankings": preload("res://scripts/premium/board_screen.gd"),
@@ -222,12 +225,27 @@ const PREMIUM_PAGES := {
 	"ranks": preload("res://scripts/premium/ranks_screen.gd"),
 	"career": preload("res://scripts/premium/career_screen.gd"),
 	"career_table": preload("res://scripts/premium/career_table_screen.gd"),
+	"setup": preload("res://scripts/premium/setup_screen.gd"),
+	"lobby": preload("res://scripts/premium/lobby_screen.gd"),
+	"customise": preload("res://scripts/premium/kit_screen.gd"),
+	"shop": preload("res://scripts/premium/shop_screen.gd"),
+	"profile": preload("res://scripts/premium/me_screen.gd"),
+	"settings": preload("res://scripts/premium/settings_screen.gd"),
+	"friends": preload("res://scripts/premium/friends_screen.gd"),
 }
 ## Pages that keep the tab bar.
 const HUB_PAGES: PackedStringArray = ["home", "rankings", "rank_home", "career", "career_table", "profile", "customise", "shop", "settings"]
 var ranked
 var result_layer
 var premium := {}
+## Your bowl on its turntable. Whichever page is showing borrows it.
+var stand
+var match_layer
+var _redraw_queued := false
+## What the search knows, for the one line that says it.
+var live_reached := false
+var live_left := 0.0
+var live_part := 0.0
 ## How long to look before a club player steps in, and how long to give a
 ## club that is not answering at all.
 const LIVE_SEARCH_WAIT := 14.0
@@ -619,6 +637,8 @@ func _layout_shell() -> void:
 		page.relayout(view, pad)
 	if result_layer != null:
 		result_layer.relayout(view, pad)
+	if match_layer != null:
+		match_layer.relayout(view, pad)
 	_layout_live(view, pad)
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
@@ -818,6 +838,9 @@ func _paint_friend_hold() -> void:
 	live_them_letter.text = _initial_of(who) if in_now else "?"
 	live_them_letter.visible = true
 	live_them_photo.visible = false
+	if match_layer != null:
+		match_layer.rival = {"name": who, "bowl": PremiumKit.bowl_id("", who), "rating": live_peer_rating if in_now else 1000, "live": true}
+		match_layer.open("friend")
 	_paint_them_mat(in_now)
 	live_rival_name.text = "They're in" if in_now else "Holding the rink"
 	live_rival_tag.text = "Opening the green" if in_now else "Waiting for them to join"
@@ -2509,6 +2532,12 @@ func _build_live_layer() -> void:
 	live_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	live_card.add_theme_stylebox_override("panel", Ui.glass(24))
 	live_panel.add_child(live_card)
+	live_wash.visible = false
+	live_panel.visible = false
+	match_layer = MatchLayer.new()
+	match_layer.name = "MatchLayer"
+	live_layer.add_child(match_layer)
+	match_layer.attach(self)
 	live_flash = ColorRect.new()
 	live_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	live_flash.color = Color(1, 1, 1, 0)
@@ -2622,6 +2651,7 @@ func _paint_ota() -> void:
 		_layout_ota_banner()
 		if live_layer != null and live_layer.visible:
 			_layout_live(_view_size(), _safe_pad())
+	_redraw_soon()
 
 
 func _layout_ota_banner() -> void:
@@ -2767,6 +2797,7 @@ func _sync_lobby() -> void:
 		lobby_you.get_node("Name").text = str(profile.player_name)
 		lobby_you.get_node("Line").text = _you_rating_line()
 	_layout_lobby(_view_size(), _safe_pad())
+	_redraw_soon()
 
 
 func _quick_live() -> void:
@@ -2901,6 +2932,7 @@ func _sync_setup() -> void:
 	_show_row(setup_rows, rain_seg, weather)
 	_wet_stage()
 	_layout_setup(_view_size(), _safe_pad())
+	_redraw_soon()
 
 
 func _layout_setup(view: Vector2, pad: Vector2) -> void:
@@ -3044,7 +3076,6 @@ func _open_live_board(line: String, hunt: bool) -> int:
 	live_hold_vs.visible = false
 	live_layer.visible = true
 	if hunt:
-		stage.warm_up(true)
 		live_keep_button.text = "Keep looking"
 		live_log[0].say("run", "Reaching the club")
 		live_log[1].say("wait", "Signing in")
@@ -3054,7 +3085,11 @@ func _open_live_board(line: String, hunt: bool) -> int:
 		live_ask.request("https://bowl-roll-club.fly.dev/health")
 	else:
 		live_rival_tag.text = line
+	live_reached = false
+	live_part = 0.0
+	live_left = LIVE_OFFLINE_WAIT
 	_paint_live_stage()
+	match_layer.open("search")
 	_ask_for_notifications()
 	return live_token
 
@@ -3139,6 +3174,14 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	# Found somebody. They roll in, the names land, and out you both go.
 	# The whole walk-on lasts the same on both phones.
 	live_spin_phase = "land"
+	var walk := {
+		"name": rival_name,
+		"bowl": PremiumKit.bowl_id("", rival_name),
+		"rating": live_peer_rating,
+		"live": is_live,
+		"line": "" if is_live else "%s, %d" % [["Easy", "Medium", "Hard"][clampi(skill, 0, 2)], live_peer_rating],
+	}
+	match_layer.land(walk, 1.05)
 	stage.warm_up(false)
 	stage.set_rival_color(fill)
 	stage.go("versus")
@@ -3160,6 +3203,7 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	live_spin_phase = "locked"
 	_fill_live_card()
 	_layout_live(_view_size(), _safe_pad())
+	match_layer.meet(walk)
 	_slam_versus(fill, str(rival.get("mark", _initial_of(rival_name))), rival_name, tag)
 	if not start_match:
 		return
@@ -3167,6 +3211,7 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 	for count in ["3", "2", "1"]:
 		if token != live_token:
 			return
+		match_layer.count(count)
 		live_hold_vs.text = count
 		live_hold_vs.scale = Vector2(1.9, 1.9)
 		create_tween().tween_property(live_hold_vs, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -4245,6 +4290,7 @@ func _paint_friends() -> void:
 	_fill_friend_box(profile_friend_box)
 	if friend_code != null and room_code != "":
 		friend_code.text = room_code
+	_redraw_soon()
 
 
 func _fill_friend_box(box: VBoxContainer) -> void:
@@ -4373,6 +4419,7 @@ func _sync_identity() -> void:
 	_paint_friends()
 	_paint_player_face()
 	_paint_honours()
+	_redraw_soon()
 
 
 func _paint_honours() -> void:
@@ -4438,6 +4485,7 @@ func _sync_settings() -> void:
 	if settings_hero_name != null:
 		settings_hero_name.text = profile.player_name
 	_paint_ota()
+	_redraw_soon()
 
 
 func _set_switch(button: Button, on: bool, _on_text: String, _off_text: String) -> void:
@@ -4607,6 +4655,8 @@ func _pick_skin(skin_id: String) -> void:
 
 
 func _on_studio_changed() -> void:
+	if stand != null:
+		stand.repaint()
 	_paint_kit()
 	_sync_identity()
 
@@ -4690,6 +4740,7 @@ func _apply_picked_photo(image: Image) -> void:
 		elif not Kit.is_photo_skin(profile.bowl_skin):
 			profile.bowl_skin = "photo_left"
 		profile.save_profile()
+	stand.repaint()
 	_paint_kit()
 	_sync_identity()
 	_toast("Photo framed.")
@@ -5112,6 +5163,7 @@ func _paint_kit() -> void:
 		var fill: Color = Kit.palette(i)["a"]
 		_paint_button(swatch_buttons[i], fill, CREAM if on else Color(1, 1, 1, 0.20), CREAM, 26, 0, 4 if on else 1)
 	_layout_kit(_view_size(), _safe_pad())
+	_redraw_soon()
 
 
 func _paint_challenges() -> void:
@@ -5130,7 +5182,7 @@ func _paint_challenges() -> void:
 
 func _paint_nav(current: String) -> void:
 	if nav != null and ranked != null:
-		nav.paint(current, RankedData.tier(ranked.rating()), profile.bowl_ident(), _safe_pad().y, {
+		nav.paint(current, RankedData.tier(ranked.rating()), bowl_face(), _safe_pad().y, {
 			"fill": profile.face_color(),
 			"ink": LiveFaces.ink_for(profile.face_color()),
 			"photo": LiveFaces.load_photo() if profile.face_photo else null,
@@ -5246,6 +5298,9 @@ func _set_shop_cat(ident: String) -> void:
 func _paint_shop() -> void:
 	if profile != null:
 		_paint_purse()
+	if premium.has("shop"):
+		_redraw_soon()
+		return
 	if shop_list == null or shop_seg == null:
 		return
 	shop_seg.set_current(maxi(0, ClubEconomy.CATS.find(shop_cat)))
@@ -5266,6 +5321,7 @@ func _paint_shop() -> void:
 			card.modulate.a = 0.0
 			create_tween().tween_property(card, "modulate:a", 1.0, 0.25).set_delay(0.04 * float(step))
 		step += 1
+	_redraw_soon()
 
 
 func _open_shop(cat: String) -> void:
@@ -6009,9 +6065,9 @@ func _live_button(text: String, on_press: Callable) -> Button:
 ## A search opened from one of those pages puts the page away for a while.
 func _rest_stage() -> bool:
 	var live: bool = live_layer != null and live_layer.visible
-	var over: bool = premium.has(screen) and not live and not _welcome_cover_on()
+	var over: bool = (premium.has(screen) or live) and not _welcome_cover_on()
 	if premium.has(screen):
-		premium[screen].visible = over
+		premium[screen].visible = over and not live
 	nav.visible = screen in HUB_PAGES and not live and not _welcome_cover_on()
 	stage.set_open(not over)
 	backdrop.visible = not over
@@ -6028,6 +6084,7 @@ func _on_live_layer() -> void:
 		stage.go("search" if live_mode == "open" else "versus")
 		stage.set_view(_view_size(), false)
 	else:
+		_redraw_soon()
 		stage.warm_up(false)
 		if not covered and (starting == null or not starting.visible):
 			_stage_for(screen)
@@ -6135,6 +6192,9 @@ func _tick_search(delta: float) -> void:
 	var signed: bool = reached and bool(live_net.signed)
 	var limit := LIVE_SEARCH_WAIT if reached else LIVE_OFFLINE_WAIT
 	var left := maxf(0.0, limit - live_clock)
+	live_reached = reached
+	live_left = left
+	live_part = clampf(live_clock / limit, 0.0, 1.0)
 	if reached:
 		live_log[0].say("done", "In the club", live_club_note)
 	elif live_clock > 2.5:
@@ -6198,6 +6258,12 @@ func _on_warm_rolled(gap: float) -> void:
 func _build_premium() -> void:
 	ranked = RankedData.new()
 	ranked.profile = profile
+	stand = BowlStand.new()
+	stand.visible = true
+	root.add_child(stand)
+	stand.position = Vector2(-4000, 0)
+	stand.photographed.connect(_paint_my_bowl)
+	stand.warm.call_deferred(int(profile.bowl_color))
 	for ident in PREMIUM_PAGES:
 		if pages.has(ident):
 			var before := pages[ident] as Control
@@ -6216,6 +6282,61 @@ func _build_premium() -> void:
 		career_sheet.get_parent().remove_child(career_sheet)
 		root.add_child(career_sheet)
 		career_sheet.z_index = 6
+
+
+## A picture of any bowl. Plain colours are painted already.
+func bowl_picture(kit: Dictionary, slot: int = -1) -> Texture2D:
+	var skin := str(kit.get("bowl_skin", ""))
+	if not kit.has("special") and skin in ["both", "club"]:
+		return PremiumKit.bowl_tex(str(Kit.palette(int(kit.get("bowl_color", 0)))["id"]))
+	return stand.photo(kit, slot)
+
+
+func disc_picture(skin: String, color: int) -> Texture2D:
+	return stand.photo({"disc": true, "disc_skin": skin, "disc_color": color})
+
+
+func bowl_face() -> String:
+	if str(profile.bowl_skin) in ["both", "club"]:
+		return profile.bowl_ident()
+	var shot: Texture2D = stand.photo(profile.kit(), int(profile.bowl_slot))
+	if shot == null:
+		return profile.bowl_ident()
+	PremiumKit.mine = shot
+	return "me"
+
+
+func _paint_my_bowl() -> void:
+	_paint_nav(screen)
+	if premium.has(screen):
+		_redraw_soon()
+
+
+## Your picture in a ring, or your letter on your colour.
+func face_badge(parent: Node, x: float, y: float, side: float, ring: Color) -> void:
+	var rim := PremiumKit.picture(parent, null, x, y, side, side, side * 0.5, ring)
+	rim.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
+	var gap := maxf(3.0, side * 0.045)
+	var photo: Texture2D = LiveFaces.load_photo() if profile.face_photo else null
+	var fill: Color = profile.face_color()
+	PremiumKit.picture(parent, photo, x + gap, y + gap, side - gap * 2.0, side - gap * 2.0, side * 0.5, fill)
+	if photo == null:
+		var letter := PremiumKit.text(parent, _initial(), x, y, side, side, side * 0.5, LiveFaces.ink_for(fill), "black", HORIZONTAL_ALIGNMENT_CENTER)
+		letter.remove_theme_color_override("font_shadow_color")
+
+
+## Redraw the page once the finger is off it. Drawing it again under a press
+## would throw away the button being pressed.
+func _redraw_soon() -> void:
+	if _redraw_queued or not is_inside_tree():
+		return
+	_redraw_queued = true
+	await get_tree().process_frame
+	while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		await get_tree().process_frame
+	_redraw_queued = false
+	if premium.has(screen) and premium[screen].visible:
+		premium[screen].rebuild()
 
 
 func _build_result_layer() -> void:
@@ -6291,7 +6412,7 @@ func _local_board_payload() -> Dictionary:
 func _on_board(msg: Dictionary) -> void:
 	last_board = msg
 	ranked.take_board(msg)
-	_redraw_premium()
+	_redraw_soon()
 	_index_standings(msg)
 	_paint_rating_board(msg)
 	_paint_friends()
@@ -6311,7 +6432,7 @@ func _on_standing(card: Dictionary) -> void:
 	_take_league_prize(card)
 	send_owed_club()
 	_sync_identity()
-	_redraw_premium()
+	_redraw_soon()
 	if screen == "rankings":
 		var payload := last_board if not last_board.is_empty() else _local_board_payload()
 		_paint_rating_board(payload)

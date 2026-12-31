@@ -487,7 +487,7 @@ func _stamp_preset(kind: String) -> void:
 	var img := _active_canvas()
 	match kind:
 		"smile":
-			_stamp_smile(img, ink.lightened(0.55), ink, Color("#c41018"))
+			_stamp_smile(img, Color("#FFD23C") if ink.get_luminance() < 0.2 else ink.lightened(0.55), ink if ink.get_luminance() < 0.7 else Color("#121214"), Color("#c41018"))
 		"star":
 			_stamp_star(img, ink)
 		"heart":
