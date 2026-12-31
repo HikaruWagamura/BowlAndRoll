@@ -68,6 +68,9 @@ func _expect(ok: bool, what: String) -> void:
 
 
 func _dress() -> void:
+	# The real club must not answer over the sample league.
+	if menu.live_net != null and menu.live_net.board_ready.is_connected(menu._on_board):
+		menu.live_net.board_ready.disconnect(menu._on_board)
 	var p = menu.profile
 	p.player_name = "Scott"
 	p.club_rating = 1214
