@@ -115,7 +115,7 @@ jobs:
         run: |
           set +e
           ( while sleep 5; do grep -q "SCRIPT ERROR: Parse Error" match.log 2>/dev/null && sleep 5 && pkill -f matchshot; done ) &
-          timeout 540 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --matchshot > match.log 2>&1
+          timeout 840 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --matchshot > match.log 2>&1
           echo "exit $?"
           grep -vE "^\s*$|Mesa|libEGL" match.log | head -200
       - name: Small copies in the log

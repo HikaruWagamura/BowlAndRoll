@@ -230,6 +230,8 @@ func _solid() -> void:
 		_set_head(lawn, [[0, Vector3(0.0, 0, 0.42)], [1, Vector3(-0.42, 0, 0.2)], [0, Vector3(0.40, 0, 0.1)], [1, Vector3(-0.2, 0, 0.82)], [0, Vector3(0.22, 0, 0.80)]])
 		lawn._begin_ready()
 		await _settle(2)
+		# Nothing to look at here, so do not spend the time drawing it.
+		lawn.rink.visible = false
 		lawn.gesture.busy()
 		lawn.disc.set_hand(-1.0)
 		lawn.disc.fire_taken(Vector3(shot[0], 0.0, -1.0).normalized(), lawn.disc.weight_for_length(shot[1], 0.0))
@@ -245,7 +247,9 @@ func _solid() -> void:
 		if bodies[0].global_position.distance_to(was) > 0.02:
 			hits += 1
 		await _settle(1)
+		lawn.rink.visible = true
 		if float(shot[1]) == 44.0:
+			await _settle(12)
 			await _shot("lawn_knock")
 	print("MATCH closest pair moving %.4f m, at rest %.4f m, heads moved %d of 4" % [worst, worst_rest, hits])
 	_expect(hits > 0, "the head gets hit")

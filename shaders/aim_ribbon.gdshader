@@ -26,11 +26,13 @@ void fragment() {
 	float run = fract((d + u * half_wide * 1.5) / step_long - TIME * (0.9 + pace * 1.6));
 	float beat = smoothstep(0.0, 0.10, run) * smoothstep(0.56, 0.42, run);
 	beat = d < neck ? beat : 1.0;
-	float lead = smoothstep(0.0, half_wide * 5.0, d);
+	float lead = smoothstep(0.0, half_wide * 2.2, d);
 	vec3 color = mix(tint * 0.50, mix(tint, vec3(1.0), 0.42), beat);
 	color = mix(color, vec3(1.0), edge * 0.80);
-	color = mix(vec3(0.0, 0.05, 0.10), color, clamp(shape + halo * 0.0, 0.0, 1.0));
 	float fill = mix(0.46, 0.98, max(beat, edge));
-	ALBEDO = mix(tint * 0.9, color, shape);
-	ALPHA = clamp(shape * fill + halo * 0.40, 0.0, 1.0) * lead;
+	// A soft dark rim keeps it readable on pale wood.
+	float rim = smoothstep(-0.22, 0.0, inside) * (1.0 - shape);
+	vec3 round_it = mix(tint * 0.9, vec3(0.0, 0.07, 0.14), rim);
+	ALBEDO = mix(round_it, color, shape);
+	ALPHA = clamp(shape * fill + max(halo * 0.36, rim * 0.50), 0.0, 1.0) * lead;
 }

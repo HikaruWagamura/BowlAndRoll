@@ -144,8 +144,8 @@ void fragment() {
 		vec3 grain = rel / max(pole_half, 0.001);
 		// The pale half is stone, not plain white.
 		float set_in = side < 1.0 ? chips(grain * 5.0, 0.30) * 0.75 + chips(grain * 11.0 + 4.0, 0.24) * 0.45 : 0.0;
-		vec3 pale = color_b.rgb * vec3(0.90, 0.89, 0.88);
-		pale = mix(pale, mix(color_a.rgb, vec3(0.55), 0.18), clamp(set_in, 0.0, 1.0) * 0.62);
+		vec3 pale = color_b.rgb * vec3(0.60, 0.585, 0.57);
+		pale = mix(pale, mix(color_a.rgb, vec3(0.55), 0.18), clamp(set_in, 0.0, 1.0) * 0.85);
 		paint = mix(paint, pale, 1.0 - side);
 		// A gold line let into the join.
 		float off = abs(along_n);
@@ -162,9 +162,9 @@ void fragment() {
 	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 r = reflect(-eye, wn);
 	float skim = pow(1.0 - clamp(dot(wn, eye), 0.0, 1.0), 4.0);
-	float key = smoothstep(0.86, 0.90, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
-	float strip = smoothstep(0.955, 0.975, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
-	coat = grounds(r) * (0.075 + 0.62 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.34 + strip * 0.20);
+	float key = smoothstep(0.945, 0.968, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
+	float strip = smoothstep(0.984, 0.992, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
+	coat = grounds(r) * (0.035 + 0.46 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.26 + strip * 0.18);
 	coat *= 1.0 - crease;
 	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint;
 	ALBEDO = paint;
@@ -178,7 +178,7 @@ void light() {
 	// Wrapped a little, so the dark side still has a colour.
 	float soft = clamp((dot(NORMAL, LIGHT) + 0.22) / 1.22, 0.0, 1.0);
 	float reach = mix(facing, soft, 0.65) * mix(0.45, 1.0, ATTENUATION);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * reach;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * reach * 0.92;
 	vec3 h = normalize(LIGHT + VIEW);
 	float spark = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(320.0, 40.0, ROUGHNESS));
 	SPECULAR_LIGHT += LIGHT_COLOR / PI * (coat * 0.62 + bounce * 0.8 + vec3(spark * 0.45 * ATTENUATION));
