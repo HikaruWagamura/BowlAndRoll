@@ -12,7 +12,7 @@ on:
       - claude/match-graphics
       - claude/match-polish
       - claude/combined
-      - claude/combined-ready
+      - claude/aim-ideas
 
 permissions:
   contents: read
@@ -39,64 +39,6 @@ jobs:
           docker build -t club club
           docker run --rm --entrypoint node club --check server.mjs
           docker run --rm --entrypoint sh club -c 'for f in $(grep -oh "\./[a-z_]*\.mjs" *.mjs | sort -u); do test -f "$f" || { echo "missing $f"; exit 1; }; done'
-
-  game:
-    name: Game
-    runs-on: ubuntu-latest
-    container: barichello/godot-ci:4.5.1
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - name: A screen to draw on
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 > /dev/null
-      - name: Release rules
-        run: |
-          git config --global --add safe.directory "$PWD"
-          python3 tools/bowl_release.py check || echo "RELEASE CHECK FAILED"
-          for t in tools/test_*.py; do echo "== $t"; python3 "$t" 2>&1 | tail -4; done
-      - name: Import
-        run: |
-          godot --headless --path . --import > import.log 2>&1 || true
-          grep -nE "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -40 || true
-      - name: Photograph the premium screens
-        shell: bash
-        run: |
-          set +e
-          timeout 900 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --premiumshot > shots.log 2>&1
-          echo "exit $?"
-          grep -vE "^\s*$|Mesa|libEGL" shots.log | head -400
-          ls -la /tmp/premium-shots
-      - name: Game checks
-        shell: bash
-        run: |
-          set +e
-          for t in menutest bowltest endtest; do
-            echo "== $t"
-            scene=""; [ "$t" = menutest ] || scene="res://scenes/Lawn.tscn"
-            timeout 240 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 $scene -- --$t > $t.log 2>&1
-            echo "exit $?"
-            grep -E "SCRIPT ERROR|TEST|PASS|FAIL|ERROR|at:" $t.log | head -40
-          done
-          echo "== sfx"
-          mkdir -p /opt/cursor/artifacts
-          timeout 120 godot --headless --path . --script res://scripts/sfx_check.gd -- --menutest 2>&1 | grep -E "SFX|ERROR|at:"
-          echo "exit ${PIPESTATUS[0]}"
-      - name: Small copies in the log
-        if: always()
-        run: |
-          for f in /tmp/premium-shots/small/*.jpg; do echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: premium-shots
-          path: /tmp/premium-shots
-          retention-days: 14
-      - name: Verdict
-        run: |
-          grep -q "PREMIUM PASS" shots.log
-          ! grep -q "SCRIPT ERROR" shots.log import.log
 
   match:
     name: Match

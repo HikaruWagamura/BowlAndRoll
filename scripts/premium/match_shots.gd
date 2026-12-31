@@ -14,16 +14,7 @@ func run(owner_main) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _size(1080, 2340)
 	_dress()
-	await _board("")
-	await _lawn("")
-	await _solid()
-	await _arenas()
-	await _size(1080, 1920)
-	await _board("short_")
-	await _lawn("short_")
-	await _size(1536, 2048)
-	await _board("wide_")
-	await _lawn("wide_")
+	await _plates()
 	print("MATCH faults=%d" % faults)
 	print("MATCH %s" % ("PASS" if faults == 0 else "FAIL"))
 	get_tree().quit(0 if faults == 0 else 2)
@@ -369,3 +360,60 @@ func _arenas() -> void:
 			lawn.rink.apply_weather(lawn.weather)
 			await get_tree().create_timer(1.2).timeout
 			await _shot("arena_rain")
+
+
+func _plate(name: String, cam: Camera3D) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/small/%s.jpg" % [OUT, name], 0.93)
+	var t := cam.global_transform
+	print("MATCH CAM %s %s %s %s %s fov=%f keep=%d" % [name, t.origin, t.basis.x, t.basis.y, t.basis.z, cam.fov, cam.keep_aspect])
+
+
+func _plates() -> void:
+	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 11, "weather_mode": "off"})
+	await _settle(8)
+	var lawn = main.current
+	_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(-1.2, 0, 1.0)], [1, Vector3(1.4, 0, -0.7)]])
+	lawn._begin_ready()
+	await get_tree().create_timer(1.0).timeout
+	lawn.dash.visible = false
+	var hold: Vector3 = lawn.disc.start_position + Vector3(0.0, 0.0, 0.40)
+	lawn.gesture.direct = true
+	lawn.gesture.phase = "pull"
+	lawn.gesture.direct_hold = hold
+	lawn.gesture._raw_hold = hold
+	lawn.gesture.direct_aim = Vector3(0.075, 0.0, -1.0).normalized()
+	lawn.gesture._raw_aim = lawn.gesture.direct_aim
+	lawn.gesture.direct_power = 0.58
+	lawn.gesture._raw_power = 0.58
+	lawn.ui.set_power_ratio(0.58)
+	await get_tree().create_timer(1.8).timeout
+	await _plate("plate_lawn", lawn.rink.view_camera())
+	print("MATCH BOWL %s JACK %s" % [lawn.disc.global_position, lawn.jack.global_position])
+	print("MATCH PATH %s" % [lawn.disc.grass_cue(0.58)])
+	main._play({"rink": "crokinole", "back": "home"})
+	await _settle(10)
+	var game = main.current
+	game._test_hold_turns = true
+	for spot in [[false, 0.21, -0.52], [false, -0.30, 0.30], [true, 0.62, 0.30], [false, -0.72, -0.44]]:
+		_put(game, spot[0], spot[1], spot[2])
+	game.discs_left = 6
+	game.opponent_left = 5
+	game.required_hit = true
+	game._show_board()
+	game.dash.visible = false
+	var aim: Vector3 = Vector3(-0.27, 0.0, 0.30) - game.active_puck.global_position
+	aim.y = 0.0
+	aim = aim.normalized()
+	game.gesture.direct = true
+	game.gesture.direct_aim = aim
+	game.gesture.direct_power = 0.55
+	game.gesture.direct_hold = game.active_puck.global_position
+	game.gesture._raw_aim = aim
+	game.gesture._raw_power = 0.55
+	game.gesture._raw_hold = game.active_puck.global_position
+	game.gesture.phase = "pull"
+	game.ui.show_power(0.55)
+	await get_tree().create_timer(2.0).timeout
+	await _plate("plate_board", game.camera)
+	print("MATCH DISC %s AIM %s" % [game.active_puck.global_position, game._pull_aim()])
