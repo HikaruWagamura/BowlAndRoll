@@ -8,8 +8,8 @@ const NOTE := "user://pace.cfg"
 ## share of the short grass, sharpness of the 3D, smooth edges, glow, shadows
 const STEPS := [
 	[1.0, 1.0, true, true, true],
-	[1.0, 0.85, true, false, true],
-	[0.5, 0.75, true, false, true],
+	[0.65, 0.82, true, false, true],
+	[0.35, 0.72, true, false, true],
 	[0.0, 0.68, false, false, true],
 	[0.0, 0.58, false, false, false],
 ]
