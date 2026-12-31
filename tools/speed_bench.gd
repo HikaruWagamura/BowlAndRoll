@@ -5,6 +5,8 @@ func run(m) -> void:
 	main = m
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	main.profile.player_name = "Hikaru"
+	main.profile.name_claimed = true
 	await get_tree().create_timer(3.0).timeout
 
 	for s in ["hub", "home", "career", "shop", "disc", "setup", "home"]:
@@ -17,7 +19,7 @@ func run(m) -> void:
 			print("BENCH open %s call=%.0fms two_frames=%.0fms" % [s, a / 1000.0, (Time.get_ticks_usec() - t) / 1000.0])
 			await get_tree().create_timer(1.0).timeout
 			await _rate("menu " + s)
-	for r in ["lawn", "crokinole"]:
+	for r in ["crokinole", "lawn"]:
 		var t := Time.get_ticks_usec()
 		main._play({"rink": r, "live": r == "lawn", "live_host": true, "opponent": "ai", "rival": "Marlow", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 7, "weather_mode": "off", "level": 0})
 		var a := Time.get_ticks_usec() - t
@@ -58,7 +60,7 @@ func run(m) -> void:
 		await _rate("no glow/green")
 		env.glow_enabled = false
 		print("BENCH nodes sky=%s" % env.sky)
-	if OS.get_environment("POSTERS") == "1":
+	if true:
 		for row in main.menu.ClubEconomy.ARENAS:
 			main.menu.rink_poster.request(str(row["id"]))
 		while not main.menu.rink_poster.idle():
