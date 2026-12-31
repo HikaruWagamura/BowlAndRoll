@@ -141,9 +141,11 @@ void fragment() {
 	// drawing a second set of rings on top of them.
 	float shine = 1.0;
 	if (look == 0) {
+		// Deeper colour under the lacquer, richest away from the join.
+		paint = mix(paint, paint * paint * 1.25 + paint * 0.12, 0.62);
 		vec3 grain = rel / max(pole_half, 0.001);
 		// The pale half is stone, not plain white.
-		float set_in = side < 1.0 ? chips(grain * 5.0, 0.30) * 0.75 + chips(grain * 11.0 + 4.0, 0.24) * 0.45 : 0.0;
+		float set_in = side < 1.0 ? chips(grain * 5.0, 0.55) * 0.85 + chips(grain * 10.0 + 4.0, 0.45) * 0.55 : 0.0;
 		vec3 pale = color_b.rgb * vec3(0.60, 0.585, 0.57);
 		pale = mix(pale, mix(color_a.rgb, vec3(0.55), 0.18), clamp(set_in, 0.0, 1.0) * 0.85);
 		paint = mix(paint, pale, 1.0 - side);
@@ -152,7 +154,7 @@ void fragment() {
 		float gaa = max(fwidth(along_n), 0.002);
 		float inlay = 1.0 - smoothstep(0.022, 0.022 + gaa, off);
 		float lip = (1.0 - smoothstep(0.036, 0.036 + gaa, off)) - inlay;
-		paint = mix(paint, vec3(0.95, 0.66, 0.22), inlay);
+		paint = mix(paint, vec3(0.66, 0.38, 0.09), inlay);
 		paint *= 1.0 - max(lip, 0.0) * 0.55;
 		shine = 1.0 + inlay * 1.4;
 	}
@@ -162,9 +164,9 @@ void fragment() {
 	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	vec3 r = reflect(-eye, wn);
 	float skim = pow(1.0 - clamp(dot(wn, eye), 0.0, 1.0), 4.0);
-	float key = smoothstep(0.945, 0.968, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
+	float key = smoothstep(0.955, 0.974, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
 	float strip = smoothstep(0.984, 0.992, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
-	coat = grounds(r) * (0.035 + 0.46 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.26 + strip * 0.18);
+	coat = grounds(r) * (0.020 + 0.40 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.26 + strip * 0.18);
 	coat *= 1.0 - crease;
 	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint;
 	ALBEDO = paint;
@@ -181,5 +183,7 @@ void light() {
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * reach * 0.92;
 	vec3 h = normalize(LIGHT + VIEW);
 	float spark = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(320.0, 40.0, ROUGHNESS));
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * (coat * 0.62 + bounce * 0.8 + vec3(spark * 0.45 * ATTENUATION));
+	// The sun carries the reflections. A floodlight only adds its own spark.
+	float whole = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
+	SPECULAR_LIGHT += LIGHT_COLOR / PI * ((coat * 0.62 + bounce * 0.30) * whole + vec3(spark * 0.45 * ATTENUATION));
 }

@@ -118,6 +118,7 @@ jobs:
           timeout 840 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --matchshot > match.log 2>&1
           echo "exit $?"
           grep -vE "^\s*$|Mesa|libEGL" match.log | head -200
+          echo "---- results"; grep -E "^(MATCH|PREMIUM)|SHADER ERROR" match.log
       - name: Small copies in the log
         if: always()
         run: |
