@@ -9,6 +9,10 @@ on:
   push:
     branches:
       - claude/premium-menus-ranked
+      - claude/match-graphics
+      - claude/match-polish
+      - claude/combined
+      - claude/combined-match
 
 permissions:
   contents: read
@@ -93,3 +97,42 @@ jobs:
         run: |
           grep -q "PREMIUM PASS" shots.log
           ! grep -q "SCRIPT ERROR" shots.log import.log
+
+  match:
+    name: Match
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: A screen to draw on
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 > /dev/null
+      - name: Import
+        run: |
+          godot --headless --path . --import > import.log 2>&1 || true
+          grep -nE "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -40 || true
+      - name: Photograph both games being played
+        shell: bash
+        run: |
+          set +e
+          ( while sleep 5; do grep -q "SCRIPT ERROR: Parse Error" match.log 2>/dev/null && sleep 5 && pkill -f matchshot; done ) &
+          timeout 840 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --matchshot > match.log 2>&1
+          echo "exit $?"
+          grep -vE "^\s*$|Mesa|libEGL" match.log | head -200
+          echo "---- results"; grep -E "^(MATCH|PREMIUM)|SHADER ERROR" match.log
+      - name: Small copies in the log
+        if: always()
+        run: |
+          for f in /tmp/premium-shots/small/*.jpg; do echo "PIC $(basename "$f") $(base64 -w0 "$f")"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: match-shots
+          path: /tmp/premium-shots
+          retention-days: 14
+      - name: Verdict
+        run: |
+          grep -q "MATCH PASS" match.log
+          ! grep -q "SCRIPT ERROR" match.log import.log

@@ -119,8 +119,12 @@ func weigh(from: Vector2, to: Vector2, power: float) -> float:
 					if mine[i] != mine[j]:
 						hit = true
 					var give := n * push * (1.0 + Metrics.DISC_RESTITUTION) * 0.5
-					v -= give
-					speed[j] += give
+					# The same rub the real discs have, so thin hits come out true.
+					var side := Vector2(-n.y, n.x)
+					var slip := (v - speed[j]).dot(side)
+					var rub := side * signf(slip) * minf(absf(slip) / 6.0, Metrics.GRAZE * give.length())
+					v -= give + rub
+					speed[j] += give + rub
 			speed[i] = v
 		if not live:
 			break

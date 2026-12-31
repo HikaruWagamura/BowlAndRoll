@@ -99,6 +99,7 @@ var gesture
 var fan
 var cue
 var cue_blocks
+var dash
 var cue_solid
 var cue_kind := 0
 var _cue_compare := false
@@ -187,6 +188,11 @@ func _ready() -> void:
 	disc.shot_started.connect(_on_disc_shot_started)
 	disc.shot_stopped.connect(_on_disc_shot_stopped)
 	disc.impacted.connect(_on_disc_impacted)
+	feel.crowd_up.connect(func(level: float) -> void: rink.cheer(level, 1.2 + level * 1.8))
+	feel.murmur(true)
+	BowlScript.my_side = _you_side() % 2
+	ui.skin.bowl_wanted.connect(_wear_bowl)
+	ui.skin.stock_shelf(_player_profile())
 	ui.reset_requested.connect(_on_reset_requested)
 	ui.next_level_requested.connect(_on_next_level_requested)
 	ui.bias_cycle_requested.connect(_on_bias_cycle_requested)
@@ -280,6 +286,8 @@ func _process(delta: float) -> void:
 			fastest = maxf(fastest, body.velocity.length())
 	if feel != null:
 		feel.set_roll(fastest / DiscScript.MAX_SPEED)
+		# They go quiet while the last bowl of an end runs in.
+		feel.hush(disc != null and disc.shot_in_progress and not delivering_jack and throws_left <= 1)
 	_tick_live_clock(delta)
 	if weather != null:
 		weather.tick(delta)
@@ -290,6 +298,11 @@ func _process(delta: float) -> void:
 		var head_at: Vector3 = jack.global_position if jack != null and jack.visible else disc.global_position
 		rink.note_delivery(disc.global_position, disc.velocity, disc.shot_in_progress, mat, head_at, disc.is_aiming)
 		_sync_head_rings()
+		var cam: Camera3D = rink.view_camera()
+		if ui != null and ui.skin != null and cam != null and jack != null:
+			var over: Vector3 = jack.global_position + Vector3(0.0, 0.62, 0.0)
+			var tell: bool = jack.visible and not delivering_jack and not disc.shot_in_progress and disc.visible and not rink.overview and gesture != null and str(gesture.phase) != "busy" and not cam.is_position_behind(over)
+			ui.skin.over_jack(cam.unproject_position(over) if tell else Vector2.ZERO, _distance(disc.global_position, jack.global_position), tell)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -359,6 +372,25 @@ func _home_pace() -> float:
 	bag = bag.duplicate()
 	bag["arena"] = _match_arena_id(bag)
 	return ClubEconomy.pace_of(bag)
+
+
+## A different one of your own bowls, picked during the match. Bowls you have
+## already sent change with it, so the head still shows whose is whose.
+func _wear_bowl(slot: int) -> void:
+	var profile = _player_profile()
+	if profile == null or disc == null or disc.shot_in_progress:
+		return
+	profile.bowl_slot = slot
+	profile.bowl_skin = profile.slot_skin(slot)
+	profile.bowl_color = profile.slot_color(slot)
+	profile.save_profile()
+	get_tree().root.set_meta("flickdisc_kit", profile.kit())
+	feel.tap()
+	disc._paint_club_bowl()
+	for body in settled + rack:
+		if body != null and is_instance_valid(body) and not body.is_jack:
+			body._paint_club_if_custom(int(body.palette_index) if body.get("palette_index") != null else int(body.side))
+	ui.skin.stock_shelf(profile)
 
 
 func _player_profile():
@@ -545,6 +577,9 @@ func _wire_shot() -> void:
 	ui.add_child(fan)
 	cue_blocks = preload("res://scripts/aim_cue.gd").new()
 	cue_blocks.name = "AimCueBlocks"
+	dash = preload("res://scripts/premium/aim_dash.gd").new()
+	dash.name = "AimDash"
+	add_child(dash)
 	add_child(cue_blocks)
 	cue_solid = preload("res://scripts/aim_cue_solid.gd").new()
 	cue_solid.name = "AimCueSolid"
@@ -780,9 +815,16 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		var rim := cam.unproject_position(live_pos + Vector3(cos(ang), 0.2, sin(ang)) * disc.radius)
 		bowl_r = maxf(bowl_r, centre.distance_to(rim))
 	fan.present(bowl_px, power, 0.0, false, -PI * 0.5, 120.0)
+	var shown_dash := false
 	if rink != null and rink.overview:
 		if cue != null:
 			cue.clear()
+	elif cue != null and cue_kind == 0:
+		cue.clear()
+		if live and not delivering_jack or pulling:
+			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
+			dash.lay(points, 0.24, 10.5 if pulling else 5.0, 0.30, 0.034, power if pulling else 0.0)
+			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:
 			cue.present(disc.grass_cue(power), power, disc.aim_direction)
@@ -792,6 +834,8 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 			cue.clear()
 	elif cue != null:
 		cue.clear()
+	if not shown_dash:
+		dash.clear()
 	fan.set_cue(PackedVector2Array(), PackedFloat32Array(), false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
@@ -1641,9 +1685,14 @@ func _paint_closest() -> void:
 			best = body
 	if best != null and best.has_method("set_scoring"):
 		best.set_scoring(true)
+	if best == null:
+		rink.lead_with(0)
+	else:
+		rink.lead_with(1 if int(best.side) == _you_side() else 2)
 
 
 func _clear_closest() -> void:
+	rink.lead_with(0)
 	for body in settled:
 		if body != null and is_instance_valid(body) and body.has_method("set_scoring"):
 			body.set_scoring(false)
@@ -1708,6 +1757,11 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	if speed > 0.9:
+		rink.spray(disc.global_position, (speed - 0.9) / 3.5)
+	if speed > 1.2:
+		rink.kick((speed - 1.2) / 3.5)
+		rink.cheer(0.22 if speed < 2.6 else 0.5, 1.1)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
 		if _side() == _you_side():

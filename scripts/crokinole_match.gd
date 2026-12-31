@@ -13,7 +13,11 @@ const ScoreScript = preload("res://scripts/crokinole_score.gd")
 const BrainScript = preload("res://scripts/crokinole_brain.gd")
 const PuckScript = preload("res://scripts/puck.gd")
 const FeelScript = preload("res://scripts/feel.gd")
-const WoodScript = preload("res://scripts/crok_sound.gd")
+const TableScene := preload("res://scripts/premium/table_scene.gd")
+const DashScript := preload("res://scripts/premium/aim_dash.gd")
+const TableDisc := preload("res://scripts/premium/table_disc.gd")
+const CLOSE_EYE := Vector3(0.05, 0.72, 1.24)
+const CLOSE_LOOK := Vector3(0.0, 0.10, -0.24)
 
 var disc
 var ui
@@ -39,7 +43,6 @@ var goal_sent := false
 var match_reported := false
 var player_tint := Color("#d4222a")
 var feel
-var wood
 var _said_wait := 0.0
 var _jolt := 0.0
 var gesture
@@ -76,6 +79,12 @@ const LENS := {
 	"aim": {"back": 1.12, "up": 0.98, "fov": 50.0, "ahead": 0.74},
 	"pull": {"back": 0.84, "up": 0.66, "fov": 50.0, "ahead": 0.86},
 }
+var table
+var dash
+var _rack: Array = []
+var _close := 0.0
+var _close_want := 0.0
+var _slow := 1.0
 const PULL_BACK := 0.42
 const AIM_CONE := 0.58
 const CURSOR_SPAN := 0.09
@@ -93,10 +102,9 @@ func _ready() -> void:
 	feel = FeelScript.new()
 	feel.name = "Feel"
 	add_child(feel)
-	wood = WoodScript.new()
-	wood.name = "Wood"
-	add_child(wood)
 	_setup_view()
+	table = get_node("Board").get("table")
+	feel.murmur(true)
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
 	disc.shot_started.connect(_on_disc_shot_started)
@@ -127,27 +135,24 @@ func _process(delta: float) -> void:
 	_move_lens(delta)
 	_sync_fan()
 
+
 func _setup_view() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#1A0C12")
+	environment.background_color = Color("#0B1028")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#E8C8B0")
-	environment.ambient_light_energy = 0.42
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 0.96
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.22
-	environment.glow_strength = 0.52
-	environment.glow_bloom = 0.03
-	environment.glow_hdr_threshold = 1.18
+	environment.ambient_light_color = Color("#FFEFE0")
+	environment.ambient_light_energy = 0.62
+	environment.sky = TableScene.mirror()
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# The board's light is in its picture, so nothing here may bend it.
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
 
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
-	camera.fov = 44.0
 	camera.near = 0.04
 	camera.far = 24.0
 	camera.current = true
@@ -161,22 +166,24 @@ func _setup_view() -> void:
 	add_child(_line_glow)
 
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
-	key.light_color = Color("#fff3e4")
-	key.light_energy = 1.05
-	key.shadow_enabled = true
-	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 8.0
-	key.shadow_bias = 0.04
-	key.shadow_normal_bias = 1.1
+	key.rotation_degrees = Vector3(-58.0, -32.0, 0.0)
+	key.light_color = Color("#fff1de")
+	key.light_energy = 0.85
+	key.shadow_enabled = false
 	add_child(key)
 
-	var fill := OmniLight3D.new()
-	fill.position = Vector3(0.2, 1.5, 0.9)
-	fill.light_color = Color("#ffe8d0")
-	fill.light_energy = 0.22
-	fill.omni_range = 4.5
-	add_child(fill)
+
+## A disc that is about to drop, or just miss, gets a held breath.
+func _pace_now() -> float:
+	for puck in pucks:
+		if puck.removed or puck.sunk or puck.in_ditch or not puck.moving:
+			continue
+		var gap: float = puck.flat().length()
+		var speed: float = Vector2(puck.velocity.x, puck.velocity.z).length()
+		if gap < Metrics.HOLE_RADIUS * 3.2 and speed < 1.15 and speed > 0.06:
+			return 0.36
+	return 1.0
+
 
 func _frame_table() -> void:
 	_eye_set = false
@@ -245,11 +252,14 @@ func _move_lens(delta: float) -> void:
 	_eye = _eye.lerp(eye, k)
 	_look = _look.lerp(look, k)
 	_zoom = lerpf(_zoom, fov, k)
-	camera.fov = _zoom
 	# A hard knock gives the table a short bump.
 	_jolt = _jolt * exp(-delta * 13.0) if _jolt > 0.01 else 0.0
 	var bump := Vector3(0.0, sin(Time.get_ticks_msec() * 0.085) * _jolt * 0.011, 0.0)
-	camera.look_at_from_position(_eye + bump, _look + bump * 0.4, Vector3.UP)
+	# A twenty takes you down to the hole and back.
+	_close = move_toward(_close, _close_want, delta * (3.2 if _close_want > _close else 2.2))
+	var near := smoothstep(0.0, 1.0, _close)
+	camera.fov = lerpf(_zoom, 38.0, near)
+	camera.look_at_from_position(_eye.lerp(CLOSE_EYE, near) + bump, _look.lerp(CLOSE_LOOK, near) + bump * 0.4, Vector3.UP)
 
 
 ## The pull, as an angle off the line to the hole. Small corrections turn
@@ -287,10 +297,11 @@ func _shooting_line() -> ArrayMesh:
 
 func _physics_process(delta: float) -> void:
 	_said_wait = maxf(0.0, _said_wait - delta)
-	wood.slide(_quickest() if resolving else 0.0, delta)
+	feel.set_slide(_quickest() / Metrics.MAX_SPEED if resolving else 0.0)
 	if not resolving:
 		return
-	var remaining := delta
+	_slow = lerpf(_slow, _pace_now(), 0.35)
+	var remaining := delta * _slow
 	while remaining > 0.00001:
 		var step := minf(1.0 / 120.0, remaining)
 		_substep(step)
@@ -337,8 +348,9 @@ func _update_surface(puck) -> void:
 		return
 	var distance: float = puck.flat().length()
 	if not puck.in_ditch and distance > Metrics.SURFACE_RADIUS - Metrics.DISC_RADIUS * 0.25:
-		puck.in_ditch = true
-		wood.ditch(puck.velocity.length())
+		puck.enter_ditch()
+		if feel != null:
+			feel.board("drop", 1.6)
 		if puck == shooting_puck and ui != null:
 			ui.slap("out")
 	if puck.in_ditch:
@@ -407,10 +419,24 @@ func _solve_pucks() -> void:
 				var impulse := approach * (1.0 + Metrics.DISC_RESTITUTION) * 0.5
 				first.velocity -= Vector3(normal.x, 0.0, normal.y) * impulse
 				second.velocity += Vector3(normal.x, 0.0, normal.y) * impulse
+				_graze(first, second, normal, impulse)
 				first.moving = true
 				second.moving = true
 				first.stop_timer = 0.0
 				second.stop_timer = 0.0
+
+## Wood drags on wood, so a thin hit throws the struck disc off line a touch
+## and leaves both of them turning.
+func _graze(first, second, normal: Vector2, impulse: float) -> void:
+	var along := Vector2(-normal.y, normal.x)
+	var slip := Vector2(first.velocity.x - second.velocity.x, first.velocity.z - second.velocity.z).dot(along)
+	slip += (float(first.whirl) + float(second.whirl)) * Metrics.DISC_RADIUS
+	var drag := signf(slip) * minf(absf(slip) / 6.0, Metrics.GRAZE * impulse)
+	first.velocity -= Vector3(along.x, 0.0, along.y) * drag
+	second.velocity += Vector3(along.x, 0.0, along.y) * drag
+	first.whirl -= drag * 2.0 / Metrics.DISC_RADIUS
+	second.whirl -= drag * 2.0 / Metrics.DISC_RADIUS
+
 
 func _solve_rail() -> void:
 	var limit := Metrics.DITCH_OUTER - Metrics.DISC_RADIUS
@@ -433,13 +459,13 @@ func _solve_rail() -> void:
 		var normal := spot.normalized()
 		puck.set_flat(normal * limit)
 		if not puck.in_ditch:
-			puck.in_ditch = true
-			puck.position.y = Metrics.DITCH_Y
+			puck.enter_ditch()
 		var velocity := Vector2(puck.velocity.x, puck.velocity.z)
 		var outward := velocity.dot(normal)
 		if outward > 0.0:
 			velocity -= normal * outward * (1.0 + Metrics.RAIL_RESTITUTION)
-			wood.ditch(outward)
+			if outward > 0.25 and feel != null:
+				feel.board("rail", outward)
 			puck.velocity = Vector3(velocity.x, 0.0, velocity.y)
 			puck.moving = true
 			puck.stop_timer = 0.0
@@ -452,8 +478,10 @@ func _solve_holes() -> void:
 		# The cup is only a little wider than the disc, so the centre has to be over it.
 		if puck.flat().length() <= Metrics.HOLE_CATCH and speed < Metrics.HOLE_SPEED:
 			puck.sink_into_hole()
-			wood.drop()
-			feel._vibrate(26)
+			if feel != null:
+				feel.board("hole", 3.0)
+			if table != null:
+				table.twenty()
 			if puck == shooting_puck and ui != null:
 				ui.slap("hole")
 
@@ -549,6 +577,9 @@ func _wire_shot() -> void:
 	# is not, so keep them at a locked board scale.
 	cue.set_size_scale(0.34)
 	add_child(cue)
+	dash = DashScript.new()
+	dash.name = "AimDash"
+	add_child(dash)
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -726,6 +757,7 @@ func _sync_direct() -> void:
 	var cursor_at := camera.unproject_position(live_pos + Vector3(0.0, 0.06, 0.0))
 	fan.present(cursor_at, power, 0.0, false, -PI * 0.5, 80.0)
 	var aim: Vector3 = _pull_aim() if pulling else _aim_from(0.0)
+	ui.hud.pulling = pulling
 	_paint_cue(live, pulling, power, aim)
 	fan.set_dots(PackedVector2Array(), false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
@@ -761,16 +793,14 @@ func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
 		return
 	if not live:
 		cue.clear()
+		dash.clear()
 		return
-	var shown := power if pulling else 0.22
-	_layout_pace_cue(_pace_heads(power if pulling else 0.0))
-	if disc != null:
-		disc.preview_take(aim, maxf(shown, 0.12))
-		var path: PackedVector3Array = disc.cue_points(shown)
-		if path.size() >= 2:
-			cue.present(path, shown)
-			return
 	cue.clear()
+	var from := _rest_pos()
+	from.y = 0.0
+	var toward := Vector3(aim.x, 0.0, aim.z).normalized()
+	var reach := 0.42 if not pulling else lerpf(0.34, 1.75, power)
+	dash.lay(PackedVector3Array([from, from + toward * reach]), Metrics.DISC_RADIUS * 1.5, reach, 0.21, 0.006, power if pulling else 0.0, true)
 
 
 func _clear_pucks() -> void:
@@ -912,6 +942,14 @@ func _on_table_settled() -> void:
 	ui.show_landed(shot_points, sunk, ditched, foul)
 	_show_board()
 	_check_shot_goal()
+	_crowd_says(shot_points, sunk, ditched, foul)
+	if sunk and not _test_hold_turns:
+		var token := _ai_token
+		await _show_twenty()
+		if not is_inside_tree() or token != _ai_token:
+			return
+	if foul == "":
+		_park_twenties()
 	if _test_hold_turns:
 		return
 	if ai_turn:
@@ -959,6 +997,33 @@ func _ditch_spot(puck) -> Vector2:
 		if clear:
 			return spot
 	return Vector2.from_angle(base) * r
+
+
+func _crowd_says(shot_points: int, sunk: bool, ditched: bool, foul: String) -> void:
+	if feel == null or table == null:
+		return
+	var yours: bool = shooting_puck != null and bool(shooting_puck.is_player)
+	if sunk:
+		feel.swell(1.0 if yours else 0.6)
+	elif foul != "" or ditched:
+		if yours:
+			feel.crowd.play("ooh")
+	elif shot_points >= 15:
+		table.react(0.55 if yours else 0.25)
+		feel.swell(0.5 if yours else 0.25)
+
+
+## Down to the hole for a moment, then back to your seat.
+func _show_twenty() -> void:
+	var token := _ai_token
+	_close_want = 1.0
+	if gesture != null:
+		gesture.busy()
+	ui.shout_twenty(shooting_puck != null and bool(shooting_puck.is_player))
+	await get_tree().create_timer(1.75).timeout
+	_close_want = 0.0
+	if token == _ai_token and is_inside_tree():
+		await get_tree().create_timer(0.45).timeout
 
 
 func _begin_opponent_shot() -> void:
@@ -1091,7 +1156,6 @@ func _apply_shot_rules() -> String:
 		if ui != null:
 			ui.slap("foul")
 		return "no_hit"
-	_park_twenties()
 	return ""
 
 
@@ -1136,7 +1200,30 @@ func _rule_prompt(for_opponent: bool) -> String:
 	return "BOARD CLEAR  ·  REACH 15 OR THE 20"
 
 func _show_board() -> void:
+	_fill_rack()
 	ui.show_match_status(end_number, discs_left, _side_total(true), _side_total(false), match_you, match_them, opponent_left)
+
+## The discs you have not played yet, waiting along the rail in front of you.
+func _fill_rack() -> void:
+	if table == null:
+		return
+	if _rack.is_empty():
+		var rail := (Metrics.DITCH_OUTER + 17.1 * Metrics.INCH) * 0.5
+		for yours in [true, false]:
+			var line: Array = []
+			for i in Metrics.DISCS_PER_PLAYER - 1:
+				var spare = TableDisc.new()
+				table.add_child(spare)
+				spare.dress(yours)
+				spare.position = Vector3((float(i) - 3.0) * Metrics.DISC_RADIUS * 2.2, 0.079 + Metrics.DISC_CENTER_Y, rail if yours else -rail)
+				line.append(spare)
+			_rack.append(line)
+	var waiting: int = discs_left - (1 if active_puck != null and not resolving else 0)
+	for i in _rack[0].size():
+		_rack[0][i].visible = i < waiting
+	for i in _rack[1].size():
+		_rack[1][i].visible = i < opponent_left
+
 
 func _present_end() -> void:
 	var you_items := _side_items(true)
@@ -1167,20 +1254,20 @@ func _present_end() -> void:
 	_check_match_winner()
 
 func _flick_feel(power: float) -> void:
-	wood.flick(power)
-	feel._vibrate(int(lerpf(10.0, 22.0, power)))
+	feel.board("flick", 1.0 + power * 3.0)
 
 
 func _hit(speed: float, kind: String = "disc") -> void:
+	if feel != null:
+		feel.board("peg" if kind == "peg" else "click", speed)
 	var hard := clampf(speed / 3.4, 0.0, 1.0)
-	var sounded: bool = wood.peg(speed) if kind == "peg" else wood.knock(speed)
-	if sounded:
-		feel._vibrate(int(lerpf(6.0, 34.0, hard)))
-		if hard > 0.45:
-			_jolt = maxf(_jolt, hard)
-		if kind != "peg" and speed > 2.8 and _said_wait <= 0.0:
-			_said_wait = 0.5
-			feel.rib("knock", true)
+	if hard > 0.45:
+		_jolt = maxf(_jolt, hard)
+	if kind != "peg" and speed > 2.8 and _said_wait <= 0.0:
+		_said_wait = 0.5
+		feel.rib("knock", true)
+	if table != null and speed > 1.6 and kind != "peg":
+		table.react(0.30)
 	if ui == null:
 		return
 	if kind == "peg":
