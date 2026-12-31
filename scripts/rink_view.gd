@@ -9,6 +9,7 @@ const DITCH_W := 0.88
 ## Crystal Mark 2 m mark, plus extra grass so a knock toward the
 ## ditch has room before it falls in. Law 9.2 / 56.5 use this T.
 const TEE_FROM_DITCH := 8.0
+const ArenaScene := preload("res://scripts/premium/arena_scene.gd")
 const SHORT_MIN := 14.0
 const SHORT_MAX := 28.0
 const LONG_MIN := 44.0
@@ -122,9 +123,35 @@ var _pavilion: Node3D
 var _marquee: Node3D
 
 
+## The banks, the lights and the short grass. Not on the long green.
+var arena_set
+var _sky_top := Color(0.34, 0.60, 0.95)
+var _sky_low := Color(0.62, 0.80, 0.96)
+var _sun_tint := Color(1.0, 0.96, 0.88)
+var _sun_power := 1.22
+var _fill_power := 0.48
+var _air := Color(0.82, 0.90, 0.98)
+var _haze := Color(0.76, 0.86, 0.95)
+var _shove := Vector2.ZERO
+
+
+func _packed() -> bool:
+	return LENGTH <= 120.0
+
+
+## A heavy knock moves the lens a touch.
+func kick(amount: float) -> void:
+	_shove += Vector2(randf_range(-1.0, 1.0), randf_range(-0.8, 0.2)) * 0.05 * clampf(amount, 0.0, 1.0)
+
+
+func cheer(level: float, seconds: float = 1.8) -> void:
+	if arena_set != null and not arena_indoor:
+		arena_set.react(level, seconds)
+
+
 func _ready() -> void:
 	_grass_shader = load("res://shaders/grass.gdshader")
-	_lawn_tex = load("res://assets/grass/lawn_cut.jpg")
+	_lawn_tex = load("res://assets/premium/match/turf.webp")
 	_wood_shader = load("res://shaders/wood.gdshader")
 	_path_shader = load("res://shaders/path.gdshader")
 	_prepare_materials()
@@ -142,6 +169,12 @@ func _ready() -> void:
 	_build_marquee()
 	_build_indoor_hall()
 	_build_theme_bits()
+	if _packed():
+		arena_set = ArenaScene.new()
+		arena_set.name = "ArenaSet"
+		_outdoor_dress.add_child(arena_set)
+		arena_set.raise(HALF_WIDTH, DITCH_W, FAR_Z)
+		_dress_turf()
 	_build_head()
 
 
@@ -327,6 +360,13 @@ func _build_floods() -> void:
 		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
+func _dress_turf() -> void:
+	if arena_set == null or _green_mat == null:
+		return
+	var plain: bool = int(_green_mat.get_shader_parameter("pattern_mode")) == 0 and not bool(_green_mat.get_shader_parameter("carpet_surface"))
+	arena_set.turf(_green_mat.get_shader_parameter("stripe_a"), _green_mat.get_shader_parameter("stripe_b"), _green_mat.get_shader_parameter("stripe_width"), plain)
+
+
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
 	if not grass.is_empty():
 		_grass_a = grass.get("a", _grass_a)
@@ -336,11 +376,12 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 			var carpet := grass.has("pile")
 			_green_mat.set_shader_parameter("stripe_a", _grass_a)
 			_green_mat.set_shader_parameter("stripe_b", _grass_b)
-			_green_mat.set_shader_parameter("stripe_width", float(grass.get("width", 0.46)))
+			_green_mat.set_shader_parameter("stripe_width", float(grass.get("width", 0.46)) * (3.0 if pattern == 0 and not carpet else 1.0))
 			_green_mat.set_shader_parameter("pattern_mode", pattern)
 			_green_mat.set_shader_parameter("carpet_surface", carpet)
 			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
 			_green_mat.set_shader_parameter("use_grass_tex", not carpet and _lawn_tex != null)
+			_dress_turf()
 	if light.is_empty():
 		return
 	if arena_indoor:
@@ -435,6 +476,42 @@ func _paint_indoor_air(theme: String) -> void:
 
 
 func _paint_outdoor_theme(theme: String) -> void:
+	_air = Color(0.82, 0.90, 0.98)
+	_haze = Color(0.76, 0.86, 0.95)
+	if _env != null:
+		_env.ambient_light_color = _air
+		_env.fog_light_color = _haze
+	_aim_sun(theme == "club")
+	_paint_theme(theme)
+	if _sky_mat != null:
+		_sky_top = _sky_mat.sky_top_color
+		_sky_low = _sky_mat.sky_horizon_color
+	if _sun != null:
+		_sun_tint = _sun.light_color
+		_sun_power = _sun.light_energy
+	if _fill != null:
+		_fill_power = _fill.light_energy
+	if _env != null:
+		_air = _env.ambient_light_color
+		_haze = _env.fog_light_color
+	if arena_set != null:
+		arena_set.light(theme)
+		_theme_stands.visible = false
+		_clubhouse.visible = _clubhouse.visible and theme != "club" and theme != "night"
+	for cloud in _cloud_bits:
+		if cloud != null:
+			cloud.visible = theme != "club" and theme != "night" and theme != "pine_night"
+
+
+## Low and warm in the evening, high the rest of the day.
+func _aim_sun(evening: bool) -> void:
+	if _sun == null:
+		return
+	_sun.shadow_opacity = 0.46 if evening else 0.30
+	_sun.look_at_from_position(Vector3.ZERO, Vector3(0.62, -0.92, -0.30) if evening else Vector3(0.28, -1.2, -0.18), Vector3.UP)
+
+
+func _paint_theme(theme: String) -> void:
 	_hide_theme_props()
 	_set_night_air(false)
 	if _theme_sea != null:
@@ -603,13 +680,20 @@ func _paint_outdoor_theme(theme: String) -> void:
 			_paint_hills([Color(0.46, 0.42, 0.28), Color(0.36, 0.34, 0.22), Color(0.54, 0.48, 0.30)])
 			_paint_trim(Color(0.72, 0.28, 0.22), Color(0.48, 0.18, 0.16), Color(0.95, 0.82, 0.36))
 		_:
-			_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95)
-			_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96)
+			_sky_mat.sky_top_color = Color(0.50, 0.46, 0.68)
+			_sky_mat.sky_horizon_color = Color(0.90, 0.68, 0.64)
+			_sky_mat.ground_horizon_color = Color(0.62, 0.50, 0.50)
 			if _sun != null:
-				_sun.light_energy = 1.22
-				_sun.light_color = Color(1.0, 0.96, 0.88)
-			_paint_leaves([Color(0.20, 0.72, 0.28), Color(0.12, 0.55, 0.22), Color(0.32, 0.82, 0.30), Color(0.16, 0.62, 0.24)])
-			_paint_hills([Color(0.45, 0.58, 0.62), Color(0.40, 0.55, 0.50), Color(0.50, 0.62, 0.66)])
+				_sun.light_energy = 1.30
+				_sun.light_color = Color(1.0, 0.84, 0.62)
+			if _fill != null:
+				_fill.light_energy = 0.42
+				_fill.light_color = Color(0.72, 0.70, 1.0)
+			if _env != null:
+				_env.ambient_light_color = Color(0.88, 0.82, 0.92)
+				_env.fog_light_color = Color(0.86, 0.68, 0.66)
+			_paint_leaves([Color(0.16, 0.40, 0.20), Color(0.10, 0.32, 0.17), Color(0.24, 0.48, 0.22), Color(0.13, 0.36, 0.18)])
+			_paint_hills([Color(0.42, 0.42, 0.50), Color(0.36, 0.40, 0.44), Color(0.46, 0.45, 0.54)])
 			_paint_clubhouse(Color(0.95, 0.93, 0.88), Color(0.86, 0.84, 0.78), Color(0.28, 0.36, 0.48), Color(0.42, 0.24, 0.16), "BOWL & ROLL")
 			_paint_trim(Color(0.86, 0.74, 0.50), Color(0.68, 0.52, 0.30), Color(0.94, 0.86, 0.68))
 
@@ -712,23 +796,26 @@ func apply_weather(weather) -> void:
 	var wet := float(weather.rain_amount())
 	if wet > 0.04:
 		if _sky_mat != null:
-			_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.18, 0.22, 0.28), wet)
-			_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.38, 0.42, 0.46), wet)
+			_sky_mat.sky_top_color = _sky_top.lerp(Color(0.18, 0.22, 0.28), wet * 0.8)
+			_sky_mat.sky_horizon_color = _sky_low.lerp(Color(0.38, 0.42, 0.46), wet * 0.8)
 		if _env != null:
 			var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
 			_env.fog_density = lerpf(base_fog, 0.014, wet)
-			_env.fog_light_color = Color(0.76, 0.86, 0.95).lerp(Color(0.48, 0.52, 0.56), wet)
-			_env.ambient_light_color = Color(0.82, 0.90, 0.98).lerp(Color(0.42, 0.46, 0.50), wet)
+			_env.fog_light_color = _haze.lerp(Color(0.48, 0.52, 0.56), wet)
+			_env.ambient_light_color = _air.lerp(Color(0.42, 0.46, 0.50), wet)
 			_env.adjustment_brightness = lerpf(1.0, 0.78, wet)
 			_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
 		if _sun != null:
-			_sun.light_energy = lerpf(_sun.light_energy, 0.32, wet)
-			_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.70, 0.74, 0.80), wet)
+			_sun.light_energy = lerpf(_sun_power, minf(0.32, _sun_power), wet)
+			_sun.light_color = _sun_tint.lerp(Color(0.70, 0.74, 0.80), wet)
 		if _fill != null:
-			_fill.light_energy = lerpf(_fill.light_energy, 0.22, wet)
+			_fill.light_energy = lerpf(_fill_power, minf(0.22, _fill_power), wet)
+		if arena_set != null:
+			arena_set.wet(wet)
 	if _green_mat != null:
 		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.16, 0.34, 0.14), wet))
 		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.07, 0.24, 0.10), wet))
+		_dress_turf()
 	if _rain != null:
 		var heavy := wet >= 0.7
 		if _rain_mesh != null:
@@ -872,9 +959,11 @@ func _process(delta: float) -> void:
 			var to_head := _follow.distance_to(_head)
 			if to_head < 10.0:
 				var ease := 1.0 - clampf(to_head / 10.0, 0.0, 1.0)
-				goal_pos.y = lerpf(1.08, 1.55, ease)
-				goal_pos.z = _follow.z + lerpf(2.65, 3.6, ease)
-				goal_look.z = _follow.z - lerpf(4.8, 3.4, ease)
+				# Down and in as it reaches the head, so the last metre fills
+				# the screen and the crowd stands up behind it.
+				goal_pos.y = lerpf(1.08, 0.94, ease)
+				goal_pos.z = _follow.z + lerpf(2.65, 2.75, ease)
+				goal_look.z = _follow.z - lerpf(4.8, 3.6, ease)
 			response = 3.4
 		goal_fov = 42.0
 	elif _shot_live:
@@ -909,8 +998,11 @@ func _process(delta: float) -> void:
 	_cam_look = _cam_look.lerp(goal_look, blend)
 	_cam_fov = lerpf(_cam_fov, goal_fov, blend)
 	_cam_pos.y = maxf(_cam_pos.y, 0.42)
-	_camera.position = _cam_pos
+	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
+	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
 	_camera.fov = _cam_fov
+	if arena_set != null:
+		arena_set.track(_shot_pos, _shot_live)
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
 		_camera.look_at(_cam_look, Vector3.UP)
@@ -998,6 +1090,8 @@ func exit_overview() -> void:
 
 
 func reset_view() -> void:
+	if arena_set != null:
+		arena_set.lift_trail()
 	# New end, same light as the first. Do not ease back from the head
 	# shot — that high look made the green read as a dark shadow.
 	_head_hold = false
@@ -1066,11 +1160,11 @@ func _build_playing_surface() -> void:
 	_green_mat = _grass_material(
 		Color(0.40, 0.82, 0.20),
 		Color(0.16, 0.60, 0.16),
-		0.46,
+		1.4,
 		HALF_WIDTH,
 		0.1,
 		true,
-		0.85
+		1.1
 	)
 	surface.material_override = _green_mat
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1223,12 +1317,15 @@ func _build_surrounds() -> void:
 	_box(dress, Vector3(0.0, 0.03, FAR_Z - DITCH_W - 1.9), Vector3(2.1, 0.05, 2.0), _path_mat, Vector3.ZERO, false)
 
 	var hedge := _leaf_mats[1]
-	_hedge(HALF_WIDTH + DITCH_W + 1.45, -2.4, FAR_Z + 1.0, hedge)
-	_hedge(-HALF_WIDTH - DITCH_W - 1.45, -2.4, FAR_Z + 1.0, hedge)
+	var packed := _packed()
+	if not packed:
+		_hedge(HALF_WIDTH + DITCH_W + 1.45, -2.4, FAR_Z + 1.0, hedge)
+		_hedge(-HALF_WIDTH - DITCH_W - 1.45, -2.4, FAR_Z + 1.0, hedge)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4041
-	var tree_x := HALF_WIDTH + DITCH_W + 1.85
+	# The trees stand behind the banks.
+	var tree_x := HALF_WIDTH + DITCH_W + (8.0 if packed else 1.85)
 	var tree_count := 22 if LENGTH > 120.0 else 16
 	var tree_gap := (LENGTH - 10.0) / float(tree_count) if LENGTH > 120.0 else 3.9
 	for i in tree_count:
@@ -1237,6 +1334,8 @@ func _build_surrounds() -> void:
 		var scale_b := rng.randf_range(0.86, 1.16)
 		_tree(dress, Vector3(tree_x, 0.0, z), scale_a, rng)
 		_tree(dress, Vector3(-tree_x, 0.0, z + 0.8), scale_b, rng)
+		if packed:
+			continue
 		if i % 2 == 0:
 			_bench(dress, Vector3(path_x - 0.05, 0.0, z + 1.5), 1.0)
 			_bench(dress, Vector3(-path_x + 0.05, 0.0, z + 1.2), -1.0)
@@ -1247,12 +1346,14 @@ func _build_surrounds() -> void:
 		_flowers(dress, Vector3(-path_x - 0.28, 0.0, z - 0.2), rng)
 
 	# Outer row fills the upper corners once the green narrows.
-	if HALF_WIDTH < 8.0:
+	if HALF_WIDTH < 8.0 and not packed:
 		for i in 6:
 			var z := -14.0 - float(i) * 5.2
 			_tree(dress, Vector3(9.4, 0.0, z), rng.randf_range(1.05, 1.35), rng)
 			_tree(dress, Vector3(-9.6, 0.0, z + 1.6), rng.randf_range(1.05, 1.35), rng)
 
+	if packed:
+		return
 	var banner_x := HALF_WIDTH + DITCH_W + 0.35
 	var near_banner := "THE LONG\nGREEN" if LENGTH > 200.0 else "FLICK\nDISC"
 	var far_banner := "FIND THE\nMARK" if LENGTH > 200.0 else "DRAW\nTHE LINE"
@@ -1270,7 +1371,9 @@ func _build_surrounds() -> void:
 func _build_clubhouse() -> void:
 	var club := Node3D.new()
 	club.name = "Clubhouse"
-	club.position = Vector3(0.0, 0.0, FAR_Z - 5.6)
+	club.position = Vector3(0.0, 0.0, FAR_Z - (10.5 if _packed() else 5.6))
+	if _packed():
+		club.scale = Vector3.ONE * 1.4
 	_clubhouse = club
 	if _outdoor_dress != null:
 		_outdoor_dress.add_child(club)
@@ -1556,7 +1659,7 @@ func _build_theme_bits() -> void:
 	_theme_pylons.name = "ThemePylons"
 	_theme_pylons.visible = false
 	dress.add_child(_theme_pylons)
-	var side_x := HALF_WIDTH + 1.35
+	var side_x := HALF_WIDTH + (6.8 if _packed() else 1.35)
 	for z in [-8.0, -28.0, -48.0]:
 		_flood_tower(_theme_pylons, Vector3(side_x, 0.0, z), Vector3(0.3, 0.2, z - 8.0))
 		_flood_tower(_theme_pylons, Vector3(-side_x, 0.0, z + 3.5), Vector3(-0.3, 0.2, z - 4.0))
@@ -1728,7 +1831,8 @@ func _build_pavilion() -> void:
 	_pavilion = Node3D.new()
 	_pavilion.name = "Pavilion"
 	_pavilion.visible = false
-	_pavilion.position = Vector3(0.0, 0.0, FAR_Z - 6.2)
+	_pavilion.position = Vector3(0.0, 0.0, FAR_Z - (11.0 if _packed() else 6.2))
+	_pavilion.scale = Vector3.ONE * (1.3 if _packed() else 1.0)
 	var dress := _outdoor_dress if _outdoor_dress != null else self
 	dress.add_child(_pavilion)
 	var wall := _lit(Color(0.96, 0.95, 0.90), 0.7)
@@ -1750,7 +1854,8 @@ func _build_marquee() -> void:
 	_marquee = Node3D.new()
 	_marquee.name = "Marquee"
 	_marquee.visible = false
-	_marquee.position = Vector3(0.0, 0.0, FAR_Z - 6.4)
+	_marquee.position = Vector3(0.0, 0.0, FAR_Z - (11.5 if _packed() else 6.4))
+	_marquee.scale = Vector3.ONE * (1.4 if _packed() else 1.0)
 	var dress := _outdoor_dress if _outdoor_dress != null else self
 	dress.add_child(_marquee)
 	var cream := _lit(Color(0.96, 0.93, 0.84), 0.62)

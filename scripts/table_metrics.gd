@@ -16,7 +16,7 @@ const PEG_RADIUS := 0.1875 * INCH
 const PEG_RING := RING_15
 const DISC_HEIGHT := 0.030
 const DISC_CENTER_Y := 0.016
-const DITCH_Y := -0.006
+const DITCH_Y := -0.062
 const PLAYER_START_Z := 12.35 * INCH
 const LANE_HALF := 3.2 * INCH
 const DISCS_PER_PLAYER := 8
@@ -34,6 +34,8 @@ const DITCH_FRICTION := 0.08
 const PEG_RESTITUTION := 0.74
 const DISC_RESTITUTION := 0.9
 const RAIL_RESTITUTION := 0.4
+## How much of a knock goes sideways when two discs rub.
+const GRAZE := 0.10
 const STOP_SPEED := 0.055
 
 ## Filled when the paid crokinole pack is on the table. Pegs and buttons

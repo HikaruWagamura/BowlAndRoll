@@ -24,11 +24,11 @@ func _ready() -> void:
 	_mount_arrow()
 	_caption = Label.new()
 	_caption.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_caption.offset_top = -16.0
-	_caption.offset_bottom = -1.0
+	_caption.offset_top = -24.0
+	_caption.offset_bottom = -5.0
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_theme_font_override("font", FONT)
-	_caption.add_theme_font_size_override("font_size", 11)
+	_caption.add_theme_font_size_override("font_size", 15)
 	_caption.add_theme_color_override("font_color", Color("#fff6ff"))
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
@@ -62,10 +62,10 @@ func _draw_plate() -> void:
 	plate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.06, 0.12, 0.24, 0.90)
-	box.border_color = Color("#F5C84B")
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(12)
+	box.bg_color = Color(0.09, 0.17, 0.40, 0.94)
+	box.border_color = Color(0.62, 0.76, 1.0, 0.40)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(22)
 	plate.add_theme_stylebox_override("panel", box)
 	add_child(plate)
 
@@ -76,7 +76,7 @@ func _mount_arrow() -> void:
 	wrap.offset_left = 4.0
 	wrap.offset_top = 2.0
 	wrap.offset_right = -4.0
-	wrap.offset_bottom = -16.0
+	wrap.offset_bottom = -22.0
 	wrap.stretch = true
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(wrap)
@@ -145,11 +145,11 @@ func _named_mesh(node: Node, mesh_name: String) -> MeshInstance3D:
 
 func _arrow_mat() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 0.32, 0.58)
+	mat.albedo_color = Color(0.44, 0.90, 1.0)
 	mat.metallic = 0.42
 	mat.roughness = 0.28
 	mat.emission_enabled = true
-	mat.emission = Color(1.0, 0.22, 0.48)
+	mat.emission = Color(0.20, 0.62, 0.95)
 	mat.emission_energy_multiplier = 0.45
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
@@ -161,5 +161,5 @@ func _apply_hand() -> void:
 		# rest pose leans the other way, so flip it for FORE.
 		_holder.scale = Vector3(-1.0 if forehand else 1.0, 1.0, 1.0)
 	if _caption != null:
-		_caption.text = "FORE" if forehand else "BACK"
+		_caption.text = "Forehand" if forehand else "Backhand"
 		_caption.add_theme_color_override("font_color", Color("#ffe08a") if forehand else Color("#9be7ff"))

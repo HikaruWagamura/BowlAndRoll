@@ -1,0 +1,185 @@
+extends Node
+
+## Dresses the lawn HUD in the premium plates and puts it where your thumb is
+## not. ui_manager still owns every node and all the words.
+
+const Kit := preload("res://scripts/premium/premium_kit.gd")
+const AWAY := Vector2(-2000.0, -2000.0)
+
+var ui
+var _card: Control
+var _say: Label
+var _more: Label
+var _mph: Label
+var _seen := ""
+
+
+static func _bare(button: Control) -> void:
+	var none := StyleBoxEmpty.new()
+	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed", "panel"]:
+		button.add_theme_stylebox_override(state, none)
+
+
+func _back(node: Control, plate: String) -> Control:
+	_bare(node)
+	var made := Kit.plate(node, plate, 0, 0, 10, 10)
+	made.show_behind_parent = true
+	made.set_anchors_preset(Control.PRESET_FULL_RECT)
+	made.set_offsets_preset(Control.PRESET_FULL_RECT)
+	node.move_child(made, 0)
+	return made
+
+
+func wear(owner_ui) -> void:
+	ui = owner_ui
+	for button in [ui.menu_button, ui.reset_button, ui.sound_button, ui.camera_button, ui.overview_button]:
+		_back(button, "navy")
+		button.add_theme_font_override("font", Kit.EXTRA)
+		button.add_theme_color_override("font_color", Kit.WHITE)
+	_back(ui.next_button, "gold")
+	ui.next_button.add_theme_font_override("font", Kit.BLACK)
+	ui.next_button.add_theme_font_size_override("font_size", 24)
+	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+		ui.next_button.add_theme_color_override(state, Kit.GOLD_INK)
+	_back(ui.board, "card")
+	_back(ui.summary, "goldcard")
+	for label in [ui.board_you, ui.board_them]:
+		label.add_theme_font_override("font", Kit.EXTRA)
+		label.add_theme_color_override("font_color", Kit.WHITE)
+		label.add_theme_constant_override("outline_size", 0)
+	ui.board_race.add_theme_font_override("font", Kit.EXTRA)
+	ui.board_race.add_theme_color_override("font_color", Kit.SOFT)
+	ui.board_race.add_theme_constant_override("outline_size", 0)
+	ui.board_score.add_theme_constant_override("outline_size", 0)
+	for label in [ui.summary_title, ui.summary_shots, ui.summary_detail]:
+		label.add_theme_font_override("font", Kit.BLACK if label != ui.summary_detail else Kit.EXTRA)
+	ui.summary_shots.add_theme_constant_override("outline_size", 0)
+	ui.callout_title.add_theme_font_override("font", Kit.BLACK)
+	ui.callout_detail.add_theme_font_override("font", Kit.EXTRA)
+	for child in ui.callout.get_children():
+		if child is Panel:
+			_back(child, "goldcard")
+			break
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.02, 0.04, 0.12, 0.82)
+	track.border_color = Color(1, 1, 1, 0.42)
+	track.set_border_width_all(2)
+	track.set_corner_radius_all(16)
+	ui.power_track.add_theme_stylebox_override("panel", track)
+	var glass := _back(ui.weather_box, "card")
+	glass.name = "Glass"
+	_mph = Kit.text(ui.weather_box, "", 0, 38, 50, 18, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	_card = Kit.area(ui, 14, 700, 236, 62)
+	Kit.plate(_card, "card", 0, 0, 236, 62)
+	_say = Kit.text(_card, "", 14, 9, 210, 25, 17)
+	_more = Kit.text(_card, "", 14, 33, 210, 20, 13.5, Kit.SOFT, "bold")
+	_card.visible = false
+	for old in [ui.status_label, ui.score_label]:
+		old.modulate.a = 0.0
+	_pause_mark()
+
+
+func _pause_mark() -> void:
+	ui.menu_button.text = ""
+	var mark := Control.new()
+	mark.name = "Mark"
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mark.draw.connect(func() -> void:
+		var c := mark.size * 0.5 - Vector2(0, 1)
+		var h := minf(mark.size.y * 0.36, 25.0)
+		for x in [-9.0, 3.0]:
+			mark.draw_rect(Rect2(c + Vector2(x * h / 25.0, -h * 0.5), Vector2(7.0 * h / 25.0, h)), Color.WHITE)
+	)
+	mark.resized.connect(mark.queue_redraw)
+	ui.menu_button.add_child(mark)
+
+
+## Match layout only. The range keeps its own row of five.
+func lay(top: float, bottom: float, tall: float) -> void:
+	var s := Kit.S
+	var y := top + 2.0
+	ui.menu_button.position = Vector2(12 * s, y + 5.0 * s)
+	ui.menu_button.size = Vector2(48, 48) * s
+	ui.reset_button.position = AWAY
+	ui.sound_button.position = AWAY
+	ui.overview_button.position = Vector2(12 * s, y + 66.0 * s)
+	ui.overview_button.size = Vector2(48, 44) * s
+	ui.board.position = Vector2(69 * s, y)
+	ui.board.size = Vector2(246, 60) * s
+	ui.board_you.position = Vector2(8, 16) * s
+	ui.board_you.size = Vector2(66, 26) * s
+	ui.board_them.position = Vector2(172, 16) * s
+	ui.board_them.size = Vector2(66, 26) * s
+	for label in [ui.board_you, ui.board_them]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 19)
+	ui.board_race.position = Vector2(60, 38) * s
+	ui.board_race.size = Vector2(126, 17) * s
+	ui.board_race.add_theme_font_size_override("font_size", 16)
+	score()
+	ui.weather_box.position = Vector2(326 * s, y)
+	ui.weather_box.size = Vector2(52, 60) * s
+	ui.weather_compass.position = Vector2(9, 5) * s
+	ui.weather_compass.size = Vector2(34, 34) * s
+	ui._power_home = Vector2(16 * s, minf(tall * 0.40, 470.0))
+	ui.power_track.position = ui._power_home
+	_card.position = Vector2(14 * s, tall - bottom - 66.0 * s)
+	ui.next_button.offset_left = -181.0 * s
+	ui.next_button.offset_right = 181.0 * s
+	ui.next_button.offset_top = -62.0 * s - bottom
+	ui.next_button.offset_bottom = -4.0 * s - bottom
+
+
+func score() -> void:
+	if ui.board_score.text.contains("–"):
+		ui.board_score.position = Vector2(70, 4) * Kit.S
+		ui.board_score.size = Vector2(106, 34) * Kit.S
+		ui.board_score.add_theme_font_override("font", Kit.BLACK)
+		ui.board_score.add_theme_font_size_override("font_size", 37)
+		Kit.foil(ui.board_score)
+	else:
+		ui.board_score.material = null
+		ui.board_score.add_theme_font_override("font", Kit.EXTRA)
+
+
+## "SABLE TO BOWL  •  29s" reads better as a sentence.
+static func plain(line: String) -> String:
+	var parts := PackedStringArray()
+	for bit in line.split("•"):
+		var words := PackedStringArray()
+		for word in bit.strip_edges().split(" ", false):
+			var shouted: bool = word.length() > 1 and word == word.to_upper() and word != word.to_lower() and word != "AI"
+			words.append(word.to_lower() if shouted else word)
+		if words.size() > 0:
+			parts.append(" ".join(words))
+	var out := ", ".join(parts)
+	return out.substr(0, 1).to_upper() + out.substr(1)
+
+
+func _process(_delta: float) -> void:
+	if ui == null or _card == null:
+		return
+	var key := "%s|%s|%s|%s" % [ui.status_label.text, ui.score_label.text, ui.status_label.visible, ui.weather_mph.text]
+	if key == _seen:
+		return
+	_seen = key
+	_mph.visible = not ui._range_hud
+	_mph.text = "Still" if ui.weather_mph.text == "STILL" else "%s mph" % ui.weather_mph.text
+	var line := str(ui.status_label.text)
+	var under := str(ui.score_label.text)
+	_card.visible = ui.status_label.visible and line.strip_edges() != ""
+	if under.strip_edges() == "" and line.contains("•"):
+		var cut := line.find("•")
+		under = line.substr(cut + 1)
+		line = line.substr(0, cut)
+	_say.text = plain(line)
+	_more.text = plain(under)
+	var hurry: bool = ui.status_label.get_theme_color("font_color").r > 0.98
+	_say.add_theme_color_override("font_color", Kit.DOWN if hurry else Kit.WHITE)
+	# Long lines shrink before they are cut.
+	for pair in [[_say, 17.0], [_more, 13.5]]:
+		var size: float = pair[1]
+		while size > 11.0 and Kit.width_of(pair[0].text, size, "black") > 208.0:
+			size -= 0.5
+		pair[0].add_theme_font_size_override("font_size", int(round(size * Kit.S)))

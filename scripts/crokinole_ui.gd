@@ -42,9 +42,18 @@ var them_left := 8
 var rules_layer: Control
 var rules_button: Button
 
+const HudScript := preload("res://scripts/premium/board_hud.gd")
+const PauseSheet := preload("res://scripts/premium/pause_sheet.gd")
+var hud
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_make_scrim(Rect2(0.0, 0.0, 540.0, 108.0), Color(0.03, 0.02, 0.04, 0.72))
+	hud = HudScript.new()
+	hud.name = "BoardHud"
+	add_child(hud)
+	hud.pause_wanted.connect(_open_pause)
+	hud.rules_wanted.connect(_toggle_rules)
 
 	var menu_button := _make_button("MENU", Vector2(16.0, 10.0), Vector2(104.0, 32.0))
 	menu_button.add_theme_stylebox_override("normal", _button_style(Color("#F5C84B"), Color("#FFE9A0")))
@@ -85,10 +94,28 @@ func _ready() -> void:
 	rules_button.add_theme_font_size_override("font_size", 20)
 	rules_button.z_index = 50
 	rules_button.pressed.connect(_toggle_rules)
+	# The new board on top says all of this.
+	for old in [menu_button, level_label, throws_label, status_label, score_label, rules_button, power_track]:
+		old.modulate.a = 0.0
+		old.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_button.visible = false
+	rules_button.visible = false
+	reset_button.modulate.a = 0.0
+	reset_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## A disc in the hole.
+func shout_twenty(yours: bool) -> void:
+	hud.shout("20", "Straight in the hole" if yours else "They found the hole")
 
 func show_touch(level_number: int, discs_left: int, you_board: int = 0, far_board: int = 0, match_you: int = 0, match_them: int = 0, them_remaining: int = -1, rule: String = "") -> void:
 	hide_overview()
 	status_label.text = rule if rule != "" else "PULL BACK  •  LET GO TO SHOOT"
+	hud.low_card(true)
+	if rule.begins_with("THEIR"):
+		hud.say("Hit a red disc", "Miss them all and yours comes off")
+	else:
+		hud.say("Reach the 15 or the hole", "Pull back, then let go")
 	show_match_status(level_number, discs_left, you_board, far_board, match_you, match_them, them_remaining)
 	reset_button.text = "RESET"
 	reset_button.visible = true
@@ -131,6 +158,7 @@ func show_match_status(level_number: int, discs_left: int, you_board: int = 0, f
 	if them_remaining >= 0:
 		them_left = them_remaining
 	level_label.text = "ROUND %02d" % level_number
+	hud.board(you_board, far_board, level_number, discs_left, match_you, match_them)
 	if discs_left <= 0 and them_left <= 0:
 		throws_label.text = "ROUND"
 	else:
@@ -161,6 +189,7 @@ func show_power(ratio: float) -> void:
 		return
 	var amount := clampf(ratio, 0.0, 1.0)
 	_power_ratio = amount
+	hud.power(amount)
 	var inset := 5.0
 	var inner := maxf(power_track.size.y - inset * 2.0, 8.0)
 	var fill_w := maxf(power_track.size.x - inset * 2.0, 8.0)
@@ -216,9 +245,22 @@ func _paint_power_fill(amount: float) -> void:
 
 func show_in_motion() -> void:
 	_show_stop(false)
+	hud.say("Sliding", "")
 	status_label.text = "IN FLIGHT  •  PEGS AND DISCS ARE LIVE"
 
 func show_landed(shot_points: int, sunk: bool, ditched: bool, foul: String = "") -> void:
+	if foul == "no_hit":
+		hud.say("No hit", "That shot comes off, with all it moved")
+	elif foul == "not_inner":
+		hud.say("Short of the 15", "That shot comes off")
+	elif sunk:
+		hud.say("Twenty", "Straight in the hole")
+	elif shot_points > 0:
+		hud.say("Worth %d" % shot_points, "")
+	elif ditched:
+		hud.say("In the gutter", "Nothing for that one")
+	else:
+		hud.say("On the line", "A line counts as the lower ring")
 	if foul == "no_hit":
 		status_label.text = "NO HIT  •  SHOT AND EVERYTHING STRUCK COME OFF"
 	elif foul == "not_inner":
@@ -251,6 +293,7 @@ func show_end_overview(end_number: int, layout_name: String, you_items: Array, t
 	_show_stop(false)
 	show_rules(false)
 	overview.visible = true
+	hud.low_card(false)
 	overview_title.text = "ROUND %d" % end_number
 	overview_rules.text = "%s\nTHEIR DISC ON: YOU MUST HIT IT.\nBOARD CLEAR: REACH 15 OR THE 20.\n20 IN THE HOLE   •   15   •   10   •   5\nA DISC ON A LINE SCORES THE LOWER RING.\nROUND WINNER +2   •   TIE +1 EACH   •   4 ROUNDS." % layout_name.to_upper()
 	overview_body.text = ""
@@ -265,6 +308,7 @@ func show_bias(value: float) -> void:
 	current_bias = value
 
 func show_opponent() -> void:
+	hud.say("Their shot", "")
 	status_label.text = "OPPONENT TO PLAY"
 
 func _play_end_count(token: int, end_number: int, you_items: Array, them_items: Array, award_you: int, award_them: int, match_you: int, match_them: int, match_target: int, has_next: bool) -> void:
@@ -342,7 +386,7 @@ func _build_overview() -> void:
 
 	overview_panel = ColorRect.new()
 	overview_panel.size = overview.size
-	overview_panel.color = Color(0.035, 0.07, 0.1, 0.94)
+	overview_panel.color = Color(0.06, 0.11, 0.28, 0.96)
 	overview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overview.add_child(overview_panel)
 
@@ -405,29 +449,16 @@ func _build_pause() -> void:
 	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_layer.z_index = 40
 	add_child(pause_layer)
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.04, 0.02, 0.08, 0.82)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	pause_layer.add_child(dim)
-	var resume := Button.new()
-	resume.text = "RESUME"
-	resume.position = Vector2(70.0, 380.0)
-	resume.size = Vector2(400.0, 64.0)
-	resume.add_theme_font_size_override("font_size", 20)
-	resume.add_theme_stylebox_override("normal", _button_style(Color("#F5C84B"), Color("#FFE9A0")))
-	resume.add_theme_color_override("font_color", Color("#1A1208"))
-	resume.pressed.connect(_resume_game)
-	pause_layer.add_child(resume)
-	var hub := Button.new()
-	hub.text = "HUB"
-	hub.position = Vector2(70.0, 460.0)
-	hub.size = Vector2(400.0, 64.0)
-	hub.add_theme_font_size_override("font_size", 20)
-	hub.add_theme_stylebox_override("normal", _button_style(Color("#123849"), Color("#397d88")))
-	hub.add_theme_color_override("font_color", Color("#e9fbff"))
-	hub.pressed.connect(_leave_to_hub)
-	pause_layer.add_child(hub)
+	PauseSheet.fill(pause_layer, [
+		["Carry on", "gold", _resume_game],
+		["How to play", "navy", func() -> void:
+			_resume_game()
+			show_rules(true)],
+		["Replay the round", "navy", func() -> void:
+			_resume_game()
+			reset_requested.emit()],
+		["Leave the table", "navy", _leave_to_hub],
+	])
 
 
 func _open_pause() -> void:
@@ -489,8 +520,8 @@ func _build_rules() -> void:
 	card.size = Vector2(496.0, 780.0)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sheet := StyleBoxFlat.new()
-	sheet.bg_color = Color("#1a120e")
-	sheet.border_color = Color("#e8d2a8")
+	sheet.bg_color = Color("#142356")
+	sheet.border_color = Color("#6E8FE0")
 	sheet.set_border_width_all(2)
 	sheet.set_corner_radius_all(18)
 	card.add_theme_stylebox_override("panel", sheet)
@@ -522,7 +553,7 @@ func _build_rules() -> void:
 	body.add_theme_font_size_override("normal_font_size", 15)
 	body.add_theme_color_override("default_color", Color("#f4ece6"))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.text = "[center]You are cream. They are brown. Eight discs each.\nFour rounds make a game.[/center]\n\n[color=#c4a574]SHOOT[/color]\nSit your disc on your outer line. Slide it along that line, then pull back and let go. Three arrows is the starting pace. Four, then five, as you pull harder.\n\n[color=#c4a574]THEIR DISC IS ON[/color]\nYou must hit their colour, direct or off another disc. Miss, and your shot and every disc that was struck come off — even a 20.\n\n[color=#c4a574]BOARD CLEAR[/color]\nYour shot, or a disc it struck, must finish touching or inside 15, or go in the 20. If not, those discs come off.\n\n[color=#c4a574]SCORE[/color]\n20 in the hole  •  15  •  10  •  5\nA disc on a line scores the lower ring.\nTouch or cross the outer line and you are in the ditch — no score.\n20s sit in a pile and count at the end of the round.\n\n[color=#c4a574]THE ROUND[/color]\nBoard plus 20s. Winner +2. Tie +1 each."
+	body.text = "[center]You are blue. They are red. Eight discs each.\nFour rounds make a game.[/center]\n\n[color=#c4a574]SHOOT[/color]\nSit your disc on your outer line. Slide it along that line, then pull back and let go. The line grows as you pull harder.\n\n[color=#c4a574]THEIR DISC IS ON[/color]\nYou must hit their colour, direct or off another disc. Miss, and your shot and every disc that was struck come off — even a 20.\n\n[color=#c4a574]BOARD CLEAR[/color]\nYour shot, or a disc it struck, must finish touching or inside 15, or go in the 20. If not, those discs come off.\n\n[color=#c4a574]SCORE[/color]\n20 in the hole  •  15  •  10  •  5\nA disc on a line scores the lower ring.\nTouch or cross the outer line and you are in the ditch — no score.\n20s sit in a pile and count at the end of the round.\n\n[color=#c4a574]THE ROUND[/color]\nBoard plus 20s. Winner +2. Tie +1 each."
 	card.add_child(body)
 	var close := Button.new()
 	close.text = "GOT IT"
@@ -642,7 +673,7 @@ func reset_callouts() -> void:
 
 
 func slap(kind: String, speed: float = 0.0) -> void:
-	if _callout_used.get(kind, false):
+	if kind == "hole" or _callout_used.get(kind, false):
 		return
 	_callout_used[kind] = true
 	if _callout_root == null:

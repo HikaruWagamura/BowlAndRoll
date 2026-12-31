@@ -187,6 +187,8 @@ func _ready() -> void:
 	disc.shot_started.connect(_on_disc_shot_started)
 	disc.shot_stopped.connect(_on_disc_shot_stopped)
 	disc.impacted.connect(_on_disc_impacted)
+	feel.crowd_up.connect(func(level: float) -> void: rink.cheer(level, 1.2 + level * 1.8))
+	feel.murmur(true)
 	ui.reset_requested.connect(_on_reset_requested)
 	ui.next_level_requested.connect(_on_next_level_requested)
 	ui.bias_cycle_requested.connect(_on_bias_cycle_requested)
@@ -280,6 +282,8 @@ func _process(delta: float) -> void:
 			fastest = maxf(fastest, body.velocity.length())
 	if feel != null:
 		feel.set_roll(fastest / DiscScript.MAX_SPEED)
+		# They go quiet while the last bowl of an end runs in.
+		feel.hush(disc != null and disc.shot_in_progress and not delivering_jack and throws_left <= 1)
 	_tick_live_clock(delta)
 	if weather != null:
 		weather.tick(delta)
@@ -1708,6 +1712,9 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	if speed > 1.2:
+		rink.kick((speed - 1.2) / 3.5)
+		rink.cheer(0.22 if speed < 2.6 else 0.5, 1.1)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
 		if _side() == _you_side():

@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - claude/premium-menus-ranked
+      - claude/match-graphics
 
 permissions:
   contents: read
@@ -56,6 +57,13 @@ jobs:
         run: |
           godot --headless --path . --import > import.log 2>&1 || true
           grep -nE "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -40 || true
+      - name: Photograph both games being played
+        shell: bash
+        run: |
+          set +e
+          timeout 1100 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --matchshot > match.log 2>&1
+          echo "exit $?"
+          grep -vE "^\s*$|Mesa|libEGL" match.log | head -200
       - name: Photograph the premium screens
         shell: bash
         run: |
@@ -92,4 +100,5 @@ jobs:
       - name: Verdict
         run: |
           grep -q "PREMIUM PASS" shots.log
-          ! grep -q "SCRIPT ERROR" shots.log import.log
+          grep -q "MATCH PASS" match.log
+          ! grep -q "SCRIPT ERROR" shots.log match.log import.log

@@ -17,12 +17,12 @@ func _draw() -> void:
 	var c := size * 0.5
 	var r := minf(size.x, size.y) * 0.48
 	var still := mph < 0.4
-	var ring := Color("#5CFFF2")
+	var ring := Color("#BFD2FF")
 	var face := Color("#0A1628")
 	var gold := Color("#F5C84B")
 	var cream := Color("#FFF6E8")
-	draw_circle(c, r + 1.4, ring)
-	draw_circle(c, r * 0.96, face)
+	draw_circle(c, r, Color(face, 0.55))
+	draw_arc(c, r, 0.0, TAU, 40, Color(ring, 0.35), 1.5, true)
 	if still:
 		draw_circle(c, r * 0.14, Color(cream, 0.38))
 		draw_circle(c, r * 0.06, cream)

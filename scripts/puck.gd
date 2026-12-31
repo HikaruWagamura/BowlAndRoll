@@ -6,6 +6,7 @@ extends Node3D
 
 const Metrics = preload("res://scripts/table_metrics.gd")
 const Kit := preload("res://scripts/kit.gd")
+const DiscScript := preload("res://scripts/premium/table_disc.gd")
 
 var velocity := Vector3.ZERO
 var moving := false
@@ -15,12 +16,15 @@ var removed := false
 var is_player := true
 var shot_bias := 0.0
 var stop_timer := 0.0
+## Turning, in radians a second. It dies with the disc.
+var whirl := 0.0
 var played := false
 var start_flat := Vector2.ZERO
 
 var tint := Color("#d4222a")
 var _kit_index := 0
 var _visual: Node3D
+var _disc
 
 func setup(player_disc: bool, disc_tint: Color = Color("#d4222a"), kit_index: int = 0) -> void:
 	is_player = player_disc
@@ -65,14 +69,23 @@ func park_twenty(index: int) -> void:
 	removed = false
 	velocity = Vector3.ZERO
 	scale = Vector3.ONE
+	if _disc != null:
+		_disc.lift_out()
+	# Twenties are kept on the slanted rail: yours near you, theirs opposite.
 	var side := 1.0 if is_player else -1.0
-	var col := index % 4
-	var row := int(index / 4)
-	position = Vector3(
-		side * (Metrics.DITCH_OUTER * 0.62 + float(col) * Metrics.DISC_RADIUS * 2.2),
-		Metrics.DISC_CENTER_Y,
-		Metrics.DITCH_OUTER * 0.22 + float(row) * Metrics.DISC_RADIUS * 2.2
-	)
+	var rail := (Metrics.DITCH_OUTER + 17.1 * Metrics.INCH) * 0.5
+	var out := Vector3(1.0, 0.0, 1.0).normalized() * side
+	var along := Vector3(1.0, 0.0, -1.0).normalized() * side
+	position = out * rail + along * (float(index) - 3.0) * Metrics.DISC_RADIUS * 2.16
+	position.y = 0.079 + Metrics.DISC_CENTER_Y
+
+## Over the edge and down into the gutter.
+func enter_ditch() -> void:
+	in_ditch = true
+	position.y = Metrics.DITCH_Y
+	if _disc != null:
+		_disc.fall(Metrics.DISC_CENTER_Y - Metrics.DITCH_Y)
+
 
 func displaced_from_start() -> float:
 	return flat().distance_to(start_flat)
@@ -106,29 +119,35 @@ func points() -> int:
 func spin(delta: float) -> void:
 	if _visual == null:
 		return
-	var speed := Vector2(velocity.x, velocity.z).length()
-	if speed <= 0.01:
-		return
-	var spin_sign := -1.0 if shot_bias < 0.0 else 1.0
-	_visual.rotation.y += spin_sign * lerpf(1.2, 7.0, clampf(speed / Metrics.MAX_SPEED, 0.0, 1.0)) * delta
+	whirl *= pow(0.35, delta)
+	_visual.rotation.y += whirl * delta
+
 
 func sink_into_hole() -> void:
 	if sunk:
 		return
 	sunk = true
 	moving = false
+	var heading := velocity
 	velocity = Vector3.ZERO
 	shot_bias = 0.0
 	var drop := create_tween()
 	drop.set_parallel(true)
-	drop.tween_property(self, "position:y", -0.045, 0.22)
-	drop.tween_property(self, "scale", Vector3(0.62, 0.62, 0.62), 0.22)
+	drop.tween_property(self, "position:x", 0.0, 0.10)
+	drop.tween_property(self, "position:z", 0.0, 0.10)
+	if _disc != null:
+		_disc.sink(heading)
 
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	if _wear_club():
-		return
+	_disc = DiscScript.new()
+	_visual.add_child(_disc)
+	_disc.dress(is_player)
+	return
+
+
+func _build_old_visual() -> void:
 	var body_color := tint
 	var rim_color := Color("#c4a574") if is_player else Color("#3a1c0c")
 	var center_color := Color("#fff8f0") if is_player else Color("#4a2410")

@@ -1,0 +1,204 @@
+extends "res://scripts/premium/shots.gd"
+
+## Photographs both games being played, and checks the physics did not break.
+##   godot --path . -- --matchshot
+
+const PuckScript := preload("res://scripts/puck.gd")
+const Metrics := preload("res://scripts/table_metrics.gd")
+
+
+func run(owner_main) -> void:
+	main = owner_main
+	menu = main.menu
+	DirAccess.make_dir_recursive_absolute(OUT + "/small")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	await _size(1080, 2340)
+	_dress()
+	await _board("")
+	await _lawn("")
+	await _arenas()
+	await _size(1080, 1920)
+	await _board("short_")
+	await _lawn("short_")
+	await _size(1536, 2048)
+	await _board("wide_")
+	await _lawn("wide_")
+	print("MATCH faults=%d" % faults)
+	print("MATCH %s" % ("PASS" if faults == 0 else "FAIL"))
+	get_tree().quit(0 if faults == 0 else 2)
+
+
+func _put(table_match, yours: bool, x: float, z: float):
+	var puck = PuckScript.new()
+	puck.setup(yours)
+	table_match.pucks_root.add_child(puck)
+	puck.global_position = Vector3(x, Metrics.DISC_CENTER_Y, z)
+	table_match.pucks.append(puck)
+	return puck
+
+
+func _wait_table(game, most: float) -> void:
+	var waited := 0.0
+	while game.resolving and waited < most:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+
+
+func _board(tag: String) -> void:
+	main._play({"rink": "crokinole", "back": "home"})
+	await _settle(10)
+	var game = main.current
+	game._test_hold_turns = true
+	_expect(game.table != null, "the table is there")
+	if tag == "":
+		await _shot("board_open")
+	for spot in [[false, 0.21, -0.52], [false, -0.48, 0.21], [true, -0.17, -0.15], [true, 0.62, 0.30], [false, -0.72, -0.44], [false, 0.36, -0.10], [true, -0.27, 0.62]]:
+		_put(game, spot[0], spot[1], spot[2])
+	game.discs_left = 6
+	game.opponent_left = 5
+	game.required_hit = true
+	game._show_board()
+	game.ui.status_label.text = game._rule_prompt(false)
+	var aim := Vector3(0.36, 0.0, -0.10) - game.active_puck.global_position
+	aim.y = 0.0
+	aim = aim.normalized()
+	game.gesture.direct = true
+	game.gesture.direct_aim = aim
+	game.gesture.direct_power = 0.62
+	game.gesture.direct_hold = game.active_puck.global_position
+	game.gesture._raw_aim = aim
+	game.gesture._raw_power = 0.62
+	game.gesture._raw_hold = game.active_puck.global_position
+	game.gesture.phase = "pull"
+	game.ui.show_power(0.62)
+	game.ui.hud.say("Hit a red disc", "Miss them all and yours comes off")
+	await _settle(6)
+	await _shot(tag + "board_aim")
+	if tag != "":
+		return
+	# A hard hit.
+	game.gesture.busy()
+	var struck = game.pucks[game.pucks.size() - 2]
+	var was: Vector3 = struck.global_position
+	game.disc.fire_at(aim, 0.75)
+	await get_tree().create_timer(0.42).timeout
+	await _shot("board_hit")
+	await _wait_table(game, 12.0)
+	_expect(not game.resolving, "the table settles")
+	_expect(struck.removed or struck.global_position.distance_to(was) > 0.05, "the red disc moved")
+	for puck in game.pucks:
+		_expect(is_finite(puck.global_position.x) and absf(puck.global_position.x) < 2.0, "a disc is on the table")
+	await _shot("board_after")
+	# Straight in the hole.
+	game._clear_pucks()
+	game._start_round()
+	await _settle(4)
+	for spot in [[false, 0.21, -0.52], [false, 0.50, 0.12], [false, -0.72, -0.44]]:
+		_put(game, spot[0], spot[1], spot[2])
+	var twenty = game.active_puck
+	twenty.global_position = Vector3(0.0, Metrics.DISC_CENTER_Y, 0.30)
+	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.30)
+	var waited := 0.0
+	while waited < 6.0 and not bool(twenty.sunk):
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	_expect(bool(twenty.sunk), "a disc drops in the hole")
+	game._show_twenty()
+	await get_tree().create_timer(0.95).timeout
+	await _shot("board_twenty")
+	await get_tree().create_timer(2.6).timeout
+	await _wait_table(game, 6.0)
+	game._park_twenties()
+	await _shot("board_parked")
+	game.ui.show_rules(true)
+	await _shot("board_rules")
+	game.ui.show_rules(false)
+	game.ui._open_pause()
+	await _shot("board_pause")
+	game.ui._resume_game()
+	game._test_hold_turns = false
+	game.discs_left = 0
+	game.opponent_left = 0
+	game._present_end()
+	await get_tree().create_timer(0.6).timeout
+	await _shot("board_count")
+
+
+func _set_head(lawn, spots: Array) -> void:
+	lawn.delivering_jack = false
+	var at := Vector3(0.2, 0.0, lawn.line_z - 23.0)
+	lawn.jack.rest_at(at)
+	lawn.jack.visible = true
+	lawn.jack_home = at
+	lawn.rink.place_head(Vector2(at.x, at.z))
+	lawn.disc.reset_to_start()
+	for spot in spots:
+		_bowl(lawn, spot[0], spot[1])
+	lawn.throw_index = spots.size()
+	lawn.throws_left = lawn._bowls_per_end() - spots.size()
+
+
+func _lawn(tag: String) -> void:
+	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 11})
+	await _settle(8)
+	var lawn = main.current
+	_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(-1.2, 0, 1.0)], [1, Vector3(1.4, 0, -0.7)]])
+	lawn._begin_ready()
+	await get_tree().create_timer(1.2).timeout
+	await _shot(tag + "lawn_ready")
+	var hold: Vector3 = lawn.disc.start_position + Vector3(0.0, 0.0, 0.36)
+	lawn.gesture.direct = true
+	lawn.gesture.phase = "pull"
+	lawn.gesture.direct_hold = hold
+	lawn.gesture._raw_hold = hold
+	lawn.gesture.direct_aim = Vector3(0.12, 0.0, -1.0).normalized()
+	lawn.gesture._raw_aim = lawn.gesture.direct_aim
+	lawn.gesture.direct_power = 0.58
+	lawn.gesture._raw_power = 0.58
+	lawn.ui.set_power_ratio(0.58)
+	await get_tree().create_timer(0.9).timeout
+	await _shot(tag + "lawn_aim")
+	if tag != "":
+		return
+	lawn.gesture.busy()
+	lawn.gesture.direct = false
+	var power: float = lawn.disc.weight_for_length(23.4, lawn.disc.bias_ratio)
+	lawn.disc.fire_taken(Vector3(0.13, 0.0, -1.0).normalized(), power)
+	var slowest := 0.0
+	var frames := 0
+	await get_tree().create_timer(1.3).timeout
+	await _shot("lawn_run")
+	var waited := 0.0
+	var near_shot := false
+	while lawn.disc.shot_in_progress and waited < 14.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		slowest = maxf(slowest, get_process_delta_time())
+		frames += 1
+		if not near_shot and lawn.disc.global_position.distance_to(lawn.jack.global_position) < 3.2:
+			near_shot = true
+			await _shot("lawn_close")
+	print("MATCH lawn frames=%d seconds=%.1f" % [frames, waited])
+	_expect(not lawn.disc.shot_in_progress, "the bowl comes to rest")
+	lawn.rink.cheer(1.0, 3.0)
+	await get_tree().create_timer(0.8).timeout
+	await _shot("lawn_rest")
+	lawn.ui._open_pause()
+	await _shot("lawn_pause")
+	lawn.ui._resume_game()
+
+
+func _arenas() -> void:
+	for ident in ["garden", "stadium", "night", "coast", "indoor", "village", "common"]:
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": ident, "weather_mode": "dry"})
+		await _settle(8)
+		var lawn = main.current
+		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
+		lawn._begin_ready()
+		await get_tree().create_timer(0.7).timeout
+		await _shot("arena_" + ident)
+		if ident == "garden":
+			lawn.weather.rain = lawn.weather.RAIN_HEAVY
+			lawn.rink.apply_weather(lawn.weather)
+			await get_tree().create_timer(1.2).timeout
+			await _shot("arena_rain")

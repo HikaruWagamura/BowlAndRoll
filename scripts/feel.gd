@@ -18,6 +18,17 @@ const PREMIUM := {
 	"tension": preload("res://assets/audio/sfx/premium/tension.wav"),
 	"rankup": preload("res://assets/audio/sfx/premium/rankup.wav"),
 }
+const BOARD := {
+	"click": preload("res://assets/audio/sfx/board/click.wav"),
+	"peg": preload("res://assets/audio/sfx/board/peg.wav"),
+	"rail": preload("res://assets/audio/sfx/board/rail.wav"),
+	"drop": preload("res://assets/audio/sfx/board/drop.wav"),
+	"flick": preload("res://assets/audio/sfx/board/flick.wav"),
+	"hole": preload("res://assets/audio/sfx/board/hole.wav"),
+	"swell": preload("res://assets/audio/sfx/board/swell.wav"),
+}
+const SLIDE := preload("res://assets/audio/sfx/board/slide.wav")
+const MURMUR := preload("res://assets/audio/sfx/board/murmur.wav")
 const GRASS := preload("res://assets/audio/sfx/premium/roll.wav")
 ## Bowls that lie touching report a contact every frame. One knock each.
 const KNOCK_GAP_MS := 70
@@ -32,6 +43,13 @@ var _streams := {}
 var _real := {}
 var _last_aim_bucket := -1
 var _last_knock := -1000
+var _board_at := {}
+## How many of the crowd should be on their feet, 0 to 1.
+signal crowd_up(level: float)
+var _slide: AudioStreamPlayer
+var _murmur: AudioStreamPlayer
+var _murmur_on := false
+var _hushed := false
 var voice
 var crowd
 var announcer
@@ -146,6 +164,87 @@ func release(power_ratio: float) -> void:
 	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
+## Wood sounds for the round board.
+func board(kind: String, speed: float) -> void:
+	unlock()
+	var hard := clampf(speed / 3.2, 0.0, 1.0)
+	var now := Time.get_ticks_msec()
+	if kind == "click" or kind == "peg":
+		if now - int(_board_at.get(kind, -1000)) < 34 or speed < 0.05:
+			return
+		_board_at[kind] = now
+	if not _streams.has("board_" + kind):
+		_streams["board_" + kind] = BOARD[kind]
+	var level := lerpf(-19.0, -2.0, sqrt(hard))
+	if kind == "hole":
+		level = -1.0
+	_play("board_" + kind, randf_range(0.95, 1.06), level)
+	if kind == "hole":
+		_vibrate_pattern(18, 60, 46)
+	elif speed > 0.5 and kind != "drop":
+		_vibrate(int(lerpf(6.0, 30.0, hard)))
+
+
+func set_slide(ratio: float) -> void:
+	if _slide == null:
+		_slide = _loop_of(SLIDE)
+	if ratio <= 0.004 or not _allows_sound():
+		_slide.volume_db = move_toward(_slide.volume_db, -60.0, 4.0)
+		if _slide.volume_db <= -59.0 and _slide.playing:
+			_slide.stop()
+		return
+	if not _slide.playing:
+		_slide.play()
+	_slide.volume_db = lerpf(-34.0, -13.0, sqrt(clampf(ratio, 0.0, 1.0))) + _game_gain_db()
+	_slide.pitch_scale = lerpf(0.62, 1.25, clampf(ratio, 0.0, 1.0))
+
+
+func _loop_of(from: AudioStream) -> AudioStreamPlayer:
+	var stream := from.duplicate() as AudioStreamWAV
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.volume_db = -60.0
+	add_child(player)
+	return player
+
+
+## People talking quietly. hush() takes them down to nothing and back.
+func murmur(on: bool) -> void:
+	_murmur_on = on
+	if on and _murmur == null:
+		_murmur = _loop_of(MURMUR)
+
+
+func hush(on: bool) -> void:
+	_hushed = on
+
+
+## The crowd going up, from a ripple to the whole bank.
+func swell(amount: float, voices: bool = true) -> void:
+	unlock()
+	if not _streams.has("board_swell"):
+		_streams["board_swell"] = BOARD["swell"]
+	_play("board_swell", randf_range(0.94, 1.04), lerpf(-22.0, -9.0, clampf(amount, 0.0, 1.0)))
+	if voices and crowd != null:
+		crowd.play("roar" if amount > 0.85 else ("cheer" if amount > 0.45 else "clap"))
+
+
+func _process(delta: float) -> void:
+	if _murmur == null:
+		return
+	var want := -60.0
+	if _murmur_on and _allows_sound():
+		want = (-44.0 if _hushed else -27.0) + _game_gain_db()
+	_murmur.volume_db = move_toward(_murmur.volume_db, want, delta * (26.0 if want < _murmur.volume_db else 14.0))
+	if _murmur.volume_db > -58.0 and not _murmur.playing:
+		_murmur.play()
+	elif _murmur.volume_db <= -58.0 and _murmur.playing:
+		_murmur.stop()
+
+
 func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	unlock()
 	var amount := clampf(speed / 12.0, 0.25, 1.0)
@@ -245,6 +344,9 @@ func result_ting(level: int = 1) -> void:
 
 
 func crowd_for(level: int) -> String:
+	crowd_up.emit([0.12, 0.10, 0.22, 0.5, 0.75, 1.0][clampi(level, -1, 4) + 1])
+	if level >= 2:
+		swell(float(level) / 4.0, false)
 	if not _allows_sound() or crowd == null:
 		return ""
 	unlock()
@@ -268,6 +370,7 @@ func crowd_for(level: int) -> String:
 
 
 func crowd_toucher() -> String:
+	crowd_up.emit(0.7)
 	if not _allows_sound() or crowd == null:
 		return ""
 	unlock()
@@ -277,6 +380,9 @@ func crowd_toucher() -> String:
 
 
 func crowd_score(key: String) -> String:
+	crowd_up.emit(1.0 if key.begins_with("you_win") or key == "stolen" or key == "winner" else 0.35)
+	if key.begins_with("you_win"):
+		swell(1.0, false)
 	if not _allows_sound() or crowd == null:
 		return ""
 	unlock()
