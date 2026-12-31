@@ -19,6 +19,7 @@ var hall_k := 1.0
 var kept: Array = []
 var _content: Control
 var _scroll_at := 0
+var _shape := Vector4.ZERO
 
 
 func attach(owner_menu) -> void:
@@ -33,7 +34,17 @@ func relayout(view: Vector2, pad: Vector2) -> void:
 	T = clampf(pad.x / Kit.S - 6.0, 0.0, 40.0)
 	B = pad.y / Kit.S
 	if visible:
+		freshen()
+
+
+## Show the page as it was at once, and bring it up to date a moment later.
+func freshen() -> void:
+	var shape := Vector4(W, H, T, B)
+	if get_child_count() == 0 or shape != _shape:
+		_shape = shape
 		rebuild()
+	else:
+		menu._redraw_soon()
 
 
 func rebuild() -> void:

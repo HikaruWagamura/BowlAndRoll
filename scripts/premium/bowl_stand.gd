@@ -171,7 +171,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	var on := is_visible_in_tree()
+	# Parked off the side of the screen between pages.
+	var on := is_visible_in_tree() and get_global_rect().intersects(get_viewport_rect())
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	if not on:
 		return

@@ -16,19 +16,12 @@ uniform float pile = 0.70;
 
 varying vec3 world_position;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 
+// Soft blotches, one step to a unit. Read from a picture, which a phone does
+// far quicker than working it out for every pixel.
 float value_noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash(i);
-	float b = hash(i + vec2(1.0, 0.0));
-	float c = hash(i + vec2(0.0, 1.0));
-	float d = hash(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	return texture(noise_tex, p / 64.0).r;
 }
 
 
@@ -95,8 +88,7 @@ void fragment() {
 	}
 	vec3 color = mix(stripe_b, stripe_a, stripe);
 	float patch = value_noise(world_position.xz * 0.33);
-	float grain = value_noise(world_position.xz * 5.5);
-	color *= 0.97 + patch * 0.06 + grain * 0.02;
+	color *= 0.98 + patch * 0.06;
 	bool carpet = carpet_surface;
 	float edge = smoothstep(half_width - 0.7, half_width - 0.02, abs(world_position.x));
 	if (!carpet) {
@@ -119,7 +111,7 @@ void fragment() {
 	float paint = painted(world_position.xz, max(fwidth(world_position.xz), vec2(0.002)));
 	if (paint > 0.0) {
 		// It takes on the tips and misses the gaps, and wears where people walk.
-		float worn = mix(0.50, 1.0, value_noise(world_position.xz * vec2(120.0, 70.0))) * mix(0.62, 1.0, value_noise(world_position.xz * 2.3));
+		float worn = mix(0.50, 1.0, value_noise(world_position.xz * vec2(60.0, 40.0))) * mix(0.62, 1.0, value_noise(world_position.xz * 2.3));
 		color = mix(color, vec3(0.43, 0.46, 0.40), paint * worn * 0.80);
 	}
 	ALBEDO = color;

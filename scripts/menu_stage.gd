@@ -169,8 +169,9 @@ func texture() -> Texture2D:
 
 ## Open or close the stage. Closed, it costs nothing.
 func set_open(on: bool) -> void:
+	if _open == on:
+		return
 	_open = on
-	set_process(on)
 	_refresh_mode()
 
 
@@ -180,12 +181,19 @@ func set_still(on: bool) -> void:
 	_refresh_mode()
 
 
+## Only the walk-on and the warm-up move. Every other page has one picture
+## taken for it, so the menus answer at once and the phone stays cool.
+func _resting() -> bool:
+	return _still or not (_mode in ["search", "versus"])
+
+
 func _refresh_mode() -> void:
+	set_process(_open and not _resting())
 	if _vp == null:
 		return
 	if not _open:
 		_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	elif _still:
+	elif _resting():
 		_snap()
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	else:
@@ -194,7 +202,7 @@ func _refresh_mode() -> void:
 
 func set_view(view: Vector2, soft: bool) -> void:
 	# A blurred page does not need the pixels.
-	var wide := 270.0 if soft else 720.0
+	var wide := 108.0 if soft else 720.0
 	var want := Vector2i(int(wide), int(round(wide * view.y / maxf(view.x, 1.0))))
 	if _vp.size != want:
 		_vp.size = want
@@ -320,18 +328,16 @@ func go(mode: String, cut: bool = false) -> void:
 			_you_at = Vector3.ZERO
 			_them_at = Vector3(5.0, 0.0, -2.0)
 			_spin_speed = 0.45
-	if cut or _still:
+	if cut:
 		_snap()
-	if _still:
-		_refresh_mode()
+	_refresh_mode()
 
 
 ## Where the bowl should sit down the screen, 0 at the top and 1 at the foot.
 ## Layouts call this with the gap they left, so it is never behind a button.
 func frame_at(part: float) -> void:
 	_at = clampf(part, 0.08, 0.9)
-	if _still:
-		_snap()
+	if _resting():
 		_refresh_mode()
 
 
@@ -457,9 +463,9 @@ func turn(by: Vector2) -> void:
 	_spin += by.x * 0.012
 	_tilt = clampf(_tilt + by.y * 0.008, -0.9, 0.9)
 	_spin_speed = clampf(by.x * 0.5, -7.0, 7.0)
-	if _still:
+	if _resting():
 		_place()
-		_refresh_mode()
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _process(delta: float) -> void:

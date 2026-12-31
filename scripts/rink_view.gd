@@ -987,7 +987,7 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 	elif _shot_live:
 		# Stay behind the mat and watch the bowl run away down the line.
-		goal_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
+		goal_pos = Vector3(0.0, 0.72, _mat.z + 2.35)
 		goal_look = Vector3(_shot_pos.x * 0.35, 0.15, _shot_pos.z)
 		goal_fov = 42.0
 		response = 5.0
@@ -1031,8 +1031,9 @@ func _process(delta: float) -> void:
 ## step back with it, so it never slides off the bottom of the screen.
 func _stand(pulled: float = 0.0) -> Array:
 	var back := clampf(pulled, 0.0, 2.0)
-	var at := Vector3(0.0, 1.10 + back * 0.22, _mat.z + 3.0 + back * 1.20)
-	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.144)
+	# Low enough to feel how long the green is.
+	var at := Vector3(0.0, 0.76 + back * 0.12, _mat.z + 2.75 + back * 1.15)
+	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.078)
 	return [at, look]
 
 
@@ -1997,6 +1998,7 @@ func _label(text: String, height_m: float) -> Label3D:
 func _grass_material(stripe_a: Color, stripe_b: Color, stripe_width: float, half_width: float, depth_fade: float, cut: bool = false, cut_scale: float = 1.15) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _grass_shader
+	mat.set_shader_parameter("noise_tex", preload("res://assets/premium/match/noise.png"))
 	mat.set_shader_parameter("stripe_a", stripe_a)
 	mat.set_shader_parameter("stripe_b", stripe_b)
 	mat.set_shader_parameter("stripe_width", stripe_width)
