@@ -9,17 +9,11 @@ uniform float low_from = 0.55;
 uniform vec4 ink : source_color = vec4(0.020, 0.035, 0.085, 1.0);
 
 void fragment() {
-	vec2 px = vec2(1.0 / 270.0, 1.0 / 585.0) * soft * 3.0;
 	vec3 col = texture(TEXTURE, UV).rgb;
 	if (soft > 0.01) {
-		vec3 sum = col * 2.0;
-		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.7854;
-			vec2 dir = vec2(cos(a), sin(a));
-			sum += texture(TEXTURE, UV + dir * px).rgb;
-			sum += texture(TEXTURE, UV + dir * px * 2.2).rgb;
-		}
-		col = sum / 18.0;
+		// The picture is already small, so four more looks make it smooth.
+		vec2 px = vec2(1.0 / 108.0, 1.0 / 234.0) * soft * 1.5;
+		col = (col * 2.0 + texture(TEXTURE, UV + px).rgb + texture(TEXTURE, UV - px).rgb + texture(TEXTURE, UV + vec2(px.x, -px.y)).rgb + texture(TEXTURE, UV + vec2(-px.x, px.y)).rgb) / 6.0;
 	}
 	float top = shade_top * (1.0 - smoothstep(0.0, 0.26, UV.y));
 	float low = shade_low * smoothstep(low_from, min(low_from + 0.30, 1.0), UV.y);

@@ -28,6 +28,7 @@ func _ready() -> void:
 	# Stones step in physics. Interpolate the drawn pose so a 90 Hz
 	# phone does not show the 60 Hz staircase as a jittery roll.
 	get_tree().physics_interpolation = true
+	preload("res://shaders/bowl_kit.gdshader").set_default_texture_parameter("chips_tex", preload("res://assets/premium/match/chips.png"))
 	profile = ProfileScript.new()
 	profile.load_profile()
 	get_tree().root.set_meta("flickdisc_profile", profile)

@@ -753,6 +753,20 @@ func show_end_summary(end_number: int, side_name: String, shots: int, closest: f
 	show_bowl_controls(false)
 
 
+## The match stopped before its last end.
+func show_live_over(title: String, line: String, score_line: String) -> void:
+	show_overview_mode(false)
+	_open_summary()
+	summary_title.text = "MATCH OVER"
+	summary_shots.text = title
+	summary_detail.text = line
+	throws_label.text = score_line
+	next_button.text = "BACK TO THE CLUB"
+	next_button.visible = true
+	reset_button.visible = false
+	show_bowl_controls(false)
+
+
 func hide_summary() -> void:
 	if summary != null:
 		summary.visible = false
