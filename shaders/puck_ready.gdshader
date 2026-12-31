@@ -18,8 +18,8 @@ void fragment() {
 	}
 	float r = length(rel) / wide;
 	float breath = 0.72 + 0.28 * sin(TIME * 2.6);
-	float ring = 1.0 - smoothstep(0.0, 0.055, abs(r - 1.36));
-	float glow = exp(-max(r - 1.0, 0.0) * 4.2) * 0.34;
+	float glow = exp(-max(r - 1.0, 0.0) * 3.4) * 0.55 * smoothstep(3.0, 2.0, r);
+	float rim = smoothstep(edge, edge - 0.03, length(at.xz));
 	ALBEDO = vec3(1.0, 0.90, 0.62);
-	ALPHA = (ring * 0.62 + glow) * breath;
+	ALPHA = glow * rim * breath;
 }
