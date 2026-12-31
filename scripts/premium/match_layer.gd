@@ -182,13 +182,13 @@ func _pair(y: float, h: float, waiting: bool) -> Array:
 
 func _versus() -> void:
 	var foot := H - B - 24.0
-	var h := clampf(H * 0.345, 226.0, 290.0)
+	var h := clampf(H * 0.32, 226.0, 266.0)
 	var y := T + 100.0 + maxf(0.0, (foot - T - 100.0 - h - 130.0) * 0.72)
 	hall(y + h + 46.0, 0.8)
 	column()
 	Kit.foil(Kit.text(col, "Match found" if bool(rival.get("live", false)) else "Club player", 10, maxf(T + 20.0, y - 96.0), 370, 50, 38, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
 	var both := _pair(y, h, false)
-	_middle = Kit.text(col, "VS", 125, y + h * 0.5 - 62.0, 140, 90, 64, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	_middle = Kit.text(col, "VS", 125, y + versus_y(h, 80.0), 140, 80, 56, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(_middle)
 	_middle.pivot_offset = _middle.size * 0.5
 	var facts := [
@@ -215,7 +215,7 @@ func _versus() -> void:
 	_middle.modulate.a = 0.0
 	move.tween_property(_middle, "scale", Vector2.ONE, 0.30).set_delay(0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	move.tween_property(_middle, "modulate:a", 1.0, 0.10).set_delay(0.24)
-	_sparks(y + h * 0.5 - 18.0)
+	_sparks(y + versus_y(h, 0.0))
 
 
 func count(number: String) -> void:
@@ -257,7 +257,7 @@ func _friend() -> void:
 	column()
 	head("Play a friend", _rules(), menu._cancel_live_search)
 	_pair(y, h, not here)
-	Kit.foil(Kit.text(col, "VS", 135, y + h * 0.34, 120, 60, 46, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	Kit.foil(Kit.text(col, "VS", 135, y + versus_y(h, 60.0), 120, 60, 46, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
 	y += h + 30.0
 	var who := str(rival.get("name", "Your friend"))
 	var title := "They're in" if here else ("Holding the rink" if hosting else "Stepping onto the rink")

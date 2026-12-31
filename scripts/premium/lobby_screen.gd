@@ -15,7 +15,7 @@ func build() -> void:
 	head("Live game", "Real people, right now", menu._show.bind("home"), "people", "Friends", menu._open_friends.bind("lobby"))
 	versus_card(col, 14, card_y, card_h, "tier_international", your_bowl(), str(menu.profile.player_name), menu.ranked.rating(), "")
 	mystery_card(col, 204, card_y, card_h, "Who's next?")
-	Kit.foil(Kit.text(col, "VS", 135, card_y + card_h * 0.34, 120, 60, 46, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	Kit.foil(Kit.text(col, "VS", 135, card_y + versus_y(card_h, 60.0), 120, 60, 46, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
 	var y := low
 	var quick := Kit.button(col, "gold", 14, y, 362, 76, menu._quick_live, "Quick game")
 	Kit.text(quick.face, "Quick game", 22, 9, 250, 34, 27, Kit.GOLD_INK)

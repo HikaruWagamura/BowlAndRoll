@@ -204,31 +204,63 @@ func option_sheet(title: String, rows: Array, close: Callable, done: String = "D
 	Kit.big_button(sheet, done, 24, y + 4.0, 342, 52, on_done if on_done.is_valid() else close)
 
 
-## One player, stood up on a card in their colour.
+## One player on a card in their colour: bowl, name, rating, and no spare room.
 func versus_card(parent: Node, x: float, y: float, h: float, plate_name: String, bowl: String, who: String, rating: int, line: String, stranger: String = "") -> Control:
-	var node := Kit.area(parent, x, y, 172, h)
-	Kit.plate(node, plate_name, 0, 0, 172, h)
-	var side := minf(h - 78.0, 166.0)
-	Kit.art(node, Kit.tex("ui/halo.png"), 86.0 - side * 0.8, -side * 0.30, side * 1.6, side * 1.6)
-	Kit.bowl(node, bowl, 86.0 - side * 0.5, -10, side, stranger)
-	var size := 21.0
-	while size > 14.0 and Kit.width_of(who, size) > 156.0:
-		size -= 1.0
-	Kit.text(node, who, 6, h - 74.0, 160, 28, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
-	var tag := line if line != "" else "%s %d" % [str(Ranked.ClubRating.division_name(rating)), rating]
-	var w := Kit.width_of(tag, 14.0, "extra")
-	Kit.crest(node, Ranked.tier(rating), 86.0 - w * 0.5 - 19.0, h - 49.0, 34)
-	Kit.text(node, tag, 86.0 - w * 0.5 + 16.0, h - 44.0, w + 6.0, 24, 14, Kit.GOLD_SOFT, "extra")
+	var node := _player_card(parent, x, y, h, plate_name)
+	var side := card_bowl(h)
+	Kit.bowl(node, bowl, 86.0 - side * 0.5, CARD_PAD, side, stranger)
+	var low := _card_name(node, who, h)
+	Kit.foil(Kit.text(node, str(rating), 6, low - 3.0, 160, 38, 32, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	# The badge and the rank sit under the number as one centred line.
+	var words := line if line != "" else str(Ranked.ClubRating.division_name(rating))
+	var wide := Kit.width_of(words, 15.0, "extra") + 2.0
+	var left := (172.0 - wide - 27.0) * 0.5
+	Kit.crest(node, Ranked.tier(rating), left - 3.0, low + 33.0, 30)
+	Kit.text(node, words, left + 27.0, low + 37.0, wide + 4.0, 22, 15, Kit.WHITE, "extra")
 	return node
 
 
 func mystery_card(parent: Node, x: float, y: float, h: float, words: String) -> Control:
-	var node := Kit.area(parent, x, y, 172, h)
-	Kit.plate(node, "tier_national", 0, 0, 172, h)
-	var side := minf(h - 78.0, 166.0)
-	Kit.art(node, Kit.tex("ui/halo.png"), 86.0 - side * 0.8, -side * 0.30, side * 1.6, side * 1.6)
-	Kit.bowl(node, "black", 86.0 - side * 0.5, -10, side).modulate = Color(0.30, 0.10, 0.14)
-	Kit.foil(Kit.text(node, "?", 86.0 - side * 0.5, -14, side, side, side * 0.56, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
-	Kit.text(node, words, 6, h - 74.0, 160, 28, 20, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
-	Kit.text(node, "A live player", 6, h - 45.0, 160, 24, 14, Kit.GOLD_SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	var node := _player_card(parent, x, y, h, "tier_national")
+	var side := card_bowl(h)
+	Kit.bowl(node, "black", 86.0 - side * 0.5, CARD_PAD, side).modulate = Color(0.30, 0.10, 0.14)
+	Kit.foil(Kit.text(node, "?", 86.0 - side * 0.5, CARD_PAD - 4.0, side, side, side * 0.58, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	var low := _card_name(node, words, h)
+	Kit.text(node, "A live player", 6, low + 8.0, 160, 26, 17, Kit.GOLD, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	return node
+
+
+const CARD_PAD := 12.0
+
+
+## The bowl takes all the room the name and rating do not need.
+func card_bowl(h: float) -> float:
+	return clampf(h - CARD_PAD - 110.0, 90.0, 148.0)
+
+
+## Where VS goes: between the bowls, where they curve away from each other.
+func versus_y(h: float, tall: float) -> float:
+	return CARD_PAD + card_bowl(h) * 0.84 - tall * 0.5
+
+
+func _player_card(parent: Node, x: float, y: float, h: float, plate_name: String) -> Control:
+	var node := Kit.area(parent, x, y, 172, h)
+	Kit.plate(node, plate_name, 0, 0, 172, h)
+	var blue := plate_name == "tier_international"
+	var face := Kit.picture(node, null, 3, 3, 166, h - 7.0, 19)
+	Kit.fade(face, 0, 0, 166, h, Color("#4C8DFF") if blue else Color("#FF4C62"), Color("#0E2FB4") if blue else Color("#A00A28"))
+	var side := card_bowl(h)
+	Kit.art(face, Kit.tex("ui/halo.png"), 83.0 - side * 0.85, CARD_PAD - side * 0.38, side * 1.7, side * 1.7)
+	return node
+
+
+## Puts the name straight under the bowl. Gives back where the rating goes.
+func _card_name(node: Control, who: String, h: float) -> float:
+	var size := 27.0
+	while size > 14.0 and Kit.width_of(who, size) > 158.0:
+		size -= 1.0
+	var top := CARD_PAD + card_bowl(h)
+	# Whatever is left over is shared out, not dumped in one place.
+	var spare := maxf(0.0, h - top - 104.0) / 3.0
+	Kit.text(node, who, 6, top + spare, 160, 36, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	return top + 36.0 + spare * 2.0

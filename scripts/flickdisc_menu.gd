@@ -3179,7 +3179,7 @@ func _lock_live_rival(is_live: bool, rival_name: String, rival: Dictionary, star
 		"bowl": PremiumKit.bowl_id("", rival_name),
 		"rating": live_peer_rating,
 		"live": is_live,
-		"line": "" if is_live else "%s, %d" % [["Easy", "Medium", "Hard"][clampi(skill, 0, 2)], live_peer_rating],
+		"line": "" if is_live else ["Easy", "Medium", "Hard"][clampi(skill, 0, 2)],
 	}
 	match_layer.land(walk, 1.05)
 	stage.warm_up(false)
