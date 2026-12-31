@@ -1,0 +1,33 @@
+# Photographs the two match screens as they are. Reads only, ships nothing.
+name: Photograph the match
+on:
+  push:
+    branches:
+      - claude/match-look
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update -qq
+          apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 imagemagick > /dev/null
+      - run: godot --headless --path . --import > import.log 2>&1 || true
+      - shell: bash
+        run: |
+          set +e
+          mkdir -p /opt/cursor/artifacts
+          for t in crokshot hudshot rollshot; do
+            scene=""; [ "$t" = crokshot ] || scene="res://scenes/Lawn.tscn"
+            timeout 150 xvfb-run -a -s "-screen 0 1600x2600x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 $scene -- --$t > $t.log 2>&1
+            echo "$t exit $?"; grep -E "SHOT|SCRIPT ERROR" $t.log | head
+          done
+          ls -la /opt/cursor/artifacts
+          for f in /opt/cursor/artifacts/*.png; do
+            convert "$f" -resize 540x -quality 84 /tmp/p.jpg
+            echo "PIC $(basename "$f" .png).jpg $(base64 -w0 /tmp/p.jpg)"
+          done
