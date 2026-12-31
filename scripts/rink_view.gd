@@ -368,7 +368,7 @@ var _turf_wide := 1.4
 func _dress_turf(wet: float = 0.0) -> void:
 	if arena_set == null:
 		return
-	arena_set.turf(_grass_a.lerp(Color(0.16, 0.34, 0.14), wet), _grass_b.lerp(Color(0.07, 0.24, 0.10), wet), _turf_wide, _turf_plain)
+	arena_set.turf(_grass_a.lerp(Color(0.25, 0.56, 0.20), wet), _grass_b.lerp(Color(0.11, 0.42, 0.14), wet), _turf_wide, _turf_plain)
 
 
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
@@ -768,6 +768,10 @@ func _build_rain() -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(0.78, 0.86, 0.96, 0.42)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# A drop right by the lens would be a white post. Let those fade out.
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 1.6
+	mat.distance_fade_max_distance = 5.0
 	mesh.material = mat
 	_rain_mat = mat
 	rain.draw_pass_1 = mesh
@@ -807,21 +811,21 @@ func apply_weather(weather) -> void:
 			_sky_mat.sky_horizon_color = _sky_low.lerp(Color(0.38, 0.42, 0.46), wet * 0.8)
 		if _env != null:
 			var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
-			_env.fog_density = lerpf(base_fog, 0.014, wet)
+			_env.fog_density = lerpf(base_fog, 0.0065, wet)
 			_env.fog_light_color = _haze.lerp(Color(0.48, 0.52, 0.56), wet)
 			_env.ambient_light_color = _air.lerp(Color(0.60, 0.64, 0.68), wet)
 			_env.adjustment_brightness = lerpf(1.0, 0.90, wet)
 			_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
 		if _sun != null:
-			_sun.light_energy = lerpf(_sun_power, minf(0.32, _sun_power), wet)
+			_sun.light_energy = lerpf(_sun_power, minf(0.52, _sun_power), wet)
 			_sun.light_color = _sun_tint.lerp(Color(0.70, 0.74, 0.80), wet)
 		if _fill != null:
-			_fill.light_energy = lerpf(_fill_power, minf(0.22, _fill_power), wet)
+			_fill.light_energy = lerpf(_fill_power, minf(0.34, _fill_power), wet)
 		if arena_set != null:
 			arena_set.wet(wet)
 	if _green_mat != null:
-		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.16, 0.34, 0.14), wet))
-		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.07, 0.24, 0.10), wet))
+		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.25, 0.56, 0.20), wet))
+		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.11, 0.42, 0.14), wet))
 		_dress_turf(wet)
 	if _rain != null:
 		var heavy := wet >= 0.7

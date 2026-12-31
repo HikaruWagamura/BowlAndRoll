@@ -62,7 +62,7 @@ static func _paint(name: String, tint := Color.WHITE) -> Material:
 func dress(yours: bool) -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var main := Color("#1746E8") if yours else Color("#D80F20")
+	var main := Color("#0636FF") if yours else Color("#F2001A")
 	var pale := Color("#E9F0FF") if yours else Color("#FFEDE2")
 	for part in [["body", main], ["inlay", pale], ["line", Color.WHITE], ["eye", pale]]:
 		var node := MeshInstance3D.new()

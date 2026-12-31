@@ -60,7 +60,7 @@ func _board(tag: String) -> void:
 	game.required_hit = true
 	game._show_board()
 	game.ui.status_label.text = game._rule_prompt(false)
-	var aim: Vector3 = Vector3(0.21, 0.0, -0.52) - game.active_puck.global_position
+	var aim: Vector3 = Vector3(-0.48, 0.0, 0.21) - game.active_puck.global_position
 	aim.y = 0.0
 	aim = aim.normalized()
 	game.gesture.direct = true
@@ -82,7 +82,7 @@ func _board(tag: String) -> void:
 	var struck = game.pucks[1]
 	var was: Vector3 = struck.global_position
 	game.disc.fire_at(aim, 0.75)
-	await get_tree().create_timer(0.42).timeout
+	await get_tree().create_timer(0.36).timeout
 	await _shot("board_hit")
 	await _wait_table(game, 12.0)
 	_expect(not game.resolving, "the table settles")
@@ -97,7 +97,7 @@ func _board(tag: String) -> void:
 	_put(game, true, 0.50, 0.12)
 	_put(game, true, -0.62, -0.44)
 	var twenty = game.active_puck
-	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.78)
+	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.50)
 	var waited := 0.0
 	while waited < 6.0 and not bool(twenty.sunk):
 		await get_tree().process_frame
@@ -122,7 +122,7 @@ func _board(tag: String) -> void:
 	game.discs_left = 0
 	game.opponent_left = 0
 	game._present_end()
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(1.8).timeout
 	await _shot("board_count")
 
 
@@ -141,7 +141,7 @@ func _set_head(lawn, spots: Array) -> void:
 
 
 func _lawn(tag: String) -> void:
-	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 11})
+	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 11, "weather_mode": "off"})
 	await _settle(8)
 	var lawn = main.current
 	_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(-1.2, 0, 1.0)], [1, Vector3(1.4, 0, -0.7)]])
@@ -192,7 +192,7 @@ func _lawn(tag: String) -> void:
 
 func _arenas() -> void:
 	for ident in ["garden", "stadium", "night", "coast", "indoor", "village", "common"]:
-		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": ident, "weather_mode": "dry"})
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": ident, "weather_mode": "off"})
 		await _settle(8)
 		var lawn = main.current
 		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
