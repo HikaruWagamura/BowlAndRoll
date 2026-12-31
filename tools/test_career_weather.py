@@ -35,7 +35,7 @@ class CareerWeatherTests(unittest.TestCase):
     def test_gear_uses_hero_and_switches_not_blue_rows(self) -> None:
         self.assertIn("func _switch_row(", MENU)
         self.assertIn("func _look_tile(", MENU)
-        self.assertIn("club_backdrop.png", MENU)
+        self.assertIn("MenuStage", MENU)
         self.assertIn("Club profile and match feel", MENU)
         self.assertNotIn('box.add_child(_row_button("Game sounds on"', MENU)
         self.assertNotIn('box.add_child(_row_button("Settings"', MENU)
@@ -83,13 +83,10 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("Leave the rink", MENU)
         self.assertIn("func _open_friend_hold(", MENU)
         self.assertIn("AAA LISTED MATCH", MENU)
-        self.assertIn("grass/lawn_cut.jpg", MENU)
-        self.assertIn("quick_bowl_red.png", MENU)
-        self.assertIn("quick_bowl_blue.png", MENU)
+        self.assertIn("stage.texture()", MENU)
         self.assertIn("func _dress_live_stage(", MENU)
         self.assertIn("func _you_rating_line(", MENU)
         self.assertIn("live_you_rating", MENU)
-        self.assertIn('live_you_name.add_theme_font_size_override("font_size", 42)', MENU)
         self.assertNotIn(
             'live_hold.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.10, 0.22, 0.92)',
             MENU,
@@ -212,7 +209,6 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("#F5C84B", compass)
         self.assertIn("Vector2(88, 88)", MENU)
         self.assertIn("Vector2(36, 36)", MENU)
-        self.assertIn("_bowl_crest(fill)", MENU)
 
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
@@ -264,7 +260,6 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("TO 11", LAWN)
         self.assertIn("match_index_of", MENU)
         self.assertNotIn("Still, max wind, max rain, or ultimate override the green.", MENU)
-        self.assertNotIn("_bowl_crest(GOLD)", MENU)
         faces = set()
         # CAST names in career.gd must each be handed to emoji_of.
         self.assertIn('"Sally Quinn"', CAREER)

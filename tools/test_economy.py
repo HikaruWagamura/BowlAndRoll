@@ -50,7 +50,6 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("Needs the store build.", ECONOMY)
         self.assertIn("Club exchange", ECONOMY)
         self.assertIn("_buy_product.bind(ident, \"diamonds\")", MENU)
-        self.assertIn("%d ◆", MENU)
         self.assertIn("Apple and Google diamond packs wait for the store build.", MENU)
         self.assertNotIn("Diamonds need the store build.", ECONOMY)
 
@@ -105,7 +104,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("special_pick == \"precision\"", LAWN)
 
     def test_shop_has_gold_catalogue_not_flick_coins(self) -> None:
-        self.assertIn("CLUB GOLD", MENU)
+        self.assertIn("func _purse_pill(", MENU)
         self.assertIn("func _paint_shop()", MENU)
         self.assertIn("func _buy_product(", MENU)
         self.assertIn("SPECIALS", MENU)

@@ -605,8 +605,6 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_live_search")
-	menu.live_ai_button.visible = true
-	menu.live_body.text = "Still looking. Wait, or play a club player now.\n%s" % menu._live_rules_line()
 	menu._layout_live(menu._view_size(), menu._safe_pad())
 	_quiet_chrome()
 	await get_tree().process_frame
@@ -899,24 +897,10 @@ func _livespin() -> void:
 	await get_tree().create_timer(1.45).timeout
 	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_fast")
-	if menu.has_method("_begin_live_land"):
-		menu.live_found_name = "Vesper"
-		if menu.live_rival_tag != null:
-			menu.live_rival_tag.text = "CLUB AI  ·  MEDIUM"
-		if menu.live_body != null:
-			menu.live_body.text = "No live player in the club.\nVesper will play you now."
-		menu._begin_live_land(false, "Vesper", Color("#1C6CFF"), "VE", "CLUB AI  ·  MEDIUM", 1, false)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_above")
-		await get_tree().create_timer(0.62).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_slowing")
-		while str(menu.live_spin_phase) == "land":
-			await get_tree().process_frame
-		await get_tree().create_timer(0.12).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_landed")
+	menu._lock_live_rival(false, "Vesper", {"name": "Vesper", "mark": "VE", "skill": 1, "color": 2}, false)
+	await get_tree().create_timer(1.6).timeout
+	await RenderingServer.frame_post_draw
+	_dump_menu("live_spin_landed")
 	print("LIVESPIN done")
 	get_tree().quit(0)
 

@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Chameleon-style bowl studio. Four slots, draw or upload on either face.
 
 signal kit_changed
+signal face_turned(side: String)
 
 const Kit := preload("res://scripts/kit.gd")
 const LiveFaces := preload("res://scripts/live_faces.gd")
@@ -10,11 +11,9 @@ const FONT_ANTON := preload("res://assets/fonts/Anton-Regular.ttf")
 const FONT_INTER := preload("res://assets/fonts/Inter-Regular.ttf")
 const FONT_BOLD := preload("res://assets/fonts/Inter-Bold.ttf")
 
-const GOLD := Color("#F5C84B")
-const BLUE_LIT := Color("#2A7BFF")
-const PLUM := Color(0.08, 0.16, 0.34, 0.96)
-const MUTED := Color("#A9C6EA")
-const CREAM := Color("#F4F7FF")
+const Ui := preload("res://scripts/menu_ui.gd")
+const CREAM := Ui.CREAM
+const MUTED := Ui.MUTED
 const FACE := 256
 
 const INKS := [
@@ -56,23 +55,16 @@ var face_view: TextureRect
 var face_tex: ImageTexture
 var face_view_b: TextureRect
 var face_tex_b: ImageTexture
-var preview_bowl: TextureRect
-var preview_bowl_b: TextureRect
-var caption: Label
 var look_box: VBoxContainer
-var hero_row: HBoxContainer
 var pads_row: HBoxContainer
 var draw_block: VBoxContainer
-var draw_toggle: Button
 var draw_open := false
 var face_row: Control
-var slot_buttons: Array = []
 var tool_buttons: Array = []
 var size_buttons: Array = []
 var ink_buttons: Array = []
 var place_buttons: Array = []
 var face_buttons: Array = []
-var cover_buttons: Array = []
 var photo_picker: FileDialog
 var upload_button: Button
 var copy_button: Button
@@ -237,50 +229,9 @@ func demo_paint() -> void:
 
 
 func _build() -> void:
-	add_child(_kicker("YOUR PRESETS"))
-	var slots := HBoxContainer.new()
-	slots.add_theme_constant_override("separation", 8)
-	add_child(slots)
-	for i in Kit.SLOT_COUNT:
-		var button := _button("SLOT %d" % (i + 1), 12)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size = Vector2(0, 44)
-		button.pressed.connect(func() -> void: pick_slot(i))
-		slots.add_child(button)
-		slot_buttons.append(button)
-	caption = _wrapped("SLOT 1  ·  WHOLE BOWL")
-	add_child(caption)
-	add_child(_kicker("COVER THE BOWL"))
-	var cover := HBoxContainer.new()
-	cover.add_theme_constant_override("separation", 8)
-	add_child(cover)
-	for item in [{"id": "whole", "name": "WHOLE BOWL"}, {"id": "half", "name": "HALF AND HALF"}]:
-		var chip := _button(str(item["name"]), 14)
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 42)
-		chip.set_meta("cover_id", str(item["id"]))
-		chip.pressed.connect(func() -> void: set_coverage(str(item["id"])))
-		cover.add_child(chip)
-		cover_buttons.append(chip)
-	hero_row = HBoxContainer.new()
-	hero_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hero_row.add_theme_constant_override("separation", 18)
-	add_child(hero_row)
-	preview_bowl = _bowl_view(112)
-	hero_row.add_child(preview_bowl)
-	preview_bowl_b = _bowl_view(168)
-	preview_bowl_b.visible = false
-	hero_row.add_child(preview_bowl_b)
 	look_box = VBoxContainer.new()
 	look_box.add_theme_constant_override("separation", 8)
 	add_child(look_box)
-	draw_toggle = _button("PAINT THIS FACE", 14)
-	draw_toggle.custom_minimum_size = Vector2(0, 48)
-	draw_toggle.pressed.connect(func() -> void:
-		draw_open = not draw_open
-		_paint()
-	)
-	add_child(draw_toggle)
 	draw_block = VBoxContainer.new()
 	draw_block.add_theme_constant_override("separation", 8)
 	draw_block.visible = false
@@ -291,7 +242,7 @@ func _build() -> void:
 	for item in [{"id": "a", "name": "LEFT FACE"}, {"id": "b", "name": "RIGHT FACE"}]:
 		var chip := _button(str(item["name"]), 11)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 34)
+		chip.custom_minimum_size = Vector2(0, 42)
 		chip.pressed.connect(func() -> void:
 			face = str(item["id"])
 			if face == "b" and place == "left":
@@ -299,6 +250,7 @@ func _build() -> void:
 			elif face == "a" and place == "right":
 				place = "left"
 			_paint()
+			face_turned.emit(face)
 		)
 		face_row.add_child(chip)
 		face_buttons.append(chip)
@@ -338,7 +290,7 @@ func _build() -> void:
 	for item in PLACES:
 		var chip := _button(str(item["name"]), 10)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 40)
+		chip.custom_minimum_size = Vector2(0, 42)
 		chip.set_meta("place_id", str(item["id"]))
 		chip.pressed.connect(func() -> void: pick_place(str(item["id"])))
 		place_row.add_child(chip)
@@ -349,7 +301,7 @@ func _build() -> void:
 	for item in [{"id": "smile", "name": "SMILE"}, {"id": "star", "name": "STAR"}, {"id": "heart", "name": "HEART"}, {"id": "ring", "name": "RING"}]:
 		var chip := _button(str(item["name"]), 11)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 40)
+		chip.custom_minimum_size = Vector2(0, 42)
 		chip.pressed.connect(func() -> void: _stamp_preset(str(item["id"])))
 		stamps.add_child(chip)
 		stamp_buttons.append(chip)
@@ -380,7 +332,7 @@ func _build() -> void:
 		var names := ["S", "M", "L"]
 		var chip := _button(names[i], 13)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.custom_minimum_size = Vector2(0, 40)
+		chip.custom_minimum_size = Vector2(0, 42)
 		chip.pressed.connect(func() -> void:
 			brush = BRUSHES[i]
 			_paint()
@@ -693,91 +645,35 @@ func _commit() -> void:
 func _paint() -> void:
 	_sync_coverage_layout()
 	_refresh_pad()
-	if preview_bowl != null and profile != null:
-		preview_bowl.texture = Kit.preview(_face_kit("a"), false)
-	if preview_bowl_b != null and profile != null:
-		preview_bowl_b.texture = Kit.preview(_face_kit("b"), false)
-	if caption != null:
-		var cover_name := "HALF AND HALF" if coverage == "half" else "WHOLE BOWL"
-		if coverage == "half":
-			var face_name := "RIGHT FACE" if face == "b" else "LEFT FACE"
-			caption.text = "SLOT %d  ·  %s  ·  %s" % [slot_index + 1, cover_name, face_name]
-		else:
-			caption.text = "SLOT %d  ·  WHOLE BOWL  ·  this is your match bowl" % (slot_index + 1)
-	for i in slot_buttons.size():
-		var on: bool = i == slot_index
-		_paint_button(slot_buttons[i], GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), CREAM, 12, 8, 2 if on else 1)
-		slot_buttons[i].text = "SLOT %d" % (i + 1)
-	for chip in cover_buttons:
-		var id := str(chip.get_meta("cover_id"))
-		var on: bool = coverage == id
-		_paint_button(chip, GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), Color("#1A1208") if on else CREAM, 14, 8, 2 if on else 1)
 	for i in face_buttons.size():
-		var id := "a" if i == 0 else "b"
-		var on: bool = face == id
-		_paint_button(face_buttons[i], GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), CREAM, 11, 8, 2 if on else 1)
+		_mark(face_buttons[i], face == ("a" if i == 0 else "b"))
 	for chip in place_buttons:
-		var id := str(chip.get_meta("place_id"))
-		var on: bool = place == id
-		_paint_button(chip, GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), CREAM if on else MUTED, 11, 8, 2 if on else 1)
+		_mark(chip, place == str(chip.get_meta("place_id")))
 	var tool_ids := ["draw", "erase", "fill", "clear"]
 	for i in tool_buttons.size():
-		var on: bool = tool == str(tool_ids[i])
-		_paint_button(tool_buttons[i], GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), CREAM, 12, 8, 2 if on else 1)
+		_mark(tool_buttons[i], tool == str(tool_ids[i]))
 	for i in size_buttons.size():
-		var on: bool = brush == int(BRUSHES[i])
-		_paint_button(size_buttons[i], GOLD if on else PLUM, Color("#FFE9A0") if on else Color(1, 1, 1, 0.18), CREAM, 13, 8, 2 if on else 1)
+		_mark(size_buttons[i], brush == int(BRUSHES[i]))
 	for i in ink_buttons.size():
-		var color: Color = INKS[i]
-		var on: bool = ink.is_equal_approx(color)
-		_paint_button(ink_buttons[i], color, Color("#FFE9A0") if on else Color(1, 1, 1, 0.22), CREAM, 20, 0, 3 if on else 1)
-	if upload_button != null:
-		_paint_button(upload_button, BLUE_LIT, Color("#8EC4FF"), CREAM, 12, 8, 2)
-	if copy_button != null:
-		_paint_button(copy_button, PLUM, Color("#FFE9A0"), CREAM, 12, 8, 2)
-	for chip in stamp_buttons:
-		_paint_button(chip, PLUM, Color(1, 1, 1, 0.18), CREAM, 11, 8, 1)
-	if draw_toggle != null:
-		var draw_label := "HIDE PAINT" if draw_open else "PAINT THIS FACE"
-		draw_toggle.text = draw_label
-		_paint_button(draw_toggle, GOLD if draw_open else PLUM, Color("#FFE9A0") if draw_open else Color(1, 1, 1, 0.18), Color("#1A1208") if draw_open else CREAM, 14, 8, 2 if draw_open else 1)
+		var on: bool = ink.is_equal_approx(INKS[i])
+		Ui.paint(ink_buttons[i], INKS[i], CREAM if on else Color(1, 1, 1, 0.22), CREAM, 20, 0, 3 if on else 1)
+	for chip in stamp_buttons + [upload_button, copy_button]:
+		if chip != null:
+			_mark(chip, false)
 	if draw_block != null:
 		draw_block.visible = draw_open
 
 
 func _sync_coverage_layout() -> void:
 	var half := coverage == "half"
-	if preview_bowl_b != null:
-		preview_bowl_b.visible = half
 	if face_view_b != null:
 		face_view_b.visible = half
 	if face_row != null:
 		face_row.visible = half
-	if preview_bowl != null:
-		preview_bowl.custom_minimum_size = Vector2(104, 104) if half else Vector2(112, 112)
-	if preview_bowl_b != null:
-		preview_bowl_b.custom_minimum_size = Vector2(104, 104)
 	if face_view != null:
 		face_view.custom_minimum_size = Vector2(156, 156)
 	if face_view_b != null:
 		face_view_b.custom_minimum_size = Vector2(156, 156)
-
-
-func _face_kit(side: String) -> Dictionary:
-	var kit: Dictionary = profile.kit()
-	if coverage != "half":
-		return kit
-	var copy: Dictionary = kit.duplicate(true)
-	var pal: Dictionary = Kit.palette(int(copy.get("bowl_color", 1)))
-	if Kit.is_photo_skin(str(copy.get("bowl_skin", "club"))) or _has_ink(canvas_a if side == "a" else canvas_b):
-		copy["bowl_skin"] = "photo_wrap"
-		copy["preview_photo_slot"] = "b" if side == "b" else "a"
-		return copy
-	copy["bowl_skin"] = "both"
-	if side == "b":
-		copy["preview_color"] = pal["b"]
-		copy["preview_color_b"] = pal["a"]
-	return copy
 
 
 func _refresh_pad() -> void:
@@ -906,15 +802,6 @@ func _fill_circle(img: Image, at: Vector2, radius: int, col: Color) -> void:
 				img.set_pixel(x, y, col)
 
 
-func _bowl_view(side: int) -> TextureRect:
-	var view := TextureRect.new()
-	view.custom_minimum_size = Vector2(side, side)
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return view
-
-
 func _pad_view(side: int) -> TextureRect:
 	var view := TextureRect.new()
 	view.custom_minimum_size = Vector2(side, side)
@@ -936,13 +823,7 @@ func _fill_disc(img: Image, col: Color) -> void:
 
 
 func _kicker(text: String) -> Label:
-	return _label(text, 12, CREAM, FONT_BOLD)
-
-
-func _wrapped(text: String) -> Label:
-	var label := _label(text, 14, MUTED, FONT_INTER)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
+	return _label(text, 12, MUTED, FONT_BOLD)
 
 
 func _button(text: String, font_size: int) -> Button:
@@ -952,6 +833,7 @@ func _button(text: String, font_size: int) -> Button:
 	button.add_theme_font_size_override("font_size", font_size)
 	button.focus_mode = Control.FOCUS_NONE
 	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	Ui.springy(button)
 	return button
 
 
@@ -965,25 +847,16 @@ func _label(text: String, font_size: int, color: Color, font: Font) -> Label:
 	return label
 
 
-func _paint_button(button: Button, fill: Color, border: Color, font_color: Color, radius: int, side: int, width: int = 1) -> void:
-	button.add_theme_stylebox_override("normal", _flat(fill, border, width, radius, side))
-	button.add_theme_stylebox_override("hover", _flat(fill.lightened(0.12), border, width, radius, side))
-	button.add_theme_stylebox_override("pressed", _flat(fill.darkened(0.08), GOLD, width, radius, side))
-	button.add_theme_stylebox_override("disabled", _flat(fill, border, width, radius, side))
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_color_override("font_color", font_color)
-	button.add_theme_color_override("font_hover_color", font_color)
-	button.add_theme_color_override("font_pressed_color", font_color)
+## Lit when it is on. Quiet glass when it is not.
+func _mark(chip: Button, on: bool) -> void:
+	Ui.paint(chip, Ui.LIT if on else Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.12), CREAM, 14, 8)
 
 
-func _flat(fill: Color, border: Color, width: int, radius: int, side: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = border
-	style.set_border_width_all(width)
-	style.set_corner_radius_all(radius)
-	style.content_margin_left = side
-	style.content_margin_right = side
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	return style
+## Open or close the paint box.
+func show_paint(on: bool) -> void:
+	if draw_open == on:
+		return
+	draw_open = on
+	_paint()
+	if on:
+		face_turned.emit(face)

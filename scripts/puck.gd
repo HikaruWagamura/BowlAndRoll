@@ -65,14 +65,14 @@ func park_twenty(index: int) -> void:
 	removed = false
 	velocity = Vector3.ZERO
 	scale = Vector3.ONE
-	var side := 1.0 if is_player else -1.0
-	var col := index % 4
-	var row := int(index / 4)
-	position = Vector3(
-		side * (Metrics.DITCH_OUTER * 0.62 + float(col) * Metrics.DISC_RADIUS * 2.2),
-		Metrics.DISC_CENTER_Y,
-		Metrics.DITCH_OUTER * 0.22 + float(row) * Metrics.DISC_RADIUS * 2.2
-	)
+	reset_physics_interpolation.call_deferred()
+	# Lifted right off the table and set out in front of it, yours on the
+	# left. They used to sit on the 10 ring and look like discs in play.
+	var col := float(index % 4)
+	var row := float(int(index / 4))
+	var x := -0.98 + col * 0.20 if is_player else 0.98 - col * 0.20
+	position = Vector3(x, -0.54, 2.02 + row * 0.20)
+	scale = Vector3.ONE * 1.5
 
 func displaced_from_start() -> float:
 	return flat().distance_to(start_flat)
@@ -89,14 +89,17 @@ func take_off() -> void:
 	sunk = false
 	in_ditch = false
 	velocity = Vector3.ZERO
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(self, "scale", Vector3(0.08, 0.08, 0.08), 0.22)
-	tween.tween_property(self, "position:y", position.y + 0.08, 0.22)
-	tween.finished.connect(func() -> void:
-		visible = false
-		scale = Vector3.ONE
-	)
+
+
+## Lift the disc, carry it over the edge and set it in the ditch.
+func carry_to(spot: Vector2) -> void:
+	var from := position
+	var to := Vector3(spot.x, Metrics.sit_y(true), spot.y)
+	scale = Vector3.ONE
+	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_method(func(k: float) -> void:
+		position = from.lerp(to, k) + Vector3(0.0, sin(k * PI) * 0.16, 0.0)
+	, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func points() -> int:
 	if not is_player:
@@ -127,6 +130,11 @@ func sink_into_hole() -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
+	# The disc you made in the studio is the disc you play.
+	# Colour matters here: a cream disc on maple is hard to pick out.
+	if is_player:
+		_build_kit_disc(Kit.from_meta(Engine.get_main_loop() as SceneTree))
+		return
 	if _wear_club():
 		return
 	var body_color := tint
@@ -164,14 +172,13 @@ func _build_visual() -> void:
 
 
 func _build_kit_disc(kit: Dictionary) -> void:
-	var body := CylinderMesh.new()
-	body.top_radius = Metrics.DISC_RADIUS
-	body.bottom_radius = Metrics.DISC_RADIUS * 0.96
-	body.height = Metrics.DISC_HEIGHT
-	body.radial_segments = 72
 	var mi := MeshInstance3D.new()
-	mi.mesh = body
-	Kit.paint_disc(mi, kit)
+	mi.mesh = Metrics.turned_disc()
+	mi.scale = Vector3.ONE * (Metrics.DISC_RADIUS / 0.208)
+	var dressed := kit.duplicate()
+	if not Kit.uses_custom_disc(kit):
+		dressed["disc_skin"] = "both"
+	Kit.paint_disc(mi, dressed)
 	_visual.add_child(mi)
 	_add_disc_shadow()
 
