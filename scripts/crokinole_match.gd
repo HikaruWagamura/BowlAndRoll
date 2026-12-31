@@ -160,7 +160,7 @@ func _place_camera() -> void:
 	var near := smoothstep(0.0, 1.0, _close)
 	camera.position = EYE.lerp(CLOSE_EYE, near) + _kick
 	camera.look_at(EYE_LOOK.lerp(CLOSE_LOOK, near) + _kick * 0.4, Vector3.UP)
-	var across := lerpf(21.4, 24.0, near)
+	var across := lerpf(22.6, 24.0, near)
 	var up_down := rad_to_deg(2.0 * atan(tan(deg_to_rad(across) * 0.5) / shape))
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.fov = clampf(up_down, 33.0, 62.0)
@@ -651,7 +651,7 @@ func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
 	from.y = 0.0
 	var toward := Vector3(aim.x, 0.0, aim.z).normalized()
 	var reach := 0.42 if not pulling else lerpf(0.34, 1.75, power)
-	dash.lay(PackedVector3Array([from, from + toward * reach]), Metrics.DISC_RADIUS * 1.5, reach, 0.024, 0.085, 0.006, power if pulling else 0.0)
+	dash.lay(PackedVector3Array([from, from + toward * reach]), Metrics.DISC_RADIUS * 1.5, reach, 0.030, 0.092, 0.006, power if pulling else 0.0)
 
 
 func _clear_pucks() -> void:

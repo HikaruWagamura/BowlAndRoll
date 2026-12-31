@@ -65,7 +65,7 @@ func _draw_up() -> void:
 	Kit.text(_col, "Them", 236, y + 18.0, 44, 24, 14, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_RIGHT)
 	_score = Kit.text(_col, "", 145, y + 5.0, 100, 32, 24, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(_score)
-	_round = Kit.text(_col, "", 145, y + 35.0, 100, 18, 12, Kit.SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	_round = Kit.text(_col, "", 125, y + 35.0, 140, 18, 12, Kit.SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	var low := _tall - _pad.y
 	_bar = Kit.area(_col, 14, low - 26.0, 362, 24)
 	Kit.plate(_bar, "track", 0, 0, 362, 24)
@@ -146,7 +146,7 @@ func board(you: int, them: int, number: int, left: int, rounds_you: int, rounds_
 	_shown["left"] = left
 	_refresh()
 	if _round != null and rounds_you + rounds_them > 0:
-		_round.text = "Round %d, game %d–%d" % [number, rounds_you, rounds_them]
+		_round.text = "Game %d–%d, round %d" % [rounds_you, rounds_them, number]
 
 
 func say(line: String, more: String = "") -> void:
@@ -168,6 +168,63 @@ func low_card(on: bool) -> void:
 	if _card != null:
 		_card.visible = on
 		_bar.visible = on
+
+
+var _tally: Control
+signal carry_on
+signal play_again
+
+
+func clear_tally() -> void:
+	if _tally != null:
+		_tally.queue_free()
+		_tally = null
+
+
+## The count after a round. items are what each disc is worth, best first.
+func tally(number: int, yours: Array, theirs: Array, award: Array, game: Array, rounds: int) -> void:
+	clear_tally()
+	low_card(false)
+	_tally = Kit.area(self, (get_viewport_rect().size.x / Kit.S - 390.0) * 0.5, 0, 390, _tall)
+	var page := _tally
+	var done: bool = number >= rounds
+	var top := _tall - _pad.y - 372.0
+	Kit.plate(page, "card", 14, top, 362, 368)
+	var head := "Round to you" if award[0] == 2 else ("Round to them" if award[1] == 2 else "Level round")
+	if done:
+		head = "You win the game" if game[0] > game[1] else ("They win the game" if game[1] > game[0] else "All square")
+	var title := Kit.text(page, head, 14, top + 14.0, 362, 42, 30, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	if award[0] == 2 or (done and game[0] > game[1]):
+		Kit.foil(title)
+	Kit.text(page, "Round %d of %d" % [number, rounds], 14, top + 54.0, 362, 22, 14, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+	var y := top + 86.0
+	for side in [["You", yours, "b"], ["Them", theirs, "r"]]:
+		Kit.plate(page, "well", 28, y, 334, 66)
+		Kit.art(page, Kit.tex("match/disc_%s.webp" % side[2]), 40, y + 19.0, 28, 28)
+		Kit.text(page, side[0], 76, y + 10.0, 60, 22, 16)
+		var sum := 0
+		var bits := PackedStringArray()
+		for value in side[1]:
+			sum += int(value)
+			bits.append(str(int(value)))
+		var line := " + ".join(bits) if bits.size() > 0 else "None on the board"
+		var size := 14.0
+		while size > 10.0 and Kit.width_of(line, size, "bold") > 196.0:
+			size -= 0.5
+		Kit.text(page, line, 76, y + 32.0, 200, 22, size, Kit.SOFT, "bold")
+		var total := Kit.text(page, "0", 272, y + 12.0, 78, 42, 34, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_RIGHT)
+		Kit.foil(total)
+		var climb := create_tween()
+		climb.tween_interval(0.25 if side[2] == "b" else 0.75)
+		climb.tween_method(func(v: float) -> void:
+			if is_instance_valid(total):
+				total.text = str(int(round(v))), 0.0, float(sum), 0.45)
+		y += 74.0
+	Kit.text(page, "Game  %d – %d" % [game[0], game[1]], 14, y + 2.0, 362, 28, 18, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.big_button(page, "New game" if done else "Next round", 120, top + 298.0, 242, 56, func() -> void: carry_on.emit(), "gold", 19)
+	Kit.big_button(page, "Replay", 28, top + 298.0, 84, 56, func() -> void: play_again.emit(), "navy", 15)
+	page.modulate.a = 0.0
+	create_tween().tween_property(page, "modulate:a", 1.0, 0.25)
 
 
 ## The number that fills the screen when a disc drops.

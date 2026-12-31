@@ -42,6 +42,7 @@ var them_left := 8
 var rules_layer: Control
 var rules_button: Button
 
+const PremiumKit := preload("res://scripts/premium/premium_kit.gd")
 const HudScript := preload("res://scripts/premium/board_hud.gd")
 const PauseSheet := preload("res://scripts/premium/pause_sheet.gd")
 var hud
@@ -54,6 +55,8 @@ func _ready() -> void:
 	add_child(hud)
 	hud.pause_wanted.connect(_open_pause)
 	hud.rules_wanted.connect(_toggle_rules)
+	hud.carry_on.connect(func() -> void: next_level_requested.emit())
+	hud.play_again.connect(func() -> void: reset_requested.emit())
 
 	var menu_button := _make_button("MENU", Vector2(16.0, 10.0), Vector2(104.0, 32.0))
 	menu_button.add_theme_stylebox_override("normal", _button_style(Color("#F5C84B"), Color("#FFE9A0")))
@@ -285,6 +288,7 @@ func hide_overview() -> void:
 	_count_token += 1
 	if overview != null:
 		overview.visible = false
+	hud.clear_tally()
 	show_rules(false)
 
 func show_end_overview(end_number: int, layout_name: String, you_items: Array, them_items: Array, award_you: int, award_them: int, match_you: int, match_them: int, match_target: int, has_next: bool) -> void:
@@ -292,17 +296,10 @@ func show_end_overview(end_number: int, layout_name: String, you_items: Array, t
 	var token := _count_token
 	_show_stop(false)
 	show_rules(false)
-	overview.visible = true
-	hud.low_card(false)
-	overview_title.text = "ROUND %d" % end_number
-	overview_rules.text = "%s\nTHEIR DISC ON: YOU MUST HIT IT.\nBOARD CLEAR: REACH 15 OR THE 20.\n20 IN THE HOLE   •   15   •   10   •   5\nA DISC ON A LINE SCORES THE LOWER RING.\nROUND WINNER +2   •   TIE +1 EACH   •   4 ROUNDS." % layout_name.to_upper()
-	overview_body.text = ""
-	_set_overview_height(230.0)
-	status_label.text = "ROUND %d  •  COUNTING THE BOARD" % end_number
-	reset_button.text = "REPLAY"
-	reset_button.visible = true
+	hud.tally(end_number, you_items, them_items, [award_you, award_them], [match_you, match_them], match_target)
 	next_button.visible = false
-	_play_end_count(token, end_number, you_items, them_items, award_you, award_them, match_you, match_them, match_target, has_next)
+	status_label.text = "ROUND %d" % end_number
+
 
 func show_bias(value: float) -> void:
 	current_bias = value
@@ -310,61 +307,6 @@ func show_bias(value: float) -> void:
 func show_opponent() -> void:
 	hud.say("Their shot", "")
 	status_label.text = "OPPONENT TO PLAY"
-
-func _play_end_count(token: int, end_number: int, you_items: Array, them_items: Array, award_you: int, award_them: int, match_you: int, match_them: int, match_target: int, has_next: bool) -> void:
-	var built := ""
-	built = await _count_side(token, built, "YOUR DISCS", you_items)
-	if token != _count_token:
-		return
-	built = await _count_side(token, built, "FAR SIDE", them_items)
-	if token != _count_token:
-		return
-	await get_tree().create_timer(0.4).timeout
-	if token != _count_token:
-		return
-	var verdict := "ROUND IS LEVEL    +1 EACH"
-	if award_you == 2:
-		verdict = "YOU TAKE THE ROUND    +2"
-	elif award_them == 2:
-		verdict = "FAR SIDE TAKES THE ROUND    +2"
-	var match_line := "[color=#ffe27a]%s[/color]\n\n[color=#f7fbff]GAME TO %d ROUNDS[/color]\n[color=#f7fbff]YOU %d[/color]          [color=#8fd7ea]FAR %d[/color]" % [verdict, match_target, match_you, match_them]
-	if end_number >= match_target:
-		if match_you >= match_them:
-			match_line += "\n[color=#ffe27a]YOU WIN THE GAME[/color]"
-		else:
-			match_line += "\n[color=#ffe27a]FAR SIDE WINS THE GAME[/color]"
-	overview_body.text = built + match_line
-	await _fit_overview()
-	if token != _count_token:
-		return
-	status_label.text = "ROUND %d  •  %s" % [end_number, verdict]
-	next_button.visible = true
-	next_button.text = "NEXT ROUND" if has_next else "NEW GAME"
-
-func _count_side(token: int, built: String, title: String, items: Array) -> String:
-	var block := "[color=#9fd8cc]%s[/color]\n" % title
-	if items.is_empty():
-		block += "[color=#d7e7df]NONE ON THE BOARD[/color]\n[color=#f7fbff]= 0[/color]"
-		overview_body.text = built + block
-		await get_tree().create_timer(0.4).timeout
-		await _fit_overview()
-		return built + block + "\n\n"
-	var chips := ""
-	var total := 0
-	for value in items:
-		if token != _count_token:
-			return built
-		await get_tree().create_timer(0.4).timeout
-		if token != _count_token:
-			return built
-		var points := int(value)
-		total += points
-		if chips != "":
-			chips += "   +   "
-		chips += "[color=%s]%d[/color]" % [_point_color(points), points]
-		overview_body.text = built + block + chips + "\n[color=#f7fbff]= %d[/color]" % total
-		await _fit_overview()
-	return built + block + chips + "\n[color=#f7fbff]= %d[/color]\n\n" % total
 
 func _point_color(points: int) -> String:
 	if points >= 20:
@@ -515,55 +457,29 @@ func _build_rules() -> void:
 			show_rules(false)
 	)
 	rules_layer.add_child(dim)
-	var card := Panel.new()
-	card.position = Vector2(22.0, 72.0)
-	card.size = Vector2(496.0, 780.0)
+	var hold := CenterContainer.new()
+	hold.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rules_layer.add_child(hold)
+	var card := Control.new()
+	card.custom_minimum_size = Vector2(362, 600) * PremiumKit.S
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	var sheet := StyleBoxFlat.new()
-	sheet.bg_color = Color("#142356")
-	sheet.border_color = Color("#6E8FE0")
-	sheet.set_border_width_all(2)
-	sheet.set_corner_radius_all(18)
-	card.add_theme_stylebox_override("panel", sheet)
-	rules_layer.add_child(card)
-	var title := Label.new()
-	title.text = "CROCK & HOLE"
-	title.position = Vector2(24.0, 18.0)
-	title.size = Vector2(448.0, 36.0)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color("#fff6e8"))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(title)
-	var tag := Label.new()
-	tag.text = "HOW TO PLAY"
-	tag.position = Vector2(24.0, 52.0)
-	tag.size = Vector2(448.0, 20.0)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 13)
-	tag.add_theme_color_override("font_color", Color("#c4a574"))
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(tag)
-	var body := RichTextLabel.new()
-	body.bbcode_enabled = true
-	body.fit_content = true
-	body.scroll_active = false
-	body.position = Vector2(22.0, 80.0)
-	body.size = Vector2(452.0, 590.0)
-	body.add_theme_font_size_override("normal_font_size", 15)
-	body.add_theme_color_override("default_color", Color("#f4ece6"))
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.text = "[center]You are blue. They are red. Eight discs each.\nFour rounds make a game.[/center]\n\n[color=#c4a574]SHOOT[/color]\nSit your disc on your outer line. Slide it along that line, then pull back and let go. The line grows as you pull harder.\n\n[color=#c4a574]THEIR DISC IS ON[/color]\nYou must hit their colour, direct or off another disc. Miss, and your shot and every disc that was struck come off — even a 20.\n\n[color=#c4a574]BOARD CLEAR[/color]\nYour shot, or a disc it struck, must finish touching or inside 15, or go in the 20. If not, those discs come off.\n\n[color=#c4a574]SCORE[/color]\n20 in the hole  •  15  •  10  •  5\nA disc on a line scores the lower ring.\nTouch or cross the outer line and you are in the ditch — no score.\n20s sit in a pile and count at the end of the round.\n\n[color=#c4a574]THE ROUND[/color]\nBoard plus 20s. Winner +2. Tie +1 each."
-	card.add_child(body)
-	var close := Button.new()
-	close.text = "GOT IT"
-	close.position = Vector2(48.0, 696.0)
-	close.size = Vector2(400.0, 56.0)
-	close.add_theme_font_size_override("font_size", 20)
-	close.add_theme_stylebox_override("normal", _button_style(Color("#f4ece6"), Color("#c4a574")))
-	close.add_theme_color_override("font_color", Color("#1a120e"))
-	close.pressed.connect(func() -> void: show_rules(false))
-	card.add_child(close)
+	hold.add_child(card)
+	PremiumKit.plate(card, "card", 0, 0, 362, 600)
+	PremiumKit.text(card, "How to play", 0, 18, 362, 40, 28, Color.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	var y := 68.0
+	for part in [
+		["Shoot", "You are blue, eight discs each. Slide your disc along the outer line, pull back, let go. Pull further for more power.", 66],
+		["A red disc on the board", "You must hit one, straight or off another disc. Miss, and your shot and every disc it struck comes off, even a 20.", 66],
+		["No red disc", "Your shot, or a disc it struck, has to finish in the 15 or the hole. If not, those discs come off.", 66],
+		["Score", "The hole is 20, then 15, 10 and 5. A disc on a line scores the lower ring. In the gutter scores nothing.", 66],
+		["The round", "Twenties go on the rail and count at the end. The best score takes 2, level is 1 each. Four rounds make a game.", 66],
+	]:
+		PremiumKit.text(card, part[0], 22, y, 318, 24, 17, PremiumKit.GOLD)
+		var words := PremiumKit.wrap(PremiumKit.text(card, part[1], 22, y + 24.0, 318, part[2], 14, PremiumKit.SOFT, "bold"))
+		words.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		y += 90.0
+	PremiumKit.big_button(card, "Got it", 22, 526, 318, 56, func() -> void: show_rules(false), "gold", 20)
 
 
 func _make_scrim(rect: Rect2, color: Color) -> void:
@@ -641,6 +557,7 @@ func _build_power() -> void:
 	label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.88, 0.95))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
+	label.visible = false
 	show_power(0.0)
 
 
@@ -679,8 +596,8 @@ func slap(kind: String, speed: float = 0.0) -> void:
 	if _callout_root == null:
 		return
 	var line := _callout_line(kind, speed)
-	_callout_word.text = str(line[0])
-	_callout_tag.text = str(line[1])
+	_callout_word.text = str(line[0]).capitalize()
+	_callout_tag.text = str(line[1]).substr(0, 1) + str(line[1]).substr(1).to_lower()
 	_callout_root.visible = true
 	_callout_root.modulate = Color(1, 1, 1, 1)
 	_callout_root.scale = Vector2(0.42, 0.42)
@@ -724,31 +641,25 @@ func _build_callout() -> void:
 	_callout_card = Panel.new()
 	_callout_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_callout_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var card := StyleBoxFlat.new()
-	card.bg_color = Color(0.06, 0.12, 0.24, 0.96)
-	card.border_color = Color("#F5C84B")
-	card.set_border_width_all(5)
-	card.set_corner_radius_all(18)
-	card.shadow_color = Color(0.95, 0.72, 0.18, 0.35)
-	card.shadow_size = 12
-	_callout_card.add_theme_stylebox_override("panel", card)
+	_callout_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	PremiumKit.plate(_callout_card, "goldcard", 0, 0, 368.0 / PremiumKit.S, 104.0 / PremiumKit.S)
 	_callout_root.add_child(_callout_card)
 	_callout_word = Label.new()
-	_callout_word.position = Vector2(18.0, 14.0)
-	_callout_word.size = Vector2(332.0, 64.0)
+	_callout_word.position = Vector2(18.0, 6.0)
+	_callout_word.size = Vector2(332.0, 60.0)
 	_callout_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_callout_word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_callout_word.add_theme_font_size_override("font_size", 42)
-	_callout_word.add_theme_color_override("font_color", Color("#F5C84B"))
-	_callout_word.add_theme_color_override("font_outline_color", Color("#1a0a12"))
-	_callout_word.add_theme_constant_override("outline_size", 8)
+	_callout_word.add_theme_font_override("font", PremiumKit.BLACK)
+	_callout_word.add_theme_font_size_override("font_size", 44)
+	PremiumKit.foil(_callout_word)
 	_callout_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callout_root.add_child(_callout_word)
 	_callout_tag = Label.new()
-	_callout_tag.position = Vector2(18.0, 82.0)
+	_callout_tag.position = Vector2(18.0, 62.0)
 	_callout_tag.size = Vector2(332.0, 32.0)
 	_callout_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout_tag.add_theme_font_size_override("font_size", 16)
-	_callout_tag.add_theme_color_override("font_color", Color("#3d5cff"))
+	_callout_tag.add_theme_font_override("font", PremiumKit.EXTRA)
+	_callout_tag.add_theme_font_size_override("font_size", 20)
+	_callout_tag.add_theme_color_override("font_color", Color.WHITE)
 	_callout_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callout_root.add_child(_callout_tag)

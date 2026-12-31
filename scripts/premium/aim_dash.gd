@@ -24,12 +24,9 @@ func clear() -> void:
 
 
 static func tint_for(power: float) -> Color:
-	var cool := Color(0.55, 0.94, 1.0)
-	var warm := Color(1.0, 0.88, 0.45)
-	var hot := Color(1.0, 0.36, 0.28)
-	if power < 0.72:
-		return cool.lerp(warm, smoothstep(0.35, 0.72, power))
-	return warm.lerp(hot, smoothstep(0.78, 1.0, power))
+	var cool := Color(0.20, 0.90, 1.0)
+	var hot := Color(1.0, 0.20, 0.16)
+	return cool.lerp(Color.WHITE, 0.35 * smoothstep(0.4, 0.8, power)).lerp(hot, smoothstep(0.84, 0.97, power))
 
 
 ## A straight or bending run of points. step is one dash and its gap.
@@ -58,12 +55,20 @@ func lay(points: PackedVector3Array, from: float, to: float, width: float, step:
 		if along.length() < 0.0001:
 			continue
 		var across := along.normalized().cross(Vector3.UP) * width * 0.5
+		var ahead := along.normalized() * width * 0.22
 		var up := Vector3.UP * lift
-		var fade_a := Color(tint, 0.95 * (1.0 - 0.75 * (a - from) / maxf(to - from, 0.01)))
-		var fade_b := Color(tint, 0.95 * (1.0 - 0.75 * (b - from) / maxf(to - from, 0.01)))
+		var fade_a := Color(tint, 1.0 * (1.0 - 0.6 * (a - from) / maxf(to - from, 0.01)))
+		var fade_b := Color(tint, 1.0 * (1.0 - 0.6 * (b - from) / maxf(to - from, 0.01)))
 		if not open:
 			_tool.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			open = true
+		# A dark edge first, so the light reads on pale wood and bright grass.
+		var rim := Color(0.0, 0.06, 0.16, fade_a.a * 0.55)
+		var wide := across * 1.55
+		var sit := Vector3.UP * lift * 0.7
+		for corner in [pa - wide - ahead, pb - wide + ahead, pb + wide + ahead, pa - wide - ahead, pb + wide + ahead, pa + wide - ahead]:
+			_tool.surface_set_color(rim)
+			_tool.surface_add_vertex(corner + sit)
 		for corner in [[pa - across, fade_a], [pb - across, fade_b], [pb + across, fade_b], [pa - across, fade_a], [pb + across, fade_b], [pa + across, fade_a]]:
 			_tool.surface_set_color(corner[1])
 			_tool.surface_add_vertex(corner[0] + up)

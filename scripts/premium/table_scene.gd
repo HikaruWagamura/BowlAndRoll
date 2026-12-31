@@ -134,12 +134,10 @@ static func turned(profile: PackedVector2Array, steps: int = 40) -> ArrayMesh:
 	return tool.commit()
 
 
-static func metal(tint: Color, rough: float) -> StandardMaterial3D:
-	var made := StandardMaterial3D.new()
-	made.albedo_color = tint
-	made.metallic = 1.0
-	made.roughness = rough
-	made.cull_mode = BaseMaterial3D.CULL_DISABLED
+static func metal(tint: Color, _rough: float) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = preload("res://shaders/brass.gdshader")
+	made.set_shader_parameter("tint", tint)
 	return made
 
 
