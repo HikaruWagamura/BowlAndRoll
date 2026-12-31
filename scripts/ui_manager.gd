@@ -782,13 +782,19 @@ func show_hand(forehand: bool, bowl_name: String) -> void:
 		score_label.text = "%s TO BOWL  •  %s" % [side, bowl_name]
 
 
+var _bias_shown := 0
+
+
 func show_bias(index: int, team: int = -1) -> void:
 	if team >= 0:
 		bias_team = team % 2
 	for i in bias_buttons.size():
 		var chip = bias_buttons[i]
 		if chip.has_method("set_chip"):
-			chip.set_chip(i, bias_team, BowlScript.chip_texture(bias_team, i), i == index)
+			chip.set_chip(i, bias_team, skin.photo_of(bias_team, i) if skin != null else null, i == index)
+	_bias_shown = index
+	if hand_switch != null and skin != null:
+		hand_switch.wear(skin.photo_of(bias_team, index))
 
 
 func blocks_shot_at(screen: Vector2) -> bool:
@@ -1181,6 +1187,8 @@ func show_specials(counts: Dictionary, selected: String, used: bool, enabled: bo
 		if n > 0:
 			chip.set_special(ident, n, ident == selected and not used)
 			chip.modulate = Color(1, 1, 1, 0.42) if used else Color.WHITE
+			if skin != null:
+				chip.wear(skin.photo_special(ident))
 	_place_specials(_hud_top())
 
 

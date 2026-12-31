@@ -219,8 +219,10 @@ func _lawn(tag: String) -> void:
 		keep.set_slot(2, "galaxy", 12)
 		keep.set_slot(3, "flame", 3)
 		lawn.ui.skin.stock_shelf(keep)
+		for i in 4:
+			lawn.ui.skin._face_of(i)
 		lawn.ui.skin._toggle_shelf()
-		await _settle(3)
+		await get_tree().create_timer(1.6).timeout
 		await _shot("lawn_shelf")
 		lawn.ui.skin.close_shelf()
 		for slot in [1, 2, 3]:
@@ -229,6 +231,14 @@ func _lawn(tag: String) -> void:
 			await get_tree().create_timer(0.3).timeout
 			await _shot("lawn_worn_%d" % slot)
 		lawn.ui.skin.bowl_wanted.emit(0)
+		lawn.ui.special_open = true
+		lawn.ui.show_specials({"explode": 2, "precision": 4, "speed": 1, "phantom": 3, "magnet": 1, "freeze": 2}, "speed", false, true)
+		lawn.ui.hand_switch.set_forehand(false)
+		await get_tree().create_timer(1.6).timeout
+		await _shot("lawn_specials")
+		lawn.ui.special_open = false
+		lawn.ui.hand_switch.set_forehand(true)
+		lawn._sync_specials()
 	var hold: Vector3 = lawn.disc.start_position + Vector3(0.0, 0.0, 0.36)
 	lawn.gesture.direct = true
 	lawn.gesture.phase = "pull"

@@ -149,6 +149,10 @@ var _shelf_button: Control
 var _shelf_face: TextureRect
 var _shelf: Control
 var _keeper
+const PhotoScript := preload("res://scripts/premium/bowl_photo.gd")
+var _studio
+var _fresh := false
+var _shelf_art: Array = []
 
 
 ## Your own bowls, one tap away in the match.
@@ -158,21 +162,50 @@ func stock_shelf(profile) -> void:
 		return
 	if _shelf_button == null:
 		_shelf_button = Kit.button(ui, "navy", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
-		_shelf_face = Kit.art(_shelf_button.face, null, 8, 5, 32, 32)
+		_shelf_face = Kit.art(_shelf_button.face, null, 5, 1, 38, 38)
 		Kit.text(_shelf_button.face, "Bowls", 0, 38, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_shelf_face.texture = _face_of(int(profile.bowl_slot))
 	_place_shelf()
+	ui.show_bias(ui._bias_shown)
 
 
 func _face_of(slot: int) -> Texture2D:
-	var skin_id := str(_keeper.slot_skin(slot))
-	if skin_id == "club" or skin_id == "standard":
-		return BowlScript.chip_texture(BowlScript.my_side, 0)
-	var was: int = GameKit.active_slot
-	GameKit.active_slot = slot
-	var made := GameKit.preview({"bowl_skin": skin_id, "bowl_color": int(_keeper.slot_color(slot))}, false)
-	GameKit.active_slot = was
-	return made
+	return _camera().of({"team": BowlScript.my_side, "skin": str(_keeper.slot_skin(slot)), "color": int(_keeper.slot_color(slot)), "slot": slot})
+
+
+## The studio every button's picture comes from.
+func _camera():
+	if _studio == null:
+		_studio = PhotoScript.new()
+		_studio.name = "BowlPhotos"
+		add_child(_studio)
+		_studio.taken.connect(func(_key: String) -> void: _fresh = true)
+	return _studio
+
+
+## The bowl that is really in that side's hand.
+func photo_of(team: int, bias: int) -> Texture2D:
+	var kit := GameKit.from_meta(get_tree())
+	if team % 2 == BowlScript.my_side and GameKit.uses_custom_bowl(kit):
+		return _camera().of({"team": team, "skin": str(kit["bowl_skin"]), "color": int(kit["bowl_color"]), "slot": int(kit["bowl_slot"])})
+	return _camera().of({"team": team, "bias": bias})
+
+
+func photo_special(ident: String) -> Texture2D:
+	return _camera().of({"special": ident})
+
+
+func _hang_photos() -> void:
+	_fresh = false
+	ui.show_bias(ui._bias_shown)
+	for chip in ui.special_buttons:
+		if chip.visible:
+			chip.wear(photo_special(str(chip.get_meta("special", ""))))
+	if _keeper != null and _shelf_face != null:
+		_shelf_face.texture = _face_of(int(_keeper.bowl_slot))
+	for tile in _shelf_art:
+		if is_instance_valid(tile[0]):
+			tile[0].texture = _face_of(tile[1])
 
 
 func _name_of(slot: int) -> String:
@@ -193,6 +226,7 @@ func _toggle_shelf() -> void:
 		return
 	if pulling:
 		return
+	_shelf_art.clear()
 	_shelf = Kit.area(ui, 0, 0, 304, 142)
 	_shelf.position = _shelf_button.position + Vector2(56.0 * Kit.S, -14.0 * Kit.S)
 	_shelf.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -203,7 +237,7 @@ func _toggle_shelf() -> void:
 		var tile := Kit.button(_shelf, "gold" if mine else "navy", 12.0 + float(slot) * 71.0, 40, 67, 88, func() -> void:
 			close_shelf()
 			bowl_wanted.emit(slot), _name_of(slot))
-		Kit.art(tile.face, _face_of(slot), 11, 6, 45, 45)
+		_shelf_art.append([Kit.art(tile.face, _face_of(slot), 7, 1, 53, 53), slot])
 		var label := Kit.text(tile.face, _name_of(slot), 2, 55, 63, 22, 11, Kit.GOLD_INK if mine else Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 		label.clip_text = true
 
@@ -287,6 +321,8 @@ static func plain(line: String) -> String:
 func _process(delta: float) -> void:
 	if ui == null or _card == null:
 		return
+	if _fresh:
+		_hang_photos()
 	# Clear the ground under your thumb while you draw the bowl back.
 	_card.modulate.a = move_toward(_card.modulate.a, 0.0 if pulling else 1.0, delta * 7.0)
 	if _shelf_button != null:
