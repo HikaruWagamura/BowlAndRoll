@@ -177,7 +177,6 @@ func _ready() -> void:
 		arena_set.raise(HALF_WIDTH, DITCH_W, FAR_Z)
 		arena_set.lines(Vector4(HALF_WIDTH - 0.16, 0.0, FAR_Z, 1.0), tee_z())
 		_dress_turf()
-	_lay_mat()
 	_build_head()
 
 
@@ -1021,8 +1020,6 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
 	_camera.fov = _cam_fov
-	if _rug != null:
-		_rug.position = Vector3(_mat.x, 0.0, _mat.z)
 	if arena_set != null:
 		arena_set.track(_shot_pos, _shot_live)
 	var toward := _cam_look - _cam_pos
@@ -1037,32 +1034,6 @@ func _stand(pulled: float = 0.0) -> Array:
 	var at := Vector3(0.0, 1.10 + back * 0.22, _mat.z + 3.0 + back * 1.20)
 	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.144)
 	return [at, look]
-
-
-func _lay_mat() -> void:
-	_rug = Node3D.new()
-	_rug.name = "DeliveryMat"
-	add_child(_rug)
-	var rubber := _lit(Color(0.020, 0.034, 0.085), 1.0)
-	rubber.metallic_specular = 0.08
-	var edge := _lit(Color(0.30, 0.31, 0.30), 1.0)
-	edge.metallic_specular = 0.08
-	_box(_rug, Vector3(0.0, 0.009, 0.27), Vector3(0.58, 0.024, 0.94), edge, Vector3.ZERO, false)
-	_box(_rug, Vector3(0.0, 0.0095, 0.27), Vector3(0.555, 0.0245, 0.915), rubber, Vector3.ZERO, false)
-	var word := Label3D.new()
-	word.text = "BOWL & ROLL"
-	word.font = preload("res://assets/fonts/Inter-Black.otf")
-	word.font_size = 64
-	word.pixel_size = 0.060 / 64.0
-	word.outline_size = 0
-	word.modulate = Color(0.86, 0.72, 0.42)
-	word.position = Vector3(0.0, 0.0235, 0.56)
-	word.rotation.x = -PI * 0.5
-	word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_rug.add_child(word)
-
-
-var _rug: Node3D
 
 
 func view_camera() -> Camera3D:
