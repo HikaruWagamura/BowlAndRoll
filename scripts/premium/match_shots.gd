@@ -77,6 +77,8 @@ func _pull(lawn, tag: String) -> void:
 	var low := cam.unproject_position(lawn.disc.global_position)
 	_expect(low.y < view.y * 0.94, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
 	await _shot(tag + "lawn_pull")
+	if tag == "":
+		await _full("full_lawn_pull")
 	lawn.gesture.direct_power = 0.0
 	lawn.gesture.arm()
 	lawn.gesture.direct_hold = lawn.gesture.anchor
