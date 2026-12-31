@@ -173,7 +173,7 @@ func fire_at(direction: Vector3, power: float) -> void:
 	_launch()
 
 func _launch() -> void:
-	var speed := lerpf(Metrics.MIN_SPEED, Metrics.MAX_SPEED, power_ratio)
+	var speed := Metrics.launch_speed(power_ratio)
 	active_puck.velocity = aim_direction * speed
 	active_puck.velocity.y = 0.0
 	active_puck.moving = true

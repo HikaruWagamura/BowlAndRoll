@@ -118,7 +118,7 @@ class RangeTests(unittest.TestCase):
         self.assertIn("PAINT_THICK", GREEN)
 
     def test_hub_opens_range_from_home_not_play(self) -> None:
-        self.assertIn('"RANGE"', MENU)
+        self.assertIn('"Range"', MENU)
         self.assertIn("Five bowls · gold zones", MENU)
         self.assertNotIn("Six bowls · gold zones", MENU)
         self.assertIn("func _range_table(", MATCH)

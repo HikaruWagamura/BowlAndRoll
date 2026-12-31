@@ -617,8 +617,6 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_live_search")
-	menu.live_ai_button.visible = true
-	menu.live_body.text = "Still looking. Wait, or play a club player now.\n%s" % menu._live_rules_line()
 	menu._layout_live(menu._view_size(), menu._safe_pad())
 	_quiet_chrome()
 	await get_tree().process_frame
@@ -930,57 +928,14 @@ func _livespin() -> void:
 	menu._launch_live()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_dump_menu("live_play_gate")
-	if menu.has_method("_choose_live_search"):
-		menu._choose_live_search()
-	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_start")
-	await get_tree().process_frame
-	var movie := OS.get_environment("BOWL_REEL_MOVIE") == "1"
-	if menu.has_method("_show_club_offer") and not movie:
-		menu._show_club_offer(true)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_club_offer")
-		menu._show_club_offer(false)
-	await get_tree().create_timer(2.15 if movie else 1.45).timeout
+	await get_tree().create_timer(1.45).timeout
 	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_fast")
-	if menu.has_method("_begin_live_land"):
-		menu.live_found_name = "Vesper"
-		menu.live_lock_tag = "CLUB AI  ·  MEDIUM"
-		menu.live_lock_body = "No live player in the club.\nVesper will play you now."
-		if menu.live_rival_tag != null:
-			menu.live_rival_tag.text = "LOCKING ON"
-		if menu.live_body != null:
-			menu.live_body.text = "No live player yet.\nLocking a club opponent."
-		menu._begin_live_land(false, "Vesper", Color("#1C6CFF"), "VE", "CLUB AI  ·  MEDIUM", 1, false)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_above")
-		await get_tree().create_timer(0.62).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_slowing")
-		while str(menu.live_spin_phase) == "land":
-			await get_tree().process_frame
-		await get_tree().create_timer(0.72).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_landed")
-	if movie:
-		await get_tree().create_timer(0.85).timeout
-		print("LIVESPIN done")
-		get_tree().quit(0)
-		return
-	menu._cancel_live_search()
-	menu.open_screen("rankings")
-	if menu.has_method("_paint_rating_board") and menu.has_method("_preview_board"):
-		menu._paint_rating_board(menu._preview_board())
-	await get_tree().process_frame
-	if menu.has_method("_layout_shell"):
-		menu._layout_shell()
-	await get_tree().process_frame
+	menu._lock_live_rival(false, "Vesper", {"name": "Vesper", "mark": "VE", "skill": 1, "color": 2}, false)
+	await get_tree().create_timer(1.6).timeout
 	await RenderingServer.frame_post_draw
-	_dump_menu("menu_board_season")
+	_dump_menu("live_spin_landed")
 	print("LIVESPIN done")
 	get_tree().quit(0)
 
@@ -1094,10 +1049,15 @@ func _dump_menu(name: String) -> void:
 	print("MENU_SHOT %s" % name)
 
 
+## A yes or no from the game on the table. Not every game has every one.
+func _flag(ident: String) -> bool:
+	return current != null and current.get(ident) == true
+
+
 func _leave() -> void:
 	if menu != null and menu.live_net != null:
 		menu.live_net.close_table()
-	if current == null or not bool(current.get("result_next")):
+	if current == null or not _flag("result_next"):
 		last_night = {}
 	_close_game()
 	menu.open_screen(return_screen)
@@ -1143,7 +1103,7 @@ func _start_night(you_won: bool) -> void:
 		"rival": rival, "rival_bowl": colours[1],
 		"rated": true, "before": profile.club_rating, "after": profile.club_rating, "delta": 0,
 		"closest": current.closest_bowl, "touchers": current._touchers_this_match, "best_end": current.best_end,
-		"career": bool(current.get("career_play")), "back": return_screen,
+		"career": _flag("career_play"), "back": return_screen,
 	}
 
 
@@ -1169,7 +1129,7 @@ func _on_goal() -> void:
 
 func _on_match(you_won: bool) -> void:
 	_start_night(you_won)
-	if current != null and bool(current.get("live_play")):
+	if current != null and _flag("live_play"):
 		var rival := str(current.get("live_rival"))
 		if rival == "":
 			rival = "Club AI" if str(current.get("opponent")) == "ai" else "a live player"
@@ -1192,8 +1152,8 @@ func _on_match(you_won: bool) -> void:
 		if str(current.get("opponent")) == "live" and menu != null and menu.live_net != null and menu.live_net.has_method("send_match_over"):
 			var host_points := int(current.get("you_points"))
 			var guest_points := int(current.get("them_points"))
-			var host_name := str(menu.live_net.player_name) if bool(current.get("live_host")) else rival
-			var guest_name := rival if bool(current.get("live_host")) else str(menu.live_net.player_name)
+			var host_name := str(menu.live_net.player_name) if _flag("live_host") else rival
+			var guest_name := rival if _flag("live_host") else str(menu.live_net.player_name)
 			var summary := "Match drawn"
 			if host_points != guest_points:
 				var winner := host_name if host_points > guest_points else guest_name
@@ -1205,7 +1165,7 @@ func _on_match(you_won: bool) -> void:
 		if current != null:
 			players = _obj_int(current, "player_count", 2)
 			skill = _obj_int(current, "difficulty", 1)
-			if bool(current.get("career_play")):
+			if _flag("career_play"):
 				_note_career_result(you_won)
 		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
 	_tell_club(you_won)

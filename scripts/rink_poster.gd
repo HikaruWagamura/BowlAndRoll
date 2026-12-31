@@ -73,6 +73,10 @@ func _shoot(ident: String) -> void:
 		return
 	_dress(arena)
 	_rink.hold_mat_view()
+	# Walk up the green, so the clubhouse and the trees tell the rinks apart.
+	var lens: Camera3D = _rink.view_camera()
+	lens.fov = 44.0
+	lens.look_at_from_position(Vector3(1.6, 2.1, -47.0), Vector3(0.0, 1.7, -74.0), Vector3.UP)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -107,3 +111,6 @@ func _dress(arena: Dictionary) -> void:
 	}
 	_rink.apply_look(ClubEconomy.surface_of(bag), ClubEconomy.light_of("day"))
 	_rink.apply_arena(arena)
+	_rink._env.adjustment_saturation = 1.32
+	_rink._env.adjustment_contrast = 1.16
+	_rink._env.adjustment_brightness *= 0.90

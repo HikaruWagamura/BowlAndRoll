@@ -40,6 +40,8 @@ var camera: Camera3D
 var hit_test: Callable
 var board_point: Callable
 var blocks_pointer: Callable
+## The round board only: true where a touch slides the disc along its line.
+var slide_test: Callable
 var take
 
 var _from := Vector2.ZERO
@@ -250,6 +252,12 @@ func _direct_input(event: InputEvent) -> void:
 		if frame == _press_frame:
 			return
 		var screen: Vector2 = event.position
+		if slide_test.is_valid() and not _over_blocking_gui(screen) and bool(slide_test.call(screen)):
+			_press_frame = frame
+			phase = "slide"
+			_emit_place(screen)
+			get_viewport().set_input_as_handled()
+			return
 		if not _direct_can_start(screen):
 			return
 		_press_frame = frame
@@ -264,6 +272,16 @@ func _direct_input(event: InputEvent) -> void:
 		_raw_hold = anchor
 		_apply_direct(screen)
 		get_viewport().set_input_as_handled()
+		return
+	if phase == "slide":
+		if event is InputEventMouseMotion:
+			_emit_place(event.position)
+			get_viewport().set_input_as_handled()
+		elif _is_mouse_release(event):
+			_release_frame = Engine.get_process_frames()
+			phase = "idle"
+			kept_aim.emit()
+			get_viewport().set_input_as_handled()
 		return
 	if phase != "pull":
 		return
