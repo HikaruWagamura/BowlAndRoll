@@ -135,6 +135,8 @@ func chase(tab: String) -> String:
 	var paid := paid_places()
 	if tab == "week" and paid > 0 and place > paid:
 		target = paid
+	if target > list.size():
+		return ""
 	var ahead: Dictionary = list[target - 1]
 	var gap := int(ahead.get("gain", 0)) - int(mine.get("gain", 0))
 	if gap <= 0:
@@ -185,4 +187,10 @@ static func sample() -> Dictionary:
 	var names := ["Bishop", "Vale", "Crowe", "Kell", "Pryce", "Holt", "Ada Fenwick"]
 	for i in names.size():
 		all.append({"name": names[i], "rating": 2316 - i * 34, "games": 200, "place": i + 1, "trail": [2100, 2180, 2160, 2210, 2316 - i * 34], "bowl": ["club", "teal", "gold", "black", "coral", "navy", "rose"][i]})
-	return {"left": 3 * 86400 + 14 * 3600, "paid": 5, "prizes": [500, 300, 200, 100, 100], "week": week, "all": all, "friends": [week[2], week[6], week[7]], "you": {"name": "Scott", "all_place": 412, "all_size": 2260}}
+	var friends: Array = []
+	for at in [2, 6, 7]:
+		var mate: Dictionary = (week[at] as Dictionary).duplicate()
+		mate["place"] = friends.size() + 1
+		mate["prize"] = 0
+		friends.append(mate)
+	return {"left": 3 * 86400 + 14 * 3600, "paid": 5, "prizes": [500, 300, 200, 100, 100], "week": week, "all": all, "friends": friends, "you": {"name": "Scott", "all_place": 412, "all_size": 2260}}

@@ -18,7 +18,7 @@ var faults := 0
 func run(owner_main) -> void:
 	main = owner_main
 	menu = main.menu
-	DirAccess.make_dir_recursive_absolute(OUT)
+	DirAccess.make_dir_recursive_absolute(OUT + "/small")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _size(1080, 2340)
 	_dress()
@@ -56,6 +56,8 @@ func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	image.save_jpg("%s/%s.jpg" % [OUT, name], 0.9)
+	image.resize(540, int(540.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
+	image.save_jpg("%s/small/%s.jpg" % [OUT, name], 0.82)
 	print("PREMIUM shot %s %dx%d" % [name, image.get_width(), image.get_height()])
 
 
@@ -252,7 +254,7 @@ func _buttons() -> void:
 				await _settle(2)
 				print("PREMIUM pressed %s %d %s -> %s" % [page, i, said, menu.screen])
 	menu.open_screen("home")
-	for hit in menu.nav.find_children("*", "BaseButton", true, false):
-		hit.pressed.emit()
+	for i in 5:
+		menu.nav.find_children("*", "BaseButton", true, false)[i].pressed.emit()
 		await _settle(2)
 		print("PREMIUM tab -> %s" % menu.screen)
