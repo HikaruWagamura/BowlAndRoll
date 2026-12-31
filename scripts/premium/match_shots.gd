@@ -124,6 +124,7 @@ func _board(tag: String) -> void:
 	game.ui.show_power(0.62)
 	game.ui.hud.say("Hit one of theirs", "Miss them all and yours comes off")
 	await _settle(6)
+	_expect(int(game.dash._balls.multimesh.visible_instance_count) >= 3, "pearls on the board (%d)" % game.dash._balls.multimesh.visible_instance_count)
 	await _shot(tag + "board_aim")
 	if tag != "":
 		return
@@ -271,6 +272,7 @@ func _lawn(tag: String) -> void:
 	lawn.gesture._raw_power = 0.58
 	lawn.ui.set_power_ratio(0.58)
 	await get_tree().create_timer(0.9).timeout
+	_expect(int(lawn.dash._balls.multimesh.visible_instance_count) >= 12, "pearls on the lawn (%d)" % lawn.dash._balls.multimesh.visible_instance_count)
 	await _shot(tag + "lawn_aim")
 	if tag != "":
 		return

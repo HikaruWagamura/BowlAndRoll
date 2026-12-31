@@ -823,7 +823,7 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		cue.clear()
 		if live and not delivering_jack or pulling:
 			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
-			dash.lay(points, 0.24, 10.5 if pulling else 5.0, 0.30, 0.034, power if pulling else 0.0)
+			dash.lay(points, 0.70, 12.4 if pulling else 6.2, 0.058, 0.66, 0.026, 12.5 if pulling else 7.0)
 			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:

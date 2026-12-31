@@ -83,7 +83,7 @@ var whole_board := false
 ## 0.10 of it, so this leaves about a disc of bare board in between.
 const CUE_START := 0.34
 ## The same gap for the arrow of light, in table units from the disc centre.
-const CUE_CLEAR := 0.155
+const CUE_CLEAR := 0.125
 const LENS := {
 	"aim": {"back": 1.12, "up": 0.98, "fov": 50.0, "ahead": 0.66},
 	"pull": {"back": 0.84, "up": 0.66, "fov": 50.0, "ahead": 0.66},
@@ -592,9 +592,9 @@ func _wire_shot() -> void:
 	cue.set_size_scale(0.34)
 	add_child(cue)
 	dash = DashScript.new()
-	dash.use_arrow()
 	dash.name = "AimDash"
 	add_child(dash)
+	dash.on_wood()
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -810,13 +810,35 @@ func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
 		dash.clear()
 		return
 	cue.clear()
-	# Starts with bare board between it and the disc. It points, and says how
-	# hard. It does not draw the shot for you.
+	# Pearls up the line, starting clear of the disc. They fade out before
+	# they could say where the shot ends.
 	var from := _rest_pos()
 	from.y = 0.0
 	var toward := Vector3(aim.x, 0.0, aim.z).normalized()
-	var reach := CUE_CLEAR + (0.25 if not pulling else lerpf(0.25, 0.44, power))
-	dash.lay(PackedVector3Array([from, from + toward * reach]), CUE_CLEAR, reach, 0.128, 0.006, power if pulling else 0.0, DashScript.wood_tint(power if pulling else 0.0))
+	var reach := _open_run(from, toward, 0.70 if pulling else 0.36)
+	dash.lay(PackedVector3Array([from, from + toward * 0.72]), CUE_CLEAR, reach, 0.0125, 0.078, 0.004, 0.70)
+
+
+## How far the pearls may go before a disc or a peg stands in the way.
+func _open_run(from: Vector3, toward: Vector3, most: float) -> float:
+	var start := Vector2(from.x, from.z)
+	var along := Vector2(toward.x, toward.z)
+	var reach := most
+	for puck in pucks:
+		if puck == active_puck or not puck.on_playing_surface():
+			continue
+		reach = _stop_at(puck.flat() - start, along, Metrics.DISC_RADIUS + 0.014, reach)
+	for peg in Metrics.peg_positions():
+		reach = _stop_at(Vector2(peg.x, peg.z) - start, along, Metrics.PEG_RADIUS + 0.016, reach)
+	return reach
+
+
+func _stop_at(gap: Vector2, along: Vector2, wide: float, reach: float) -> float:
+	var ahead := gap.dot(along)
+	var off := absf(gap.cross(along))
+	if ahead <= 0.0 or off >= wide:
+		return reach
+	return minf(reach, ahead - sqrt(wide * wide - off * off))
 
 
 func _clear_pucks() -> void:
