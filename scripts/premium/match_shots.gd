@@ -34,6 +34,7 @@ func _put(table_match, yours: bool, x: float, z: float):
 	table_match.pucks_root.add_child(puck)
 	puck.global_position = Vector3(x, Metrics.DISC_CENTER_Y, z)
 	table_match.pucks.append(puck)
+	puck.played = true
 	return puck
 
 
@@ -52,14 +53,14 @@ func _board(tag: String) -> void:
 	_expect(game.table != null, "the table is there")
 	if tag == "":
 		await _shot("board_open")
-	for spot in [[false, 0.21, -0.52], [false, -0.48, 0.21], [true, -0.17, -0.15], [true, 0.62, 0.30], [false, -0.72, -0.44], [false, 0.36, -0.10], [true, -0.27, 0.62]]:
+	for spot in [[false, 0.21, -0.52], [false, -0.48, 0.21], [true, -0.26, -0.20], [true, 0.62, 0.30], [false, -0.72, -0.44], [false, 0.36, -0.10], [true, -0.27, 0.62]]:
 		_put(game, spot[0], spot[1], spot[2])
 	game.discs_left = 6
 	game.opponent_left = 5
 	game.required_hit = true
 	game._show_board()
 	game.ui.status_label.text = game._rule_prompt(false)
-	var aim: Vector3 = Vector3(0.36, 0.0, -0.10) - game.active_puck.global_position
+	var aim: Vector3 = Vector3(0.21, 0.0, -0.52) - game.active_puck.global_position
 	aim.y = 0.0
 	aim = aim.normalized()
 	game.gesture.direct = true
@@ -78,7 +79,7 @@ func _board(tag: String) -> void:
 		return
 	# A hard hit.
 	game.gesture.busy()
-	var struck = game.pucks[game.pucks.size() - 2]
+	var struck = game.pucks[1]
 	var was: Vector3 = struck.global_position
 	game.disc.fire_at(aim, 0.75)
 	await get_tree().create_timer(0.42).timeout
@@ -93,11 +94,10 @@ func _board(tag: String) -> void:
 	game._clear_pucks()
 	game._start_round()
 	await _settle(4)
-	for spot in [[false, 0.21, -0.52], [false, 0.50, 0.12], [false, -0.72, -0.44]]:
-		_put(game, spot[0], spot[1], spot[2])
+	_put(game, true, 0.50, 0.12)
+	_put(game, true, -0.62, -0.44)
 	var twenty = game.active_puck
-	twenty.global_position = Vector3(0.0, Metrics.DISC_CENTER_Y, 0.30)
-	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.30)
+	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.78)
 	var waited := 0.0
 	while waited < 6.0 and not bool(twenty.sunk):
 		await get_tree().process_frame
@@ -116,6 +116,8 @@ func _board(tag: String) -> void:
 	game.ui._open_pause()
 	await _shot("board_pause")
 	game.ui._resume_game()
+	_put(game, false, 0.21, -0.52)
+	_put(game, false, -0.48, 0.21)
 	game._test_hold_turns = false
 	game.discs_left = 0
 	game.opponent_left = 0

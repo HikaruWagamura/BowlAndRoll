@@ -77,6 +77,24 @@ func wear(owner_ui) -> void:
 	for old in [ui.status_label, ui.score_label]:
 		old.modulate.a = 0.0
 	_pause_mark()
+	_head_mark()
+
+
+## The head from above.
+func _head_mark() -> void:
+	var mark := Control.new()
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mark.draw.connect(func() -> void:
+		var c := mark.size * 0.5 - Vector2(0, 1)
+		var r := minf(mark.size.x, mark.size.y) * 0.30
+		mark.draw_arc(c, r, 0.0, TAU, 40, Color.WHITE, r * 0.17, true)
+		mark.draw_circle(c, r * 0.24, Color.WHITE)
+		mark.draw_circle(c + Vector2(r * 0.55, -r * 0.30), r * 0.23, Color("#2CB6F5"))
+		mark.draw_circle(c + Vector2(-r * 0.45, r * 0.45), r * 0.23, Color("#FF5A5F"))
+	)
+	mark.resized.connect(mark.queue_redraw)
+	ui.overview_button.add_child(mark)
 
 
 func _pause_mark() -> void:

@@ -808,11 +808,11 @@ func _build_disc(index: int, hand: float) -> void:
 	_bowl_sit = sit_from_holder(_pip)
 	set_hand(hand)
 	_score_ring = MeshInstance3D.new()
-	_score_ring.mesh = _annulus(0.28, 0.52, 32)
+	_score_ring.mesh = _annulus(0.27, 0.33, 40)
 	_score_ring.position = Vector3(0.0, 0.05, 0.0)
 	var ring_mat := _flat(Color(1.0, 0.88, 0.28))
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color.a = 0.95
+	ring_mat.albedo_color.a = 0.90
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(1.0, 0.86, 0.22)
 	ring_mat.emission_energy_multiplier = 1.1

@@ -236,7 +236,7 @@ func _prepare_materials() -> void:
 	]
 	for petal in petals:
 		_flower_mats.append(_lit(petal, 0.55))
-	_white_line = _lit(Color(0.96, 0.98, 0.95), 0.42, 0.0, Color(0.95, 1.0, 0.96), 0.22)
+	_white_line = _lit(Color(0.80, 0.86, 0.80), 0.9)
 	_gold = _lit(Color(0.95, 0.78, 0.32), 0.38, 0.45, Color(1.0, 0.86, 0.4), 0.15)
 
 
@@ -485,6 +485,7 @@ func _paint_outdoor_theme(theme: String) -> void:
 	_air = Color(0.82, 0.90, 0.98)
 	_haze = Color(0.76, 0.86, 0.95)
 	if _env != null:
+		_env.fog_density = 0.00048 if LENGTH > 200.0 else (0.0010 if theme == "club" else 0.0022)
 		_env.ambient_light_color = _air
 		_env.fog_light_color = _haze
 	_aim_sun(theme == "club")
@@ -686,8 +687,8 @@ func _paint_theme(theme: String) -> void:
 			_paint_hills([Color(0.46, 0.42, 0.28), Color(0.36, 0.34, 0.22), Color(0.54, 0.48, 0.30)])
 			_paint_trim(Color(0.72, 0.28, 0.22), Color(0.48, 0.18, 0.16), Color(0.95, 0.82, 0.36))
 		_:
-			_sky_mat.sky_top_color = Color(0.50, 0.46, 0.68)
-			_sky_mat.sky_horizon_color = Color(0.90, 0.68, 0.64)
+			_sky_mat.sky_top_color = Color(0.36, 0.34, 0.62)
+			_sky_mat.sky_horizon_color = Color(0.88, 0.60, 0.52)
 			_sky_mat.ground_horizon_color = Color(0.62, 0.50, 0.50)
 			if _sun != null:
 				_sun.light_energy = 1.30
@@ -697,7 +698,7 @@ func _paint_theme(theme: String) -> void:
 				_fill.light_color = Color(0.72, 0.70, 1.0)
 			if _env != null:
 				_env.ambient_light_color = Color(0.88, 0.82, 0.92)
-				_env.fog_light_color = Color(0.86, 0.68, 0.66)
+				_env.fog_light_color = Color(0.62, 0.46, 0.50)
 			_paint_leaves([Color(0.16, 0.40, 0.20), Color(0.10, 0.32, 0.17), Color(0.24, 0.48, 0.22), Color(0.13, 0.36, 0.18)])
 			_paint_hills([Color(0.42, 0.42, 0.50), Color(0.36, 0.40, 0.44), Color(0.46, 0.45, 0.54)])
 			_paint_clubhouse(Color(0.95, 0.93, 0.88), Color(0.86, 0.84, 0.78), Color(0.28, 0.36, 0.48), Color(0.42, 0.24, 0.16), "BOWL & ROLL")
@@ -808,8 +809,8 @@ func apply_weather(weather) -> void:
 			var base_fog := 0.00048 if LENGTH > 200.0 else 0.0026
 			_env.fog_density = lerpf(base_fog, 0.014, wet)
 			_env.fog_light_color = _haze.lerp(Color(0.48, 0.52, 0.56), wet)
-			_env.ambient_light_color = _air.lerp(Color(0.42, 0.46, 0.50), wet)
-			_env.adjustment_brightness = lerpf(1.0, 0.78, wet)
+			_env.ambient_light_color = _air.lerp(Color(0.60, 0.64, 0.68), wet)
+			_env.adjustment_brightness = lerpf(1.0, 0.90, wet)
 			_env.adjustment_saturation = lerpf(1.06, 0.82, wet)
 		if _sun != null:
 			_sun.light_energy = lerpf(_sun_power, minf(0.32, _sun_power), wet)
@@ -974,14 +975,14 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 	elif _shot_live:
 		# Stay behind the mat and watch the bowl run away down the line.
-		goal_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
+		goal_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
 		goal_look = Vector3(_shot_pos.x * 0.35, 0.15, _shot_pos.z)
 		goal_fov = 42.0
 		response = 5.0
 	else:
 		var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-		goal_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
-		goal_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
+		goal_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
+		goal_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
 		goal_fov = 42.0
 		response = 8.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
@@ -1027,8 +1028,8 @@ func hold_mat_view() -> void:
 	_shot_live = false
 	_aiming = false
 	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-	_cam_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
-	_cam_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
+	_cam_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
+	_cam_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:
@@ -1110,8 +1111,8 @@ func reset_view() -> void:
 	# Snap the idle mat so the first frame is the green, not a sky flash
 	# while _cam_ready is still false.
 	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-	_cam_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
-	_cam_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
+	_cam_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
+	_cam_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:
@@ -1463,14 +1464,20 @@ func _build_head() -> void:
 	head.name = "Head"
 	add_child(head)
 
-	var white := _lit(Color(0.97, 0.98, 0.96), 0.4, 0.0, Color(1, 1, 1), 0.35)
-	var blue := _lit(Color(0.16, 0.42, 0.92), 0.35, 0.05, Color(0.30, 0.55, 1.0), 0.4)
-	var red := _lit(Color(0.86, 0.14, 0.18), 0.35, 0.05, Color(1.0, 0.28, 0.28), 0.35)
-	_ring(head, 1.32, 1.16, white)
-	_ring(head, 1.02, 0.84, blue)
-	_ring(head, 0.70, 0.48, red)
+	# Chalk on the grass: thin, and light enough for the turf to show through.
+	_ring(head, 1.32, 1.27, _chalk(Color(1.0, 1.0, 1.0, 0.62)))
+	_ring(head, 0.95, 0.91, _chalk(Color(0.55, 0.88, 1.0, 0.62)))
+	_ring(head, 0.60, 0.565, _chalk(Color(1.0, 0.62, 0.60, 0.70)))
 	# The rings sit on the live jack, so a knock moves the head with it.
-	_ring(head, 0.34, 0.29, _gold)
+	_ring(head, 0.32, 0.29, _chalk(Color(1.0, 0.86, 0.42, 0.85)))
+
+
+func _chalk(tint: Color) -> StandardMaterial3D:
+	var made := StandardMaterial3D.new()
+	made.albedo_color = tint
+	made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return made
 
 
 func _hedge(x: float, z_start: float, z_end: float, mat: Material) -> void:

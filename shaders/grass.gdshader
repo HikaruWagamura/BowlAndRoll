@@ -9,7 +9,7 @@ uniform float depth_fade = 0.16;
 uniform sampler2D grass_tex :  filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float grass_tex_scale = 2.4;
 uniform bool use_grass_tex = false;
-uniform float tone = 0.5;
+uniform float tone = 0.34;
 uniform int pattern_mode = 0;
 uniform bool carpet_surface = false;
 uniform float pile = 0.70;
@@ -88,7 +88,7 @@ void fragment() {
 		vec2 other = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * tile * 0.73;
 		float mixer = smoothstep(0.35, 0.65, value_noise(world_position.xz * 0.9));
 		float cut = mix(texture(grass_tex, tile).g, texture(grass_tex, other).g, mixer);
-		color *= tone * mix(0.42, 1.58, cut);
+		color *= tone * mix(0.52, 1.48, cut);
 	}
 	ALBEDO = color;
 	float pile_n = clamp(pile / 1.6, 0.12, 1.0);

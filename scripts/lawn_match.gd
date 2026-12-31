@@ -99,6 +99,7 @@ var gesture
 var fan
 var cue
 var cue_blocks
+var dash
 var cue_solid
 var cue_kind := 0
 var _cue_compare := false
@@ -549,6 +550,9 @@ func _wire_shot() -> void:
 	ui.add_child(fan)
 	cue_blocks = preload("res://scripts/aim_cue.gd").new()
 	cue_blocks.name = "AimCueBlocks"
+	dash = preload("res://scripts/premium/aim_dash.gd").new()
+	dash.name = "AimDash"
+	add_child(dash)
 	add_child(cue_blocks)
 	cue_solid = preload("res://scripts/aim_cue_solid.gd").new()
 	cue_solid.name = "AimCueSolid"
@@ -784,9 +788,16 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		var rim := cam.unproject_position(live_pos + Vector3(cos(ang), 0.2, sin(ang)) * disc.radius)
 		bowl_r = maxf(bowl_r, centre.distance_to(rim))
 	fan.present(bowl_px, power, 0.0, false, -PI * 0.5, 120.0)
+	var shown_dash := false
 	if rink != null and rink.overview:
 		if cue != null:
 			cue.clear()
+	elif cue != null and cue_kind == 0:
+		cue.clear()
+		if live and not delivering_jack or pulling:
+			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
+			dash.lay(points, 0.42, 6.4 if pulling else 3.4, 0.085, 0.30, 0.034, power if pulling else 0.0)
+			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:
 			cue.present(disc.grass_cue(power), power, disc.aim_direction)
@@ -796,6 +807,8 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 			cue.clear()
 	elif cue != null:
 		cue.clear()
+	if not shown_dash:
+		dash.clear()
 	fan.set_cue(PackedVector2Array(), PackedFloat32Array(), false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)

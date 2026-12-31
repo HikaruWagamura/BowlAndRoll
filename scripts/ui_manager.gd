@@ -198,7 +198,7 @@ func _ready() -> void:
 	_paint_sync(reset_button, false)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
 
-	overview_button = _make_button("📷", Vector2(132.0, 4.0), Vector2(36.0, 34.0))
+	overview_button = _make_button("", Vector2(132.0, 4.0), Vector2(36.0, 34.0))
 	overview_button.add_theme_font_override("font", _camera_font())
 	overview_button.add_theme_font_size_override("font_size", 18)
 	_paint_sync(overview_button, false)
@@ -338,7 +338,6 @@ func show_cue_kind(kind: int) -> void:
 func show_overview_mode(on: bool) -> void:
 	if overview_button == null:
 		return
-	overview_button.text = "📷"
 	overview_button.add_theme_font_override("font", _camera_font())
 	if on:
 		_paint_selected(overview_button)

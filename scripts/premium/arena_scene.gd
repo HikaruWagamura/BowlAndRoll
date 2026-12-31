@@ -71,7 +71,7 @@ func _word(line: String, at: Vector3, turn: float, tall: float) -> void:
 
 func _banks() -> void:
 	_board_paint = StandardMaterial3D.new()
-	_board_paint.albedo_color = Color("#142457")
+	_board_paint.albedo_color = Color("#0A1539")
 	_board_paint.roughness = 0.55
 	_step_paint = StandardMaterial3D.new()
 	_step_paint.albedo_color = Color("#10172E")
@@ -86,25 +86,25 @@ func _banks() -> void:
 	var long := near_z - back
 	var mid := (near_z + back) * 0.5
 	for side in [-1.0, 1.0]:
-		_slab(Vector3(side * front, 0.34, mid), Vector3(0.12, 0.68, long), _board_paint)
-		_slab(Vector3(side * front, 0.70, mid), Vector3(0.18, 0.05, long), gold)
+		_slab(Vector3(side * front, 0.52, mid), Vector3(0.12, 1.04, long), _board_paint)
+		_slab(Vector3(side * front, 1.06, mid), Vector3(0.18, 0.05, long), gold)
 		for r in ROWS:
-			var tall := 0.30 + float(r) * RISE
+			var tall := 0.62 + float(r) * RISE
 			_slab(Vector3(side * (front + 0.5 + float(r) * DEEP), tall * 0.5, mid), Vector3(DEEP, tall, long), _step_paint)
 		var z := -5.0
 		var i := 0
 		while z > far_z + 2.0:
-			_word("BOWL & ROLL" if i % 2 == 0 else "THE OPEN", Vector3(side * (front - 0.07), 0.35, z), -side * PI * 0.5, 0.40)
+			_word("BOWL & ROLL" if i % 2 == 0 else "THE OPEN", Vector3(side * (front - 0.07), 0.56, z), -side * PI * 0.5, 0.52)
 			z -= 7.0
 			i += 1
 	var wide := front * 2.0
-	_slab(Vector3(0.0, 0.34, back), Vector3(wide, 0.68, 0.12), _board_paint)
-	_slab(Vector3(0.0, 0.70, back), Vector3(wide, 0.05, 0.18), gold)
-	_word("BOWL & ROLL OPEN", Vector3(0.0, 0.35, back + 0.07), 0.0, 0.52)
+	_slab(Vector3(0.0, 0.52, back), Vector3(wide, 1.04, 0.12), _board_paint)
+	_slab(Vector3(0.0, 1.06, back), Vector3(wide, 0.05, 0.18), gold)
+	_word("BOWL & ROLL OPEN", Vector3(0.0, 0.80, back + 0.07), 0.0, 0.42)
 	for x in [-0.34, 0.34]:
-		_word("THE OPEN", Vector3(x * wide, 0.35, back + 0.07), 0.0, 0.34)
+		_word("THE OPEN", Vector3(x * wide, 0.72, back + 0.07), 0.0, 0.34)
 	for r in ROWS:
-		var tall := 0.30 + float(r) * RISE
+		var tall := 0.62 + float(r) * RISE
 		_slab(Vector3(0.0, tall * 0.5, back - 0.5 - float(r) * DEEP), Vector3(wide + 7.0, tall, DEEP), _step_paint)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -112,7 +112,7 @@ func _banks() -> void:
 	for r in range(ROWS - 1, -1, -1):
 		var x := -front - 2.6
 		while x < front + 2.6:
-			seats.append(Vector3(x + rng.randf_range(-0.08, 0.08), 0.30 + float(r) * RISE, back - 0.5 - float(r) * DEEP))
+			seats.append(Vector3(x + rng.randf_range(-0.08, 0.08), 0.62 + float(r) * RISE, back - 0.5 - float(r) * DEEP))
 			x += 0.72
 	var sides: Array = []
 	for side in [-1.0, 1.0]:
@@ -120,7 +120,7 @@ func _banks() -> void:
 			var z := back + 0.6 + float(r % 2) * 0.4
 			while z < near_z - 1.0:
 				if rng.randf() > 0.05:
-					sides.append(Vector3(side * (front + 0.5 + float(r) * DEEP), 0.30 + float(r) * RISE, z + rng.randf_range(-0.1, 0.1)))
+					sides.append(Vector3(side * (front + 0.5 + float(r) * DEEP), 0.62 + float(r) * RISE, z + rng.randf_range(-0.1, 0.1)))
 				z += 0.80
 	# Farthest first. In one place along the green the back row comes first.
 	sides.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z - absf(a.x) * 0.25 < b.z - absf(b.x) * 0.25)
@@ -187,7 +187,7 @@ func _turf() -> void:
 	rng.seed = 3
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 6:
+	for i in 7:
 		var foot := Vector3(rng.randf_range(-0.022, 0.022), 0.0, rng.randf_range(-0.022, 0.022))
 		var turn := rng.randf() * PI
 		var side := Vector3(cos(turn), 0.0, sin(turn)) * 0.0023
@@ -207,7 +207,7 @@ func _turf() -> void:
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
 	many.mesh = tuft
-	var side_n := 100
+	var side_n := 112
 	many.instance_count = side_n * side_n
 	for i in side_n * side_n:
 		var spot := Vector3((float(i % side_n) + rng.randf()) / float(side_n) * span, 0.0, (float(i / side_n) + rng.randf()) / float(side_n) * span)
@@ -284,10 +284,10 @@ func light(theme: String) -> void:
 	_bulbs.visible = dusk or dark or theme == "stadium" or theme == "showground"
 	if dark:
 		bank.light(Color(0.50, 0.52, 0.72))
-		_house.material_override.albedo_color = Color(0.62, 0.62, 0.80)
+		_house.material_override.albedo_color = Color(0.46, 0.46, 0.60)
 	elif dusk:
-		bank.light(Color(1.0, 0.93, 0.90))
-		_house.material_override.albedo_color = Color.WHITE
+		bank.light(Color(0.92, 0.84, 0.84))
+		_house.material_override.albedo_color = Color(0.70, 0.68, 0.72)
 	elif theme == "stadium":
 		bank.light(Color(0.84, 0.88, 1.0))
 	else:
