@@ -61,11 +61,11 @@ func _draw() -> void:
 	BendMark.plate(self, size - Vector2(0, 3), false, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
 	var side := 1.0 if forehand else -1.0
 	var mid := size.x * 0.5
-	var foot := size.y - 45.0
+	var foot := size.y - 42.0
 	# Out on the hand you chose, then back in to the jack.
-	BendMark.draw(self, Vector2(mid - side * 8.0, foot), Vector2(mid - side * 8.0, 14.0), side * 21.0, 5.0, Color("#FFE08A"), 5.0)
+	BendMark.draw(self, Vector2(mid - side * 8.0, foot), Vector2(mid - side * 8.0, 12.0), side * 15.0, 4.6, Color("#FFE08A"), 5.0)
 	if portrait != null:
-		draw_texture_rect(portrait, Rect2(Vector2(mid - side * 8.0 - 17.0, foot - 15.0), Vector2(34.0, 34.0)), false)
+		draw_texture_rect(portrait, Rect2(Vector2(mid - side * 8.0 - 19.0, foot - 19.0), Vector2(38.0, 38.0)), false)
 
 
 func _apply_hand() -> void:

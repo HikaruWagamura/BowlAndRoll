@@ -29,6 +29,19 @@ func run(owner_main) -> void:
 	get_tree().quit(0 if faults == 0 else 2)
 
 
+## The buttons at the size a phone shows them.
+func _close_up(name: String, nodes: Array) -> void:
+	await RenderingServer.frame_post_draw
+	var whole := get_viewport().get_texture().get_image()
+	var k := float(whole.get_width()) / get_viewport().get_visible_rect().size.x
+	var box: Rect2 = nodes[0].get_global_rect()
+	for node in nodes:
+		box = box.merge(node.get_global_rect())
+	box = box.grow(8.0)
+	var cut := Rect2i(Vector2i(box.position * k), Vector2i(box.size * k)).intersection(Rect2i(Vector2i.ZERO, whole.get_size()))
+	whole.get_region(cut).save_jpg("%s/small/%s.jpg" % [OUT, name], 0.92)
+
+
 func _touch(down: bool, at: Vector2) -> void:
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -212,6 +225,9 @@ func _lawn(tag: String) -> void:
 	lawn._begin_ready()
 	await get_tree().create_timer(1.2).timeout
 	await _shot(tag + "lawn_ready")
+	if tag == "":
+		await _close_up("zoom_bias", lawn.ui.bias_buttons)
+		await _close_up("zoom_hand", [lawn.ui.hand_switch])
 	await _pull(lawn, tag)
 	if tag == "":
 		var keep = lawn._player_profile()
@@ -224,6 +240,7 @@ func _lawn(tag: String) -> void:
 		lawn.ui.skin._toggle_shelf()
 		await get_tree().create_timer(1.6).timeout
 		await _shot("lawn_shelf")
+		await _close_up("zoom_shelf", [lawn.ui.skin._shelf])
 		lawn.ui.skin.close_shelf()
 		for slot in [1, 2, 3]:
 			lawn.ui.skin.bowl_wanted.emit(slot)
@@ -236,6 +253,7 @@ func _lawn(tag: String) -> void:
 		lawn.ui.hand_switch.set_forehand(false)
 		await get_tree().create_timer(1.6).timeout
 		await _shot("lawn_specials")
+		await _close_up("zoom_specials", [lawn.ui.special_slot, lawn.ui.special_tray])
 		lawn.ui.special_open = false
 		lawn.ui.hand_switch.set_forehand(true)
 		lawn._sync_specials()

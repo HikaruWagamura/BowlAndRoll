@@ -58,11 +58,11 @@ func _build() -> void:
 	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.90, 0.92, 1.0)
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	air.environment = env
 	_room.add_child(air)
-	for lamp in [[Vector3(-46.0, -34.0, 0.0), Color(1.0, 0.95, 0.88), 1.15], [Vector3(-12.0, 62.0, 0.0), Color(0.70, 0.80, 1.0), 0.42]]:
+	for lamp in [[Vector3(-46.0, -34.0, 0.0), Color(1.0, 0.96, 0.90), 1.95], [Vector3(-12.0, 62.0, 0.0), Color(0.70, 0.86, 1.0), 0.75]]:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = lamp[0]
 		light.light_color = lamp[1]
@@ -70,10 +70,10 @@ func _build() -> void:
 		light.shadow_enabled = false
 		_room.add_child(light)
 	_stand = Node3D.new()
-	_stand.rotation_degrees = Vector3(0.0, 33.0, -9.0)
+	_stand.rotation_degrees = Vector3(0.0, 13.0, -14.0)
 	_room.add_child(_stand)
 	var lens := Camera3D.new()
-	lens.fov = 20.0
+	lens.fov = 19.4
 	_room.add_child(lens)
 	lens.look_at_from_position(Vector3(0.0, 0.34, 1.20), Vector3.ZERO, Vector3.UP)
 	lens.current = true
