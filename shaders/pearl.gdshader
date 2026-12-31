@@ -3,7 +3,7 @@ shader_type spatial;
 // evening sun, under floodlights and on the round table.
 render_mode unshaded, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
 
-uniform vec3 low : source_color = vec3(0.66, 0.73, 0.83);
+uniform vec3 low : source_color = vec3(0.44, 0.53, 0.68);
 varying float seen;
 
 void vertex() {
