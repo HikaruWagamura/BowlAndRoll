@@ -1,0 +1,63 @@
+# A private Android test app, kept as a build artifact. It uses no secrets,
+# uploads to no store and publishes no pack.
+
+name: Test app
+
+on:
+  push:
+    branches:
+      - claude/test-build
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 > /dev/null
+          ls -d /root/.local/share/godot/export_templates/* /root/.config/godot/* /root/*.keystore "$HOME" || true
+          mkdir -p "$HOME/.local/share" "$HOME/.config"
+          [ "$HOME" = /root ] || { ln -sfn /root/.local/share/godot "$HOME/.local/share/godot"; ln -sfn /root/.config/godot "$HOME/.config/godot"; }
+      - run: python3 tools/make_test_build.py
+      - name: Import
+        run: |
+          godot --headless --path . --import > import.log 2>&1 || true
+          grep -nE "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -20 || true
+      - name: The changed copy still runs
+        shell: bash
+        run: |
+          timeout 900 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --premiumshot > shots.log 2>&1 || true
+          grep -E "PREMIUM (PASS|FAIL|FAULT)|SCRIPT ERROR" shots.log
+          grep -q "PREMIUM PASS" shots.log
+          timeout 25 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 > boot.log 2>&1 || true
+          tail -20 boot.log
+          ! grep -qE "SCRIPT ERROR" shots.log boot.log
+      - name: Export
+        shell: bash
+        run: |
+          KEY="$(find / -name debug.keystore -not -path '/proc/*' 2>/dev/null | head -1)"
+          if [ -z "$KEY" ]; then
+            KEY=/tmp/debug.keystore
+            keytool -genkeypair -keystore $KEY -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEY" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          mkdir -p build/test
+          godot --headless --path . --export-release "Android APK" "$PWD/build/test/BowlAndRollTest.apk" 2>&1 | tail -30
+          ls -la build/test
+          TOOLS="$(dirname "$(find / -name apksigner -not -path '/proc/*' 2>/dev/null | sort | tail -1)")"
+          "$TOOLS/apksigner" verify --verbose build/test/BowlAndRollTest.apk | head -5
+          "$TOOLS/aapt" dump badging build/test/BowlAndRollTest.apk | grep -E "^package|application-label:|sdkVersion|native-code"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BowlAndRollTest
+          path: build/test/BowlAndRollTest.apk
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
