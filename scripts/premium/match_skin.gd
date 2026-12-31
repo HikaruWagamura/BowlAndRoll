@@ -113,6 +113,33 @@ func _pause_mark() -> void:
 	ui.menu_button.add_child(mark)
 
 
+var _pin: Control
+var _pin_text: Label
+
+
+## How far it is to the jack, floating over it while you line up.
+func over_jack(at: Vector2, metres: float, on: bool) -> void:
+	if _pin == null:
+		_pin = Kit.area(ui, 0, 0, 72, 36)
+		ui.move_child(_pin, 1)
+		_pin.draw.connect(func() -> void:
+			var w := _pin.size.x
+			var box := StyleBoxFlat.new()
+			box.bg_color = Color(0.03, 0.07, 0.20, 0.88)
+			box.border_color = Color(1.0, 0.86, 0.42, 0.9)
+			box.set_border_width_all(2)
+			box.set_corner_radius_all(14)
+			_pin.draw_style_box(box, Rect2(0, 0, w, 36))
+			_pin.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - 8, 35), Vector2(w * 0.5 + 8, 35), Vector2(w * 0.5, 46)]), Color(1.0, 0.86, 0.42, 0.95))
+		)
+		_pin_text = Kit.text(_pin, "", 0, 0, 72, 25, 14, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	_pin.visible = on and metres > 3.0 and not ui._range_hud
+	if not _pin.visible:
+		return
+	_pin_text.text = "%.1f m" % metres
+	_pin.position = (at - Vector2(_pin.size.x * 0.5, 48)).round()
+
+
 ## Match layout only. The range keeps its own row of five.
 func lay(top: float, bottom: float, tall: float) -> void:
 	var s := Kit.S

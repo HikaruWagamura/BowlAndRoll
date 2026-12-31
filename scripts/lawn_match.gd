@@ -295,6 +295,11 @@ func _process(delta: float) -> void:
 		var head_at: Vector3 = jack.global_position if jack != null and jack.visible else disc.global_position
 		rink.note_delivery(disc.global_position, disc.velocity, disc.shot_in_progress, mat, head_at, disc.is_aiming)
 		_sync_head_rings()
+		var cam: Camera3D = rink.view_camera()
+		if ui != null and ui.skin != null and cam != null and jack != null:
+			var over: Vector3 = jack.global_position + Vector3(0.0, 0.62, 0.0)
+			var tell: bool = jack.visible and not delivering_jack and not disc.shot_in_progress and disc.visible and not rink.overview and gesture != null and str(gesture.phase) != "busy" and not cam.is_position_behind(over)
+			ui.skin.over_jack(cam.unproject_position(over) if tell else Vector2.ZERO, _distance(disc.global_position, jack.global_position), tell)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -796,7 +801,7 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		cue.clear()
 		if live and not delivering_jack or pulling:
 			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
-			dash.lay(points, 0.42, 6.4 if pulling else 3.4, 0.085, 0.30, 0.034, power if pulling else 0.0)
+			dash.lay(points, 0.30, 6.4 if pulling else 3.4, 0.27, 0.034, power if pulling else 0.0)
 			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:
@@ -1658,9 +1663,14 @@ func _paint_closest() -> void:
 			best = body
 	if best != null and best.has_method("set_scoring"):
 		best.set_scoring(true)
+	if best == null:
+		rink.lead_with(0)
+	else:
+		rink.lead_with(1 if int(best.side) == _you_side() else 2)
 
 
 func _clear_closest() -> void:
+	rink.lead_with(0)
 	for body in settled:
 		if body != null and is_instance_valid(body) and body.has_method("set_scoring"):
 			body.set_scoring(false)
@@ -1725,6 +1735,8 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	if speed > 0.9:
+		rink.spray(disc.global_position, (speed - 0.9) / 3.5)
 	if speed > 1.2:
 		rink.kick((speed - 1.2) / 3.5)
 		rink.cheer(0.22 if speed < 2.6 else 0.5, 1.1)

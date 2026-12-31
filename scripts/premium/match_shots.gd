@@ -16,6 +16,7 @@ func run(owner_main) -> void:
 	_dress()
 	await _board("")
 	await _lawn("")
+	await _solid()
 	await _arenas()
 	await _size(1080, 1920)
 	await _board("short_")
@@ -161,6 +162,8 @@ func _set_head(lawn, spots: Array) -> void:
 	lawn.disc.reset_to_start()
 	for spot in spots:
 		_bowl(lawn, spot[0], spot[1])
+	lawn.disc.obstacles = lawn._table()
+	lawn._paint_closest()
 	lawn.throw_index = spots.size()
 	lawn.throws_left = lawn._bowls_per_end() - spots.size()
 
@@ -213,6 +216,55 @@ func _lawn(tag: String) -> void:
 	lawn.ui._open_pause()
 	await _shot("lawn_pause")
 	lawn.ui._resume_game()
+
+
+## Bowls fired into a crowd. No two may ever share the same grass.
+func _solid() -> void:
+	var worst := 1.0
+	var worst_rest := 1.0
+	var hits := 0
+	for shot in [[0.05, 30.0], [0.0, 44.0], [-0.03, 26.0], [0.02, 60.0]]:
+		main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 11, "weather_mode": "off"})
+		await _settle(6)
+		var lawn = main.current
+		_set_head(lawn, [[0, Vector3(0.0, 0, 0.42)], [1, Vector3(-0.42, 0, 0.2)], [0, Vector3(0.40, 0, 0.1)], [1, Vector3(-0.2, 0, 0.82)], [0, Vector3(0.22, 0, 0.80)]])
+		lawn._begin_ready()
+		await _settle(2)
+		lawn.gesture.busy()
+		lawn.disc.set_hand(-1.0)
+		lawn.disc.fire_taken(Vector3(shot[0], 0.0, -1.0).normalized(), lawn.disc.weight_for_length(shot[1], 0.0))
+		var bodies: Array = lawn.disc.obstacles.duplicate()
+		bodies.append(lawn.disc)
+		var was: Vector3 = bodies[0].global_position
+		var ticks := 0
+		while lawn.disc.shot_in_progress and ticks < 1800:
+			await get_tree().physics_frame
+			ticks += 1
+			worst = minf(worst, _nearest(bodies))
+		worst_rest = minf(worst_rest, _nearest(bodies))
+		if bodies[0].global_position.distance_to(was) > 0.02:
+			hits += 1
+		await _settle(1)
+		if float(shot[1]) == 44.0:
+			await _shot("lawn_knock")
+	print("MATCH closest pair moving %.4f m, at rest %.4f m, heads moved %d of 4" % [worst, worst_rest, hits])
+	_expect(hits > 0, "the head gets hit")
+	_expect(worst > -0.03, "bowls never pass through each other")
+	_expect(worst_rest > -0.004, "bowls at rest touch but never overlap")
+
+
+## Clear grass between the closest two, in metres. Below nought is overlap.
+func _nearest(bodies: Array) -> float:
+	var out := 9.0
+	for i in bodies.size():
+		for j in range(i + 1, bodies.size()):
+			var a = bodies[i]
+			var b = bodies[j]
+			if a.in_ditch or b.in_ditch or not a.visible or not b.visible:
+				continue
+			var gap := Vector2(a.global_position.x - b.global_position.x, a.global_position.z - b.global_position.z).length()
+			out = minf(out, gap - float(a.radius) - float(b.radius))
+	return out
 
 
 func _arenas() -> void:

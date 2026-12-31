@@ -1187,8 +1187,8 @@ func _seat_shadow(body_radius: float) -> void:
 		return
 	var mesh := _shadow.mesh as CylinderMesh
 	if mesh != null:
-		mesh.top_radius = body_radius * 0.7
-		mesh.bottom_radius = body_radius * 0.92
+		mesh.top_radius = body_radius * 1.35
+		mesh.bottom_radius = body_radius * 1.36
 		mesh.height = 0.002
 	_shadow.position = Vector3(0.0, 0.001, body_radius * 0.04)
 	_shadow.visible = global_position.y > -0.06
@@ -1315,10 +1315,8 @@ func _build_visual() -> void:
 	shadow_mesh.height = 0.003
 	shadow_mesh.radial_segments = 24
 	_shadow.mesh = shadow_mesh
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_mat.albedo_color = Color(0.02, 0.05, 0.03, 0.32)
+	var shadow_mat := ShaderMaterial.new()
+	shadow_mat.shader = BowlScript.SOFT_SHADOW
 	_shadow.material_override = shadow_mat
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadow.position = Vector3(0.04, 0.002, 0.05)

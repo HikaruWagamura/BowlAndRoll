@@ -1474,20 +1474,80 @@ func _build_head() -> void:
 	head.name = "Head"
 	add_child(head)
 
-	# Chalk on the grass: thin, and light enough for the turf to show through.
-	_ring(head, 1.32, 1.27, _chalk(Color(1.0, 1.0, 1.0, 0.62)))
-	_ring(head, 0.95, 0.91, _chalk(Color(0.55, 0.88, 1.0, 0.62)))
-	_ring(head, 0.60, 0.565, _chalk(Color(1.0, 0.62, 0.60, 0.70)))
-	# The rings sit on the live jack, so a knock moves the head with it.
-	_ring(head, 0.32, 0.29, _chalk(Color(1.0, 0.86, 0.42, 0.85)))
+	var sheet := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(3.2, 3.2)
+	sheet.mesh = flat
+	sheet.position.y = 0.026
+	_target = ShaderMaterial.new()
+	_target.shader = preload("res://shaders/head_target.gdshader")
+	sheet.material_override = _target
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.add_child(sheet)
+	# The real distance from the jack, written on the grass.
+	for mark in [["50 cm", 0.62, 0.105], ["1 m", 1.12, 0.12]]:
+		var word := Label3D.new()
+		word.text = mark[0]
+		word.font = preload("res://assets/fonts/Inter-Black.otf")
+		word.font_size = 64
+		word.pixel_size = float(mark[2]) / 64.0
+		word.outline_size = 0
+		word.modulate = Color(1.0, 1.0, 1.0, 0.85)
+		word.position = Vector3(0.0, 0.030, float(mark[1]))
+		word.rotation.x = -PI * 0.5
+		word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		head.add_child(word)
 
 
-func _chalk(tint: Color) -> StandardMaterial3D:
-	var made := StandardMaterial3D.new()
-	made.albedo_color = tint
-	made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	made.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	return made
+## Whose bowl is nearest: 0 nobody yet, 1 yours, 2 theirs.
+func lead_with(who: int) -> void:
+	if _target == null:
+		return
+	_target.set_shader_parameter("held", 0.0 if who == 0 else 1.0)
+	_target.set_shader_parameter("lead", [Color(1.0, 0.86, 0.42), Color(0.30, 0.86, 1.0), Color(1.0, 0.42, 0.40)][clampi(who, 0, 2)])
+
+
+## Bits of turf off a heavy knock.
+func spray(at: Vector3, amount: float) -> void:
+	if arena_indoor:
+		return
+	if _bits == null:
+		_bits = CPUParticles3D.new()
+		_bits.emitting = false
+		_bits.one_shot = true
+		_bits.explosiveness = 0.95
+		_bits.amount = 34
+		_bits.lifetime = 0.75
+		_bits.direction = Vector3(0.0, 1.0, -0.6)
+		_bits.spread = 62.0
+		_bits.gravity = Vector3(0.0, -6.5, 0.0)
+		_bits.angular_velocity_min = -500.0
+		_bits.angular_velocity_max = 500.0
+		_bits.angle_max = 360.0
+		_bits.scale_amount_min = 0.5
+		_bits.scale_amount_max = 1.3
+		var bit := QuadMesh.new()
+		bit.size = Vector2(0.006, 0.030)
+		var paint := StandardMaterial3D.new()
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		paint.vertex_color_use_as_albedo = true
+		bit.material = paint
+		_bits.mesh = bit
+		var mix := Gradient.new()
+		mix.colors = PackedColorArray([_grass_a.darkened(0.25), _grass_b.lightened(0.10)])
+		_bits.color_initial_ramp = mix
+		add_child(_bits)
+	var hard := clampf(amount, 0.0, 1.0)
+	_bits.position = Vector3(at.x, 0.03, at.z)
+	_bits.initial_velocity_min = 0.6 + hard * 0.8
+	_bits.initial_velocity_max = 1.4 + hard * 1.8
+	_bits.restart()
+	_bits.emitting = true
+
+
+var _target: ShaderMaterial
+var _bits: CPUParticles3D
 
 
 func _hedge(x: float, z_start: float, z_end: float, mat: Material) -> void:
