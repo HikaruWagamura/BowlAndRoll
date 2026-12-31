@@ -1043,7 +1043,7 @@ func _lay_mat() -> void:
 	_rug = Node3D.new()
 	_rug.name = "DeliveryMat"
 	add_child(_rug)
-	var rubber := _lit(Color(0.010, 0.013, 0.024), 1.0)
+	var rubber := _lit(Color(0.020, 0.034, 0.085), 1.0)
 	rubber.metallic_specular = 0.08
 	var edge := _lit(Color(0.30, 0.31, 0.30), 1.0)
 	edge.metallic_specular = 0.08
