@@ -3710,6 +3710,7 @@ func _pick_face_photo() -> void:
 func _paint_player_face() -> void:
 	if profile == null:
 		return
+	_paint_nav(screen)
 	var fill: Color = profile.face_color()
 	var ink: Color = LiveFaces.ink_for(fill)
 	var photo: Texture2D = null
@@ -5123,7 +5124,12 @@ func _paint_challenges() -> void:
 
 func _paint_nav(current: String) -> void:
 	if nav != null and ranked != null:
-		nav.paint(current, RankedData.tier(ranked.rating()), profile.bowl_ident(), _safe_pad().y)
+		nav.paint(current, RankedData.tier(ranked.rating()), profile.bowl_ident(), _safe_pad().y, {
+			"fill": profile.face_color(),
+			"ink": LiveFaces.ink_for(profile.face_color()),
+			"photo": LiveFaces.load_photo() if profile.face_photo else null,
+			"letter": _initial(),
+		})
 
 
 func _initial() -> String:
