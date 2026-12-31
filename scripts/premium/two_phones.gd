@@ -90,19 +90,26 @@ func _play(g) -> void:
 			say("STUCK %s" % state)
 			break
 		if g.match_complete:
-			say("COMPLETE %d-%d mine=%d theirs=%d" % [g.you_points, g.them_points, g._your_points(), g._their_points()])
+			say("COMPLETE %d-%d mine=%d theirs=%d title=%s | %s | %s button=%s rating=%d" % [g.you_points, g.them_points, g._your_points(), g._their_points(), g.ui.summary_title.text, g.ui.summary_shots.text, g.ui.summary_detail.text.replace("\n", " / "), g.ui.next_button.text, main.profile.club_rating])
+			if DisplayServer.get_name() != "headless":
+				await get_tree().create_timer(1.0).timeout
+				await RenderingServer.frame_post_draw
+				var pic := get_viewport().get_texture().get_image()
+				pic.resize(540, int(540.0 * pic.get_height() / pic.get_width()))
+				print("PIC over.jpg %s" % Marshalls.raw_to_base64(pic.save_jpg_to_buffer(0.85)))
 			await get_tree().create_timer(6.0).timeout
 			break
 		if g.throws_left <= 0 and not g.delivering_jack:
-			# Between ends.
-			await get_tree().create_timer(14.0 if plan == "slow" and who == "Bob" else 3.0).timeout
-			if is_instance_valid(g) and g.throws_left <= 0:
+			if g.disc.shot_in_progress or not g._end_counted or (plan == "slow" and who == "Bob"):
+				continue
+			await get_tree().create_timer(3.0).timeout
+			if is_instance_valid(g) and g.throws_left <= 0 and g._end_counted and not g.disc.shot_in_progress and not g.match_complete:
 				say("NEXT END")
 				g._on_next_level_requested()
 			continue
 		if g._my_live_turn() and not g.disc.shot_in_progress and str(g.gesture.phase) != "busy":
 			shot += 1
-			if plan == "leave" and who == "Bob" and shot == 2:
+			if who == "Bob" and shot == {"leave": 2, "leavelate": 4}.get(plan, 99):
 				say("HANGS UP")
 				get_tree().quit()
 				return
@@ -112,5 +119,9 @@ func _play(g) -> void:
 			g._on_shot_fired(g.disc.weight_for_length(want, 0.0), 0.0)
 			say("FIRES %d jack=%s" % [shot, g.delivering_jack])
 			await get_tree().create_timer(0.6).timeout
+	if is_instance_valid(g) and g.match_complete:
+		g.ui.leave_requested.emit()
+		await get_tree().create_timer(2.0).timeout
+		say("BACK HOME menu=%s rating=%d" % [main.current == null, main.profile.club_rating])
 	say("END OF PLAN")
 	get_tree().quit()
