@@ -1,0 +1,67 @@
+name: Two phones
+on:
+  push:
+    branches: [claude/two-phones]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: apt-get update -qq && apt-get install -y -qq python3 >/dev/null
+      - run: python3 tools/make_test_build.py
+      - run: cd club && (npm ci || npm install) >/dev/null
+      - shell: bash
+        run: godot --headless --path . --import > import.log 2>&1 || true
+      - name: Play
+        shell: bash
+        run: |
+          set +e
+          T="$HOME/.local/share/godot"
+          play() { # plan
+            (cd club && DATA_DIR=/tmp/club-$1 PORT=8080 node server.mjs > /tmp/club-$1.log 2>&1) & S=$!
+            sleep 2
+            for n in Ada Bob; do
+              E="--plan=$1"; [ "$1" = laggy ] && [ $n = Bob ] && FPS="--max-fps 6" || FPS=""
+              XDG_DATA_HOME=/tmp/$1-$n timeout 500 godot --headless --path . $FPS -- --twophones --name=$n $E > /tmp/$1-$n.log 2>&1 &
+              P="$P $!"
+              sleep 1
+            done
+            wait $P; P=""; pkill -f server.mjs; sleep 1
+            for n in Ada Bob; do echo "=== $1 $n"; grep -E "^TWO|SCRIPT ERROR|at: .*res://" /tmp/$1-$n.log | head -90; done
+            echo "=== $1 club"; tail -8 /tmp/club-$1.log
+          }
+          for p in even slow leave laggy; do play $p; done
+  sweep:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [claude/combined, main]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
+      - run: apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 >/dev/null
+      - shell: bash
+        run: |
+          sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:9/ws#' scripts/live_net.gd
+          godot --headless --path . --import > import.log 2>&1 || true
+      - name: Every built-in test
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /opt/cursor/artifacts
+          for t in handtest hudtest fixtest pulltest drawtest reachtest endtest graphtest cuetest callouttest drivetest solotest aitest bowltest livetest crazytest rangetest crokrules layouttest careershot livespin; do
+            scene=""
+            case $t in handtest|hudtest|fixtest|endtest|drivetest|solotest|aitest|bowltest) scene=res://scenes/Lawn.tscn;; esac
+            timeout 130 xvfb-run -a -s "-screen 0 540x1170x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 $scene -- --$t > t.log 2>&1
+            echo "=== $t exit $?"
+            grep -E "SCRIPT ERROR|FAIL|PASS|done|TEST|RULES|at: .*res://" t.log | sort -u | cut -c1-230 | head -14
+          done
