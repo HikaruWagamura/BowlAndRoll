@@ -240,7 +240,7 @@ func _lawn(tag: String) -> void:
 		lawn.ui.skin._toggle_shelf()
 		await get_tree().create_timer(1.6).timeout
 		await _shot("lawn_shelf")
-		await _close_up("zoom_shelf", [lawn.ui.skin._shelf])
+		await _close_up("zoom_shelf", [lawn.ui.skin._shelf, lawn.ui.skin._shelf_button])
 		lawn.ui.skin.close_shelf()
 		for slot in [1, 2, 3]:
 			lawn.ui.skin.bowl_wanted.emit(slot)

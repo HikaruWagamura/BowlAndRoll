@@ -162,8 +162,8 @@ func stock_shelf(profile) -> void:
 		return
 	if _shelf_button == null:
 		_shelf_button = Kit.button(ui, "navy", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
-		_shelf_face = Kit.art(_shelf_button.face, null, 5, 1, 38, 38)
-		Kit.text(_shelf_button.face, "Bowls", 0, 38, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		_shelf_face = Kit.art(_shelf_button.face, null, 6, 4, 36, 36)
+		Kit.text(_shelf_button.face, "Bowls", 0, 39, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_shelf_face.texture = _face_of(int(profile.bowl_slot))
 	_place_shelf()
 	ui.show_bias(ui._bias_shown)
@@ -237,8 +237,8 @@ func _toggle_shelf() -> void:
 		var tile := Kit.button(_shelf, "gold" if mine else "navy", 12.0 + float(slot) * 71.0, 40, 67, 88, func() -> void:
 			close_shelf()
 			bowl_wanted.emit(slot), _name_of(slot))
-		_shelf_art.append([Kit.art(tile.face, _face_of(slot), 7, 1, 53, 53), slot])
-		var label := Kit.text(tile.face, _name_of(slot), 2, 55, 63, 22, 11, Kit.GOLD_INK if mine else Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		_shelf_art.append([Kit.art(tile.face, _face_of(slot), 8.5, 8, 50, 50), slot])
+		var label := Kit.text(tile.face, _name_of(slot), 2, 59, 63, 22, 11, Kit.GOLD_INK if mine else Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 		label.clip_text = true
 
 
