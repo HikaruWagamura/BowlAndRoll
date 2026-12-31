@@ -1032,8 +1032,8 @@ func _process(delta: float) -> void:
 func _stand(pulled: float = 0.0) -> Array:
 	var back := clampf(pulled, 0.0, 2.0)
 	# Low enough to feel how long the green is.
-	var at := Vector3(0.0, 0.76 + back * 0.12, _mat.z + 2.75 + back * 1.15)
-	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.078)
+	var at := Vector3(0.0, 0.84 + back * 0.12, _mat.z + 3.0 + back * 1.15)
+	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.092)
 	return [at, look]
 
 

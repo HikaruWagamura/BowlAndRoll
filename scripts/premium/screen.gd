@@ -20,6 +20,7 @@ var kept: Array = []
 var _content: Control
 var _scroll_at := 0
 var _shape := Vector4.ZERO
+var _late := 0
 
 
 func attach(owner_menu) -> void:
@@ -44,7 +45,11 @@ func freshen() -> void:
 		_shape = shape
 		rebuild()
 	else:
-		menu._redraw_soon()
+		_late += 1
+		var turn := _late
+		await get_tree().process_frame
+		if turn == _late and visible:
+			rebuild()
 
 
 func rebuild() -> void:

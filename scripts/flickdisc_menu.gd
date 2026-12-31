@@ -541,7 +541,10 @@ func _show(next: String) -> void:
 		_paint_rating_board(_local_board_payload())
 	if next == "rankings" or next == "rank_home" or next == "home":
 		_request_rating_board()
-	_sync_identity()
+	if covered:
+		_sync_identity.call_deferred()
+	else:
+		_sync_identity()
 	if next == "career":
 		_sync_career()
 	if next == "career_green":
