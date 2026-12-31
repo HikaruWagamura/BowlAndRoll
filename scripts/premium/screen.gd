@@ -210,13 +210,13 @@ func versus_card(parent: Node, x: float, y: float, h: float, plate_name: String,
 	var side := card_bowl(h)
 	Kit.bowl(node, bowl, 86.0 - side * 0.5, CARD_PAD, side, stranger)
 	var low := _card_name(node, who, h)
-	var number := str(rating)
+	Kit.foil(Kit.text(node, str(rating), 6, low - 3.0, 160, 38, 32, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
+	# The badge and the rank sit under the number as one centred line.
 	var words := line if line != "" else str(Ranked.ClubRating.division_name(rating))
-	var wide := maxf(Kit.width_of(number, 27.0), Kit.width_of(words, 14.0, "extra")) + 4.0
-	var left := (172.0 - wide - 54.0) * 0.5
-	Kit.crest(node, Ranked.tier(rating), left - 2.0, low - 2.0, 54)
-	Kit.foil(Kit.text(node, number, left + 54.0, low - 1.0, wide + 6.0, 32, 27))
-	Kit.text(node, words, left + 54.0, low + 28.0, wide + 6.0, 20, 14, Kit.WHITE, "extra")
+	var wide := Kit.width_of(words, 15.0, "extra") + 2.0
+	var left := (172.0 - wide - 27.0) * 0.5
+	Kit.crest(node, Ranked.tier(rating), left - 3.0, low + 33.0, 30)
+	Kit.text(node, words, left + 27.0, low + 37.0, wide + 4.0, 22, 15, Kit.WHITE, "extra")
 	return node
 
 
@@ -235,7 +235,7 @@ const CARD_PAD := 12.0
 
 ## The bowl takes all the room the name and rating do not need.
 func card_bowl(h: float) -> float:
-	return clampf(h - CARD_PAD - 98.0, 90.0, 152.0)
+	return clampf(h - CARD_PAD - 110.0, 90.0, 148.0)
 
 
 ## Where VS goes: between the bowls, where they curve away from each other.
@@ -261,6 +261,6 @@ func _card_name(node: Control, who: String, h: float) -> float:
 		size -= 1.0
 	var top := CARD_PAD + card_bowl(h)
 	# Whatever is left over is shared out, not dumped in one place.
-	var spare := maxf(0.0, h - top - 92.0) / 3.0
+	var spare := maxf(0.0, h - top - 104.0) / 3.0
 	Kit.text(node, who, 6, top + spare, 160, 36, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	return top + 36.0 + spare * 2.0
