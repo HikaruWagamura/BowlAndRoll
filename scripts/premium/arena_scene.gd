@@ -18,6 +18,7 @@ var ditch := 0.88
 var far_z := -68.0
 var bank
 var _house: MeshInstance3D
+var _wood: MeshInstance3D
 var _bulbs: MultiMeshInstance3D
 var _bulb_paint: StandardMaterial3D
 var _board_paint: StandardMaterial3D
@@ -36,6 +37,7 @@ func raise(half_width: float, ditch_width: float, far: float) -> void:
 	far_z = far
 	_banks()
 	_club()
+	_woods()
 	_strings()
 	_turf()
 	_trail_ready()
@@ -71,8 +73,8 @@ func _word(line: String, at: Vector3, turn: float, tall: float) -> void:
 
 func _banks() -> void:
 	_board_paint = StandardMaterial3D.new()
-	_board_paint.albedo_color = Color("#0A1539")
-	_board_paint.roughness = 0.55
+	_board_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_board_paint.albedo_color = Color("#101F52")
 	_step_paint = StandardMaterial3D.new()
 	_step_paint.albedo_color = Color("#10172E")
 	_step_paint.roughness = 0.9
@@ -145,6 +147,41 @@ func _club() -> void:
 	_house.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_house.position = Vector3(0.0, 6.6, far_z - 9.5)
 	add_child(_house)
+
+
+## Trees behind the banks, all the way across, so the club never ends in air.
+func _woods() -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for layer in 2:
+		var z := far_z - 13.0 + float(layer) * 1.6
+		var x := -70.0
+		var shade := Color(0.075, 0.085, 0.115) if layer == 0 else Color(0.040, 0.052, 0.060)
+		while x < 70.0:
+			var r := rng.randf_range(3.0, 5.0)
+			var top := rng.randf_range(4.2, 6.6) + (1.4 if layer == 0 else -0.6)
+			for i in 14:
+				var a := PI * float(i) / 14.0
+				var b := PI * float(i + 1) / 14.0
+				for p in [Vector3(x, -1.0, z), Vector3(x + cos(b) * r, top - r + sin(b) * r, z), Vector3(x + cos(a) * r, top - r + sin(a) * r, z)]:
+					tool.set_color(shade)
+					tool.add_vertex(p)
+			for p in [Vector3(x - r, -1.0, z), Vector3(x - r, top - r, z), Vector3(x + r, top - r, z), Vector3(x - r, -1.0, z), Vector3(x + r, top - r, z), Vector3(x + r, -1.0, z)]:
+				tool.set_color(shade)
+				tool.add_vertex(p)
+			x += r * 1.05
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.vertex_color_use_as_albedo = true
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	paint.disable_fog = true
+	_wood = MeshInstance3D.new()
+	_wood.mesh = tool.commit()
+	_wood.material_override = paint
+	_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_wood)
 
 
 func _strings() -> void:
@@ -281,13 +318,14 @@ func light(theme: String) -> void:
 	var dusk := theme == "club"
 	var dark := theme == "night" or theme == "pine_night"
 	_house.visible = dusk or theme == "night"
+	_wood.visible = _house.visible
 	_bulbs.visible = dusk or dark or theme == "stadium" or theme == "showground"
 	if dark:
 		bank.light(Color(0.50, 0.52, 0.72))
-		_house.material_override.albedo_color = Color(0.46, 0.46, 0.60)
+		_house.material_override.albedo_color = Color(0.78, 0.74, 0.84)
 	elif dusk:
 		bank.light(Color(0.92, 0.84, 0.84))
-		_house.material_override.albedo_color = Color(0.70, 0.68, 0.72)
+		_house.material_override.albedo_color = Color(0.92, 0.88, 0.90)
 	elif theme == "stadium":
 		bank.light(Color(0.84, 0.88, 1.0))
 	else:
