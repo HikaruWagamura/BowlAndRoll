@@ -178,7 +178,8 @@ func strip(parent: Node, y: float, h: float, title: String, sub: String, go: Cal
 	return hit
 
 
-func dim_sheet(tall: float, title: String, close: Callable) -> Control:
+## lift keeps it clear of the tab bar on pages that have one.
+func dim_sheet(tall: float, title: String, close: Callable, lift: float = 0.0) -> Control:
 	var shade := ColorRect.new()
 	shade.color = Color(0.01, 0.02, 0.07, 0.78)
 	Kit.put(self, shade, 0, 0, W, H)
@@ -186,7 +187,7 @@ func dim_sheet(tall: float, title: String, close: Callable) -> Control:
 		if event is InputEventMouseButton and event.pressed:
 			close.call()
 	)
-	var sheet := Kit.area(self, (W - 390.0) * 0.5, H - B - tall - 12.0, 390, tall)
+	var sheet := Kit.area(self, (W - 390.0) * 0.5, H - maxf(B, lift) - tall - 12.0, 390, tall)
 	sheet.mouse_filter = MOUSE_FILTER_STOP
 	Kit.plate(sheet, "card", 10, 0, 370, tall)
 	Kit.text(sheet, title, 28, 14, 300, 30, 22)
@@ -264,3 +265,46 @@ func _card_name(node: Control, who: String, h: float) -> float:
 	var spare := maxf(0.0, h - top - 104.0) / 3.0
 	Kit.text(node, who, 6, top + spare, 160, 36, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	return top + 36.0 + spare * 2.0
+
+
+## The white jack, cut from the painted tile.
+func jack(parent: Node, x: float, y: float, side: float) -> Control:
+	var cut := AtlasTexture.new()
+	cut.atlas = Kit.tex("tiles/t_solo.webp")
+	cut.region = Rect2(282, 206, 122, 122)
+	return Kit.picture(parent, cut, x, y, side, side, side * 0.5, Color("#D8D6D0"))
+
+
+func burst(parent: Node, x: float, y: float, many: int) -> void:
+	var out := CPUParticles2D.new()
+	out.texture = Kit.tex("match/spark.webp")
+	out.position = Vector2(x, y) * Kit.S
+	out.one_shot = true
+	out.explosiveness = 0.95
+	out.amount = many
+	out.lifetime = 0.9
+	out.spread = 180.0
+	out.gravity = Vector2(0, 520)
+	out.initial_velocity_min = 140.0
+	out.initial_velocity_max = 140.0 + float(many) * 9.0
+	out.scale_amount_min = 0.10
+	out.scale_amount_max = 0.42
+	out.color = Color(1.0, 0.82, 0.36)
+	parent.add_child(out)
+	out.emitting = true
+
+
+## Somewhere to type, dressed like the rest of the page.
+func dress_edit(edit: LineEdit, centred: bool = false) -> void:
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#050B22")
+	skin.border_color = Color(0.36, 0.5, 0.92, 0.7)
+	skin.set_border_width_all(2)
+	skin.set_corner_radius_all(int(17 * Kit.S))
+	skin.content_margin_left = 22
+	skin.content_margin_right = 22 if centred else 14
+	for state in ["normal", "focus"]:
+		edit.add_theme_stylebox_override(state, skin)
+	edit.add_theme_font_override("font", Kit.EXTRA)
+	edit.add_theme_font_size_override("font_size", 30 if centred else 23)
+	edit.custom_minimum_size = Vector2.ZERO

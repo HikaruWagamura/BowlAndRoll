@@ -206,7 +206,7 @@ static func _paint_mesh(mi: MeshInstance3D, kit: Dictionary, for_disc: bool) -> 
 		if mi.has_meta("groove_inner"):
 			mat.set_shader_parameter("groove_inner", mi.get_meta("groove_inner"))
 		var up := Vector3.UP
-		var xf: Transform3D = mi.global_transform
+		var xf: Transform3D = mi.global_transform if mi.is_inside_tree() else Transform3D.IDENTITY
 		var inv := xf.basis.inverse()
 		up = (inv * Vector3.UP).normalized()
 		mat.set_shader_parameter("face_up", up)
