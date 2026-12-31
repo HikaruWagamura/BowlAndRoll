@@ -175,7 +175,9 @@ func _ready() -> void:
 		arena_set.name = "ArenaSet"
 		_outdoor_dress.add_child(arena_set)
 		arena_set.raise(HALF_WIDTH, DITCH_W, FAR_Z)
+		arena_set.lines(Vector4(HALF_WIDTH - 0.16, 0.0, FAR_Z, 1.0), tee_z())
 		_dress_turf()
+	_lay_mat()
 	_build_head()
 
 
@@ -939,10 +941,11 @@ func _process(delta: float) -> void:
 	elif _aiming and not _shot_live:
 		# Stay on the centre line while the bowl draws back. Following the
 		# stone's tiny sideways hold made the whole green jitter on aim.
-		goal_pos = Vector3(0.0, 0.96, _shot_pos.z + 2.55)
-		goal_look = Vector3(0.0, 0.08, _shot_pos.z - 12.5)
+		var stand := _stand(_shot_pos.z - _mat.z)
+		goal_pos = stand[0]
+		goal_look = stand[1]
 		goal_fov = 42.0
-		response = 3.4
+		response = 7.0
 	elif _shot_live and chase:
 		# Ride behind a smoothed follow point. Raw physics X used to hitch
 		# the green; interpolation is on now, so track across tightly and
@@ -990,9 +993,9 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 		response = 5.0
 	else:
-		var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-		goal_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
-		goal_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
+		var stand := _stand()
+		goal_pos = stand[0]
+		goal_look = stand[1]
 		goal_fov = 42.0
 		response = 8.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
@@ -1018,11 +1021,46 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
 	_camera.fov = _cam_fov
+	if _rug != null:
+		_rug.position = Vector3(_mat.x, 0.0, _mat.z)
 	if arena_set != null:
 		arena_set.track(_shot_pos, _shot_live)
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
 		_camera.look_at(_cam_look, Vector3.UP)
+
+
+## Where you stand. pulled is how far the bowl has been drawn back, and you
+## step back with it, so it never slides off the bottom of the screen.
+func _stand(pulled: float = 0.0) -> Array:
+	var back := clampf(pulled, 0.0, 2.0)
+	var at := Vector3(0.0, 1.10 + back * 0.22, _mat.z + 3.0 + back * 1.20)
+	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.144)
+	return [at, look]
+
+
+func _lay_mat() -> void:
+	_rug = Node3D.new()
+	_rug.name = "DeliveryMat"
+	add_child(_rug)
+	var rubber := _lit(Color(0.035, 0.045, 0.075), 0.92)
+	var edge := _lit(Color(0.50, 0.52, 0.50), 0.85)
+	_box(_rug, Vector3(0.0, 0.009, 0.42), Vector3(0.74, 0.024, 1.30), edge, Vector3.ZERO, false)
+	_box(_rug, Vector3(0.0, 0.0095, 0.42), Vector3(0.69, 0.0245, 1.25), rubber, Vector3.ZERO, false)
+	var word := Label3D.new()
+	word.text = "BOWL & ROLL"
+	word.font = preload("res://assets/fonts/Inter-Black.otf")
+	word.font_size = 64
+	word.pixel_size = 0.078 / 64.0
+	word.outline_size = 0
+	word.modulate = Color(0.86, 0.72, 0.42)
+	word.position = Vector3(0.0, 0.0235, 0.78)
+	word.rotation.x = -PI * 0.5
+	word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rug.add_child(word)
+
+
+var _rug: Node3D
 
 
 func view_camera() -> Camera3D:
@@ -1037,9 +1075,9 @@ func hold_mat_view() -> void:
 	_head_hold = false
 	_shot_live = false
 	_aiming = false
-	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-	_cam_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
-	_cam_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
+	var stand := _stand()
+	_cam_pos = stand[0]
+	_cam_look = stand[1]
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:
@@ -1120,9 +1158,9 @@ func reset_view() -> void:
 	_overview_pan = Vector2.ZERO
 	# Snap the idle mat so the first frame is the green, not a sky flash
 	# while _cam_ready is still false.
-	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
-	_cam_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
-	_cam_look = Vector3(_mat.x * 0.12, 0.10, _mat.z - idle_look * 0.62)
+	var stand := _stand()
+	_cam_pos = stand[0]
+	_cam_look = stand[1]
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:
@@ -1289,6 +1327,20 @@ func spares_remaining() -> int:
 func _markings() -> void:
 	var y := 0.018
 	var line_h := 0.012
+	if _packed():
+		# Painted on the turf by the grass itself, not laid on top.
+		var span := Vector4(HALF_WIDTH - 0.16, 0.0, FAR_Z, 1.0)
+		_green_mat.set_shader_parameter("chalk_lines", span)
+		_green_mat.set_shader_parameter("chalk_tee", tee_z())
+	else:
+		_long_lines(y, line_h)
+	# Corner pegs.
+	for corner in [Vector2(HALF_WIDTH - 0.08, -0.35), Vector2(-HALF_WIDTH + 0.08, -0.35), Vector2(HALF_WIDTH - 0.08, FAR_Z + 0.35), Vector2(-HALF_WIDTH + 0.08, FAR_Z + 0.35)]:
+		_cylinder(self, Vector3(corner.x, 0.22, corner.y), 0.035, 0.44, _white_line, Vector3.ZERO, 8, false)
+		_sphere(self, Vector3(corner.x, 0.46, corner.y), 0.05, _gold, 8, false)
+
+
+func _long_lines(y: float, line_h: float) -> void:
 	# Side strings.
 	_box(self, Vector3(HALF_WIDTH - 0.16, y, -LENGTH * 0.5), Vector3(0.045, line_h, LENGTH - 0.7), _white_line, Vector3.ZERO, false)
 	_box(self, Vector3(-HALF_WIDTH + 0.16, y, -LENGTH * 0.5), Vector3(0.045, line_h, LENGTH - 0.7), _white_line, Vector3.ZERO, false)
@@ -1317,10 +1369,6 @@ func _markings() -> void:
 	var tee := tee_z()
 	_box(self, Vector3(0.0, y, tee), Vector3(1.2, line_h, 0.08), _white_line, Vector3.ZERO, false)
 	_box(self, Vector3(0.0, y, tee + 0.42), Vector3(0.08, line_h, 0.84), _white_line, Vector3.ZERO, false)
-	# Corner pegs.
-	for corner in [Vector2(HALF_WIDTH - 0.08, -0.35), Vector2(-HALF_WIDTH + 0.08, -0.35), Vector2(HALF_WIDTH - 0.08, FAR_Z + 0.35), Vector2(-HALF_WIDTH + 0.08, FAR_Z + 0.35)]:
-		_cylinder(self, Vector3(corner.x, 0.22, corner.y), 0.035, 0.44, _white_line, Vector3.ZERO, 8, false)
-		_sphere(self, Vector3(corner.x, 0.46, corner.y), 0.05, _gold, 8, false)
 
 
 func _build_surrounds() -> void:
@@ -1484,19 +1532,6 @@ func _build_head() -> void:
 	sheet.material_override = _target
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	head.add_child(sheet)
-	# The real distance from the jack, written on the grass.
-	for mark in [["50 cm", 0.62, 0.105], ["1 m", 1.12, 0.12]]:
-		var word := Label3D.new()
-		word.text = mark[0]
-		word.font = preload("res://assets/fonts/Inter-Black.otf")
-		word.font_size = 64
-		word.pixel_size = float(mark[2]) / 64.0
-		word.outline_size = 0
-		word.modulate = Color(1.0, 1.0, 1.0, 0.85)
-		word.position = Vector3(0.0, 0.030, float(mark[1]))
-		word.rotation.x = -PI * 0.5
-		word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		head.add_child(word)
 
 
 ## Whose bowl is nearest: 0 nobody yet, 1 yours, 2 theirs.
@@ -1504,7 +1539,7 @@ func lead_with(who: int) -> void:
 	if _target == null:
 		return
 	_target.set_shader_parameter("held", 0.0 if who == 0 else 1.0)
-	_target.set_shader_parameter("lead", [Color(1.0, 0.86, 0.42), Color(0.30, 0.86, 1.0), Color(1.0, 0.42, 0.40)][clampi(who, 0, 2)])
+	_target.set_shader_parameter("lead", [Color(1.0, 0.93, 0.74), Color(0.36, 0.80, 1.0), Color(1.0, 0.46, 0.36)][clampi(who, 0, 2)])
 
 
 ## Bits of turf off a heavy knock.

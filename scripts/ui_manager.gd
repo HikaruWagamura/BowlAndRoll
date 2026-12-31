@@ -792,6 +792,8 @@ func show_bias(index: int, team: int = -1) -> void:
 
 
 func blocks_shot_at(screen: Vector2) -> bool:
+	if skin != null and skin.covers(screen):
+		return true
 	if _rect_hits(hand_switch, screen, 10.0):
 		return true
 	if bias_rail != null and bias_rail.visible:
@@ -848,6 +850,8 @@ func show_bowl_controls(enabled: bool) -> void:
 
 
 func lock_shot_hud(locked: bool) -> void:
+	if skin != null:
+		skin.pulling = locked
 	var filt := Control.MOUSE_FILTER_IGNORE if locked else Control.MOUSE_FILTER_STOP
 	for chip in bias_buttons:
 		if chip is Control:

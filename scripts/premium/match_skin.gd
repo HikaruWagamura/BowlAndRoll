@@ -140,6 +140,87 @@ func over_jack(at: Vector2, metres: float, on: bool) -> void:
 	_pin.position = (at - Vector2(_pin.size.x * 0.5, 48)).round()
 
 
+signal bowl_wanted(slot: int)
+
+const GameKit := preload("res://scripts/kit.gd")
+const BowlScript := preload("res://scripts/bowl.gd")
+var pulling := false
+var _shelf_button: Control
+var _shelf_face: TextureRect
+var _shelf: Control
+var _keeper
+
+
+## Your own bowls, one tap away in the match.
+func stock_shelf(profile) -> void:
+	_keeper = profile
+	if profile == null or ui._range_hud:
+		return
+	if _shelf_button == null:
+		_shelf_button = Kit.button(ui, "navy", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
+		_shelf_face = Kit.art(_shelf_button.face, null, 8, 5, 32, 32)
+		Kit.text(_shelf_button.face, "Bowls", 0, 38, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	_shelf_face.texture = _face_of(int(profile.bowl_slot))
+	_place_shelf()
+
+
+func _face_of(slot: int) -> Texture2D:
+	var skin_id := str(_keeper.slot_skin(slot))
+	if skin_id == "club" or skin_id == "standard":
+		return BowlScript.chip_texture(BowlScript.my_side, 0)
+	var was: int = GameKit.active_slot
+	GameKit.active_slot = slot
+	var made := GameKit.preview({"bowl_skin": skin_id, "bowl_color": int(_keeper.slot_color(slot))}, false)
+	GameKit.active_slot = was
+	return made
+
+
+func _name_of(slot: int) -> String:
+	var skin_id := str(_keeper.slot_skin(slot))
+	if skin_id == "club" or skin_id == "standard":
+		return "Club"
+	return str(GameKit.skin(skin_id)["name"]).to_lower().capitalize()
+
+
+func _place_shelf() -> void:
+	if _shelf_button != null:
+		_shelf_button.position = Vector2(ui.overview_button.position.x, ui.overview_button.position.y + 52.0 * Kit.S)
+
+
+func _toggle_shelf() -> void:
+	if _shelf != null:
+		close_shelf()
+		return
+	if pulling:
+		return
+	_shelf = Kit.area(ui, 0, 0, 304, 142)
+	_shelf.position = _shelf_button.position + Vector2(56.0 * Kit.S, -14.0 * Kit.S)
+	_shelf.mouse_filter = Control.MOUSE_FILTER_STOP
+	Kit.plate(_shelf, "card", 0, 0, 304, 142)
+	Kit.text(_shelf, "Your bowls", 16, 9, 200, 26, 18)
+	for slot in GameKit.SLOT_COUNT:
+		var mine: bool = slot == int(_keeper.bowl_slot)
+		var tile := Kit.button(_shelf, "gold" if mine else "navy", 12.0 + float(slot) * 71.0, 40, 67, 88, func() -> void:
+			close_shelf()
+			bowl_wanted.emit(slot), _name_of(slot))
+		Kit.art(tile.face, _face_of(slot), 11, 6, 45, 45)
+		var label := Kit.text(tile.face, _name_of(slot), 2, 55, 63, 22, 11, Kit.GOLD_INK if mine else Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		label.clip_text = true
+
+
+func close_shelf() -> void:
+	if _shelf != null:
+		_shelf.queue_free()
+		_shelf = null
+
+
+func covers(screen: Vector2) -> bool:
+	for node in [_shelf_button, _shelf]:
+		if node != null and is_instance_valid(node) and node.visible and node.get_global_rect().grow(6.0).has_point(screen):
+			return true
+	return false
+
+
 ## Match layout only. The range keeps its own row of five.
 func lay(top: float, bottom: float, tall: float) -> void:
 	var s := Kit.S
@@ -170,6 +251,7 @@ func lay(top: float, bottom: float, tall: float) -> void:
 	ui._power_home = Vector2(16 * s, minf(tall * 0.40, 470.0))
 	ui.power_track.position = ui._power_home
 	_card.position = Vector2(14 * s, tall - bottom - 66.0 * s)
+	_place_shelf()
 	ui.next_button.offset_left = -181.0 * s
 	ui.next_button.offset_right = 181.0 * s
 	ui.next_button.offset_top = -62.0 * s - bottom
@@ -202,9 +284,16 @@ static func plain(line: String) -> String:
 	return out.substr(0, 1).to_upper() + out.substr(1)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if ui == null or _card == null:
 		return
+	# Clear the ground under your thumb while you draw the bowl back.
+	_card.modulate.a = move_toward(_card.modulate.a, 0.0 if pulling else 1.0, delta * 7.0)
+	if _shelf_button != null:
+		_shelf_button.modulate.a = _card.modulate.a
+		_shelf_button.visible = ui.overview_button.visible and _card.modulate.a > 0.02
+	if pulling and _shelf != null:
+		close_shelf()
 	var race := str(ui.board_race.text)
 	if race.begins_with("TO "):
 		ui.board_race.text = "First to " + race.substr(3)

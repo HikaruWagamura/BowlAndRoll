@@ -10,6 +10,7 @@ on:
     branches:
       - claude/premium-menus-ranked
       - claude/match-graphics
+      - claude/match-polish
 
 permissions:
   contents: read

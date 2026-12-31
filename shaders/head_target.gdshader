@@ -1,40 +1,40 @@
 shader_type spatial;
-// The head, marked out like a proper target: rings at half a metre, one
-// metre and a metre and a half, a mown centre, and a slow sweep of light.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+// The head. The turf round the jack is lifted by a pool of light, with one
+// chalk circle at a metre. Whoever holds shot tints the light, nothing more.
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
 
-uniform vec3 lead : source_color = vec3(1.0, 0.86, 0.42);
+uniform vec3 lead : source_color = vec3(1.0, 0.93, 0.74);
 uniform float held = 0.0;
 varying vec2 spot;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float grain(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void vertex() {
 	spot = VERTEX.xz;
 }
 
-float ring(float r, float at, float wide, float aa) {
-	return 1.0 - smoothstep(wide - aa, wide + aa, abs(r - at));
-}
-
 void fragment() {
 	float r = length(spot);
-	float a = atan(spot.y, spot.x) / TAU + 0.5;
-	float aa = max(fwidth(r), 0.002);
-	float thin = max(0.010, aa * 0.6);
-	float outer = ring(r, 1.5, thin * 1.5, aa) + ring(r, 1.44, thin * 0.6, aa) * 0.6;
-	float mid = ring(r, 1.0, thin * 1.1, aa);
-	float close = ring(r, 0.5, thin * 1.4, aa);
-	// Marks every 30 degrees outside, every 90 on the metre ring.
-	float turn = abs(fract(a * 12.0 + 0.5) - 0.5) / 12.0 * TAU * r;
-	float tick = (1.0 - smoothstep(thin, thin + aa, turn)) * step(1.36, r) * step(r, 1.44);
-	float quarter = abs(fract(a * 4.0 + 0.5) - 0.5) / 4.0 * TAU * r;
-	float cross_mark = (1.0 - smoothstep(thin, thin + aa, quarter)) * step(0.90, r) * step(r, 1.10);
-	float sweep = pow(fract(a - TIME * 0.09), 5.0);
-	float wave = fract(TIME * 0.42);
-	float pulse = ring(r, mix(0.24, 0.50, wave), 0.016 + aa, aa * 2.0) * (1.0 - wave);
-	float chalk = clamp(outer + mid * 0.80 + tick * 0.8 + cross_mark * 0.8, 0.0, 1.0);
-	float glow = exp(-abs(r - 0.5) * 16.0) * mix(0.22, 0.46, held);
-	float pool = smoothstep(0.5, 0.0, r) * 0.16 + step(r, 1.5) * sweep * 0.10;
-	vec3 color = mix(vec3(1.0), lead, clamp(close + pulse + glow * 2.0 + pool * 3.0, 0.0, 1.0));
-	ALBEDO = color;
-	ALPHA = clamp(chalk * mix(0.62, 0.95, sweep) + close * 0.95 + pulse * 0.8 + glow + pool, 0.0, 1.0);
+	float px = max(fwidth(r), 0.001);
+	float half_line = 0.011;
+	// Thinner than a pixel means fainter, not flickering.
+	float share = min(1.0, half_line * 2.0 / px);
+	float line = (1.0 - smoothstep(half_line, half_line + px, abs(r - 1.0))) * share;
+	float worn = mix(0.45, 1.0, grain(spot * 95.0)) * mix(0.70, 1.0, grain(spot * 7.0));
+	float chalk = line * worn;
+	float breath = 0.90 + 0.10 * sin(TIME * 1.6);
+	float pool = pow(1.0 - smoothstep(0.0, 1.0, r), 1.25) * mix(0.20, 0.42, held) * breath;
+	float skirt = (1.0 - smoothstep(0.92, 1.55, r)) * 0.045;
+	vec3 glow = lead * (pool + skirt);
+	ALBEDO = glow + vec3(0.95, 0.97, 0.90) * chalk * 0.80;
+	ALPHA = clamp(chalk * 0.80 + pool * 0.22, 0.0, 1.0);
 }
