@@ -103,7 +103,7 @@ void fragment() {
 		vec2 other = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * tile * 0.73;
 		float mixer = smoothstep(0.35, 0.65, value_noise(world_position.xz * 0.9));
 		float cut = mix(texture(grass_tex, tile).g, texture(grass_tex, other).g, mixer);
-		color *= tone * mix(0.52, 1.48, cut);
+		color *= tone * mix(0.74, 1.26, cut);
 	}
 	if (carpet) {
 		color *= 0.74;
