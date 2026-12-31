@@ -210,7 +210,7 @@ func measure(count: Dictionary, yours: int, rival: String, after: String, captio
 	var low := tall - _foot() - 22.0 - 60.0
 	var card := Kit.area(page, 14, low - 119.0, 362, 104)
 	Kit.plate(card, "goldcard" if holder == yours else "card", 0, 0, 362, 104)
-	Kit.bowl(card, str(lawn._bowl_ident(maxi(holder, 0))), 4, -4, 104)
+	Kit.bowl(card, str(lawn._green_ident(count["bodies"][maxi(holder, 0)])), 4, -4, 104)
 	var size := 27.0
 	while size > 16.0 and Kit.width_of(said, size) > 236.0:
 		size -= 1.0

@@ -110,9 +110,15 @@ func _pages(tag: String) -> void:
 		await _shot(tag + page)
 	if tag == "":
 		menu.open_screen("rankings")
+		await _settle(2)
 		var scroll: Array = menu.pages["rankings"].find_children("*", "ScrollContainer", true, false)
 		if scroll.size() > 0:
 			(scroll[0] as ScrollContainer).scroll_vertical = 520
+			await _settle(2)
+			menu.pages["rankings"].rebuild()
+			await _settle(3)
+			var kept_scroll: Array = menu.pages["rankings"].find_children("*", "ScrollContainer", true, false)
+			_expect((kept_scroll[0] as ScrollContainer).scroll_vertical > 100, "a fresh board keeps your place")
 			await _shot("rankings_down")
 		for tab in ["all", "friends"]:
 			menu.pages["rankings"].tab = tab
@@ -164,7 +170,7 @@ func _results(tag: String) -> void:
 	menu.show_result(_night({}), func() -> void: pass)
 	await get_tree().create_timer(2.0).timeout
 	await _shot(tag + "result_won")
-	menu.show_result(_night({"won": false, "you": 4, "them": 7, "after": 1200, "delta": -14, "career": true, "ask": "Hold them to six shots or fewer", "ask_done": false, "ask_gold": 60}), Callable())
+	menu.show_result(_night({"won": false, "you": 4, "them": 7, "after": 1200, "delta": -14, "career": true, "ask": "Keep them to six or fewer", "ask_done": false, "ask_gold": 60}), Callable())
 	await get_tree().create_timer(2.0).timeout
 	await _shot(tag + "result_career")
 	menu.show_result(_night({"before": 1290, "after": 1308, "rank_gold": 250}), func() -> void: pass)

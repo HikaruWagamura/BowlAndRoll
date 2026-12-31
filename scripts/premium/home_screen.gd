@@ -51,7 +51,7 @@ func build() -> void:
 
 	var tile_y := strip_y + 80.0
 	_tile(14, tile_y, "tile_red", "Live game", "First to 7", "tiles/t_live.webp", 106, menu._open_lobby)
-	_tile(200, tile_y, "tile_purple", "Career", _career_line(), "nav/cup.webp", 112, menu._show.bind("career"))
+	_tile(200, tile_y, "tile_purple", "Career", _career_line(), "nav/cup.webp", 98, menu._show.bind("career"))
 	_tile(14, tile_y + 125.0, "tile_green", "Solo ends", "One bowl, one jack", "tiles/t_solo.webp", 100, menu._launch_solo)
 	_tile(200, tile_y + 125.0, "tile_orange", "Range", "Gold zones", "tiles/t_range.webp", 108, menu._launch_range)
 
@@ -60,7 +60,7 @@ func _tile(x: float, y: float, plate_name: String, title: String, sub: String, i
 	var hit := Kit.button(col, plate_name, x, y, 176, 112, go, title)
 	var clip := Kit.area(hit.face, 0, 0, 176, 112)
 	clip.clip_contents = true
-	Kit.art(clip, Kit.tex("ui/halo.png"), 26, -50, 190, 190)
+	Kit.art(clip, Kit.tex("ui/halo.png"), 14, -22, 146, 146)
 	Kit.art(clip, Kit.tex(image), 180.0 - side, 116.0 - side * 0.86, side, side * 0.86)
 	Kit.text(hit.face, title, 13, 9, 150, 26, 19)
 	Kit.wrap(Kit.text(hit.face, sub, 13, 36, 84, 36, 13, Kit.WHITE, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP

@@ -2145,6 +2145,13 @@ func _bowl_ident(side: int) -> String:
 	return "red"
 
 
+## The colour a settled bowl really has out there. Bias picks it on one side.
+func _green_ident(body) -> String:
+	if body == null or int(body.side) == 1:
+		return "royal"
+	return ["red", "tangerine", "forest", "gold"][int(body.bias_type) % 4]
+
+
 func _after_summary(count: Dictionary) -> void:
 	var caption := "Next end"
 	if match_complete:

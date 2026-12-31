@@ -360,7 +360,11 @@ static func scroll_done(content: Control, at: int = 0) -> void:
 	var hold := content.get_parent() as ScrollContainer
 	hold.call("_watch", hold)
 	if at > 0:
-		hold.set_deferred("scroll_vertical", at)
+		# The page has no height until it has been laid out once.
+		hold.get_tree().process_frame.connect(func() -> void:
+			if is_instance_valid(hold):
+				hold.scroll_vertical = at
+		, CONNECT_ONE_SHOT)
 
 
 static func thousands(value: int) -> String:

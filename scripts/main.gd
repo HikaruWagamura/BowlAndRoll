@@ -1135,9 +1135,12 @@ func _start_night(you_won: bool) -> void:
 		rival = "Club AI" if str(current.get("opponent")) == "ai" else "Rival"
 	var mine: int = current._your_points()
 	var theirs: int = current._their_points()
+	var colours: Array = [current._bowl_ident(current._you_side()), current._bowl_ident(1 - current._you_side())]
+	if colours[0] == colours[1]:
+		colours[1] = "red" if colours[0] == "royal" else "royal"
 	last_night = {
 		"won": you_won, "you": mine, "them": theirs,
-		"rival": rival, "rival_bowl": current._bowl_ident(1 - current._you_side()),
+		"rival": rival, "rival_bowl": colours[1],
 		"rated": true, "before": profile.club_rating, "after": profile.club_rating, "delta": 0,
 		"closest": current.closest_bowl, "touchers": current._touchers_this_match, "best_end": current.best_end,
 		"career": bool(current.get("career_play")), "back": return_screen,

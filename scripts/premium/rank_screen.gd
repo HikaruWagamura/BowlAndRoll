@@ -8,7 +8,7 @@ func build() -> void:
 	var tier := Ranked.tier(rating)
 	# Crest, name, bar, graph card, button. Small phones shrink the crest.
 	var spare := H - nav_room() - T - 60.0
-	var crest_side := clampf(spare - 366.0, 150.0, 300.0)
+	var crest_side := clampf(spare - 384.0, 120.0, 300.0)
 	var hall_y := T - 22.0 - (274.0 - crest_side) * 0.35
 	backdrop("scenes/hall.webp", hall_y, 500.0)
 	Kit.fade(self, 0, 0, W, 150, Color(0.02, 0.04, 0.125, 0.86), Color(0.02, 0.04, 0.125, 0))
