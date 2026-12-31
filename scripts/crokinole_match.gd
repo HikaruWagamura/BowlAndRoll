@@ -651,7 +651,7 @@ func _paint_cue(live: bool, pulling: bool, power: float, aim: Vector3) -> void:
 	from.y = 0.0
 	var toward := Vector3(aim.x, 0.0, aim.z).normalized()
 	var reach := 0.42 if not pulling else lerpf(0.34, 1.75, power)
-	dash.lay(PackedVector3Array([from, from + toward * reach]), Metrics.DISC_RADIUS * 1.5, reach, 0.15, 0.006, power if pulling else 0.0, true)
+	dash.lay(PackedVector3Array([from, from + toward * reach]), Metrics.DISC_RADIUS * 1.5, reach, 0.21, 0.006, power if pulling else 0.0, true)
 
 
 func _clear_pucks() -> void:

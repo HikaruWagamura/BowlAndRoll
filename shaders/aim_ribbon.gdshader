@@ -2,7 +2,7 @@ shader_type spatial;
 // The aim line: light lying on the ground. A fine bright thread with a soft
 // wash of colour round it, thinning away in the distance. No outlines.
 // UV.x runs across from -1 to 1, UV.y is metres from the start.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha, fog_disabled;
 
 uniform vec3 tint : source_color = vec3(0.2, 0.9, 1.0);
 uniform float total = 6.0;
@@ -17,7 +17,7 @@ void fragment() {
 	float u = abs(UV.x) / narrow;
 	float aa = max(fwidth(u), 0.01);
 	float ends = smoothstep(0.0, 0.07, t) * pow(1.0 - t, 0.75);
-	float thread = 1.0 - smoothstep(0.075, 0.075 + aa * 1.5, u);
+	float thread = 1.0 - smoothstep(0.085, 0.085 + aa * 1.5, u);
 	float wash = exp(-u * u * 9.0) * (1.0 - smoothstep(0.75, 1.0, u));
 	// One slow glint travels up it, quicker with a harder pull.
 	float glint = exp(-pow((t - fract(TIME * (0.38 + pace * 0.5)) * 1.3 + 0.12) * 9.0, 2.0));

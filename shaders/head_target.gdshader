@@ -1,7 +1,7 @@
 shader_type spatial;
 // The head. The turf round the jack is lifted by a pool of light, with one
 // chalk circle at a metre. Whoever holds shot tints the light, nothing more.
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha, fog_disabled;
 
 uniform vec3 lead : source_color = vec3(1.0, 0.93, 0.74);
 uniform float held = 0.0;

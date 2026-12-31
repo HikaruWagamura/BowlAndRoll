@@ -792,7 +792,7 @@ func _process(_delta: float) -> void:
 	var mat := _score_ring.material_override as StandardMaterial3D
 	if mat != null:
 		mat.emission_energy_multiplier = 0.55 + 1.35 * wave
-		mat.albedo_color.a = 0.55 + 0.45 * wave
+		mat.albedo_color.a = 0.40 + 0.35 * wave
 
 
 func _build_disc(index: int, hand: float) -> void:
@@ -811,9 +811,9 @@ func _build_disc(index: int, hand: float) -> void:
 	_bowl_sit = sit_from_holder(_pip)
 	set_hand(hand)
 	_score_ring = MeshInstance3D.new()
-	_score_ring.mesh = _annulus(0.262, 0.286, 56)
+	_score_ring.mesh = _annulus(0.258, 0.272, 64)
 	_score_ring.position = Vector3(0.0, 0.05, 0.0)
-	var ring_mat := _flat(Color(1.0, 0.88, 0.28))
+	var ring_mat := _flat(Color(1.0, 0.86, 0.52))
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.albedo_color.a = 0.90
 	ring_mat.emission_enabled = true

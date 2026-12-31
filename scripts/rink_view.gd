@@ -1043,18 +1043,20 @@ func _lay_mat() -> void:
 	_rug = Node3D.new()
 	_rug.name = "DeliveryMat"
 	add_child(_rug)
-	var rubber := _lit(Color(0.035, 0.045, 0.075), 0.92)
-	var edge := _lit(Color(0.50, 0.52, 0.50), 0.85)
-	_box(_rug, Vector3(0.0, 0.009, 0.42), Vector3(0.74, 0.024, 1.30), edge, Vector3.ZERO, false)
-	_box(_rug, Vector3(0.0, 0.0095, 0.42), Vector3(0.69, 0.0245, 1.25), rubber, Vector3.ZERO, false)
+	var rubber := _lit(Color(0.010, 0.013, 0.024), 1.0)
+	rubber.metallic_specular = 0.08
+	var edge := _lit(Color(0.30, 0.31, 0.30), 1.0)
+	edge.metallic_specular = 0.08
+	_box(_rug, Vector3(0.0, 0.009, 0.27), Vector3(0.58, 0.024, 0.94), edge, Vector3.ZERO, false)
+	_box(_rug, Vector3(0.0, 0.0095, 0.27), Vector3(0.555, 0.0245, 0.915), rubber, Vector3.ZERO, false)
 	var word := Label3D.new()
 	word.text = "BOWL & ROLL"
 	word.font = preload("res://assets/fonts/Inter-Black.otf")
 	word.font_size = 64
-	word.pixel_size = 0.078 / 64.0
+	word.pixel_size = 0.060 / 64.0
 	word.outline_size = 0
 	word.modulate = Color(0.86, 0.72, 0.42)
-	word.position = Vector3(0.0, 0.0235, 0.78)
+	word.position = Vector3(0.0, 0.0235, 0.56)
 	word.rotation.x = -PI * 0.5
 	word.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rug.add_child(word)
