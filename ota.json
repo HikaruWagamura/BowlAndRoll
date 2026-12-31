@@ -1,10 +1,10 @@
 {
-  "version": "1.5.101",
-  "version_code": 110,
+  "version": "1.5.102",
+  "version_code": 111,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.101.pck",
-  "pck_sha256": "83c69fda148023b80337d169ee5cf59aac4fdef4543829492185051f6f85389f",
-  "notes": "Shop pages scroll with a finger. Rain no longer flashes blue. Jack-to-bowl uses the polite ding.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.102.pck",
+  "pck_sha256": "9b6134d35f02935b309213ba7be9136c2ece59b7a3d84573f1ca0c6d2917505a",
+  "notes": "New menus, weekly league, match look, and one aiming guide.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
