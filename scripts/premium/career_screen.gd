@@ -177,7 +177,8 @@ func _season_over(season: Dictionary) -> void:
 	head("Year %d" % int(season.get("year", 1)), Career.division_title(division).capitalize(), menu._show.bind("home"))
 	var bottom := H - nav_room()
 	var y := bottom - 330.0
-	Kit.fade(self, 0, y - 70.0, W, 130.0, Color(Kit.NIGHT, 0), Color(Kit.NIGHT, 0.92))
+	Kit.fade(self, 0, y - 70.0, W, 130.0, Color(Kit.NIGHT, 0), Kit.NIGHT)
+	Kit.fade(self, 0, y + 60.0, W, H - y - 60.0, Kit.NIGHT, Kit.NIGHT)
 	move_child(col, -1)
 	var title := "Champions" if place == 1 else ("Going up" if up and division > 1 else "%s place" % Kit.ordinal(place))
 	Kit.foil(Kit.text(col, title, 10, y, 370, 62, 52, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))

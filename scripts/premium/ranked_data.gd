@@ -119,12 +119,12 @@ func chase(tab: String) -> String:
 	if tab == "all":
 		var next := next_of(rating())
 		if not played():
-			return "Play a ranked match to get on the board"
+			return "One match gets you in"
 		if next.is_empty():
 			return "The top rank there is"
 		return "%d to %s" % [int(next["min"]) - rating(), str(next["name"])]
 	if mine.is_empty():
-		return "Play a ranked match to join this week"
+		return "One match gets you in"
 	var place := int(mine.get("place", 1))
 	var list := rows(tab)
 	if place <= 1:
