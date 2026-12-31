@@ -1,6 +1,6 @@
 extends MeshInstance3D
 
-## The arrow of light in front of your disc or bowl.
+## The line of light in front of your disc or bowl.
 
 const RIBBON := preload("res://shaders/aim_ribbon.gdshader")
 const STEPS := 64
@@ -23,15 +23,15 @@ func clear() -> void:
 
 
 static func tint_for(power: float) -> Color:
-	var cool := Color(0.10, 0.78, 1.0)
-	var warm := Color(1.0, 0.80, 0.16)
-	var hot := Color(1.0, 0.16, 0.12)
+	var cool := Color(0.36, 0.84, 1.0)
+	var warm := Color(1.0, 0.80, 0.34)
+	var hot := Color(1.0, 0.27, 0.20)
 	return cool.lerp(warm, smoothstep(0.55, 0.80, power)).lerp(hot, smoothstep(0.86, 0.98, power))
 
 
 ## A straight or bending run of points, drawn from one distance to another.
-## width is the whole arrowhead, the shaft is under half of it.
-func lay(points: PackedVector3Array, from: float, to: float, width: float, lift: float, power: float) -> void:
+## width is the soft glow; the bright thread is a small part of it.
+func lay(points: PackedVector3Array, from: float, to: float, width: float, lift: float, power: float, on_wood: bool = false) -> void:
 	_tool.clear_surfaces()
 	if points.size() < 2:
 		return
@@ -45,6 +45,7 @@ func lay(points: PackedVector3Array, from: float, to: float, width: float, lift:
 	_paint.set_shader_parameter("total", end - from)
 	_paint.set_shader_parameter("half_wide", width * 0.5)
 	_paint.set_shader_parameter("pace", power)
+	_paint.set_shader_parameter("on_wood", 1.0 if on_wood else 0.0)
 	_tool.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var gap := (end - from) / float(STEPS)
 	for i in STEPS + 1:

@@ -277,6 +277,11 @@ func turf(a: Color, b: Color, width: float, plain: bool) -> void:
 	_blades.visible = plain
 
 
+func lines(span: Vector4, tee: float) -> void:
+	_blade_paint.set_shader_parameter("chalk_lines", span)
+	_blade_paint.set_shader_parameter("chalk_tee", tee)
+
+
 func _trail_ready() -> void:
 	_trail = MeshInstance3D.new()
 	_trail.mesh = _trail_tool

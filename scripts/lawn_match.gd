@@ -190,6 +190,9 @@ func _ready() -> void:
 	disc.impacted.connect(_on_disc_impacted)
 	feel.crowd_up.connect(func(level: float) -> void: rink.cheer(level, 1.2 + level * 1.8))
 	feel.murmur(true)
+	BowlScript.my_side = _you_side() % 2
+	ui.skin.bowl_wanted.connect(_wear_bowl)
+	ui.skin.stock_shelf(_player_profile())
 	ui.reset_requested.connect(_on_reset_requested)
 	ui.next_level_requested.connect(_on_next_level_requested)
 	ui.bias_cycle_requested.connect(_on_bias_cycle_requested)
@@ -369,6 +372,25 @@ func _home_pace() -> float:
 	bag = bag.duplicate()
 	bag["arena"] = _match_arena_id(bag)
 	return ClubEconomy.pace_of(bag)
+
+
+## A different one of your own bowls, picked during the match. Bowls you have
+## already sent change with it, so the head still shows whose is whose.
+func _wear_bowl(slot: int) -> void:
+	var profile = _player_profile()
+	if profile == null or disc == null or disc.shot_in_progress:
+		return
+	profile.bowl_slot = slot
+	profile.bowl_skin = profile.slot_skin(slot)
+	profile.bowl_color = profile.slot_color(slot)
+	profile.save_profile()
+	get_tree().root.set_meta("flickdisc_kit", profile.kit())
+	feel.tap()
+	disc._paint_club_bowl()
+	for body in settled + rack:
+		if body != null and is_instance_valid(body) and not body.is_jack:
+			body._paint_club_if_custom(int(body.palette_index) if body.get("palette_index") != null else int(body.side))
+	ui.skin.stock_shelf(profile)
 
 
 func _player_profile():
@@ -801,7 +823,7 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		cue.clear()
 		if live and not delivering_jack or pulling:
 			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
-			dash.lay(points, 0.30, 6.4 if pulling else 3.4, 0.27, 0.034, power if pulling else 0.0)
+			dash.lay(points, 0.24, 10.5 if pulling else 5.0, 0.30, 0.034, power if pulling else 0.0)
 			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:

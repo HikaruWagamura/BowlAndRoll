@@ -29,6 +29,55 @@ func run(owner_main) -> void:
 	get_tree().quit(0 if faults == 0 else 2)
 
 
+## The buttons at the size a phone shows them.
+func _close_up(name: String, nodes: Array) -> void:
+	await RenderingServer.frame_post_draw
+	var whole := get_viewport().get_texture().get_image()
+	var k := float(whole.get_width()) / get_viewport().get_visible_rect().size.x
+	var box: Rect2 = nodes[0].get_global_rect()
+	for node in nodes:
+		box = box.merge(node.get_global_rect())
+	box = box.grow(8.0)
+	var cut := Rect2i(Vector2i(box.position * k), Vector2i(box.size * k)).intersection(Rect2i(Vector2i.ZERO, whole.get_size()))
+	whole.get_region(cut).save_jpg("%s/small/%s.jpg" % [OUT, name], 0.92)
+
+
+func _touch(down: bool, at: Vector2) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = down
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	press.position = at
+	press.global_position = at
+	get_viewport().push_input(press, true)
+
+
+## Pulls with a finger from the bowl to the bottom of the glass.
+func _pull(lawn, tag: String) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var cam: Camera3D = lawn.rink.view_camera()
+	var grab := cam.unproject_position(lawn.disc.global_position + Vector3(0.0, 0.2, 0.0))
+	print("MATCH %sgrab y=%.0f of %.0f" % [tag, grab.y, view.y])
+	var last := Vector2(grab.x - 26.0, view.y - 22.0)
+	_touch(true, grab)
+	Input.action_release("ui_accept")
+	for i in 24:
+		await get_tree().process_frame
+		var at := grab.lerp(last, minf(1.0, float(i + 1) / 12.0))
+		if str(lawn.gesture.phase) == "pull":
+			lawn.gesture._apply_direct(at)
+	await get_tree().create_timer(1.1).timeout
+	_expect(str(lawn.gesture.phase) == "pull", "the finger takes hold of the bowl")
+	_expect(float(lawn.gesture.direct_power) > 0.95, "full power is in reach (%.2f)" % lawn.gesture.direct_power)
+	var low := cam.unproject_position(lawn.disc.global_position)
+	_expect(low.y < view.y * 0.93, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
+	await _shot(tag + "lawn_pull")
+	lawn.gesture.direct_power = 0.0
+	lawn.gesture.arm()
+	lawn.gesture.direct_hold = lawn.gesture.anchor
+	await get_tree().create_timer(0.7).timeout
+
+
 func _put(table_match, yours: bool, x: float, z: float):
 	var puck = PuckScript.new()
 	puck.setup(yours)
@@ -176,6 +225,38 @@ func _lawn(tag: String) -> void:
 	lawn._begin_ready()
 	await get_tree().create_timer(1.2).timeout
 	await _shot(tag + "lawn_ready")
+	if tag == "":
+		await _close_up("zoom_bias", lawn.ui.bias_buttons)
+		await _close_up("zoom_hand", [lawn.ui.hand_switch])
+	await _pull(lawn, tag)
+	if tag == "":
+		var keep = lawn._player_profile()
+		keep.set_slot(1, "marble", 10)
+		keep.set_slot(2, "galaxy", 12)
+		keep.set_slot(3, "flame", 3)
+		lawn.ui.skin.stock_shelf(keep)
+		for i in 4:
+			lawn.ui.skin._face_of(i)
+		lawn.ui.skin._toggle_shelf()
+		await get_tree().create_timer(1.6).timeout
+		await _shot("lawn_shelf")
+		await _close_up("zoom_shelf", [lawn.ui.skin._shelf, lawn.ui.skin._shelf_button])
+		lawn.ui.skin.close_shelf()
+		for slot in [1, 2, 3]:
+			lawn.ui.skin.bowl_wanted.emit(slot)
+			_expect(int(keep.bowl_slot) == slot, "bowl %d is in your hand" % (slot + 1))
+			await get_tree().create_timer(0.3).timeout
+			await _shot("lawn_worn_%d" % slot)
+		lawn.ui.skin.bowl_wanted.emit(0)
+		lawn.ui.special_open = true
+		lawn.ui.show_specials({"explode": 2, "precision": 4, "speed": 1, "phantom": 3, "magnet": 1, "freeze": 2}, "speed", false, true)
+		lawn.ui.hand_switch.set_forehand(false)
+		await get_tree().create_timer(1.6).timeout
+		await _shot("lawn_specials")
+		await _close_up("zoom_specials", [lawn.ui.special_slot, lawn.ui.special_tray])
+		lawn.ui.special_open = false
+		lawn.ui.hand_switch.set_forehand(true)
+		lawn._sync_specials()
 	var hold: Vector3 = lawn.disc.start_position + Vector3(0.0, 0.0, 0.36)
 	lawn.gesture.direct = true
 	lawn.gesture.phase = "pull"
