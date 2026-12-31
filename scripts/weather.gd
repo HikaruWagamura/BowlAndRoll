@@ -19,6 +19,8 @@ var rain := RAIN_CLEAR
 var base_mph := 0.0
 var dir := Vector2(1.0, 0.0)
 var _t := 0.0
+## Two phones on one table must feel the same wind, so no gusts in the roll.
+var steady := false
 var _gust := 0.0
 var _wobble := 0.0
 var _held := false
@@ -186,6 +188,9 @@ func tick(delta: float) -> void:
 
 
 func hold_for_shot(vel: Vector2 = Vector2.ZERO) -> void:
+	if steady:
+		_gust = 0.0
+		_wobble = 0.0
 	_held_mph = _raw_mph()
 	_held_dir = _raw_dir()
 	_held_push = Vector2(_held_dir.x, _held_dir.y) * _held_mph * LATERAL

@@ -68,11 +68,8 @@ var them_points := 0
 var opponent := "local"
 var live_play := false
 var live_host := true
-## What the other phone has sent, kept until this one has caught up.
-var _live_mail: Array = []
 var _live_ready := false
 var _live_shots := 0
-var _live_gone := ""
 var _live_late := 0.0
 var _end_counted := false
 var live_rival := ""
@@ -221,7 +218,6 @@ func _ready() -> void:
 	add_child(moments)
 	moments.setup(self)
 	_wire_shot()
-	_wire_live_club()
 	_lock_portrait_on_device()
 	if _wants_bowltest():
 		fast_play = true
@@ -531,6 +527,7 @@ func _boot_weather() -> void:
 		weather = WeatherScript.from_dict(weather_pack)
 	else:
 		weather = WeatherScript.roll(weather_mode)
+	weather.steady = opponent == "live"
 	if disc != null:
 		disc.weather = weather
 	if rink != null:
@@ -549,41 +546,16 @@ func _input(event: InputEvent) -> void:
 		feel.unlock()
 
 
-func _wire_live_club() -> void:
-	if live_net == null or opponent != "live":
-		return
-	if live_net.has_signal("club_shot") and not live_net.club_shot.is_connected(_on_club_shot):
-		live_net.club_shot.connect(_on_club_shot)
-	if live_net.has_signal("club_skip") and not live_net.club_skip.is_connected(_on_club_skip):
-		live_net.club_skip.connect(_on_club_skip)
-	if live_net.has_signal("club_peer_left") and not live_net.club_peer_left.is_connected(_on_club_peer_left):
-		live_net.club_peer_left.connect(_on_club_peer_left)
-
-
-func _on_club_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool) -> void:
-	_live_mail.append({"shot": [px, hx, hz, ax, az, power, bias, hand, jack], "special": str(live_net.last_special)})
-
-
-func _on_club_skip() -> void:
-	_live_mail.append({})
-
-
-## The table is only still ours if it was the other player who left it.
-func _on_club_peer_left() -> void:
-	if _live_gone == "":
-		_live_gone = "them" if live_net.has_table() else "line"
-
-
 ## Play what the other phone sent, one at a time, once this phone is ready for
 ## it. A slower phone, or somebody still reading the last end, misses nothing.
 func _read_live_mail(delta: float) -> void:
-	if opponent != "live" or match_complete or disc == null or disc.shot_in_progress:
+	if opponent != "live" or live_net == null or match_complete or disc == null or disc.shot_in_progress:
 		return
 	var end_over := throws_left <= 0 and not delivering_jack
 	if end_over and not _end_counted:
 		return
-	if _live_mail.is_empty():
-		if _live_gone != "":
+	if live_net.inbox.is_empty():
+		if live_net.gone != "":
 			_end_live_early()
 		return
 	if end_over:
@@ -596,7 +568,7 @@ func _read_live_mail(delta: float) -> void:
 	if not _live_ready or not _waiting_live():
 		return
 	_live_ready = false
-	var item: Dictionary = _live_mail.pop_front()
+	var item: Dictionary = live_net.inbox.pop_front()
 	if not item.has("shot"):
 		_apply_live_skip()
 		return
@@ -617,7 +589,7 @@ func _end_live_early() -> void:
 	moments.clear()
 	var title := "CONNECTION LOST"
 	var line := "The match can't carry on."
-	if _live_gone == "them":
+	if live_net.gone == "them":
 		title = "%s LEFT" % _them_label().to_upper()
 		line = "The win goes to you." if _live_shots >= LIVE_COUNTS_FROM else "Too early to count for either of you."
 	ui.show_live_over(title, line, _score_line())
@@ -3916,6 +3888,7 @@ func _rainstart() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_size(Vector2i(1080, 2340))
 	weather = WeatherScript.roll("max_rain")
+	weather.steady = opponent == "live"
 	if disc != null:
 		disc.weather = weather
 	if rink != null:

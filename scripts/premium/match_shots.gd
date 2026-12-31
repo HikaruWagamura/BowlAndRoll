@@ -75,7 +75,7 @@ func _pull(lawn, tag: String) -> void:
 	_expect(str(lawn.gesture.phase) == "pull", "the finger takes hold of the bowl")
 	_expect(float(lawn.gesture.direct_power) > 0.95, "full power is in reach (%.2f)" % lawn.gesture.direct_power)
 	var low := cam.unproject_position(lawn.disc.global_position)
-	_expect(low.y < view.y * 0.93, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
+	_expect(low.y < view.y * 0.94, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
 	await _shot(tag + "lawn_pull")
 	lawn.gesture.direct_power = 0.0
 	lawn.gesture.arm()

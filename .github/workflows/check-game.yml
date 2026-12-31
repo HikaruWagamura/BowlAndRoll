@@ -12,7 +12,7 @@ on:
       - claude/match-graphics
       - claude/match-polish
       - claude/combined
-      - claude/live-fixes
+      - claude/faster
 
 permissions:
   contents: read

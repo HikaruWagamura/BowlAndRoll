@@ -153,6 +153,7 @@ func _setup_view() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
+	preload("res://scripts/premium/pace.gd").watch(self)
 
 	camera = Camera3D.new()
 	camera.name = "Camera3D"
