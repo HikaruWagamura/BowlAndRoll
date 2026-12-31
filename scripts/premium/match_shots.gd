@@ -131,6 +131,24 @@ func _board(tag: String) -> void:
 	game._present_end()
 	await get_tree().create_timer(1.8).timeout
 	await _shot("board_count")
+	# A real turn: yours drops, the big 20 plays, they answer, you are up again.
+	game._on_next_level_requested()
+	await _settle(4)
+	_expect(int(game.discs_left) == 8 and game.active_puck != null, "the next round starts")
+	game.disc.fire_at(Vector3(0.0, 0.0, -1.0), 0.50)
+	var turn := 0.0
+	while turn < 40.0 and not (int(game.discs_left) == 7 and int(game.opponent_left) == 7 and game.active_puck != null and not game.resolving and not game.ai_turn):
+		await get_tree().process_frame
+		turn += get_process_delta_time()
+	_expect(turn < 40.0, "play comes back to you after a twenty (%.1f s)" % turn)
+	_expect(game._close < 0.05, "the camera is back in your seat")
+	var parked := 0
+	for puck in game.pucks:
+		if puck.sunk and puck.is_player:
+			parked += 1
+			_expect(puck.position.y > 0.05, "your twenty is on the rail")
+	_expect(parked == 1, "one twenty kept")
+	await _shot("board_next_turn")
 
 
 func _set_head(lawn, spots: Array) -> void:

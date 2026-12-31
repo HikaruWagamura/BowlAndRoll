@@ -28,6 +28,9 @@ var _blade_paint: ShaderMaterial
 var _trail: MeshInstance3D
 var _trail_tool := ImmediateMesh.new()
 var _run: Array = []
+var _warm := 0.0
+var _spent := 0.0
+var _frames := 0
 var _names: Array[Label3D] = []
 
 
@@ -246,10 +249,19 @@ func _turf() -> void:
 	many.mesh = tuft
 	var side_n := 112
 	many.instance_count = side_n * side_n
-	for i in side_n * side_n:
+	# Mixed up, so a slower phone can drop half of them and still have an
+	# even lawn.
+	var order: Array = range(side_n * side_n)
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi() % (i + 1)
+		var keep: int = order[i]
+		order[i] = order[j]
+		order[j] = keep
+	for n in side_n * side_n:
+		var i: int = order[n]
 		var spot := Vector3((float(i % side_n) + rng.randf()) / float(side_n) * span, 0.0, (float(i / side_n) + rng.randf()) / float(side_n) * span)
-		many.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), spot))
-		many.set_instance_custom_data(i, Color(rng.randf(), 0.0, 0.0, 0.0))
+		many.set_instance_transform(n, Transform3D(Basis(Vector3.UP, rng.randf() * TAU), spot))
+		many.set_instance_custom_data(n, Color(rng.randf(), 0.0, 0.0, 0.0))
 	_blades = MultiMeshInstance3D.new()
 	_blades.multimesh = many
 	_blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -282,7 +294,7 @@ func _trail_ready() -> void:
 ## Where a bowl has pressed the grass down. Fades as the blades stand up.
 func track(at: Vector3, rolling: bool) -> void:
 	var now := float(Time.get_ticks_msec()) * 0.001
-	if rolling and at.y > 0.0:
+	if rolling and at.y > -0.05:
 		if _run.is_empty() or Vector2(at.x - _run[-1][0].x, at.z - _run[-1][0].z).length() > 0.12:
 			_run.append([Vector3(at.x, 0.0215, at.z), now])
 	while _run.size() > 0 and (now - float(_run[0][1]) > 3.2 or _run.size() > 260):
@@ -298,9 +310,9 @@ func track(at: Vector3, rolling: bool) -> void:
 		var along := ahead - behind
 		if along.length() < 0.0001:
 			along = Vector3.FORWARD
-		var across := along.normalized().cross(Vector3.UP) * 0.055
+		var across := along.normalized().cross(Vector3.UP) * 0.075
 		var fresh := 1.0 - (now - float(_run[i][1])) / 3.2
-		var tint := Color(0.86, 1.0, 0.62, 0.24 * clampf(fresh, 0.0, 1.0))
+		var tint := Color(0.92, 1.0, 0.70, 0.42 * clampf(fresh, 0.0, 1.0))
 		_trail_tool.surface_set_color(tint)
 		_trail_tool.surface_add_vertex(here - across)
 		_trail_tool.surface_set_color(tint)
@@ -342,10 +354,33 @@ func react(level: float, seconds: float = 1.6) -> void:
 	bank.react(level, seconds)
 
 
-func _process(_delta: float) -> void:
+## Watches the frame rate and thins the grass until the game keeps up.
+func _keep_up(delta: float) -> void:
+	_warm += delta
+	if _warm < 2.0:
+		return
+	_frames += 1
+	_spent += delta
+	if _spent < 1.5:
+		return
+	var rate := float(_frames) / _spent
+	_frames = 0
+	_spent = 0.0
+	if rate >= 48.0 or OS.get_cmdline_user_args().size() > 0:
+		return
+	var many := _blades.multimesh
+	var now := many.visible_instance_count if many.visible_instance_count >= 0 else many.instance_count
+	if now <= many.instance_count / 5:
+		_blades.visible = false
+		return
+	many.visible_instance_count = now / 2
+
+
+func _process(delta: float) -> void:
 	var lens := get_viewport().get_camera_3d()
 	if lens == null or not _blades.visible:
 		return
+	_keep_up(delta)
 	var ahead := -lens.global_basis.z
 	ahead.y = 0.0
 	var at := lens.global_position + (ahead.normalized() if ahead.length() > 0.01 else Vector3.FORWARD) * 2.3

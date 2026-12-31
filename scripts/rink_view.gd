@@ -1786,8 +1786,8 @@ func _set_night_air(on: bool) -> void:
 	if _env == null:
 		return
 	if on:
-		_env.ambient_light_color = Color(0.07, 0.09, 0.14)
-		_env.ambient_light_energy = 0.22
+		_env.ambient_light_color = Color(0.16, 0.19, 0.30)
+		_env.ambient_light_energy = 0.40
 		_env.fog_light_color = Color(0.05, 0.06, 0.10)
 		_env.fog_density = 0.0016
 		_env.adjustment_brightness = 0.86
