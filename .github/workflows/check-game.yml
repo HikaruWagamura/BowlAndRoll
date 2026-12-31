@@ -10,8 +10,9 @@ on:
     branches:
       - claude/premium-menus-ranked
       - claude/match-graphics
-      - claude/combined
       - claude/match-polish
+      - claude/combined
+      - claude/combined-ready
 
 permissions:
   contents: read
