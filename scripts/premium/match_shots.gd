@@ -59,7 +59,7 @@ func _board(tag: String) -> void:
 	game.required_hit = true
 	game._show_board()
 	game.ui.status_label.text = game._rule_prompt(false)
-	var aim := Vector3(0.36, 0.0, -0.10) - game.active_puck.global_position
+	var aim: Vector3 = Vector3(0.36, 0.0, -0.10) - game.active_puck.global_position
 	aim.y = 0.0
 	aim = aim.normalized()
 	game.gesture.direct = true

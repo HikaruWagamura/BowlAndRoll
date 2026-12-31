@@ -360,11 +360,15 @@ func _build_floods() -> void:
 		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
-func _dress_turf() -> void:
-	if arena_set == null or _green_mat == null:
+var _turf_plain := true
+var _turf_wide := 1.4
+
+
+## The short blades wear whatever the green wears.
+func _dress_turf(wet: float = 0.0) -> void:
+	if arena_set == null:
 		return
-	var plain: bool = int(_green_mat.get_shader_parameter("pattern_mode")) == 0 and not bool(_green_mat.get_shader_parameter("carpet_surface"))
-	arena_set.turf(_green_mat.get_shader_parameter("stripe_a"), _green_mat.get_shader_parameter("stripe_b"), _green_mat.get_shader_parameter("stripe_width"), plain)
+	arena_set.turf(_grass_a.lerp(Color(0.16, 0.34, 0.14), wet), _grass_b.lerp(Color(0.07, 0.24, 0.10), wet), _turf_wide, _turf_plain)
 
 
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
@@ -381,6 +385,8 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 			_green_mat.set_shader_parameter("carpet_surface", carpet)
 			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
 			_green_mat.set_shader_parameter("use_grass_tex", not carpet and _lawn_tex != null)
+			_turf_plain = pattern == 0 and not carpet
+			_turf_wide = float(grass.get("width", 0.46)) * 3.0
 			_dress_turf()
 	if light.is_empty():
 		return
@@ -815,7 +821,7 @@ func apply_weather(weather) -> void:
 	if _green_mat != null:
 		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.16, 0.34, 0.14), wet))
 		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.07, 0.24, 0.10), wet))
-		_dress_turf()
+		_dress_turf(wet)
 	if _rain != null:
 		var heavy := wet >= 0.7
 		if _rain_mesh != null:
