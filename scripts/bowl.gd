@@ -38,6 +38,7 @@ const CLUB_MESH_PATHS := [
 	"res://assets/bowls/club/classic.obj",
 ]
 const JACK_MESH_PATH := "res://assets/bowls/club/jack.obj"
+const SOFT_SHADOW := preload("res://shaders/soft_shadow.gdshader")
 const CLUB_FINISH_SHADER := preload("res://shaders/bowl_kit.gdshader")
 
 static var _club_meshes: Array[Mesh] = []
@@ -785,7 +786,7 @@ func _process(_delta: float) -> void:
 	if _score_ring == null or not scoring:
 		return
 	var wave := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-	_score_ring.scale = Vector3.ONE * (1.0 + 0.28 * wave)
+	_score_ring.scale = Vector3.ONE * (1.0 + 0.10 * wave)
 	var mat := _score_ring.material_override as StandardMaterial3D
 	if mat != null:
 		mat.emission_energy_multiplier = 0.55 + 1.35 * wave
@@ -808,11 +809,11 @@ func _build_disc(index: int, hand: float) -> void:
 	_bowl_sit = sit_from_holder(_pip)
 	set_hand(hand)
 	_score_ring = MeshInstance3D.new()
-	_score_ring.mesh = _annulus(0.28, 0.52, 32)
+	_score_ring.mesh = _annulus(0.262, 0.286, 56)
 	_score_ring.position = Vector3(0.0, 0.05, 0.0)
 	var ring_mat := _flat(Color(1.0, 0.88, 0.28))
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color.a = 0.95
+	ring_mat.albedo_color.a = 0.90
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(1.0, 0.86, 0.22)
 	ring_mat.emission_energy_multiplier = 1.1
@@ -856,10 +857,8 @@ func _make_shadow(size: float) -> MeshInstance3D:
 	shadow_mesh.height = 0.003
 	shadow_mesh.radial_segments = 24
 	shadow.mesh = shadow_mesh
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_mat.albedo_color = Color(0.02, 0.05, 0.03, 0.32)
+	var shadow_mat := ShaderMaterial.new()
+	shadow_mat.shader = SOFT_SHADOW
 	shadow.material_override = shadow_mat
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shadow.position = Vector3(size * 0.22, 0.002, size * 0.28)
@@ -871,8 +870,8 @@ func _seat_shadow(body_radius: float) -> void:
 		return
 	var mesh := _shadow.mesh as CylinderMesh
 	if mesh != null:
-		mesh.top_radius = body_radius * 0.7
-		mesh.bottom_radius = body_radius * 0.92
+		mesh.top_radius = body_radius * 1.35
+		mesh.bottom_radius = body_radius * 1.36
 		mesh.height = 0.002
 	_shadow.position = Vector3(0.0, 0.001, body_radius * 0.04)
 	_shadow.visible = global_position.y > -0.06
