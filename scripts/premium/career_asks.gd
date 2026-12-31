@@ -9,7 +9,7 @@ const LIST := [
 	{"id": "toucher", "title": "Get one toucher tonight"},
 	{"id": "close", "title": "Rest a bowl inside half a metre"},
 	{"id": "margin", "title": "Win by three shots or more"},
-	{"id": "tight", "title": "Hold them to six shots or fewer"},
+	{"id": "tight", "title": "Keep them to six or fewer"},
 	{"id": "big_end", "title": "Take three shots in one end"},
 ]
 

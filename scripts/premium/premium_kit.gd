@@ -87,6 +87,9 @@ const BOWLS := {
 	"black": Color("#6A5320"),
 }
 
+## Handed out to people with no colour of their own. All easy to tell apart.
+const LENT: PackedStringArray = ["royal", "forest", "tangerine", "violet", "teal", "chalk", "magenta", "gold", "red", "black", "mint", "navy", "coral"]
+
 static var _tex := {}
 static var _box := {}
 static var _tight := {}
@@ -122,8 +125,7 @@ static func bowl_id(ident: String, who: String = "") -> String:
 	var h := 7
 	for i in who.length():
 		h = (h * 31 + who.unicode_at(i)) % 9973
-	var keys := BOWLS.keys()
-	return str(keys[h % keys.size()])
+	return LENT[h % LENT.size()]
 
 
 static func bowl_tex(ident: String, who: String = "") -> Texture2D:
@@ -149,6 +151,15 @@ static func area(parent: Node, x: float, y: float, w: float, h: float) -> Contro
 
 static func plate(parent: Node, name: String, x: float, y: float, w: float, h: float, tint := Color.WHITE) -> Control:
 	var node: Control = PlateScript.new()
+	if name == "track" and h < 40.0:
+		# The drawn trough has corners taller than this. Cut a plain one.
+		var trough := StyleBoxFlat.new()
+		trough.bg_color = Color(0.01, 0.025, 0.09, 0.92)
+		trough.border_color = Color(0.36, 0.5, 0.92, 0.4)
+		trough.set_border_width_all(2)
+		trough.set_corner_radius_all(int(h * S))
+		node.dress(trough, 0.0)
+		return put(parent, node, x, y, w, h)
 	node.dress(box(name), (PLATES.get(name, Vector2.ZERO) as Vector2).x * S)
 	node.self_modulate = tint
 	return put(parent, node, x, y, w, h)
@@ -259,6 +270,7 @@ static func button(parent: Node, plate_name: String, x: float, y: float, w: floa
 	if spoken != "":
 		node.set("accessibility_name", spoken)
 	put(parent, node, x, y, w, h)
+	node.fit()
 	node.pressed.connect(on_press)
 	return node
 
@@ -336,6 +348,7 @@ static func bar(parent: Node, x: float, y: float, w: float, h: float, part: floa
 ## A page that drags with a finger. Fill content, then call done.
 static func scroller(parent: Node, x: float, y: float, w: float, h: float, tall: float) -> Control:
 	var hold: ScrollContainer = TouchScrollScript.new()
+	hold.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	put(parent, hold, x, y, w, h)
 	var content := Control.new()
 	content.custom_minimum_size = Vector2(w, maxf(tall, h)) * S

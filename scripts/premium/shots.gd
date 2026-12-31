@@ -79,7 +79,7 @@ func _dress() -> void:
 	p.best_tier = 3
 	p.wallet["gold"] = 12480
 	p.friends = PackedStringArray(["Quinn", "Owen Blake"])
-	for i in p.COLORS.size():
+	for i in GameKit.PALETTES.size():
 		if str(GameKit.palette(i).get("id", "")) == "royal":
 			p.bowl_color = i
 	_season(9)
@@ -131,6 +131,10 @@ func _pages(tag: String) -> void:
 	var kept_league: Dictionary = menu.ranked.league
 	p.club_games = 0
 	p.club_rating = 1000
+	var kept_trail: Array = p.rating_trail
+	var kept_form: String = p.rating_recent
+	p.rating_trail = []
+	p.rating_recent = ""
 	menu.ranked.league = {}
 	menu.ranked.standing = {}
 	p.career = Career.skip_idle_weeks(Career.new_season(1))
@@ -139,6 +143,8 @@ func _pages(tag: String) -> void:
 		await _shot("new_" + page)
 	p.club_games = 41
 	p.club_rating = 1214
+	p.rating_trail = kept_trail
+	p.rating_recent = kept_form
 	p.career = kept
 	menu.ranked.league = kept_league
 
@@ -208,7 +214,7 @@ func _match() -> void:
 	await _settle(4)
 	_expect(str(lawn.moments._metres.text).ends_with(" m"), "metres count down: %s" % lawn.moments._metres.text)
 	await _shot("last_bowl_rolling")
-	lawn.moments.rest(0.0, false, true)
+	lawn.moments.rest(0.06, false, true)
 	await _shot("last_bowl_rest")
 	# The real end: yours at 31 cm, theirs at 34.
 	_bowl(lawn, 0, Vector3(0.18, 0, 0.2524))

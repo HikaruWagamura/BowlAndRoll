@@ -28,10 +28,17 @@ func dress(box: StyleBox, spill: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_RESIZED and face != null:
-		face.size = size
-		if _plate != null:
-			_plate.size = size
+	if what == NOTIFICATION_RESIZED or what == NOTIFICATION_READY:
+		fit()
+
+
+## Sizes set before the button is in the tree do not send a resize.
+func fit() -> void:
+	if face == null:
+		return
+	face.size = size
+	if _plate != null:
+		_plate.size = size
 
 
 func _sink(down: bool) -> void:

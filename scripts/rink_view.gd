@@ -41,6 +41,8 @@ var _overview_look := Vector3(0.0, 0.0, -22.0)
 var _overview_pan := Vector2.ZERO
 var _reveal_span := 8.0
 var _reveal_near := 6.5
+## Above zero the camera comes right down over the jack for the tape.
+var _reveal_reach := 0.0
 var _aiming := false
 var _shot_pos := Vector3(0.0, 0.0, -4.0)
 var _shot_vel := Vector3.ZERO
@@ -807,6 +809,10 @@ func _process(delta: float) -> void:
 			var lift := clampf(_reveal_span * 1.08, 7.4, 15.5)
 			var back := clampf(maxf(_reveal_span * 0.82, _reveal_near), 6.2, 14.0)
 			goal_pos = look + Vector3(0.0, lift, back)
+			if _reveal_reach > 0.0:
+				lift = _reveal_reach * 0.88
+				back = _reveal_reach * 0.47
+				goal_pos = look + Vector3(0.0, lift, back)
 			goal_look = look + Vector3(0.0, 0.06, 0.0)
 			goal_fov = 46.0
 			response = 3.2
@@ -971,6 +977,13 @@ func enter_reveal(center: Vector3, span: float, near_pad: float = 6.5) -> void:
 	_overview_pan = Vector2.ZERO
 	_reveal_span = clampf(span, 7.0, 16.0)
 	_reveal_near = clampf(near_pad, 6.0, 14.0)
+	_reveal_reach = 0.0
+
+
+## Close enough to read the tape. metres is the longer of the two measures.
+func enter_measure(at: Vector3, metres: float) -> void:
+	enter_reveal(at, 7.0)
+	_reveal_reach = clampf((metres * 2.3 + 0.75) / 0.4, 3.2, 14.0)
 
 
 func pan_overview(delta_xz: Vector2) -> void:

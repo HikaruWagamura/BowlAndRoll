@@ -20,11 +20,19 @@ func build() -> void:
 		_season_over(season)
 		return
 	var card_block := 356.0
-	var road_h := clampf(H - nav_room() - card_block - T, 250.0, 420.0)
+	var road_h := clampf(H - nav_room() - card_block - 50.0 - T, 220.0, 420.0)
 	var k := W / 390.0
 	var road_y := T + road_h - 372.0 * k
 	backdrop("scenes/road.webp", road_y, 380.0)
-	Kit.fade(self, 0, 0, W, T + 110.0, Color("#0A1642"), Color(Color("#0A1642"), 0))
+	var dusk := ColorRect.new()
+	dusk.color = Color("#0A1642")
+	dusk.mouse_filter = MOUSE_FILTER_IGNORE
+	if road_y < T - 60.0:
+		Kit.put(self, dusk, 0, 0, W, T + 40.0)
+		Kit.fade(self, 0, T + 40.0, W, 60, Color("#0A1642"), Color(Color("#0A1642"), 0))
+	else:
+		dusk.free()
+		Kit.fade(self, 0, 0, W, T + 110.0, Color("#0A1642"), Color(Color("#0A1642"), 0))
 	Kit.fade(self, 0, road_y + 316.0 * k, W, 66.0 * k, Color(Kit.NIGHT, 0), Kit.NIGHT)
 	_road(season, fixture, road_y, k)
 	column()
@@ -54,6 +62,9 @@ func _road(season: Dictionary, fixture: Dictionary, road_y: float, k: float) -> 
 			continue
 		var night: Dictionary = nights[first + i]
 		var place: Array = NODES[i]
+		if road_y + float(place[1]) * k < T + 92.0:
+			# A short phone has no room for the far end of the road.
+			continue
 		var size := float(place[2])
 		var now := first + i == at
 		var past := bool(night.get("done", false)) and night.has("you_points")

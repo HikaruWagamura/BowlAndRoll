@@ -150,7 +150,7 @@ func chase(tab: String) -> String:
 func headline() -> PackedStringArray:
 	var left := Kit.time_left(seconds_left())
 	if not played():
-		return PackedStringArray(["Start your ranked climb", "Win matches to rise through ten ranks"])
+		return PackedStringArray(["Start your ranked climb", "Ten ranks to rise through"])
 	var place := week_place()
 	if place <= 0:
 		return PackedStringArray(["Join this week's league", "%s left. One match gets you in" % left])

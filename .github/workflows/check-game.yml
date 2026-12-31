@@ -79,6 +79,13 @@ jobs:
           mkdir -p /opt/cursor/artifacts
           timeout 120 godot --headless --path . --script res://scripts/sfx_check.gd -- --menutest 2>&1 | grep -E "SFX|ERROR|at:"
           echo "exit ${PIPESTATUS[0]}"
+      - name: Bowltest before this branch
+        shell: bash
+        run: |
+          set +e
+          git fetch -q --depth=1 origin cursor/shop-touch-scroll-67eb && git worktree add -q /tmp/base FETCH_HEAD
+          cd /tmp/base && godot --headless --path . --import > /dev/null 2>&1
+          timeout 240 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 res://scenes/Lawn.tscn -- --bowltest 2>&1 | grep -E "BOWLTEST|SCRIPT ERROR"
       - name: Small copies in the log
         if: always()
         run: |

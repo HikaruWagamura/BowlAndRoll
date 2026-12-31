@@ -95,8 +95,8 @@ func tabs(y: float, names: Array, current: String, pick: Callable) -> void:
 
 
 ## Everything below y scrolls. bottom is what must stay clear.
-func scroll_area(y: float, bottom: float, tall: float) -> Control:
-	_content = Kit.scroller(self, (W - 390.0) * 0.5, y, 390, H - bottom - y, tall)
+func scroll_area(y: float, bottom: float, tall: float, full: bool = false) -> Control:
+	_content = Kit.scroller(self, 0.0 if full else (W - 390.0) * 0.5, y, W if full else 390.0, H - bottom - y, tall)
 	return _content
 
 

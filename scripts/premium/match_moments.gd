@@ -99,12 +99,14 @@ func _foot() -> float:
 func last_bowl(line: String, under: String) -> void:
 	clear()
 	_banner = _column()
-	Kit.fade(_banner, -200, COUNT_Y - 40.0, 790, 70, Color(0.01, 0.02, 0.08, 0), Color(0.01, 0.02, 0.08, 0.62))
-	Kit.fade(_banner, -200, COUNT_Y + 30.0, 790, 110, Color(0.01, 0.02, 0.08, 0.62), Color(0.01, 0.02, 0.08, 0))
-	var title := Kit.text(_banner, "Last bowl", 0, COUNT_Y, 390, 66, 58, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.plate(_banner, "goldcard", 24, COUNT_Y - 14.0, 318, 132)
+	var title := Kit.text(_banner, "Last bowl", 24, COUNT_Y - 8.0, 318, 62, 52, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(title)
-	Kit.text(_banner, line, 10, COUNT_Y + 66.0, 370, 24, 18, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
-	Kit.text(_banner, under, 10, COUNT_Y + 90.0, 370, 20, 14, Kit.GOLD_SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	var size := 18.0
+	while size > 12.0 and Kit.width_of(line, size) > 290.0:
+		size -= 1.0
+	Kit.text(_banner, line, 32, COUNT_Y + 54.0, 302, 26, size, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(_banner, under, 32, COUNT_Y + 80.0, 302, 22, 14, Kit.GOLD_SOFT, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	title.pivot_offset = title.size * 0.5
 	title.scale = Vector2(1.6, 1.6)
 	_banner.modulate.a = 0.0
@@ -120,9 +122,10 @@ func away() -> void:
 	clear()
 	_watching = true
 	_counter = _column()
-	_metres = Kit.text(_counter, "", 0, COUNT_Y, 390, 66, 58, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.plate(_counter, "card", 70, COUNT_Y - 14.0, 226, 112)
+	_metres = Kit.text(_counter, "", 60, COUNT_Y - 9.0, 246, 66, 50, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(_metres)
-	_under = Kit.text(_counter, "to the jack", 10, COUNT_Y + 64.0, 370, 24, 17, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	_under = Kit.text(_counter, "to the jack", 60, COUNT_Y + 56.0, 246, 24, 17, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func rest(metres: float, dead: bool, touched: bool) -> void:
@@ -130,8 +133,8 @@ func rest(metres: float, dead: bool, touched: bool) -> void:
 		return
 	_watching = false
 	if dead:
-		_metres.text = "In the ditch"
-		_under.text = ""
+		_metres.text = "Ditch"
+		_under.text = "Dead bowl"
 	else:
 		_metres.text = "%.2f m" % metres
 		_under.text = "Toucher" if touched else "from the jack"
@@ -245,6 +248,8 @@ func _aim_tape() -> void:
 	for i in mini(_tags.size(), ends.size()):
 		# Outside the bowl, on the far side from the jack.
 		var out: Vector2 = (ends[i] - from).normalized() if ends[i].distance_to(from) > 1.0 else Vector2.UP
-		var spot: Vector2 = ends[i] + out * 58.0 - _tags[i].size * 0.5
+		var rim := camera.unproject_position(bodies[i].global_position + camera.global_basis.x * float(bodies[i].radius)).distance_to(ends[i])
+		var half: Vector2 = _tags[i].size * 0.5
+		var spot: Vector2 = ends[i] + out * (rim + 10.0 + absf(out.x) * half.x + absf(out.y) * half.y) - half
 		var view := get_viewport().get_visible_rect().size
 		_tags[i].position = Vector2(clampf(spot.x, 8.0, view.x - _tags[i].size.x - 8.0), clampf(spot.y, 190.0, view.y - 380.0))

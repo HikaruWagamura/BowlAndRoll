@@ -99,7 +99,7 @@ func _rating_card(y: float) -> void:
 	Kit.plate(col, "goldcard", 14, y, 362, 98)
 	Kit.crest(col, Ranked.tier(before), 16, y, 98)
 	var w := Kit.width_of(str(maxi(before, after)), 40.0)
-	_number = Kit.text(col, str(shown), 118, y + 8.0, w + 8.0, 46, 40)
+	_number = Kit.text(col, str(shown), 118, y + 8.0, w + 26.0, 46, 40)
 	var delta := after - before
 	Kit.text(col, Kit.signed(delta), 118.0 + w + 14.0, y + 16.0, 90, 34, 24, Kit.UP if delta >= 0 else Kit.DOWN)
 	Kit.plate(col, "track", 118, y + 54.0, 240, 16)

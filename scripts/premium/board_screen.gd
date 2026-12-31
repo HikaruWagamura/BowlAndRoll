@@ -8,16 +8,27 @@ var tab := "week"
 func build() -> void:
 	var list: Array = menu.ranked.rows(tab)
 	var top := T
-	# The stage fills the top of the page. A short phone tucks it up.
-	var lift := clampf(844.0 - H, 0.0, 96.0)
-	var stage_y := top - 14.0 - lift * 0.35
-	backdrop("scenes/podium.webp", stage_y, 520.0)
-	Kit.fade(self, 0, 0, W, 150, Color(0.02, 0.04, 0.125, 0.86), Color(0.02, 0.04, 0.125, 0))
 	var k := W / 390.0
-	Kit.fade(self, 0, stage_y + 454.0 * k, W, 70.0 * k, Color(Kit.NIGHT, 0), Kit.NIGHT)
-	column()
+	var stage_y := top - 14.0
+	# The stage goes up with the list, so a long table gets the whole page.
+	# What shows behind the title is the same picture, cut off at the tabs.
+	var under := top + 128.0
+	var shade := Kit.area(self, 0, 0, W, under)
+	shade.clip_contents = true
+	Kit.art(shade, Kit.tex("scenes/podium.webp"), 0, stage_y, W, 520.0 * k, "cover")
+	Kit.fade(shade, 0, 0, W, 150, Color(0.02, 0.04, 0.125, 0.86), Color(0.02, 0.04, 0.125, 0))
+
+	var bar_h := 84.0
+	var rest: Array = list.slice(3)
+	var paid: int = menu.ranked.paid_places() if tab == "week" else 0
+	var list_y := stage_y + 494.0 * k - under
+	var tall := list_y + 16.0 + maxf(rest.size() * 70.0 + (40.0 if paid >= 3 else 0.0), 130.0 if rest.is_empty() else 0.0)
+	var page := scroll_area(under, nav_room() + bar_h, tall, true)
+	Kit.art(page, Kit.tex("scenes/podium.webp"), 0, stage_y - under, W, 520.0 * k, "cover")
+	Kit.fade(page, 0, stage_y - under + 454.0 * k, W, 70.0 * k, Color(Kit.NIGHT, 0), Kit.NIGHT)
+	Kit.fade(page, 0, 0, W, maxf(1.0, 150.0 - under), Color(0.02, 0.04, 0.125, 0.86 * (1.0 - under / 150.0)), Color(0.02, 0.04, 0.125, 0))
 	# The stage is scaled on a tablet, so the winners sit in its own space.
-	var stage := Kit.area(self, 0, stage_y, 390, 520)
+	var stage := Kit.area(page, 0, stage_y - under, 390, 520)
 	stage.scale = Vector2(k, k)
 	_winner(stage, list, 1, 71, 276, 39, 7, 396)
 	_winner(stage, list, 2, 319, 294, 39, 268, 412)
@@ -25,17 +36,13 @@ func build() -> void:
 	Kit.art(stage, Kit.tex("scenes/podium_front.webp"), 0, 0, 390, 520, "fill")
 	if list.size() > 0:
 		Kit.art(stage, Kit.tex("scenes/crown.webp"), 146, 132, 104, 87)
+	var content := Kit.area(page, (W - 390.0) * 0.5, list_y, 390, maxf(200.0, tall - list_y))
+	column()
 
-	var titles := {"week": ["This week's league", _group_line(list)], "all": ["All time", "Every rated bowler"], "friends": ["Friends", "You and your friends this week"]}
+	var titles := {"week": ["Weekly league", _group_line(list)], "all": ["All time", "Every rated bowler"], "friends": ["Friends", "You and your friends this week"]}
 	head(titles[tab][0], titles[tab][1], menu._show.bind("home"), "clock", Kit.time_left(menu.ranked.seconds_left()))
 	tabs(top + 70.0, [["week", "This week"], ["all", "All time"], ["friends", "Friends"]], tab, _pick)
 
-	var bar_h := 84.0
-	var from := stage_y + 494.0 * k
-	var rest: Array = list.slice(3)
-	var paid: int = menu.ranked.paid_places() if tab == "week" else 0
-	var tall := 16.0 + rest.size() * 70.0 + (40.0 if paid >= 3 else 0.0)
-	var content := scroll_area(from, nav_room() + bar_h, tall)
 	if rest.is_empty():
 		_quiet(content, list)
 	var y := 8.0

@@ -2167,6 +2167,8 @@ func _after_summary(count: Dictionary) -> void:
 	ui.summary.visible = false
 	ui.next_button.visible = false
 	ui.reset_button.visible = false
+	var near: Array = count["nearest"]
+	rink.enter_measure(jack.global_position, maxf(float(near[0]), float(near[1])))
 	moments.measure(count, _you_side(), _them_label(), after, caption, _on_next_level_requested)
 
 
