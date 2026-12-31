@@ -126,6 +126,9 @@ class WindArrow extends Control:
 		]), color)
 
 const POWER_WIDTH := 250.0
+const SkinScript := preload("res://scripts/premium/match_skin.gd")
+const PauseSheet := preload("res://scripts/premium/pause_sheet.gd")
+var skin
 # Four bias bowls plus the fifth Special, under the power bar.
 const BOWL_RAIL_Y := 410.0
 
@@ -195,7 +198,7 @@ func _ready() -> void:
 	_paint_sync(reset_button, false)
 	reset_button.pressed.connect(func() -> void: reset_requested.emit())
 
-	overview_button = _make_button("📷", Vector2(132.0, 4.0), Vector2(36.0, 34.0))
+	overview_button = _make_button("", Vector2(132.0, 4.0), Vector2(36.0, 34.0))
 	overview_button.add_theme_font_override("font", _camera_font())
 	overview_button.add_theme_font_size_override("font_size", 18)
 	_paint_sync(overview_button, false)
@@ -211,6 +214,10 @@ func _ready() -> void:
 	next_button = _make_button("NEXT END", Vector2(150.0, 888.0), Vector2(240.0, 48.0))
 	next_button.pressed.connect(func() -> void: next_level_requested.emit())
 	next_button.visible = false
+	skin = SkinScript.new()
+	skin.name = "Skin"
+	add_child(skin)
+	skin.wear(self)
 	_layout_hud()
 	get_viewport().size_changed.connect(_layout_hud)
 
@@ -331,7 +338,6 @@ func show_cue_kind(kind: int) -> void:
 func show_overview_mode(on: bool) -> void:
 	if overview_button == null:
 		return
-	overview_button.text = "📷"
 	overview_button.add_theme_font_override("font", _camera_font())
 	if on:
 		_paint_selected(overview_button)
@@ -929,9 +935,9 @@ func _paint_power_fill(ratio: float) -> void:
 	if power_fill == null:
 		return
 	var gradient := Gradient.new()
-	var cyan := Color(0.22, 0.95, 1.0)
-	var violet := Color(0.78, 0.28, 1.0)
-	var red := Color(1.0, 0.12, 0.18)
+	var cyan := Color("#2CB6F5")
+	var violet := Color("#5BE08C").lerp(Color("#FFE27A"), smoothstep(0.45, 0.85, ratio))
+	var red := Color(1.0, 0.32, 0.26)
 	gradient.set_color(0, cyan)
 	if ratio < 0.45:
 		gradient.set_color(gradient.get_point_count() - 1, cyan.lerp(violet, clampf(ratio / 0.45, 0.0, 1.0)))
@@ -991,8 +997,6 @@ func _layout_hud() -> void:
 	if power_track != null:
 		_power_home = Vector2(502.0, 88.0 + top)
 		power_track.position = _power_home
-	if power_label != null:
-		power_label.position = Vector2(478.0, 372.0 + top)
 	if bias_rail != null:
 		bias_rail.position = Vector2(468.0, BOWL_RAIL_Y + top)
 		bias_rail.size = Vector2(68.0, 292.0)
@@ -1030,6 +1034,8 @@ func _layout_hud() -> void:
 		if summary_detail != null:
 			summary_detail.position = Vector2(18.0, 122.0)
 			summary_detail.size = Vector2(440.0, 62.0)
+	if skin != null and not _range_hud:
+		skin.lay(top, bottom, tall)
 
 
 func _build_aim_dial() -> void:
@@ -1333,38 +1339,16 @@ func _build_pause() -> void:
 	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_layer.z_index = 40
 	add_child(pause_layer)
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.04, 0.02, 0.08, 0.82)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	pause_layer.add_child(dim)
-	var card := Panel.new()
-	card.position = Vector2(48.0, 280.0)
-	card.size = Vector2(444.0, 280.0)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.14, 0.05, 0.24, 0.96)
-	box.border_color = Color("#5CFFF2")
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(22)
-	box.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	box.shadow_size = 18
-	card.add_theme_stylebox_override("panel", box)
-	pause_layer.add_child(card)
-	var title := Label.new()
-	title.text = "PAUSED"
-	title.position = Vector2(24.0, 22.0)
-	title.size = Vector2(396.0, 42.0)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_override("font", HUD_FONT)
-	title.add_theme_font_size_override("font_size", 28)
-	title.add_theme_color_override("font_color", Color("#FFF6FF"))
-	card.add_child(title)
-	var resume := _pause_button("RESUME", Vector2(36.0, 88.0), Vector2(372.0, 64.0), true)
-	resume.pressed.connect(_resume_game)
-	card.add_child(resume)
-	var hub := _pause_button("HUB", Vector2(36.0, 168.0), Vector2(372.0, 64.0), false)
-	hub.pressed.connect(_leave_to_hub)
-	card.add_child(hub)
+	PauseSheet.fill(pause_layer, [
+		["Carry on", "gold", _resume_game],
+		["Start again", "navy", func() -> void:
+			_resume_game()
+			reset_requested.emit()],
+		["Sound", "navy", func() -> void:
+			_resume_game()
+			_toggle_sound_sheet()],
+		["Leave the match", "navy", _leave_to_hub],
+	])
 
 
 func _open_pause() -> void:
@@ -1524,11 +1508,9 @@ func show_board(you_name: String, you_score: int, them_name: String, them_score:
 	if board_them != null:
 		board_them.text = _clip_name(them_name)
 	if board_score != null:
-		board_score.position = Vector2(62.0, 0.0)
-		board_score.size = Vector2(76.0, 32.0)
 		board_score.text = "%d – %d" % [you_score, them_score]
-		board_score.add_theme_font_override("font", SHOUT_FONT)
-		board_score.add_theme_font_size_override("font_size", 22)
+		if skin != null:
+			skin.score()
 	if board_race != null:
 		board_race.visible = true
 
@@ -1546,7 +1528,11 @@ func show_board_title(title: String) -> void:
 		board_score.size = Vector2(200.0, 40.0)
 		board_score.text = title
 		board_score.add_theme_font_override("font", HUD_FONT)
-		board_score.add_theme_font_size_override("font_size", 13)
+		board_score.add_theme_font_size_override("font_size", 19)
+		board_score.material = null
+		if not _range_hud:
+			board_score.position = Vector2(10.0, 0.0)
+			board_score.size = Vector2(board.size.x - 20.0, board.size.y)
 	if board_race != null:
 		board_race.text = ""
 		board_race.visible = false

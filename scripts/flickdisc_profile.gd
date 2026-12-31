@@ -31,7 +31,7 @@ var wins := 0
 var losses := 0
 var xp := 0
 var rounds := 0
-var disc_index := 1
+var disc_index := Kit.DISC_BLUE
 var bowl_color := 1
 var bowl_skin := "club"
 var disc_skin := "club"
@@ -156,7 +156,7 @@ func load_profile() -> void:
 	losses = int(cfg.get_value("player", "losses", 0))
 	xp = int(cfg.get_value("player", "xp", 0))
 	rounds = int(cfg.get_value("player", "rounds", 0))
-	disc_index = int(cfg.get_value("player", "disc", 0))
+	disc_index = int(cfg.get_value("player", "disc", Kit.DISC_BLUE))
 	bowl_color = int(cfg.get_value("player", "bowl_color", 1))
 	bowl_skin = str(cfg.get_value("player", "bowl_skin", "club"))
 	disc_skin = str(cfg.get_value("player", "disc_skin", "club"))

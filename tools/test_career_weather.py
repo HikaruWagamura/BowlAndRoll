@@ -207,7 +207,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertNotIn("#C45A3A", compass)
         self.assertNotIn('"N"', compass)
         self.assertNotIn("func _flag(", compass)
-        self.assertIn("#5CFFF2", compass)
+        self.assertIn("#BFD2FF", compass)
         self.assertIn("#F5C84B", compass)
         self.assertIn("draw_colored_polygon", compass)
         self.assertIn("var compass_w := 48.0", UI)

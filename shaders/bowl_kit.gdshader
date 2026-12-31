@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode specular_schlick_ggx, cull_back;
+render_mode cull_back;
 
 uniform vec4 color_a : source_color = vec4(0.82, 0.08, 0.14, 1.0);
 uniform vec4 color_b : source_color = vec4(0.96, 0.90, 0.88, 1.0);
@@ -20,6 +20,50 @@ uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
 
 varying vec3 obj_pos;
 varying vec3 obj_n;
+// What the lacquer mirrors, worked out once a pixel and lit by every lamp.
+varying vec3 coat;
+varying vec3 bounce;
+
+float cell(vec3 p) {
+	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+// Chips of colour set in the pale half, all sizes and none in rows.
+float chips(vec3 p, float share) {
+	// Chips are under half a cell wide, so the eight nearest are enough.
+	p -= 0.5;
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	float best = 0.0;
+	for (int x = 0; x <= 1; x++) {
+		for (int y = 0; y <= 1; y++) {
+			for (int z = 0; z <= 1; z++) {
+				vec3 g = vec3(float(x), float(y), float(z));
+				vec3 k = i + g;
+				float pick = cell(k);
+				if (pick < share) {
+					vec3 at = g + vec3(cell(k + 3.1), cell(k + 7.7), cell(k + 13.3)) - f;
+					float big = 0.12 + 0.30 * cell(k + 21.0);
+					best = max(best, 1.0 - smoothstep(big - 0.07, big, abs(at.x) + abs(at.y) * 0.8 + abs(at.z) * 0.9));
+				}
+			}
+		}
+	}
+	return best;
+}
+
+vec3 grounds(vec3 r) {
+	vec3 sky = mix(vec3(1.0, 0.80, 0.66), vec3(0.42, 0.46, 0.78), smoothstep(0.02, 0.75, r.y));
+	vec3 grass = mix(vec3(0.10, 0.26, 0.05), vec3(0.04, 0.12, 0.03), smoothstep(0.0, -0.7, r.y));
+	vec3 seen = mix(grass, sky, smoothstep(-0.03, 0.03, r.y));
+	// The banks and the lit windows run round the middle.
+	float bank = smoothstep(-0.02, 0.02, r.y) * smoothstep(0.17, 0.12, r.y);
+	seen = mix(seen, vec3(0.13, 0.12, 0.22), bank * 0.85);
+	float round_it = atan(r.x, r.z) * 9.0;
+	float window = smoothstep(0.30, 0.42, abs(fract(round_it) - 0.5)) * smoothstep(0.05, 0.07, r.y) * smoothstep(0.15, 0.13, r.y);
+	seen += vec3(1.0, 0.66, 0.24) * window * 1.3;
+	return seen;
+}
 
 void vertex() {
 	obj_pos = VERTEX;
@@ -95,10 +139,51 @@ void fragment() {
 	}
 	// Shade the mesh's own creases so the modelled grips read, without
 	// drawing a second set of rings on top of them.
-	float crease = clamp(length(fwidth(n)) * 2.8, 0.0, 0.35);
+	float shine = 1.0;
+	if (look == 0) {
+		// Deeper colour under the lacquer, richest away from the join.
+		paint = mix(paint, paint * paint * 1.25 + paint * 0.12, 0.62);
+		vec3 grain = rel / max(pole_half, 0.001);
+		// The pale half is stone, not plain white.
+		float set_in = side < 1.0 ? chips(grain * 5.0, 0.55) * 0.85 + chips(grain * 10.0 + 4.0, 0.45) * 0.55 : 0.0;
+		vec3 pale = color_b.rgb * vec3(0.60, 0.585, 0.57);
+		pale = mix(pale, mix(color_a.rgb, vec3(0.55), 0.18), clamp(set_in, 0.0, 1.0) * 0.85);
+		paint = mix(paint, pale, 1.0 - side);
+		// A gold line let into the join.
+		float off = abs(along_n);
+		float gaa = max(fwidth(along_n), 0.002);
+		float inlay = 1.0 - smoothstep(0.022, 0.022 + gaa, off);
+		float lip = (1.0 - smoothstep(0.036, 0.036 + gaa, off)) - inlay;
+		paint = mix(paint, vec3(0.66, 0.38, 0.09), inlay);
+		paint *= 1.0 - max(lip, 0.0) * 0.55;
+		shine = 1.0 + inlay * 1.4;
+	}
+	float crease = clamp(length(fwidth(n)) * 3.4, 0.0, 0.50);
 	paint *= 1.0 - crease;
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 r = reflect(-eye, wn);
+	float skim = pow(1.0 - clamp(dot(wn, eye), 0.0, 1.0), 4.0);
+	float key = smoothstep(0.955, 0.974, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
+	float strip = smoothstep(0.984, 0.992, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
+	coat = grounds(r) * (0.020 + 0.40 * skim) * shine + vec3(1.0, 0.95, 0.86) * (key * 0.26 + strip * 0.18);
+	coat *= 1.0 - crease;
+	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint;
 	ALBEDO = paint;
 	ROUGHNESS = roughness_val;
 	METALLIC = metallic_val;
 	SPECULAR = 0.48;
+}
+
+void light() {
+	float facing = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	// Wrapped a little, so the dark side still has a colour.
+	float soft = clamp((dot(NORMAL, LIGHT) + 0.22) / 1.22, 0.0, 1.0);
+	float reach = mix(facing, soft, 0.65) * mix(0.45, 1.0, ATTENUATION);
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * reach * 0.92;
+	vec3 h = normalize(LIGHT + VIEW);
+	float spark = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(320.0, 40.0, ROUGHNESS));
+	// The sun carries the reflections. A floodlight only adds its own spark.
+	float whole = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
+	SPECULAR_LIGHT += LIGHT_COLOR / PI * ((coat * 0.62 + bounce * 0.30) * whole + vec3(spark * 0.45 * ATTENUATION));
 }

@@ -17,6 +17,8 @@ const PHOTO_A_PATH := "user://kit/photo_a.png"
 const PHOTO_B_PATH := "user://kit/photo_b.png"
 const SLOT_COUNT := 4
 static var active_slot := 0
+## Royal. What a new player starts with on the round board.
+const DISC_BLUE := 10
 
 const PALETTES := [
 	{"id": "club", "name": "Club red", "a": Color("#e12a32"), "b": Color("#fff6f0")},
@@ -87,7 +89,7 @@ static func default_kit() -> Dictionary:
 		"bowl_skin": "club",
 		"bowl_color": 1,
 		"disc_skin": "club",
-		"disc_color": 0,
+		"disc_color": DISC_BLUE,
 		"photo_a": "",
 		"photo_b": "",
 		"bowl_slot": 0,

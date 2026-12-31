@@ -2651,6 +2651,12 @@ func _open_setup(next_kind: String) -> void:
 	_show("setup")
 
 
+## Straight to the round board from the main menu.
+func _open_board() -> void:
+	rink = "crokinole"
+	_open_setup("classic")
+
+
 func _arena_open(ident: String) -> bool:
 	if ident == "" or ident == "club":
 		return true

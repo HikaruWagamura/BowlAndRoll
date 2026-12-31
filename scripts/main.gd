@@ -52,6 +52,11 @@ func _apply_host() -> void:
 		add_child(shots)
 		shots.run(self)
 		return
+	if OS.get_cmdline_user_args().has("--matchshot"):
+		var plays: Node = load("res://scripts/premium/match_shots.gd").new()
+		add_child(plays)
+		plays.run(self)
+		return
 	if OS.get_cmdline_user_args().has("--clubshot"):
 		_clubshot()
 		return
