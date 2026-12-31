@@ -16,29 +16,57 @@ var _body: Node3D
 var _tilt := Vector3.ZERO
 
 
+const WOOD := preload("res://shaders/puck.gdshader")
+const SHADE := preload("res://shaders/puck_shade.gdshader")
+const TALL := 0.034
+
+
+## Turned on a lathe, with the edges running round softly.
+static func _lathe(line: PackedVector2Array, steps: int) -> ArrayMesh:
+	var lean := PackedVector2Array()
+	for i in line.size():
+		var run := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		lean.append(Vector2(run.y, -run.x))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in steps:
+		var a := TAU * float(i) / float(steps)
+		var b := TAU * float(i + 1) / float(steps)
+		for k in line.size() - 1:
+			for corner in [[k, a], [k + 1, a], [k + 1, b], [k, a], [k + 1, b], [k, b]]:
+				var p := line[corner[0]]
+				var n := lean[corner[0]]
+				var t: float = corner[1]
+				tool.set_normal(Vector3(cos(t) * n.x, n.y, sin(t) * n.x))
+				tool.add_vertex(Vector3(cos(t) * p.x, p.y, sin(t) * p.x))
+	return tool.commit()
+
+
 static func _shape(name: String) -> Mesh:
 	if _parts.has(name):
 		return _parts[name]
 	var r := Metrics.DISC_RADIUS
-	var lo := -Metrics.DISC_CENTER_Y + 0.001
-	var hi := lo + 0.034
+	var lo := -Metrics.DISC_CENTER_Y + 0.0005
+	var hi := lo + TALL
 	var made: Mesh
 	match name:
 		"body":
-			made = Table.turned(PackedVector2Array([
-				Vector2(0.0, lo), Vector2(r - 0.005, lo), Vector2(r, lo + 0.006), Vector2(r, hi - 0.007),
-				Vector2(r - 0.002, hi - 0.003), Vector2(r - 0.007, hi), Vector2(r * 0.74, hi),
-				Vector2(r * 0.68, hi - 0.003), Vector2(0.0, hi - 0.003),
-			]), 48)
+			made = _lathe(PackedVector2Array([
+				Vector2(r * 0.84, lo), Vector2(r * 0.92, lo + 0.0008), Vector2(r * 0.97, lo + 0.0034),
+				Vector2(r * 0.995, lo + 0.0080), Vector2(r, lo + 0.0140), Vector2(r, hi - 0.0135),
+				Vector2(r * 0.992, hi - 0.0080), Vector2(r * 0.968, hi - 0.0036), Vector2(r * 0.93, hi - 0.0008),
+				Vector2(r * 0.88, hi), Vector2(r * 0.80, hi - 0.0004), Vector2(r * 0.745, hi - 0.0018),
+				Vector2(r * 0.705, hi - 0.0034), Vector2(r * 0.66, hi - 0.0038), Vector2(r * 0.30, hi - 0.0038), Vector2(0.0, hi - 0.0038),
+			]), 56)
 		"inlay":
-			made = Table.turned(PackedVector2Array([Vector2(r * 0.60, hi - 0.0022), Vector2(r * 0.42, hi - 0.0022)]), 48)
+			made = _lathe(PackedVector2Array([Vector2(r * 0.60, hi - 0.0033), Vector2(r * 0.51, hi - 0.0031), Vector2(r * 0.42, hi - 0.0033)]), 56)
 		"line":
-			made = Table.turned(PackedVector2Array([Vector2(r * 0.655, hi - 0.0020), Vector2(r * 0.60, hi - 0.0020)]), 48)
+			made = _lathe(PackedVector2Array([Vector2(r * 0.655, hi - 0.0032), Vector2(r * 0.63, hi - 0.0026), Vector2(r * 0.60, hi - 0.0030)]), 56)
 		"eye":
-			made = Table.turned(PackedVector2Array([Vector2(r * 0.17, hi - 0.0022), Vector2(0.0, hi - 0.0022)]), 24)
+			made = _lathe(PackedVector2Array([Vector2(r * 0.17, hi - 0.0033), Vector2(r * 0.12, hi - 0.0027), Vector2(0.0, hi - 0.0025)]), 28)
 		"shade":
-			var flat := QuadMesh.new()
-			flat.size = Vector2.ONE * r * 3.3
+			var flat := PlaneMesh.new()
+			flat.size = Vector2.ONE * r * 5.0
 			made = flat
 	_parts[name] = made
 	return made
@@ -52,14 +80,20 @@ static func _paint(name: String, tint := Color.WHITE) -> Material:
 	if name == "line":
 		made = Table.metal(Color(1.0, 0.70, 0.30), 0.25)
 	elif name == "shade":
-		var soft := StandardMaterial3D.new()
-		soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		soft.albedo_color = Color(0.09, 0.03, 0.01, 0.62)
-		soft.albedo_texture = load("res://assets/premium/match/spark.webp")
+		var soft := ShaderMaterial.new()
+		soft.shader = SHADE
+		soft.set_shader_parameter("wide", Metrics.DISC_RADIUS)
+		soft.set_shader_parameter("edge", Metrics.SURFACE_RADIUS)
+		soft.render_priority = 1
 		made = soft
 	else:
-		made = Table.gloss(tint, 0.20)
+		var wood := ShaderMaterial.new()
+		wood.shader = WOOD
+		wood.set_shader_parameter("tint", tint)
+		wood.set_shader_parameter("foot", -Metrics.DISC_CENTER_Y + 0.0005)
+		wood.set_shader_parameter("tall", TALL)
+		wood.set_shader_parameter("wide", Metrics.DISC_RADIUS)
+		made = wood
 	_parts[key] = made
 	return made
 
@@ -107,8 +141,7 @@ func dress(yours: bool, kit: Dictionary = {}) -> void:
 	under.name = "Shade"
 	under.mesh = _shape("shade")
 	under.material_override = _paint("shade")
-	under.rotation_degrees.x = -90.0
-	under.position = Vector3(0.012, -Metrics.DISC_CENTER_Y + 0.0015, 0.016)
+	under.position = Vector3(0.0, -Metrics.DISC_CENTER_Y + 0.0036, 0.0)
 	under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(under)
 

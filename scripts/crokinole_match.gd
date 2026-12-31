@@ -766,6 +766,7 @@ func _sync_direct() -> void:
 			ui.show_power(0.0)
 	if _line_glow != null:
 		_line_glow.visible = live and not pulling
+	disc.held = pulling or not live
 	var live_pos: Vector3 = placed
 	if active_puck != null:
 		live_pos = active_puck.global_position
