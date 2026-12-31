@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [main, claude/combined, claude/faster]
+        ref: [claude/faster]
     steps:
       - uses: actions/checkout@v4
       - run: cp tools/speed_bench.gd /tmp/
@@ -30,4 +30,4 @@ jobs:
           P
           godot --headless --path . --import > import.log 2>&1 || true
           sed -i 's#^window/size/mode=.*##' project.godot
-          for i in 1 2; do timeout 500 xvfb-run -a -s "-screen 0 540x1170x24" godot --path . --resolution 540x1170 --audio-driver Dummy --rendering-driver opengl3 -- --speedbench 2>&1 | grep -E "^BENCH|SCRIPT ERROR|at: "; echo; done
+          for i in 1; do POSTERS=1 timeout 900 xvfb-run -a -s "-screen 0 540x1170x24" godot --path . --resolution 540x1170 --audio-driver Dummy --rendering-driver opengl3 -- --speedbench 2>&1 | grep -E "^BENCH|^PIC|SCRIPT ERROR|at: "; echo; done

@@ -26,13 +26,52 @@ func run(m) -> void:
 		print("BENCH start %s call=%.0fms two_frames=%.0fms" % [r, a / 1000.0, (Time.get_ticks_usec() - t) / 1000.0])
 		await get_tree().create_timer(3.0).timeout
 		await _rate("match " + r)
+	if main.current.rink != null and main.current.rink.get("arena_set") != null:
+		var r = main.current.rink
+		var set_ = r.arena_set
+		main.current.set_process(true)
+		var root := get_tree().root
+		var parts := {"blades": set_._blades, "bank": set_.bank, "house": set_._house, "wood": set_._wood, "bulbs": set_._bulbs, "arena": set_, "bowl": main.current.disc, "ui": main.current.ui}
+		await _rate("base")
+		for k in parts:
+			parts[k].visible = false
+			await _rate("no " + k)
+			parts[k].visible = true
+		var env = r._env
+		env.glow_enabled = false
+		await _rate("no glow")
+		env.adjustment_enabled = false
+		await _rate("no glow/adjust")
+		env.adjustment_enabled = true
+		r._sun.shadow_enabled = false
+		await _rate("no glow/shadow")
+		r._sun.shadow_enabled = true
+		root.msaa_3d = Viewport.MSAA_DISABLED
+		await _rate("no glow/msaa")
+		root.msaa_3d = Viewport.MSAA_2X
+		root.scaling_3d_scale = 0.85
+		await _rate("no glow/.85")
+		root.scaling_3d_scale = 1.0
+		for mi in r.find_children("*", "MeshInstance3D", true, false):
+			if mi.material_override == r._green_mat or (mi.mesh != null and mi.mesh.get_surface_count() > 0 and mi.mesh.surface_get_material(0) == r._green_mat):
+				mi.visible = false
+		await _rate("no glow/green")
+		env.glow_enabled = false
+		print("BENCH nodes sky=%s" % env.sky)
+	if OS.get_environment("POSTERS") == "1":
+		for row in main.menu.ClubEconomy.ARENAS:
+			main.menu.rink_poster.request(str(row["id"]))
+		while not main.menu.rink_poster.idle():
+			await get_tree().process_frame
+		for k in main.menu.rink_poster.frames:
+			print("PIC rink_%s.webp %s" % [k, Marshalls.raw_to_base64(main.menu.rink_poster.frames[k].get_image().save_webp_to_buffer(true, 0.86))])
 	get_tree().quit()
 func _rate(what: String) -> void:
 	var n := 0
 	var cpu := 0.0
 	var phys := 0.0
 	var t := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - t < 5000000 or n < 5:
+	while Time.get_ticks_usec() - t < 3500000 or n < 5:
 		await get_tree().process_frame
 		n += 1
 		cpu += Performance.get_monitor(Performance.TIME_PROCESS)
