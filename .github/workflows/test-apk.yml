@@ -42,16 +42,12 @@ jobs:
       - name: Export
         shell: bash
         run: |
-          KEY="$(find / -name debug.keystore -not -path '/proc/*' 2>/dev/null | head -1)"
-          if [ -z "$KEY" ]; then
-            KEY=/tmp/debug.keystore
-            keytool -genkeypair -keystore $KEY -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          KEY=/root/debug.keystore
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$KEY" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
           mkdir -p build/test
           godot --headless --path . --export-release "Android APK" "$PWD/build/test/BowlAndRollTest.apk" 2>&1 | tail -30
           ls -la build/test
-          TOOLS="$(dirname "$(find / -name apksigner -not -path '/proc/*' 2>/dev/null | sort | tail -1)")"
+          TOOLS="$(ls -d /usr/lib/android-sdk/build-tools/* | sort | tail -1)"
           "$TOOLS/apksigner" verify --verbose build/test/BowlAndRollTest.apk | head -5
           "$TOOLS/aapt" dump badging build/test/BowlAndRollTest.apk | grep -E "^package|application-label:|sdkVersion|native-code"
       - uses: actions/upload-artifact@v4
