@@ -1,0 +1,33 @@
+name: Speed
+on:
+  push:
+    branches: [claude/speed-bench]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [main, claude/combined, claude/faster]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp tools/speed_bench.gd /tmp/
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
+      - run: apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 >/dev/null
+      - shell: bash
+        run: |
+          cp /tmp/speed_bench.gd scripts/speed_bench.gd
+          sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:9/ws#' scripts/live_net.gd
+          python3 - <<'P'
+          p='scripts/main.gd';s=open(p).read()
+          a='	if OS.get_cmdline_user_args().has("--menutest"):\n';assert a in s
+          s=s.replace(a,'	if OS.get_cmdline_user_args().has("--speedbench"):\n		var b: Node = load("res://scripts/speed_bench.gd").new()\n		add_child(b)\n		b.run(self)\n		return\n'+a,1);open(p,'w').write(s)
+          P
+          godot --headless --path . --import > import.log 2>&1 || true
+          sed -i 's#^window/size/mode=.*##' project.godot
+          for i in 1 2; do timeout 500 xvfb-run -a -s "-screen 0 540x1170x24" godot --path . --resolution 540x1170 --audio-driver Dummy --rendering-driver opengl3 -- --speedbench 2>&1 | grep -E "^BENCH|SCRIPT ERROR|at: "; echo; done
