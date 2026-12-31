@@ -6,6 +6,20 @@ import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { createPushService, createTransport } from "./push.mjs";
 import { START, adoptCard, monthKey, monthTitle, viewStanding } from "./rating.mjs";
+import {
+  FORFEIT_SHOTS,
+  claimPrize,
+  cleanBowl,
+  cleanReport,
+  leagueBoard,
+  leagueFields,
+  leagueStanding,
+  rateClub,
+  rateLive,
+  resetPairs,
+  rollLeague,
+  settle,
+} from "./league.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IMAGE_OTA_PATH = path.join(HERE, "ota.json");
@@ -142,6 +156,7 @@ function persistNames() {
       month_losses: standing.month_losses,
       month_games: standing.month_games,
       rated: Boolean(record.rated),
+      ...leagueFields(record),
     };
   }
   fs.mkdirSync(path.dirname(namesPath), { recursive: true });
@@ -178,6 +193,7 @@ function loadNames() {
         month_losses: Number(value.month_losses) || 0,
         month_games: Number(value.month_games) || 0,
         rated: Boolean(value.rated) || Number(value.games) > 0 || Number(value.rating) > 0,
+        ...leagueFields(value),
       };
       if (!value.rated && !(Number(value.games) > 0)) {
         loaded.rated = false;
@@ -257,9 +273,91 @@ function postCard(ws, card) {
     return;
   }
   adoptCard(record, card);
+  record.bowl = cleanBowl(card?.bowl) || record.bowl || "";
   record.seen = now();
   persistNames();
-  send(ws, { type: "standing", standing: viewStanding(record) });
+  send(ws, { type: "standing", standing: leagueStanding(names, record) });
+}
+
+function recordOf(ws) {
+  const seat = playerOf(ws);
+  return seat ? names.get(seat.key) || null : null;
+}
+
+function sendRated(ws, record, change) {
+  if (ws && record && change) {
+    send(ws, { type: "rated", ...change, standing: leagueStanding(names, record) });
+  }
+}
+
+// Both phones report the final score. It counts when they agree, or when the
+// other player walked out of a match that had really started.
+function rateTable(table, hostWon) {
+  if (table.rated || hostWon === null) {
+    return;
+  }
+  const host = table.records?.host;
+  const guest = table.records?.guest;
+  if (!host || !guest || host === guest) {
+    return;
+  }
+  table.rated = true;
+  const change = rateLive(names, host, guest, hostWon);
+  if (!change) {
+    return;
+  }
+  persistNames();
+  sendRated(host.ws, host, change.a);
+  sendRated(guest.ws, guest, change.b);
+}
+
+function noteRecords(table) {
+  table.records = { host: recordOf(table.host?.ws), guest: recordOf(table.guest?.ws) };
+  table.reports = {};
+  table.shots = 0;
+  table.rated = false;
+}
+
+function reportMatch(ws, msg) {
+  const found = seatOf(ws);
+  const report = cleanReport(msg);
+  if (!found?.table || !report) {
+    return;
+  }
+  const { table, role } = found;
+  table.reports = table.reports || {};
+  if (table.reports[role]) {
+    return;
+  }
+  table.reports[role] = report;
+  const other = role === "host" ? "guest" : "host";
+  if (table.gone === other && !table.reports[other]) {
+    rateTable(table, (report.you > report.them) === (role === "host"));
+    return;
+  }
+  rateTable(table, settle(table.reports));
+}
+
+function reportClub(ws, msg) {
+  const record = recordOf(ws);
+  if (!record) {
+    send(ws, { type: "error", error: "no_hello" });
+    return;
+  }
+  const change = rateClub(names, record, Number(msg.skill), msg.won === true);
+  if (!change) {
+    send(ws, { type: "standing", standing: leagueStanding(names, record) });
+    return;
+  }
+  persistNames();
+  sendRated(ws, record, change);
+}
+
+function sendBoard(ws, msg) {
+  if (rollLeague(names)) {
+    persistNames();
+  }
+  send(ws, { ...buildBoard(), league: leagueBoard(names, recordOf(ws), msg.friends) });
 }
 
 function buildBoard() {
@@ -305,6 +403,7 @@ function hello(ws, name, device, card) {
     return;
   }
   const previous = seats.get(ws);
+  let previousRecord = null;
   if (previous && previous.key !== key) {
     const old = names.get(previous.key);
     if (old?.ws === ws) {
@@ -312,10 +411,13 @@ function hello(ws, name, device, card) {
       old.seen = now();
     }
     if (nameOwnedBy(old, device) || old?.ws === ws) {
+      previousRecord = old || null;
       names.delete(previous.key);
     }
   }
-  const record = taken || { name: display };
+  // A new name on the same connection keeps the rating and the week.
+  const old = !taken && previous && previous.key !== key ? previousRecord : null;
+  const record = taken || (old ? { ...old, photo: false, flagged: false } : { name: display });
   record.name = display;
   record.ws = ws;
   record.seen = now();
@@ -323,7 +425,9 @@ function hello(ws, name, device, card) {
   record.photo = Boolean(record.photo);
   record.flagged = Boolean(record.flagged);
   adoptCard(record, card);
+  record.bowl = cleanBowl(card?.bowl) || record.bowl || "";
   names.set(key, record);
+  rollLeague(names);
   seats.set(ws, { name: display, key });
   persistNames();
   push.noteHello(key, display);
@@ -331,7 +435,7 @@ function hello(ws, name, device, card) {
     type: "hello_ok",
     name: display,
     photo: Boolean(record.photo) && !record.flagged,
-    standing: viewStanding(record),
+    standing: leagueStanding(names, record),
   });
   const pending = push.takePendingInvite(key);
   if (pending && tables.has(pending.code)) {
@@ -534,6 +638,7 @@ function hostTable(ws, code, name) {
   push.noteSeat(nameKey(who), key);
   send(ws, { type: "hosted", code: key, name: who });
   if (table.guest) {
+    noteRecords(table);
     push.noteSeat(nameKey(table.guest.name), key);
     send(ws, matchedBody(key, "host", table.guest.name, table.options));
     send(table.guest.ws, matchedBody(key, "guest", who, table.options));
@@ -552,6 +657,7 @@ function joinTable(ws, code, name) {
   }
   table.touched = now();
   table.guest = { ws, name: who };
+  noteRecords(table);
   push.noteSeat(nameKey(who), key);
   push.noteSeat(nameKey(table.host.name), key);
   push.takePendingInvite(nameKey(who));
@@ -571,6 +677,7 @@ function openSearch(ws, name) {
       touched: now(),
       options: waiting.options || {},
     };
+    noteRecords(table);
     tables.set(code, table);
     push.noteSeat(nameKey(waiting.name), code);
     push.noteSeat(nameKey(who), code);
@@ -649,6 +756,16 @@ function leaveTable(ws, tell = false) {
   const leaving = role === "host" ? table.host : table.guest;
   const other = role === "host" ? table.guest : table.host;
   table.touched = now();
+  const stay = role === "host" ? "guest" : "host";
+  if (table.records && !table.rated && other?.ws && !table.reports?.[role]) {
+    table.gone = role;
+    const told = table.reports?.[stay];
+    if (told) {
+      rateTable(table, (told.you > told.them) === (stay === "host"));
+    } else if ((table.shots || 0) >= FORFEIT_SHOTS) {
+      rateTable(table, stay === "host");
+    }
+  }
   if (other?.ws) {
     send(other.ws, { type: "peer_left" });
   }
@@ -882,6 +999,7 @@ export function createClub(options = {}) {
   openQueue.splice(0, openQueue.length);
   names.clear();
   seats.clear();
+  resetPairs();
   const settings = otaSettings(options);
   namesPath = options.namesFile ?? (settings.otaDir ? path.join(settings.otaDir, "club-names.json") : "");
   facesPath = options.facesDir ?? (settings.otaDir ? path.join(settings.otaDir, "faces") : "");
@@ -1072,7 +1190,16 @@ export function createClub(options = {}) {
       } else if (type === "post_card") {
         postCard(ws, msg.card);
       } else if (type === "board") {
-        send(ws, buildBoard());
+        sendBoard(ws, msg);
+      } else if (type === "match_result") {
+        reportMatch(ws, msg);
+      } else if (type === "club_result") {
+        reportClub(ws, msg);
+      } else if (type === "prize_claimed") {
+        const record = recordOf(ws);
+        if (claimPrize(record, msg.week)) {
+          persistNames();
+        }
       } else if (type === "relay") {
         const found = seatOf(ws);
         if (found?.table) {
@@ -1080,6 +1207,9 @@ export function createClub(options = {}) {
           relay(ws, found.table, { type: "relay", from: found.role, payload: msg.payload });
           const other = found.role === "host" ? found.table.guest : found.table.host;
           const kind = String(msg.payload && typeof msg.payload === "object" ? msg.payload.kind : "");
+          if (kind === "shot") {
+            found.table.shots = (found.table.shots || 0) + 1;
+          }
           if (other?.name && (kind === "shot" || kind === "skip")) {
             const me = found.role === "host" ? found.table.host : found.table.guest;
             push.enqueue(nameKey(other.name), "your_turn", {

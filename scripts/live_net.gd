@@ -19,6 +19,7 @@ signal name_free(player: String)
 signal face_ok(player: String)
 signal standing_ready(card: Dictionary)
 signal board_ready(payload: Dictionary)
+signal rated(change: Dictionary)
 
 const CLUB_URL := "wss://bowl-roll-club.fly.dev/ws"
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -60,6 +61,10 @@ var _result_summary := ""
 var _card := {}
 var _pending_card := false
 var _want_board := false
+var _friends: Array = []
+var _report := {}
+var _club_owed: Array = []
+var _claim_week := ""
 
 
 func sign_in(display_name: String, device: String = "") -> void:
@@ -171,10 +176,34 @@ func post_card(card: Dictionary) -> void:
 	_flush_pending()
 
 
-func request_board() -> void:
+func request_board(friends: Array = []) -> void:
+	_friends = friends
 	_want_board = true
 	_want = true
 	_ensure()
+	_flush_pending()
+
+
+## The final score, seen from this phone. The club rates the match when the
+## other phone says the same.
+func send_match_result(you: int, them: int) -> void:
+	_report = {"type": "match_result", "you": you, "them": them}
+	_flush_pending()
+
+
+func send_club_results(owed: Array) -> void:
+	_club_owed = owed.duplicate()
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+func connected() -> bool:
+	return signed and _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
+
+
+func claim_prize(week: String) -> void:
+	_claim_week = week
 	_flush_pending()
 
 
@@ -336,11 +365,22 @@ func _flush_pending() -> void:
 		_send({"type": "invite", "to": _pending_to, "options": _pending_opt})
 		_pending_to = ""
 		_pending_opt = {}
+	if not _report.is_empty() and matched:
+		_send(_report)
+		_report = {}
+	if signed:
+		for row in _club_owed:
+			_send({"type": "club_result", "skill": int(row["skill"]), "won": bool(row["won"])})
+		_club_owed = []
+		if _claim_week != "":
+			_send({"type": "prize_claimed", "week": _claim_week})
+			_claim_week = ""
+	# After the results, so the card that comes back already counts them.
 	if _pending_card:
 		_send({"type": "post_card", "card": _card})
 		_pending_card = false
 	if _want_board:
-		_send({"type": "board"})
+		_send({"type": "board", "friends": _friends})
 		_want_board = false
 	_flush_push()
 
@@ -378,8 +418,12 @@ func _read_packet() -> void:
 		if msg.has("standing"):
 			standing_ready.emit(_as_dict(msg.get("standing", {})))
 		_bind_push()
+		_flush_pending()
 	elif kind == "standing":
 		standing_ready.emit(_as_dict(msg.get("standing", {})))
+	elif kind == "rated":
+		standing_ready.emit(_as_dict(msg.get("standing", {})))
+		rated.emit(msg)
 	elif kind == "board":
 		board_ready.emit(msg)
 	elif kind == "name_taken":

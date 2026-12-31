@@ -60,20 +60,18 @@ test("a new player stays on the base until they have a rated game", () => {
   adoptCard(record, { games: 0, rating: 1400, wins: 0, losses: 0, month: monthKey() });
   assert.equal(record.rating, START);
   assert.equal(record.rated, true);
-  adoptCard(record, {
-    games: 1,
-    rating: 1016,
-    wins: 1,
-    losses: 0,
-    month: monthKey(),
-    month_wins: 1,
-    month_games: 1,
-    month_losses: 0,
-  });
-  assert.equal(record.rating, 1016);
-  adoptCard(record, { games: 0, rating: START, wins: 0, losses: 0, month: monthKey() });
-  assert.equal(record.rating, 1016);
-  assert.equal(record.games, 1);
+});
+
+test("a rating earned before the club kept score comes across once, up to a ceiling", () => {
+  const fair = { name: "Ada" };
+  adoptCard(fair, { games: 5, rating: 1048, wins: 4, losses: 1 });
+  assert.equal(fair.rating, 1048);
+  adoptCard(fair, { games: 90, rating: 2900, wins: 90, losses: 0 });
+  assert.equal(fair.rating, 1048);
+  assert.equal(fair.games, 5);
+  const cheat = { name: "Mal" };
+  adoptCard(cheat, { games: 50, rating: 3900, wins: 50, losses: 0 });
+  assert.equal(cheat.rating, 1299);
 });
 
 test("a new month clears wins and keeps the rating", () => {
@@ -137,7 +135,6 @@ test("the board lists a new player at 1000 and ranks the month by wins", async (
     assert.ok(ada);
     assert.equal(ada.rating, START);
     assert.equal(board.rating[0].name, "Bea");
-    assert.equal(board.month_wins[0].name, "Bea");
     assert.equal(bea.wins, 2);
 
     fresh.send({

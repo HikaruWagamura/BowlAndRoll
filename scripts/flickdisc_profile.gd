@@ -8,6 +8,10 @@ const ClubRating := preload("res://scripts/club_rating.gd")
 const Honours := preload("res://scripts/honours.gd")
 const ClubCareer := preload("res://scripts/career.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
+const Ranked := preload("res://scripts/premium/ranked_data.gd")
+const TRAIL := 10
+## Paid once for each new rank, never twice for the same one.
+const RANK_GOLD := 250
 
 const COLORS: Array[Color] = [
 	Color("#e12a32"),
@@ -58,6 +62,12 @@ var club_month := ""
 var month_wins := 0
 var month_losses := 0
 var month_games := 0
+var rating_trail: Array = []
+var rating_recent := ""
+var best_tier := -1
+var prize_week := ""
+## Club games played with no connection, kept until the club can count them.
+var owed_club: Array = []
 var honours: PackedStringArray = PackedStringArray()
 var face_id := 0
 var face_photo := false
@@ -196,6 +206,18 @@ func load_profile() -> void:
 	month_games = int(cfg.get_value("player", "month_games", 0))
 	if club_games <= 0:
 		club_rating = ClubRating.START
+	rating_trail = []
+	for part in str(cfg.get_value("player", "rating_trail", "")).split(",", false):
+		if str(part).is_valid_int():
+			rating_trail.append(int(part))
+	rating_recent = str(cfg.get_value("player", "rating_recent", ""))
+	best_tier = int(cfg.get_value("player", "best_tier", Ranked.tier_index(club_rating)))
+	prize_week = str(cfg.get_value("player", "prize_week", ""))
+	owed_club = []
+	for part in str(cfg.get_value("player", "owed_club", "")).split(",", false):
+		var bits := str(part).split(":")
+		if bits.size() == 2:
+			owed_club.append({"skill": int(bits[0]), "won": bits[1] == "1"})
 	roll_month()
 	honours = PackedStringArray()
 	var medals := str(cfg.get_value("player", "honours", ""))
@@ -287,6 +309,17 @@ func save_profile() -> void:
 	cfg.set_value("player", "month_wins", month_wins)
 	cfg.set_value("player", "month_losses", month_losses)
 	cfg.set_value("player", "month_games", month_games)
+	var steps := PackedStringArray()
+	for step in rating_trail:
+		steps.append(str(int(step)))
+	cfg.set_value("player", "rating_trail", ",".join(steps))
+	cfg.set_value("player", "rating_recent", rating_recent)
+	cfg.set_value("player", "best_tier", best_tier)
+	cfg.set_value("player", "prize_week", prize_week)
+	var owed := PackedStringArray()
+	for row in owed_club:
+		owed.append("%d:%d" % [int(row["skill"]), 1 if bool(row["won"]) else 0])
+	cfg.set_value("player", "owed_club", ",".join(owed))
 	cfg.set_value("player", "honours", ",".join(honours))
 	cfg.set_value("player", "face_id", face_id)
 	cfg.set_value("player", "face_photo", face_photo)
@@ -476,10 +509,53 @@ func note_month(you_won: bool) -> void:
 		month_losses += 1
 
 
+## The palette name of your bowl, so other phones can draw it.
+func bowl_ident() -> String:
+	return str(Kit.palette(bowl_color).get("id", "red"))
+
+
+func owe_club(skill: int, won: bool) -> void:
+	owed_club.append({"skill": skill, "won": won})
+	while owed_club.size() > 10:
+		owed_club.remove_at(0)
+	save_profile()
+
+
+## The first time you reach a rank the club pays. Returns the gold.
+func claim_rank() -> int:
+	var at := Ranked.tier_index(club_rating)
+	if at <= best_tier:
+		return 0
+	var gold := RANK_GOLD * (at - best_tier)
+	best_tier = at
+	wallet = ClubEconomy.grant_gold(purse(), gold, "rank")
+	save_profile()
+	return gold
+
+
+## Last week's league prize. Safe to call twice with the same week.
+func take_prize(prize: Dictionary) -> int:
+	var week := str(prize.get("week", ""))
+	var gold := clampi(int(prize.get("gold", 0)), 0, 5000)
+	if week == "" or gold <= 0 or week <= prize_week:
+		return 0
+	prize_week = week
+	wallet = ClubEconomy.grant_gold(purse(), gold, "league")
+	_push_result("Weekly league  ·  %d gold" % gold)
+	save_profile()
+	return gold
+
+
+func pay_ask(gold: int) -> void:
+	wallet = ClubEconomy.grant_gold(purse(), gold, "captain")
+	save_profile()
+
+
 func rating_card() -> Dictionary:
 	roll_month()
 	var shown := ClubRating.START if club_games <= 0 else club_rating
 	return {
+		"bowl": bowl_ident(),
 		"rating": shown,
 		"games": club_games,
 		"wins": wins,
@@ -495,6 +571,9 @@ func apply_server_card(card: Dictionary) -> void:
 	if card.is_empty():
 		return
 	roll_month()
+	if card.has("week_left"):
+		_take_club_word(card)
+		return
 	var changed := false
 	var games := int(card.get("games", 0))
 	if games >= club_games:
@@ -520,6 +599,24 @@ func apply_server_card(card: Dictionary) -> void:
 			changed = true
 	if changed:
 		save_profile()
+
+
+## The club keeps the score now, so its card replaces the phone's own sum.
+func _take_club_word(card: Dictionary) -> void:
+	var games := int(card.get("games", 0))
+	club_games = games
+	club_rating = ClubRating.START if games <= 0 else int(card.get("rating", ClubRating.START))
+	if str(card.get("month", "")) == club_month:
+		month_wins = int(card.get("month_wins", month_wins))
+		month_losses = int(card.get("month_losses", month_losses))
+		month_games = int(card.get("month_games", month_games))
+	var trail: Variant = card.get("trail", [])
+	if typeof(trail) == TYPE_ARRAY and (trail as Array).size() > 0:
+		rating_trail = []
+		for step in trail:
+			rating_trail.append(int(step))
+		rating_recent = str(card.get("recent", rating_recent))
+	save_profile()
 
 
 func has_honour(ident: String) -> bool:
@@ -622,6 +719,12 @@ func apply_rating(you_won: bool, them_rating: int, live: bool) -> bool:
 	var before := club_rating
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	club_rating = ClubRating.apply(club_rating, opp, you_won, live)
+	if rating_trail.is_empty():
+		rating_trail.append(before)
+	rating_trail.append(club_rating)
+	while rating_trail.size() > TRAIL:
+		rating_trail.remove_at(0)
+	rating_recent = (rating_recent + ("W" if you_won else "L")).right(TRAIL)
 	last_rating_delta = club_rating - before
 	last_rating_vs = opp
 	club_games += 1

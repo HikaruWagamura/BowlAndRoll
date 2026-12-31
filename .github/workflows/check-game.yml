@@ -1,0 +1,90 @@
+# Opens the project in Godot, runs the game's own checks and photographs the
+# premium screens. It only reads the repository. It never builds, signs,
+# publishes or ships anything.
+
+name: Check the game
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/premium-menus-ranked
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-game-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  club:
+    name: Club server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+        working-directory: club
+      - run: for t in test_*.mjs; do node --test "$t" || exit 1; done
+        working-directory: club
+      - name: The Docker image holds every file the server loads
+        run: |
+          docker build -t club club
+          docker run --rm --entrypoint node club --check server.mjs
+          docker run --rm --entrypoint sh club -c 'for f in $(grep -oh "\./[a-z_]*\.mjs" *.mjs | sort -u); do test -f "$f" || { echo "missing $f"; exit 1; }; done'
+
+  game:
+    name: Game
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: A screen to draw on
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 python3 > /dev/null
+      - name: Release rules
+        run: |
+          git config --global --add safe.directory "$PWD"
+          python3 tools/bowl_release.py check || echo "RELEASE CHECK FAILED"
+          for t in tools/test_*.py; do echo "== $t"; python3 "$t" 2>&1 | tail -4; done
+      - name: Import
+        run: |
+          godot --headless --path . --import > import.log 2>&1 || true
+          grep -nE "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -40 || true
+      - name: Photograph the premium screens
+        shell: bash
+        run: |
+          set +e
+          timeout 900 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --premiumshot > shots.log 2>&1
+          echo "exit $?"
+          grep -vE "^\s*$|Mesa|libEGL" shots.log | head -400
+          ls -la /tmp/premium-shots
+      - name: Game checks
+        shell: bash
+        run: |
+          set +e
+          for t in menutest bowltest endtest; do
+            echo "== $t"
+            timeout 400 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --$t > $t.log 2>&1
+            echo "exit $?"
+            grep -E "SCRIPT ERROR|TEST|PASS|FAIL|ERROR|at:" $t.log | head -40
+          done
+          echo "== sfx"
+          mkdir -p /opt/cursor/artifacts
+          timeout 120 godot --headless --path . --script res://scripts/sfx_check.gd -- --menutest 2>&1 | grep -E "SFX|ERROR|at:"
+          echo "exit ${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premium-shots
+          path: /tmp/premium-shots
+          retention-days: 14
+      - name: Verdict
+        run: |
+          grep -q "PREMIUM PASS" shots.log
+          ! grep -q "SCRIPT ERROR" shots.log import.log

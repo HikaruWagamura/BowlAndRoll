@@ -11,12 +11,17 @@ const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
 const Kit := preload("res://scripts/kit.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
 const ClubCareer := preload("res://scripts/career.gd")
+const CareerAsks := preload("res://scripts/premium/career_asks.gd")
+const RankedData := preload("res://scripts/premium/ranked_data.gd")
 
 var profile
 var menu
 var current: Node = null
 var return_screen := "home"
 var pending_challenge := ""
+var last_setup := {}
+## What the last finished match was worth. Shown once, on the way out.
+var last_night := {}
 
 
 func _ready() -> void:
@@ -41,6 +46,11 @@ func _ready() -> void:
 func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--hubshot"):
 		_hubshot()
+		return
+	if OS.get_cmdline_user_args().has("--premiumshot"):
+		var shots: Node = load("res://scripts/premium/shots.gd").new()
+		add_child(shots)
+		shots.run(self)
 		return
 	if OS.get_cmdline_user_args().has("--clubshot"):
 		_clubshot()
@@ -142,6 +152,8 @@ func _host_launch() -> Dictionary:
 
 func _play(setup: Dictionary) -> void:
 	_close_game()
+	last_setup = setup
+	last_night = {}
 	return_screen = str(setup.get("back", "home"))
 	pending_challenge = str(setup.get("challenge", ""))
 	profile.note_round()
@@ -1085,8 +1097,67 @@ func _dump_menu(name: String) -> void:
 func _leave() -> void:
 	if menu != null and menu.live_net != null:
 		menu.live_net.close_table()
+	if current == null or not bool(current.get("result_next")):
+		last_night = {}
 	_close_game()
 	menu.open_screen(return_screen)
+	_show_night()
+
+
+func _show_night() -> void:
+	if last_night.is_empty():
+		return
+	var night := last_night
+	last_night = {}
+	if bool(night["rated"]):
+		# The club may have settled it while the last end was being read.
+		night["after"] = profile.club_rating
+		night["delta"] = profile.club_rating - int(night["before"])
+		night["rank_gold"] = profile.claim_rank()
+	var again := Callable()
+	if str(last_setup.get("channel", "")) == "career":
+		pass
+	elif bool(last_setup.get("live", false)):
+		again = menu._play_ranked
+	else:
+		again = _play.bind(last_setup)
+	menu.show_result(night, again)
+
+
+## Read before the result is booked, while the old rating is still there.
+func _start_night(you_won: bool) -> void:
+	last_night = {}
+	if current == null or current.get("result_next") == null or str(current.get("opponent")) == "local":
+		return
+	current.result_next = true
+	var rival := str(current.get("live_rival"))
+	if rival == "":
+		rival = "Club AI" if str(current.get("opponent")) == "ai" else "Rival"
+	var mine: int = current._your_points()
+	var theirs: int = current._their_points()
+	last_night = {
+		"won": you_won, "you": mine, "them": theirs,
+		"rival": rival, "rival_bowl": current._bowl_ident(1 - current._you_side()),
+		"rated": true, "before": profile.club_rating, "after": profile.club_rating, "delta": 0,
+		"closest": current.closest_bowl, "touchers": current._touchers_this_match, "best_end": current.best_end,
+		"career": bool(current.get("career_play")), "back": return_screen,
+	}
+
+
+## The rating belongs to the club. Tell it, now or when there is a signal.
+func _tell_club(you_won: bool) -> void:
+	if current == null or menu == null:
+		return
+	var who := str(current.get("opponent"))
+	if who == "live":
+		if menu.live_net != null:
+			menu.live_net.send_match_result(current._your_points(), current._their_points())
+	elif who == "ai":
+		profile.owe_club(_obj_int(current, "difficulty", 1), you_won)
+		menu.send_owed_club()
+	if not menu.ranked.standing.has("week_left") and menu.has_method("post_rating"):
+		# A club server from before the league only knows the card.
+		menu.post_rating()
 
 
 func _on_goal() -> void:
@@ -1094,6 +1165,7 @@ func _on_goal() -> void:
 
 
 func _on_match(you_won: bool) -> void:
+	_start_night(you_won)
 	if current != null and bool(current.get("live_play")):
 		var rival := str(current.get("live_rival"))
 		if rival == "":
@@ -1133,8 +1205,7 @@ func _on_match(you_won: bool) -> void:
 			if bool(current.get("career_play")):
 				_note_career_result(you_won)
 		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
-	if menu != null and menu.has_method("post_rating"):
-		menu.post_rating()
+	_tell_club(you_won)
 
 
 func _note_career_result(you_won: bool) -> void:
@@ -1149,6 +1220,13 @@ func _note_career_result(you_won: bool) -> void:
 			break
 	if fixture.is_empty():
 		return
+	if not last_night.is_empty():
+		var ask: Dictionary = CareerAsks.of(season, fixture)
+		last_night["ask"] = str(ask["title"])
+		last_night["ask_done"] = CareerAsks.met(str(ask["id"]), last_night)
+		last_night["ask_gold"] = CareerAsks.GOLD
+		if bool(last_night["ask_done"]):
+			profile.pay_ask(CareerAsks.GOLD)
 	profile.note_career(fixture, _obj_int(current, "you_points", 0), _obj_int(current, "them_points", 0), you_won)
 
 

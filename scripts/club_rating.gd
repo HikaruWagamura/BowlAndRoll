@@ -32,8 +32,15 @@ static func expected(you: int, them: int) -> float:
 	return 1.0 / (1.0 + pow(10.0, float(them - you) / 400.0))
 
 
+## Club AI wins stop lifting you here. Past this it takes live games.
+const CLUB_CEILING := 1299
+
+
 static func apply(you: int, them: int, won: bool, live: bool) -> int:
-	return maxi(FLOOR, you + delta(you, them, won, live))
+	var next := maxi(FLOOR, you + delta(you, them, won, live))
+	if not live and won:
+		next = maxi(you, mini(next, CLUB_CEILING))
+	return next
 
 
 static func delta(you: int, them: int, won: bool, live: bool) -> int:

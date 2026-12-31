@@ -107,12 +107,6 @@ var board_mark: Label
 var board_recent: Label
 var friend_code: Label
 var nav: Control
-var nav_row: HBoxContainer
-var nav_glow: ColorRect
-var nav_icons: Array = []
-var nav_captions: Array = []
-var nav_buttons: Array = []
-var nav_glyphs: Array = []
 var match_chips: Array = []
 var skill_chips: Array = []
 var match_kicker: Label
@@ -268,6 +262,22 @@ const ClubCareer := preload("res://scripts/career.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const TouchScrollScript := preload("res://scripts/touch_scroll.gd")
+const RankedData := preload("res://scripts/premium/ranked_data.gd")
+const NavBar := preload("res://scripts/premium/nav_bar.gd")
+const ResultLayer := preload("res://scripts/premium/result_layer.gd")
+const PREMIUM_PAGES := {
+	"home": preload("res://scripts/premium/home_screen.gd"),
+	"rankings": preload("res://scripts/premium/board_screen.gd"),
+	"rank_home": preload("res://scripts/premium/rank_screen.gd"),
+	"ranks": preload("res://scripts/premium/ranks_screen.gd"),
+	"career": preload("res://scripts/premium/career_screen.gd"),
+	"career_table": preload("res://scripts/premium/career_table_screen.gd"),
+}
+## Pages that keep the tab bar.
+const HUB_PAGES: PackedStringArray = ["home", "rankings", "rank_home", "career", "career_table", "profile", "customise", "shop", "settings"]
+var ranked
+var result_layer
+var premium := {}
 const LIVE_SEARCH_WAIT := 7.5
 const LIVE_SPIN_CARDS := 5.6
 const LIVE_SPIN_ACCEL := 7.6
@@ -434,12 +444,14 @@ func setup(player_profile) -> void:
 	_build_setup()
 	_build_lobby()
 	_build_simple_pages()
+	_build_premium()
 	_build_nav()
 	_build_choice_layer()
 	_build_online_layer()
 	_build_live_layer()
 	_build_invite_layer()
 	_build_face_layer()
+	_build_result_layer()
 	_build_identity_layer()
 	_build_toast()
 	_build_starting()
@@ -530,8 +542,9 @@ func _show(next: String) -> void:
 	for key in pages.keys():
 		var page := pages[key] as Control
 		page.visible = str(key) == next
-	var hub := next == "home" or next == "profile" or next == "customise" or next == "shop" or next == "settings"
-	nav.visible = hub
+	nav.visible = next in HUB_PAGES
+	if result_layer != null:
+		result_layer.visible = false
 	var keep_live := next == "friends" or next == "lobby"
 	var wheel_up := live_layer != null and live_layer.visible and (
 		live_searching or live_spin_phase == "spin" or live_spin_phase == "land" or live_spin_phase == "locked"
@@ -560,6 +573,7 @@ func _show(next: String) -> void:
 		_paint_friends()
 	if next == "rankings":
 		_paint_rating_board(_local_board_payload())
+	if next == "rankings" or next == "rank_home" or next == "home":
 		_request_rating_board()
 	_sync_identity()
 	if next == "career":
@@ -617,14 +631,11 @@ func _layout_shell() -> void:
 	if starting != null:
 		_layout_starting(view, pad)
 	if nav != null:
-		nav.size = Vector2(wide - 28.0, 104.0)
-		nav.position = Vector2(14.0, tall - pad.y - 104.0)
-		if nav_glow != null:
-			nav_glow.position = Vector2(28.0, 2.0)
-			nav_glow.size = Vector2(nav.size.x - 56.0, 3.0)
-		if nav_row != null:
-			nav_row.position = Vector2(8.0, 8.0)
-			nav_row.size = Vector2(nav.size.x - 16.0, 90.0)
+		# The bar reaches the bottom edge and stands its tabs above the
+		# home indicator.
+		var nav_tall := 80.0 * 540.0 / 390.0 + pad.y
+		nav.position = Vector2(0.0, tall - nav_tall)
+		nav.size = Vector2(wide, nav_tall)
 	if toast != null:
 		toast.position = Vector2(40.0, maxf(80.0, nav.position.y - 56.0))
 		toast.size = Vector2(wide - 80.0, 48.0)
@@ -665,7 +676,10 @@ func _layout_shell() -> void:
 			# Floor is the screen so the wash fills; SHRINK_BEGIN lets
 			# shop / settings / career grow past that and actually scroll.
 			panel.custom_minimum_size = Vector2(wide, tall)
-	_layout_home(view, pad)
+	for page in premium.values():
+		page.relayout(view, pad)
+	if result_layer != null:
+		result_layer.relayout(view, pad)
 	_layout_live(view, pad)
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
@@ -2345,6 +2359,12 @@ func _play_career_week() -> void:
 
 
 func _sync_career() -> void:
+	_sync_career_labels()
+	if screen == "career" or screen == "career_table":
+		_redraw_premium()
+
+
+func _sync_career_labels() -> void:
 	if profile == null:
 		return
 	var season: Dictionary = ClubCareer.skip_idle_weeks(profile.season())
@@ -3073,66 +3093,76 @@ func _build_settings() -> void:
 
 
 func _build_nav() -> void:
-	nav = Panel.new()
-	nav.position = Vector2(14, 842)
-	nav.size = Vector2(512, 104)
-	nav.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.10, 0.24, 0.78), GOLD, 2, 28, 0, 1.8, Color(0, 0, 0, 0.42)))
+	nav = NavBar.new()
 	root.add_child(nav)
-	nav_glow = ColorRect.new()
-	nav_glow.position = Vector2(28, 2)
-	nav_glow.size = Vector2(456, 3)
-	nav_glow.color = GOLD_GLOW
-	nav_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nav.add_child(nav_glow)
-	nav_row = HBoxContainer.new()
-	nav_row.position = Vector2(8, 8)
-	nav_row.size = Vector2(496, 90)
-	nav_row.add_theme_constant_override("separation", 2)
-	nav.add_child(nav_row)
-	_nav_item(nav_row, "home", "HOME", "🏠")
-	_nav_item(nav_row, "profile", "ME", "😎")
-	_nav_item(nav_row, "customise", "BOWLS", "🎳")
-	_nav_item(nav_row, "shop", "SHOP", "🛍️")
-	_nav_item(nav_row, "settings", "GEAR", "⚙️")
+	nav.attach(_on_tab)
 
 
-func _nav_item(row: HBoxContainer, ident: String, caption: String, glyph: String) -> void:
-	var button := Button.new()
-	button.text = ""
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0, 90)
-	_paint_button(button, Color(0, 0, 0, 0), Color(0, 0, 0, 0), CREAM, 18, 0)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 2)
-	var stack := Control.new()
-	stack.custom_minimum_size = Vector2(52, 52)
-	stack.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon := Stamp.new()
-	icon.kind = ident
-	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(icon)
-	var face := _glyph(glyph, 26)
-	face.set_anchors_preset(Control.PRESET_FULL_RECT)
-	face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stack.add_child(face)
-	var label := _label(caption, 11, MUTED, bold_font)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(stack)
-	box.add_child(label)
-	button.add_child(box)
-	button.pressed.connect(_show.bind(ident))
-	row.add_child(button)
-	nav_icons.append(icon)
-	nav_captions.append(label)
-	nav_buttons.append(button)
-	nav_glyphs.append(face)
+func _on_tab(ident: String) -> void:
+	_tap()
+	_show(ident)
+
+
+## The pages drawn by scripts/premium. Each takes the place of the page that
+## had its name, and the old one stays built only for the labels it feeds.
+func _build_premium() -> void:
+	ranked = RankedData.new()
+	ranked.profile = profile
+	for ident in PREMIUM_PAGES:
+		if pages.has(ident):
+			var before := pages[ident] as Control
+			before.visible = false
+			pages.erase(ident)
+			before.name = "Before_%s" % ident
+		var page = PREMIUM_PAGES[ident].new()
+		page.name = "Premium_%s" % ident
+		page.visible = false
+		root.add_child(page)
+		page.attach(self)
+		premium[ident] = page
+		pages[ident] = page
+	if career_sheet != null:
+		# The settings sheet lived inside the old career page.
+		career_sheet.get_parent().remove_child(career_sheet)
+		root.add_child(career_sheet)
+		career_sheet.z_index = 6
+
+
+func _build_result_layer() -> void:
+	result_layer = ResultLayer.new()
+	result_layer.name = "ResultLayer"
+	result_layer.visible = false
+	root.add_child(result_layer)
+	result_layer.attach(self)
+
+
+func _redraw_premium() -> void:
+	if premium.has(screen):
+		premium[screen].rebuild()
+
+
+func _open_play() -> void:
+	_tap()
+	_open_setup("classic")
+
+
+## Ranked is a live game to seven, the same for everybody.
+func _play_ranked() -> void:
+	_quick_live()
+
+
+func show_result(night: Dictionary, again: Callable) -> void:
+	nav.visible = false
+	result_layer.open(night, again)
+
+
+## Games against the club that it has not counted yet.
+func send_owed_club() -> void:
+	if profile == null or live_net == null or profile.owed_club.is_empty() or not live_net.connected():
+		return
+	live_net.send_club_results(profile.owed_club)
+	profile.owed_club = []
+	profile.save_profile()
 
 
 func _build_choice_layer() -> void:
@@ -6286,6 +6316,7 @@ func _ensure_live_net() -> void:
 	live_net.name_free.connect(_on_name_free)
 	live_net.standing_ready.connect(_on_standing)
 	live_net.board_ready.connect(_on_board)
+	live_net.rated.connect(_on_rated)
 	_sign_live_net()
 
 
@@ -6674,21 +6705,45 @@ func post_rating() -> void:
 func _request_rating_board() -> void:
 	_ensure_live_net()
 	if live_net != null:
-		live_net.request_board()
+		live_net.request_board(Array(profile.friends) if profile != null else [])
 
 
 func _on_standing(card: Dictionary) -> void:
 	if profile == null:
 		return
+	ranked.take_standing(card)
 	profile.apply_server_card(card)
+	_take_league_prize(card)
+	send_owed_club()
 	_sync_identity()
+	_redraw_premium()
 	if screen == "rankings":
 		var payload := last_board if not last_board.is_empty() else _local_board_payload()
 		_paint_rating_board(payload)
 
 
+func _take_league_prize(card: Dictionary) -> void:
+	var prize: Variant = card.get("prize", null)
+	if typeof(prize) != TYPE_DICTIONARY:
+		return
+	var gold: int = profile.take_prize(prize)
+	if gold > 0:
+		_toast("You finished %s last week. %d gold" % [ClubCareer._ordinal(int(prize.get("place", 1))), gold])
+	# Tell the club either way, so a prize already taken is not offered again.
+	live_net.claim_prize(str(prize.get("week", "")))
+
+
+## The club has settled a match both phones agreed on.
+func _on_rated(change: Dictionary) -> void:
+	if result_layer != null:
+		result_layer.correct(int(change.get("after", 0)), int(change.get("delta", 0)))
+	_request_rating_board()
+
+
 func _on_board(msg: Dictionary) -> void:
 	last_board = msg
+	ranked.take_board(msg)
+	_redraw_premium()
 	_index_standings(msg)
 	_paint_rating_board(msg)
 	_paint_friends()
@@ -7655,18 +7710,8 @@ func _paint_challenges() -> void:
 
 
 func _paint_nav(current: String) -> void:
-	for i in nav_icons.size():
-		var icon: Stamp = nav_icons[i]
-		var caption := nav_captions[i] as Label
-		var lit := icon.kind == current
-		icon.set_lit(lit)
-		caption.add_theme_color_override("font_color", CREAM if lit else Color("#7A9BC4"))
-		if i < nav_glyphs.size():
-			nav_glyphs[i].modulate = Color(1, 1, 1, 1.0 if lit else 0.72)
-		if i < nav_buttons.size():
-			var fill := Color(0.12, 0.32, 0.78, 0.38) if lit else Color(0, 0, 0, 0)
-			var border := GOLD if lit else Color(0, 0, 0, 0)
-			_paint_button(nav_buttons[i], fill, border, CREAM, 18, 0)
+	if nav != null and ranked != null:
+		nav.paint(current, RankedData.tier(ranked.rating()), profile.bowl_ident(), _safe_pad().y)
 
 
 func _initial() -> String:

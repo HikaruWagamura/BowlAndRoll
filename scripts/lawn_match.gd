@@ -17,6 +17,7 @@ const Honours := preload("res://scripts/honours.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
+const MatchMoments := preload("res://scripts/premium/match_moments.gd")
 
 var disc
 var ui
@@ -46,6 +47,12 @@ var team_names := PackedStringArray()
 var _holder_mid := -1
 var _ends_won_run := 0
 var _touchers_this_match := 0
+## Kept for the result screen, always from this phone's side.
+var closest_bowl := -1.0
+var best_end := 0
+## Set by main when the result screen will follow the match.
+var result_next := false
+var moments
 var shot_token := 0
 var delivering_jack := true
 var hand_sign := -1.0
@@ -194,6 +201,10 @@ func _ready() -> void:
 		ui.special_picked.connect(_on_special_picked)
 	if ui.has_signal("emoji_sent"):
 		ui.emoji_sent.connect(_on_emoji_sent)
+	moments = MatchMoments.new()
+	moments.name = "Moments"
+	add_child(moments)
+	moments.setup(self)
 	_wire_shot()
 	_wire_live_club()
 	_lock_portrait_on_device()
@@ -584,6 +595,8 @@ func _begin_ready() -> void:
 	_head_said = false
 	_maybe_head_voice()
 	_maybe_tension_voice()
+	if _is_deciding_bowl():
+		_call_last_bowl()
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -795,6 +808,9 @@ func _new_match() -> void:
 	match_reported = false
 	_ends_won_run = 0
 	_touchers_this_match = 0
+	closest_bowl = -1.0
+	best_end = 0
+	result_next = false
 	_holder_mid = -1
 	player_hand = -1.0
 	player_bias = 0
@@ -812,6 +828,7 @@ func _begin_end() -> void:
 		return
 	_return_token += 1
 	shot_token += 1
+	moments.clear()
 	delivering_jack = true
 	jack_length = 0.0
 	match_complete = false
@@ -1678,6 +1695,12 @@ func _on_disc_shot_started() -> void:
 		throws_left -= 1
 		ui.set_power_ratio(0.0)
 		ui.show_in_motion(_player_label(), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
+		if not distance_play and not solo_play:
+			if _is_deciding_bowl():
+				ui.hide_shout()
+				moments.away()
+			else:
+				moments.clear()
 	feel.release(disc.power_ratio)
 
 
@@ -1687,7 +1710,8 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	feel.contact(speed, hit_jack, hit_bank)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
-		_touchers_this_match += 1
+		if _side() == _you_side():
+			_touchers_this_match += 1
 		_grant_honour("toucher")
 		var said := ""
 		if feel != null and feel.announcer != null:
@@ -1779,6 +1803,9 @@ func _finish_shot(token: int) -> void:
 	score_manager.set_table(distances)
 	var disc_distance := _distance(rest_pos, jack_pos)
 	_check_draw(disc_distance, bowl_ditched)
+	moments.rest(disc_distance, bowl_ditched and not thrown.is_toucher, thrown.is_toucher)
+	if thrown.side == _you_side() and _bowl_is_live(thrown) and (closest_bowl < 0.0 or disc_distance < closest_bowl):
+		closest_bowl = disc_distance
 	var closest: float = score_manager.get_closest_distance()
 	var jack_moved: bool = jack_pos.distance_to(jack_home) > 0.2
 	ui.set_power_ratio(0.0)
@@ -1817,6 +1844,8 @@ func _finish_shot(token: int) -> void:
 			you_points += shots
 		elif holder == 1:
 			them_points += shots
+		if holder == _you_side():
+			best_end = maxi(best_end, shots)
 		match_complete = _is_match_over()
 		if match_complete and not match_reported and you_points != them_points:
 			match_reported = true
@@ -1834,6 +1863,7 @@ func _finish_shot(token: int) -> void:
 		var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 		ui.show_end_summary(end_number, holder_name, shots, closest, _score_line(), match_complete)
 		_open_end_reveal()
+		_after_summary(count)
 		if gesture != null:
 			gesture.busy()
 		if cheered:
@@ -1934,6 +1964,7 @@ func _clear_spot(spot: Vector3) -> Vector3:
 func _count_end() -> Dictionary:
 	var jack_pos: Vector3 = jack.global_position
 	var nearest := [-1.0, -1.0]
+	var bodies := [null, null]
 	for body in settled:
 		body.set_scoring(false)
 		if not _bowl_is_live(body):
@@ -1942,6 +1973,7 @@ func _count_end() -> Dictionary:
 		var side := int(body.side)
 		if nearest[side] < 0.0 or dist < nearest[side]:
 			nearest[side] = dist
+			bodies[side] = body
 	var closest := -1.0
 	if nearest[0] >= 0.0 and nearest[1] >= 0.0:
 		closest = minf(nearest[0], nearest[1])
@@ -1965,7 +1997,7 @@ func _count_end() -> Dictionary:
 			if limit < 0.0 or dist + 0.01 < limit:
 				body.set_scoring(true)
 				shots += 1
-	return {"side": holder, "shots": shots, "closest": closest}
+	return {"side": holder, "shots": shots, "closest": closest, "nearest": nearest, "bodies": bodies}
 
 
 func _check_draw(distance: float, ditched: bool) -> void:
@@ -2069,6 +2101,73 @@ func _note_end_honours(shots: int, holder: int, jack_moved: bool) -> void:
 	if jack_moved:
 		_grant_honour("drive")
 	_holder_mid = -1
+
+
+## Your last bowl of an end that can settle the match.
+func _is_deciding_bowl() -> bool:
+	if delivering_jack or distance_play or solo_play or match_complete:
+		return false
+	if _computer_turn() or _waiting_live() or throws_left > player_count:
+		return false
+	if _player_bowls_left() > 1:
+		return false
+	return _is_last_end_now() or _is_match_point_now()
+
+
+func _call_last_bowl() -> void:
+	var holder := int(_count_end().get("side", -1))
+	var line := "Nobody is holding shot"
+	if holder == _side():
+		line = "You hold shot. Make it safe"
+	elif holder >= 0:
+		line = "%s holds shot. Beat it" % _side_name(holder)
+	var mine := _your_points()
+	var theirs := _their_points()
+	var score := "Level at %d all" % mine
+	if mine > theirs:
+		score = "You lead %d to %d" % [mine, theirs]
+	elif theirs > mine:
+		score = "You trail %d to %d" % [mine, theirs]
+	if opponent == "local":
+		score = _score_line()
+	moments.last_bowl(line, score)
+	if feel != null:
+		feel.tension()
+
+
+## The colour a side has on the green, as the kit names it.
+func _bowl_ident(side: int) -> String:
+	if side == 1:
+		return "royal"
+	var holder = get_tree().root.get_meta("flickdisc_profile", null)
+	if _you_side() == 0 and holder != null and holder.has_method("bowl_ident"):
+		return holder.bowl_ident()
+	return "red"
+
+
+func _after_summary(count: Dictionary) -> void:
+	var caption := "Next end"
+	if match_complete:
+		caption = "See the result" if result_next else "New match"
+		if result_next:
+			ui.next_button.text = "SEE RESULT"
+			ui.reset_button.visible = false
+	if not MatchMoments.too_close(count) or rink == null or not jack.visible:
+		moments.clear()
+		return
+	var mine := _your_points()
+	var theirs := _their_points()
+	var after := "Level at %d all" % mine
+	if match_complete:
+		after = "It finishes %d to %d" % [maxi(mine, theirs), mini(mine, theirs)]
+	elif mine > theirs:
+		after = "You now lead %d to %d" % [mine, theirs]
+	elif theirs > mine:
+		after = "%s leads %d to %d" % [_them_label(), theirs, mine]
+	ui.summary.visible = false
+	ui.next_button.visible = false
+	ui.reset_button.visible = false
+	moments.measure(count, _you_side(), _them_label(), after, caption, _on_next_level_requested)
 
 
 func _paint_scoreboard() -> void:
@@ -2243,6 +2342,8 @@ func _apply_live_skip() -> void:
 		you_points += shots
 	elif holder == 1:
 		them_points += shots
+	if holder == _you_side():
+		best_end = maxi(best_end, shots)
 	match_complete = _is_match_over()
 	if match_complete and not match_reported and you_points != them_points:
 		match_reported = true
@@ -2256,6 +2357,7 @@ func _apply_live_skip() -> void:
 	var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 	ui.show_end_summary(end_number, holder_name, shots, float(count.get("closest", -1.0)), _score_line(), match_complete)
 	_open_end_reveal()
+	_after_summary(count)
 
 
 func _play_computer(token: int) -> void:
@@ -4573,6 +4675,9 @@ func _on_next_level_requested() -> void:
 		_begin_solo()
 		return
 	if match_complete:
+		if result_next:
+			ui.leave_requested.emit()
+			return
 		_new_match()
 		return
 	end_number += 1

@@ -68,38 +68,30 @@ export function rollMonth(record, date = new Date()) {
   return record;
 }
 
+// A phone that has never been rated here may bring the rating it already
+// earned before the club kept score. That happens once, and it cannot open
+// above SEED_CEILING. After that the club works the rating out itself and
+// nothing a phone says about its own rating, wins, or games is believed.
+export const SEED_CEILING = 1299;
+
 export function adoptCard(record, card, date = new Date()) {
   rollMonth(record, date);
-  record.games = clampInt(record.games, 0, 100000);
-  record.wins = clampInt(record.wins, 0, 100000);
-  record.losses = clampInt(record.losses, 0, 100000);
-  record.month_wins = clampInt(record.month_wins, 0, 100000);
-  record.month_losses = clampInt(record.month_losses, 0, 100000);
-  record.month_games = clampInt(record.month_games, 0, 100000);
+  for (const key of ["games", "wins", "losses", "month_wins", "month_losses", "month_games"]) {
+    record[key] = clampInt(record[key], 0, 100000);
+  }
   if (record.games <= 0) {
     record.rating = START;
   }
-
-  if (!card || typeof card !== "object") {
+  if (record.rated || !card || typeof card !== "object") {
     record.rated = true;
     return record;
   }
-
   const games = clampInt(card.games, 0, 100000);
-  if (record.rated && games <= record.games) {
-    return record;
-  }
-
   record.games = games;
-  record.wins = clampInt(card.wins, 0, 100000);
-  record.losses = clampInt(card.losses, 0, 100000);
-  record.rating = games <= 0 ? START : clampInt(card.rating, FLOOR, 4000);
+  record.wins = games <= 0 ? 0 : clampInt(card.wins, 0, 100000);
+  record.losses = games <= 0 ? 0 : clampInt(card.losses, 0, 100000);
+  record.rating = games <= 0 ? START : clampInt(card.rating, FLOOR, SEED_CEILING);
   record.rated = true;
-  if (String(card.month || "") === record.month) {
-    record.month_wins = clampInt(card.month_wins, 0, 100000);
-    record.month_losses = clampInt(card.month_losses, 0, 100000);
-    record.month_games = clampInt(card.month_games, 0, 100000);
-  }
   return record;
 }
 

@@ -8,6 +8,19 @@ extends Node
 const CrowdScript := preload("res://scripts/crowd.gd")
 const AnnouncerScript := preload("res://scripts/announcer.gd")
 const MUSIC_FOLDER := "res://assets/audio/music"
+const PREMIUM := {
+	"release": preload("res://assets/audio/sfx/premium/release.wav"),
+	"soft": preload("res://assets/audio/sfx/premium/soft.wav"),
+	"hit": preload("res://assets/audio/sfx/premium/hard.wav"),
+	"jack": preload("res://assets/audio/sfx/premium/jack.wav"),
+	"bank": preload("res://assets/audio/sfx/premium/bank.wav"),
+	"good": preload("res://assets/audio/sfx/premium/good.wav"),
+	"tension": preload("res://assets/audio/sfx/premium/tension.wav"),
+	"rankup": preload("res://assets/audio/sfx/premium/rankup.wav"),
+}
+const GRASS := preload("res://assets/audio/sfx/premium/roll.wav")
+## Bowls that lie touching report a contact every frame. One knock each.
+const KNOCK_GAP_MS := 70
 const MUSIC_FILES := ["bgm_01.mp3", "bgm_02.mp3", "bgm_03.mp3"]
 
 var roll_amount := 0.0
@@ -18,6 +31,7 @@ var _roll: AudioStreamPlayer
 var _streams := {}
 var _real := {}
 var _last_aim_bucket := -1
+var _last_knock := -1000
 var voice
 var crowd
 var announcer
@@ -36,7 +50,11 @@ func _ready() -> void:
 	_roll = AudioStreamPlayer.new()
 	# A baked loop, not a live generator. The generator underran into a
 	# crank every time the camera jumped to the head.
-	_roll.stream = _make_grass_loop()
+	var grass := GRASS.duplicate() as AudioStreamWAV
+	grass.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	grass.loop_begin = 0
+	grass.loop_end = int(grass.get_length() * grass.mix_rate)
+	_roll.stream = grass
 	_roll.volume_db = -80.0
 	add_child(_roll)
 	_streams["release"] = _make_whoosh()
@@ -51,6 +69,8 @@ func _ready() -> void:
 	_streams["clap"] = _make_ting(1760.0, 0.14)
 	_streams["sparkle"] = _make_ting(2349.3, 0.16)
 	_streams["cheer"] = _make_bing()
+	for key in PREMIUM:
+		_streams[key] = PREMIUM[key]
 	_load_sfx()
 	voice = null
 	crowd = CrowdScript.new()
@@ -80,7 +100,9 @@ func set_roll(speed_ratio: float) -> void:
 	unlock()
 	if _roll == null:
 		return
-	_roll.volume_db = lerpf(-38.0, -30.0, roll_amount)
+	# A bowl you can hear, that falls away and drops in pitch as it dies.
+	_roll.volume_db = lerpf(-24.0, -9.0, sqrt(ratio)) + _game_gain_db()
+	_roll.pitch_scale = lerpf(0.72, 1.25, sqrt(ratio))
 	if not _roll.playing:
 		_roll.play()
 
@@ -120,7 +142,7 @@ func aim(power_ratio: float) -> void:
 func release(power_ratio: float) -> void:
 	unlock()
 	_last_aim_bucket = -1
-	_play("release", lerpf(1.08, 0.88, power_ratio), -10.0)
+	_play("release", lerpf(1.08, 0.92, power_ratio), lerpf(-9.0, -4.0, power_ratio))
 	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
@@ -131,12 +153,18 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 		toucher()
 		return
 	elif hit_bank:
-		_play("bank", lerpf(1.2, 0.8, amount), -12.0)
+		_play("bank", lerpf(1.12, 0.92, amount), lerpf(-14.0, -5.0, amount))
 		_vibrate(int(round(lerpf(10.0, 22.0, amount))))
 	else:
-		# Keep the tiny synth knock. The recorded hit.wav plus crowd on
-		# contact stacked into a jangle while bowls stayed touching.
-		_play("hit", lerpf(1.35, 0.78, amount), -9.0)
+		var now := Time.get_ticks_msec()
+		if now - _last_knock < KNOCK_GAP_MS:
+			return
+		_last_knock = now
+		# A kiss and a clash are different sounds, not one sound louder.
+		if speed < 2.2:
+			_play("soft", randf_range(0.96, 1.05), lerpf(-16.0, -7.0, clampf(speed / 2.2, 0.0, 1.0)))
+		else:
+			_play("hit", randf_range(0.96, 1.04), lerpf(-9.0, -2.0, amount))
 		_vibrate(int(round(lerpf(14.0, 34.0, amount))))
 		if speed > 5.4:
 			rib("smash", true)
@@ -149,12 +177,32 @@ func contact(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 
 func toucher() -> String:
 	unlock()
+	_play("jack", randf_range(0.98, 1.03), -4.0)
 	crowd_toucher()
 	# Commentator is the announcer bank. HUD still says TOUCHER.
 	var extra := rib("jack", true)
 	result_ting(3)
 	_vibrate_pattern(16, 36, 22)
 	return extra if extra != "" else "toucher"
+
+
+## Your last bowl of a deciding end.
+func tension() -> void:
+	unlock()
+	_play("tension", 1.0, -6.0)
+	_vibrate_pattern(22, 110, 34)
+
+
+func rank_up() -> void:
+	unlock()
+	_play("rankup", 1.0, -3.0)
+	_vibrate_pattern(24, 60, 48)
+
+
+## Shot bowl, close in.
+func good() -> void:
+	unlock()
+	_play("good", 1.0, -9.0)
 
 
 func praise(level: int, skippable: bool = false) -> String:
