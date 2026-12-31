@@ -100,7 +100,7 @@ func _play(g) -> void:
 				say("NEXT END")
 				g._on_next_level_requested()
 			continue
-		if g._my_live_turn() and not g.disc.shot_in_progress and str(g.gesture.phase) == "ready":
+		if g._my_live_turn() and not g.disc.shot_in_progress and str(g.gesture.phase) != "busy":
 			shot += 1
 			if plan == "leave" and who == "Bob" and shot == 2:
 				say("HANGS UP")
