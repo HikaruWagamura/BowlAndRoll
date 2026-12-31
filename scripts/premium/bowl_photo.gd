@@ -58,7 +58,7 @@ func _build() -> void:
 	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.90, 0.92, 1.0)
-	env.ambient_light_energy = 0.95
+	env.ambient_light_energy = 1.5
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	air.environment = env
 	_room.add_child(air)

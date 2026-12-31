@@ -20,11 +20,18 @@ static func draw(on: CanvasItem, from: Vector2, to: Vector2, bulge: float, thick
 		var half := thick * 0.5 * lerpf(1.0, 0.42, t)
 		left.append(spots[i] + along.orthogonal() * half)
 		right.append(spots[i] - along.orthogonal() * half)
-	for i in steps:
-		var fade := Color(tint, tint.a * lerpf(0.25, 1.0, smoothstep(0.0, 0.45, float(i) / float(steps))))
-		on.draw_colored_polygon(PackedVector2Array([left[i], left[i + 1], right[i + 1], right[i]]), fade)
-		on.draw_line(left[i], left[i + 1], Color(fade, fade.a * 0.6), 0.7, true)
-		on.draw_line(right[i], right[i + 1], Color(fade, fade.a * 0.6), 0.7, true)
+	# One shape with one outline, so there are no joins to see.
+	var shades := PackedColorArray()
+	for i in steps + 1:
+		shades.append(Color(tint, tint.a * lerpf(0.12, 1.0, smoothstep(0.0, 0.5, float(i) / float(steps)))))
+	var shape := left.duplicate()
+	var paint := shades.duplicate()
+	for i in range(steps, -1, -1):
+		shape.append(right[i])
+		paint.append(shades[i])
+	on.draw_polygon(shape, paint)
+	on.draw_polyline_colors(left, shades, 0.9, true)
+	on.draw_polyline_colors(right, shades, 0.9, true)
 	on.draw_circle(to + Vector2(0.0, jack * 0.35), jack * 1.05, Color(0, 0, 0, 0.35), true, -1.0, true)
 	on.draw_circle(to, jack, Color(0.80, 0.83, 0.90), true, -1.0, true)
 	on.draw_circle(to - Vector2(jack, jack) * 0.16, jack * 0.78, Color.WHITE, true, -1.0, true)
