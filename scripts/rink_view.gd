@@ -41,6 +41,8 @@ var _overview_look := Vector3(0.0, 0.0, -22.0)
 var _overview_pan := Vector2.ZERO
 var _reveal_span := 8.0
 var _reveal_near := 6.5
+## Above zero the camera comes right down over the jack for the tape.
+var _reveal_reach := 0.0
 var _aiming := false
 var _shot_pos := Vector3(0.0, 0.0, -4.0)
 var _shot_vel := Vector3.ZERO
@@ -662,7 +664,10 @@ func _build_rain() -> void:
 	rain.name = "Rain"
 	rain.amount = 240
 	rain.lifetime = 0.72
-	rain.preprocess = 0.4
+	# Preprocess filled the sky with cyan streaks on the first frame.
+	# Rain fades in as it falls, so a wet match does not flash blue.
+	rain.preprocess = 0.0
+	rain.explosiveness = 0.0
 	rain.visibility_aabb = AABB(Vector3(-18.0, -4.0, FAR_Z - 4.0), Vector3(36.0, 28.0, LENGTH + 12.0))
 	rain.position = Vector3(0.0, 14.0, FAR_Z * 0.45)
 	var mesh := BoxMesh.new()
@@ -804,6 +809,10 @@ func _process(delta: float) -> void:
 			var lift := clampf(_reveal_span * 1.08, 7.4, 15.5)
 			var back := clampf(maxf(_reveal_span * 0.82, _reveal_near), 6.2, 14.0)
 			goal_pos = look + Vector3(0.0, lift, back)
+			if _reveal_reach > 0.0:
+				lift = _reveal_reach * 0.88
+				back = _reveal_reach * 0.47
+				goal_pos = look + Vector3(0.0, lift, back)
 			goal_look = look + Vector3(0.0, 0.06, 0.0)
 			goal_fov = 46.0
 			response = 3.2
@@ -968,6 +977,13 @@ func enter_reveal(center: Vector3, span: float, near_pad: float = 6.5) -> void:
 	_overview_pan = Vector2.ZERO
 	_reveal_span = clampf(span, 7.0, 16.0)
 	_reveal_near = clampf(near_pad, 6.0, 14.0)
+	_reveal_reach = 0.0
+
+
+## Close enough to read the tape. metres is the longer of the two measures.
+func enter_measure(at: Vector3, metres: float) -> void:
+	enter_reveal(at, 7.0)
+	_reveal_reach = clampf((metres * 2.3 + 0.75) / 0.4, 3.2, 14.0)
 
 
 func pan_overview(delta_xz: Vector2) -> void:
@@ -988,10 +1004,24 @@ func reset_view() -> void:
 	_head_gap = 0.0
 	_shot_live = false
 	_aiming = false
-	_cam_ready = false
 	overview = false
 	reveal = false
 	_overview_pan = Vector2.ZERO
+	# Snap the idle mat so the first frame is the green, not a sky flash
+	# while _cam_ready is still false.
+	var idle_look := 36.0 if LENGTH > 200.0 else 18.0
+	_cam_pos = Vector3(0.0, 0.62, _mat.z + 2.1)
+	_cam_look = Vector3(_mat.x * 0.12, 0.15, _mat.z - idle_look)
+	_cam_fov = 42.0
+	_cam_ready = true
+	if _camera == null:
+		return
+	_camera.current = true
+	_camera.position = _cam_pos
+	_camera.fov = _cam_fov
+	var toward := _cam_look - _cam_pos
+	if toward.length() > 0.5:
+		_camera.look_at(_cam_look, Vector3.UP)
 
 
 func _build_grounds() -> void:

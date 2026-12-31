@@ -4,10 +4,12 @@ extends Node3D
 ## Topgolf-style bowls range. Behind-the-bowl camera, mixed patches, banks, water.
 
 const SURFACE_Y := 0.0
-const FOLLOW_Y := 8.5
-const FOLLOW_BACK := 12.0
-const FOLLOW_AHEAD := 15.0
-const FOLLOW_FOV := 42.0
+## Idle sit: closer and lower than the old map view, but not the lawn
+## match close-up. Bowl sits up the frame so a full pull has grass under it.
+const FOLLOW_Y := 0.92
+const FOLLOW_BACK := 2.45
+const FOLLOW_AHEAD := 7.2
+const FOLLOW_FOV := 48.0
 const PAINT_LIFT := 0.008
 const PAINT_THICK := 0.01
 
@@ -19,6 +21,7 @@ var NEAR_Z := 6.0
 var FAR_Z := -72.0
 var chase := true
 var pose_lock := false
+var drop_fast := false
 var water_spots: Array = []
 var sand_spots: Array = []
 var tree_spots: Array = []
@@ -35,9 +38,9 @@ var _white_line: StandardMaterial3D
 var _gold: StandardMaterial3D
 var _leaf_mats: Array[StandardMaterial3D] = []
 var _trunk_mat: StandardMaterial3D
-var _cam_pos := Vector3(0.0, 8.5, 8.8)
-var _cam_look := Vector3(0.0, 0.20, -18.2)
-var _cam_fov := 42.0
+var _cam_pos := Vector3(0.0, 0.92, -0.75)
+var _cam_look := Vector3(0.0, 0.18, -10.4)
+var _cam_fov := 48.0
 var _cam_ready := false
 var _shot_pos := Vector3.ZERO
 var _shot_live := false
@@ -155,6 +158,7 @@ func reset_view() -> void:
 	_shot_live = false
 	_aiming = false
 	_cam_ready = false
+	drop_fast = false
 	_mat = tee
 	_head = Vector3(0.0, 0.0, FAR_Z * 0.55)
 	_shot_pos = tee
@@ -165,7 +169,7 @@ func _follow_pos() -> Vector3:
 
 
 func _follow_look() -> Vector3:
-	return Vector3(0.0, 0.18, tee.z - FOLLOW_AHEAD)
+	return Vector3(0.0, 0.16, tee.z - FOLLOW_AHEAD)
 
 
 func _overview_pos() -> Vector3:
@@ -182,11 +186,12 @@ func _process(delta: float) -> void:
 	var goal_pos := _follow_pos()
 	var goal_look := _follow_look()
 	var goal_fov := FOLLOW_FOV
-	var response := 4.2
+	var response := 4.6
 	if not chase:
 		goal_pos = _overview_pos()
 		goal_look = _overview_look()
 		goal_fov = 48.0
+		response = 5.0
 	if _head_hold:
 		goal_pos = _head + Vector3(0.0, 6.4, 11.0)
 		goal_look = _head + Vector3(0.0, 0.12, -5.0)
@@ -194,15 +199,19 @@ func _process(delta: float) -> void:
 		response = 2.8
 	elif chase and _shot_live:
 		var cam_x := clampf(_shot_pos.x, -HALF_WIDTH * 0.45, HALF_WIDTH * 0.45)
-		goal_pos = Vector3(cam_x, 7.4, _shot_pos.z + 10.5)
-		goal_look = Vector3(cam_x, 0.16, _shot_pos.z - 20.0)
-		goal_fov = 42.0
+		goal_pos = Vector3(cam_x, 2.8, _shot_pos.z + 4.6)
+		goal_look = Vector3(cam_x, 0.14, _shot_pos.z - 12.0)
+		goal_fov = 46.0
 		response = 3.6
 	elif chase and _aiming and not _shot_live:
 		goal_pos = _follow_pos()
 		goal_look = _follow_look()
 		goal_fov = FOLLOW_FOV
-		response = 3.2
+		response = 3.4
+	if drop_fast and chase and not _shot_live:
+		response = 9.2
+		if _cam_pos.distance_to(_follow_pos()) < 1.15:
+			drop_fast = false
 	goal_pos.y = maxf(goal_pos.y, 0.5)
 	if not _cam_ready:
 		_cam_pos = goal_pos

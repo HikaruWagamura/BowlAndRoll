@@ -17,6 +17,9 @@ signal invite_sent(to_name: String, table: String, options: Dictionary)
 signal invite_failed(reason: String, player: String)
 signal name_free(player: String)
 signal face_ok(player: String)
+signal standing_ready(card: Dictionary)
+signal board_ready(payload: Dictionary)
+signal rated(change: Dictionary)
 
 const CLUB_URL := "wss://bowl-roll-club.fly.dev/ws"
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -28,6 +31,10 @@ var searching := false
 var hosting := false
 var mode := "open"
 var peer_name := ""
+var peer_rating := 1000
+var peer_games := 0
+var peer_wins := 0
+var peer_losses := 0
 var matched := false
 var signed := false
 var last_special := ""
@@ -51,6 +58,13 @@ var _presence_dirty := false
 var _presence_fg := true
 var _presence_match := ""
 var _result_summary := ""
+var _card := {}
+var _pending_card := false
+var _want_board := false
+var _friends: Array = []
+var _report := {}
+var _club_owed: Array = []
+var _claim_week := ""
 
 
 func sign_in(display_name: String, device: String = "") -> void:
@@ -60,7 +74,7 @@ func sign_in(display_name: String, device: String = "") -> void:
 	_named = true
 	_want = true
 	if _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
-		_send({"type": "hello", "name": player_name, "device": device_id})
+		_send(_hello_msg())
 		return
 	_open()
 
@@ -150,6 +164,49 @@ func push_presence(is_foreground: bool, table: String) -> void:
 	_flush_push()
 
 
+func set_card(card: Dictionary) -> void:
+	_card = card
+
+
+func post_card(card: Dictionary) -> void:
+	_card = card
+	_pending_card = true
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+func request_board(friends: Array = []) -> void:
+	_friends = friends
+	_want_board = true
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+## The final score, seen from this phone. The club rates the match when the
+## other phone says the same.
+func send_match_result(you: int, them: int) -> void:
+	_report = {"type": "match_result", "you": you, "them": them}
+	_flush_pending()
+
+
+func send_club_results(owed: Array) -> void:
+	_club_owed = owed.duplicate()
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+func connected() -> bool:
+	return signed and _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN
+
+
+func claim_prize(week: String) -> void:
+	_claim_week = week
+	_flush_pending()
+
+
 func send_match_over(summary: String) -> void:
 	_result_summary = summary.strip_edges()
 	_flush_push()
@@ -217,6 +274,10 @@ func _begin(display_name: String, room: String, next_mode: String, as_host: bool
 	searching = true
 	hosting = as_host
 	peer_name = ""
+	peer_rating = 1000
+	peer_games = 0
+	peer_wins = 0
+	peer_losses = 0
 	matched = false
 	_join_retry = 0.0
 	_pulse = 0.0
@@ -262,7 +323,7 @@ func _process(delta: float) -> void:
 		if not _hello:
 			_hello = true
 			if _named:
-				_send({"type": "hello", "name": player_name, "device": device_id})
+				_send(_hello_msg())
 			if searching:
 				_greet()
 			_flush_pending()
@@ -304,6 +365,23 @@ func _flush_pending() -> void:
 		_send({"type": "invite", "to": _pending_to, "options": _pending_opt})
 		_pending_to = ""
 		_pending_opt = {}
+	if not _report.is_empty() and matched:
+		_send(_report)
+		_report = {}
+	if signed:
+		for row in _club_owed:
+			_send({"type": "club_result", "skill": int(row["skill"]), "won": bool(row["won"])})
+		_club_owed = []
+		if _claim_week != "":
+			_send({"type": "prize_claimed", "week": _claim_week})
+			_claim_week = ""
+	# After the results, so the card that comes back already counts them.
+	if _pending_card:
+		_send({"type": "post_card", "card": _card})
+		_pending_card = false
+	if _want_board:
+		_send({"type": "board", "friends": _friends})
+		_want_board = false
 	_flush_push()
 
 
@@ -314,6 +392,10 @@ func _greet() -> void:
 		_send({"type": "join", "code": code, "name": player_name})
 	else:
 		_send({"type": "search", "name": player_name})
+
+
+func _hello_msg() -> Dictionary:
+	return {"type": "hello", "name": player_name, "device": device_id, "card": _card}
 
 
 func _send(msg: Dictionary) -> void:
@@ -333,7 +415,17 @@ func _read_packet() -> void:
 		signed = true
 		player_name = str(msg.get("name", player_name))
 		signed_in.emit(player_name)
+		if msg.has("standing"):
+			standing_ready.emit(_as_dict(msg.get("standing", {})))
 		_bind_push()
+		_flush_pending()
+	elif kind == "standing":
+		standing_ready.emit(_as_dict(msg.get("standing", {})))
+	elif kind == "rated":
+		standing_ready.emit(_as_dict(msg.get("standing", {})))
+		rated.emit(msg)
+	elif kind == "board":
+		board_ready.emit(msg)
 	elif kind == "name_taken":
 		signed = false
 		name_taken.emit(str(msg.get("name", player_name)))
@@ -382,6 +474,12 @@ func _on_matched(msg: Dictionary) -> void:
 	var role := str(msg.get("role", ""))
 	code = str(msg.get("code", code))
 	peer_name = str(msg.get("peer", "Friend"))
+	peer_rating = int(msg.get("peer_rating", 1000))
+	if peer_rating <= 0:
+		peer_rating = 1000
+	peer_games = int(msg.get("peer_games", 0))
+	peer_wins = int(msg.get("peer_wins", 0))
+	peer_losses = int(msg.get("peer_losses", 0))
 	hosting = role == "host"
 	matched = true
 	searching = false

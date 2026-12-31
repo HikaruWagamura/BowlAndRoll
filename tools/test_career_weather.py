@@ -161,7 +161,7 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertNotIn('_rink_card("RANGE"', MENU)
         self.assertNotIn("▶  PLAY RANGE", MENU)
         self.assertIn("Range is a hub tab, not a PLAY table.", MENU)
-        self.assertIn("Six bowls · gold zones", MENU)
+        self.assertIn("Five bowls · gold zones", MENU)
 
     def test_mid_game_quips_are_off(self) -> None:
         self.assertNotIn("ClubEconomy.EMOJIS.slice(0, 4)", UI)
@@ -205,14 +205,24 @@ class CareerWeatherTests(unittest.TestCase):
 
     def test_compass_is_navy_gold_without_rain_pip(self) -> None:
         compass = (ROOT / "scripts" / "weather_compass.gd").read_text(encoding="utf-8")
-        self.assertIn('"N"', compass)
+        self.assertIn("No NESW", compass)
         self.assertIn("No rain pip", compass)
         self.assertNotIn("#C45A3A", compass)
+        self.assertNotIn('"N"', compass)
+        self.assertNotIn("func _flag(", compass)
         self.assertIn("#5CFFF2", compass)
         self.assertIn("#F5C84B", compass)
+        self.assertIn("draw_colored_polygon", compass)
+        self.assertIn("var compass_w := 48.0", UI)
+        self.assertIn("sound_left - board_right - compass_w", UI)
+        self.assertIn("Vector2(58.0, 34.0)", UI)
+        self.assertIn("78.0 + top", UI)
+        self.assertIn("cap_h - 8.0", UI)
+        self.assertIn("match_edge + (chip_w + match_gap) * 2.0", UI)
+        self.assertIn("Hikaru vs Marlow in the leftover centre", UI)
+        self.assertIn("(hud_w - board_w) * 0.5", UI)
         self.assertIn("Vector2(88, 88)", MENU)
         self.assertIn("Vector2(36, 36)", MENU)
-        self.assertIn("_bowl_crest(fill)", MENU)
 
     def test_match_applies_weather(self) -> None:
         self.assertIn("func _boot_weather()", LAWN)
@@ -221,6 +231,25 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("ui.show_weather(weather)", LAWN)
         self.assertIn("func show_weather(", UI)
         self.assertIn("_green_mat", (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8"))
+
+    def test_rain_does_not_preprocess_a_blue_flash(self) -> None:
+        rink = (ROOT / "scripts" / "rink_view.gd").read_text(encoding="utf-8")
+        self.assertIn("rain.preprocess = 0.0", rink)
+        self.assertIn("rain.explosiveness = 0.0", rink)
+        self.assertIn("a wet match does not flash blue", rink)
+        self.assertIn("first frame is the green, not a sky flash", rink)
+        project = (ROOT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn("default_clear_color=Color(0.027, 0.063, 0.110, 1)", project)
+        self.assertNotIn("Color(0.08, 0.10, 0.28, 1)", project)
+
+    def test_jack_set_plays_the_polite_ding(self) -> None:
+        jack_fn = LAWN.split("func _finish_jack")[1].split("func _tee_spot")[0]
+        self.assertIn("feel.set_roll(0.0)", jack_fn)
+        self.assertIn("feel.ding()", jack_fn)
+        self.assertNotIn("feel.crowd_for(0)", jack_fn)
+        take = LAWN.split("func _on_take_opened")[1].split("func _on_pull_cancelled")[0]
+        self.assertIn("feel.ding()", take)
+        self.assertNotIn("feel.tap()", take)
 
     def test_career_is_a_fifty_two_week_year(self) -> None:
         self.assertIn("const WEEKS := 52", CAREER)
@@ -261,6 +290,12 @@ class CareerWeatherTests(unittest.TestCase):
         self.assertIn("MEND GREEN", MENU)
         self.assertIn("career_table_scroll", MENU)
         self.assertIn("fill_width", MENU)
+        self.assertIn("_column_page(56, 36, false, true, 0)", MENU)
+        self.assertIn("SIZE_EXPAND_FILL", MENU)
+        self.assertIn("Vector2(20, 30)", MENU)
+        self.assertIn("offset_top = 10.0", MENU)
+        self.assertIn("offset_right = -8.0", MENU)
+        self.assertIn("offset_bottom = 54.0", MENU)
         self.assertIn("TO 11", LAWN)
         self.assertIn("match_index_of", MENU)
         self.assertNotIn("Still, max wind, max rain, or ultimate override the green.", MENU)
