@@ -38,6 +38,8 @@ const CLUB_MESH_PATHS := [
 	"res://assets/bowls/club/classic.obj",
 ]
 const JACK_MESH_PATH := "res://assets/bowls/club/jack.obj"
+## Which side wears your own bowls. The guest in a live game is side 1.
+static var my_side := 0
 const SOFT_SHADOW := preload("res://shaders/soft_shadow.gdshader")
 const CLUB_FINISH_SHADER := preload("res://shaders/bowl_kit.gdshader")
 
@@ -681,7 +683,7 @@ func _paint_club_if_custom(index: int) -> void:
 	var holder := _spin.get_node_or_null("ClubBowl") if _spin != null else null
 	if holder == null:
 		return
-	if index % 2 == 0:
+	if index % 2 == my_side:
 		var kit := Kit.from_meta(Engine.get_main_loop() as SceneTree)
 		if Kit.uses_custom_bowl(kit):
 			Kit.paint_holder(holder, kit, false)
@@ -790,7 +792,7 @@ func _process(_delta: float) -> void:
 	var mat := _score_ring.material_override as StandardMaterial3D
 	if mat != null:
 		mat.emission_energy_multiplier = 0.55 + 1.35 * wave
-		mat.albedo_color.a = 0.55 + 0.45 * wave
+		mat.albedo_color.a = 0.40 + 0.35 * wave
 
 
 func _build_disc(index: int, hand: float) -> void:
@@ -809,9 +811,9 @@ func _build_disc(index: int, hand: float) -> void:
 	_bowl_sit = sit_from_holder(_pip)
 	set_hand(hand)
 	_score_ring = MeshInstance3D.new()
-	_score_ring.mesh = _annulus(0.262, 0.286, 56)
+	_score_ring.mesh = _annulus(0.258, 0.272, 64)
 	_score_ring.position = Vector3(0.0, 0.05, 0.0)
-	var ring_mat := _flat(Color(1.0, 0.88, 0.28))
+	var ring_mat := _flat(Color(1.0, 0.86, 0.52))
 	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ring_mat.albedo_color.a = 0.90
 	ring_mat.emission_enabled = true
@@ -873,7 +875,7 @@ func _seat_shadow(body_radius: float) -> void:
 		mesh.top_radius = body_radius * 1.35
 		mesh.bottom_radius = body_radius * 1.36
 		mesh.height = 0.002
-	_shadow.position = Vector3(0.0, 0.001, body_radius * 0.04)
+	_shadow.position = Vector3(0.0, 0.0245, body_radius * 0.04)
 	_shadow.visible = global_position.y > -0.06
 
 

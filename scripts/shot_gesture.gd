@@ -25,6 +25,7 @@ const DIRECT_METRES := 0.78
 var direct_runup := DIRECT_METRES
 const DIRECT_PULL_PX := 278.0
 var direct_pull_px := DIRECT_PULL_PX
+var _reach_px := DIRECT_PULL_PX
 ## Widest send is about 50° so a right drag still fires up the green.
 const DIRECT_MAX_SIDE := 1.15
 const AIM_SMOOTH := 11.0
@@ -264,6 +265,9 @@ func _direct_input(event: InputEvent) -> void:
 		phase = "pull"
 		_from = screen
 		_travel = 0.0
+		# Full weight has to fit under your thumb, wherever you took hold.
+		var room := get_viewport().get_visible_rect().size.y - screen.y - 26.0
+		_reach_px = clampf(minf(direct_pull_px, room), 120.0, 400.0)
 		direct_aim = Vector3(0.0, 0.0, -1.0)
 		direct_power = 0.0
 		direct_hold = anchor
@@ -353,7 +357,7 @@ func _apply_direct(screen: Vector2) -> void:
 		send = Vector3(0.0, 0.0, -1.0)
 	else:
 		send = send.normalized()
-	var travel := clampf(dist / maxf(direct_pull_px, 48.0), 0.0, 1.0)
+	var travel := clampf(dist / maxf(minf(_reach_px, direct_pull_px), 48.0), 0.0, 1.0)
 	_raw_aim = send
 	_raw_power = pow(travel, 0.92)
 	_raw_hold = anchor + Vector3(-send.x, 0.0, -send.z) * (travel * direct_runup)

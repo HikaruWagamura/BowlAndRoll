@@ -140,6 +140,121 @@ func over_jack(at: Vector2, metres: float, on: bool) -> void:
 	_pin.position = (at - Vector2(_pin.size.x * 0.5, 48)).round()
 
 
+signal bowl_wanted(slot: int)
+
+const GameKit := preload("res://scripts/kit.gd")
+const BowlScript := preload("res://scripts/bowl.gd")
+var pulling := false
+var _shelf_button: Control
+var _shelf_face: TextureRect
+var _shelf: Control
+var _keeper
+const PhotoScript := preload("res://scripts/premium/bowl_photo.gd")
+var _studio
+var _fresh := false
+var _shelf_art: Array = []
+
+
+## Your own bowls, one tap away in the match.
+func stock_shelf(profile) -> void:
+	_keeper = profile
+	if profile == null or ui._range_hud:
+		return
+	if _shelf_button == null:
+		_shelf_button = Kit.button(ui, "navy", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
+		_shelf_face = Kit.art(_shelf_button.face, null, 6, 4, 36, 36)
+		Kit.text(_shelf_button.face, "Bowls", 0, 39, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	_shelf_face.texture = _face_of(int(profile.bowl_slot))
+	_place_shelf()
+	ui.show_bias(ui._bias_shown)
+
+
+func _face_of(slot: int) -> Texture2D:
+	return _camera().of({"team": BowlScript.my_side, "skin": str(_keeper.slot_skin(slot)), "color": int(_keeper.slot_color(slot)), "slot": slot})
+
+
+## The studio every button's picture comes from.
+func _camera():
+	if _studio == null:
+		_studio = PhotoScript.new()
+		_studio.name = "BowlPhotos"
+		add_child(_studio)
+		_studio.taken.connect(func(_key: String) -> void: _fresh = true)
+	return _studio
+
+
+## The bowl that is really in that side's hand.
+func photo_of(team: int, bias: int) -> Texture2D:
+	var kit := GameKit.from_meta(get_tree())
+	if team % 2 == BowlScript.my_side and GameKit.uses_custom_bowl(kit):
+		return _camera().of({"team": team, "skin": str(kit["bowl_skin"]), "color": int(kit["bowl_color"]), "slot": int(kit["bowl_slot"])})
+	return _camera().of({"team": team, "bias": bias})
+
+
+func photo_special(ident: String) -> Texture2D:
+	return _camera().of({"special": ident})
+
+
+func _hang_photos() -> void:
+	_fresh = false
+	ui.show_bias(ui._bias_shown)
+	for chip in ui.special_buttons:
+		if chip.visible:
+			chip.wear(photo_special(str(chip.get_meta("special", ""))))
+	if _keeper != null and _shelf_face != null:
+		_shelf_face.texture = _face_of(int(_keeper.bowl_slot))
+	for tile in _shelf_art:
+		if is_instance_valid(tile[0]):
+			tile[0].texture = _face_of(tile[1])
+
+
+func _name_of(slot: int) -> String:
+	var skin_id := str(_keeper.slot_skin(slot))
+	if skin_id == "club" or skin_id == "standard":
+		return "Club"
+	return str(GameKit.skin(skin_id)["name"]).to_lower().capitalize()
+
+
+func _place_shelf() -> void:
+	if _shelf_button != null:
+		_shelf_button.position = Vector2(ui.overview_button.position.x, ui.overview_button.position.y + 52.0 * Kit.S)
+
+
+func _toggle_shelf() -> void:
+	if _shelf != null:
+		close_shelf()
+		return
+	if pulling:
+		return
+	_shelf_art.clear()
+	_shelf = Kit.area(ui, 0, 0, 304, 142)
+	_shelf.position = _shelf_button.position + Vector2(56.0 * Kit.S, -14.0 * Kit.S)
+	_shelf.mouse_filter = Control.MOUSE_FILTER_STOP
+	Kit.plate(_shelf, "card", 0, 0, 304, 142)
+	Kit.text(_shelf, "Your bowls", 16, 9, 200, 26, 18)
+	for slot in GameKit.SLOT_COUNT:
+		var mine: bool = slot == int(_keeper.bowl_slot)
+		var tile := Kit.button(_shelf, "gold" if mine else "navy", 12.0 + float(slot) * 71.0, 40, 67, 88, func() -> void:
+			close_shelf()
+			bowl_wanted.emit(slot), _name_of(slot))
+		_shelf_art.append([Kit.art(tile.face, _face_of(slot), 8.5, 8, 50, 50), slot])
+		var label := Kit.text(tile.face, _name_of(slot), 2, 59, 63, 22, 11, Kit.GOLD_INK if mine else Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		label.clip_text = true
+
+
+func close_shelf() -> void:
+	if _shelf != null:
+		_shelf.queue_free()
+		_shelf = null
+
+
+func covers(screen: Vector2) -> bool:
+	for node in [_shelf_button, _shelf]:
+		if node != null and is_instance_valid(node) and node.visible and node.get_global_rect().grow(6.0).has_point(screen):
+			return true
+	return false
+
+
 ## Match layout only. The range keeps its own row of five.
 func lay(top: float, bottom: float, tall: float) -> void:
 	var s := Kit.S
@@ -170,6 +285,7 @@ func lay(top: float, bottom: float, tall: float) -> void:
 	ui._power_home = Vector2(16 * s, minf(tall * 0.40, 470.0))
 	ui.power_track.position = ui._power_home
 	_card.position = Vector2(14 * s, tall - bottom - 66.0 * s)
+	_place_shelf()
 	ui.next_button.offset_left = -181.0 * s
 	ui.next_button.offset_right = 181.0 * s
 	ui.next_button.offset_top = -62.0 * s - bottom
@@ -202,9 +318,18 @@ static func plain(line: String) -> String:
 	return out.substr(0, 1).to_upper() + out.substr(1)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if ui == null or _card == null:
 		return
+	if _fresh:
+		_hang_photos()
+	# Clear the ground under your thumb while you draw the bowl back.
+	_card.modulate.a = move_toward(_card.modulate.a, 0.0 if pulling else 1.0, delta * 7.0)
+	if _shelf_button != null:
+		_shelf_button.modulate.a = _card.modulate.a
+		_shelf_button.visible = ui.overview_button.visible and _card.modulate.a > 0.02
+	if pulling and _shelf != null:
+		close_shelf()
 	var race := str(ui.board_race.text)
 	if race.begins_with("TO "):
 		ui.board_race.text = "First to " + race.substr(3)
