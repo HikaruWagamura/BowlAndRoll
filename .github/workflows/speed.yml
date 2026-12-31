@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [claude/faster]
+        ref: [main, claude/combined, claude/faster]
     steps:
       - uses: actions/checkout@v4
       - run: cp tools/speed_bench.gd /tmp/
