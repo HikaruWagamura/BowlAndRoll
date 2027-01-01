@@ -162,80 +162,146 @@ func _find(game, name: String, skip := 0) -> Dictionary:
 	return {}
 
 
+func _touch(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.position = at
+	e.global_position = at
+	get_viewport().push_input(e)
+
+
+func _drag(at: Vector2) -> void:
+	Input.action_release("ui_accept")
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = at
+	e.global_position = at
+	get_viewport().push_input(e)
+
+
 func _stills() -> void:
-	var lawn = await _lawn_up([[1, Vector3(0.35, 0, 0.45)], [0, Vector3(-1.1, 0, 0.9)]])
-	await _count("LAWN")
-	main._leave()
-	await get_tree().create_timer(0.5).timeout
 	var game = await _range_up()
 	game.round_seed = 5
-	for i in 4:
-		await get_tree().create_timer(0.62).timeout
-		await _snap("a_intro%d" % i)
-	while game.green.flying():
-		await get_tree().process_frame
-	await get_tree().create_timer(1.2).timeout
-	await _snap("b_ready")
-	var rs := RenderingServer
-	print("FILM draws %d prims %d" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-	await _count("all")
-	var hide := {"ui": game.ui, "disc": game.disc, "bank": game.green._bank, "dash": game.dash, "green": game.green, "fx": game.fx}
-	for k in hide:
-		hide[k].visible = false
-		await _count("no " + k)
-		hide[k].visible = true
-	for row in game.jacks:
-		row[0].visible = false
-	await _count("no jacks")
-	for row in game.jacks:
-		row[0].visible = true
-	game._on_camera()
-	await get_tree().create_timer(1.8).timeout
-	await _snap("c_over")
-	game._on_camera()
-	await get_tree().create_timer(1.8).timeout
-	var goes := ["Green ring", "gate", "Diamond", "water", "Grand gold"]
-	for n in 5:
-		var want := Vector3.ZERO
-		if goes[n] == "gate":
-			var g: Dictionary = game.green.gates[0]
-			want = g["pos"] * 1.35
-			want.x = float(g["pos"].x) * 1.35
-		elif goes[n] == "water":
-			want = game.green.water_spots[0]["pos"]
-		else:
-			want = _find(game, goes[n])["pos"]
-		var s := _solve(game, want)
-		_tug(game, s["aim"], s["power"])
-		await get_tree().create_timer(0.8).timeout
-		_tug(game, s["aim"], s["power"])
-		await get_tree().process_frame
-		await _snap("d%d_pull" % n)
-		_send(game, s["aim"], s["power"])
-		var t0 := Time.get_ticks_msec()
-		var k := 0
-		while game.disc.shot_in_progress:
-			await get_tree().create_timer(0.9).timeout
-			if k < 9 and (n == 1 or k % 2 == 0):
-				await _snap("d%d_roll%d" % [n, k])
-			k += 1
-		print("FILM %s want %.1f,%.1f rest %.1f,%.1f secs %.1f p %.2f card %s" % [goes[n], want.x, want.z, game.disc.global_position.x, game.disc.global_position.z, (Time.get_ticks_msec() - t0) / 1000.0, s["power"], str(game.card)])
-		await _snap("e%d_end0" % n)
-		await get_tree().create_timer(0.5).timeout
-		await _snap("e%d_end1" % n)
-		if n == 4:
-			await get_tree().create_timer(3.2).timeout
-			await _snap("f_finish")
-		else:
-			await get_tree().create_timer(3.0).timeout
-	var prof = game._profile()
-	print("FILM best %s paid %d points %d" % [str(prof.best_range), game.gold_paid, game.points])
-	await _size(720, 1280)
 	await get_tree().create_timer(0.5).timeout
-	await _snap("g_finish_short")
-	game._on_next()
-	await get_tree().create_timer(1.6).timeout
-	await _snap("g_ready_short")
+	print("FILM flying %s" % game.green.flying())
+	_touch(Vector2(270, 500), true)
+	_touch(Vector2(270, 500), false)
+	await get_tree().create_timer(1.5).timeout
+	print("FILM flying after tap %s phase %s" % [game.green.flying(), game.gesture.phase])
+	await _snap("a_skipped")
+	# A real pull with a finger, five different lengths.
+	for px in [60.0, 110.0, 160.0, 220.0, 300.0]:
+		var at: Vector2 = game.green.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))
+		_touch(at, true)
+		await get_tree().process_frame
+		for i in 10:
+			# The held button is a real one on a phone; here it is set by hand.
+			game.gesture._apply_direct(at + Vector2(px * 0.12, px) * float(i + 1) / 10.0)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+		if px == 220.0:
+			await _snap("b_finger")
+		print("FILM finger %d px -> power %.2f reach %.1f phase %s at %s" % [int(px), game.gesture.direct_power, game.disc.reach_for(game.gesture.direct_power), game.gesture.phase, at])
+		_touch(at + Vector2(px * 0.12, px), false)
+		await get_tree().process_frame
+		print("FILM let go, rolling %s" % game.disc.shot_in_progress)
+		while game.disc.shot_in_progress:
+			await get_tree().process_frame
+		await get_tree().create_timer(0.35).timeout
+		print("FILM stopped %s %s" % [game.disc.global_position, str(game.card[-1]["label"])])
+		await _snap("c_rest%d" % int(px))
+		await get_tree().create_timer(3.6).timeout
+	await _snap("d_finish")
+	game.hud.home.emit()
+	await get_tree().create_timer(1.2).timeout
+	await _snap("e_home")
+	print("FILM after home current=%s" % str(main.current))
+	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 7, "weather_mode": "off"})
+	await get_tree().create_timer(2.5).timeout
+	await _snap("f_lawn_after")
+	main._leave()
+	await get_tree().create_timer(0.6).timeout
+	await _range_up()
+	await get_tree().create_timer(2.5).timeout
+	await _snap("g_range_again")
+
+
+## Everything the bowl rolls through on the way, and where it stops.
+func _sees(game, aim: Vector3, power: float) -> Array:
+	var d = game.disc
+	var pos := Vector3(game.place_x, 0.0, game.line_z)
+	var vel: Vector3 = d._delivery_velocity(aim, power)
+	var axis := Vector2(aim.x, aim.z).normalized()
+	var out: Array = []
+	for i in 1100:
+		var was := pos
+		var moved: Array = d._move_planar(pos, vel, d.radius, d.bias_ratio, true, 0.016, power, axis, false)
+		pos = moved[0]
+		vel = moved[1]
+		for g in game.green.gates.size():
+			if Layout.through(game.green.gates[g], was, pos):
+				out.append(g)
+		if vel.length() < d.STOP_SPEED:
+			break
+	return out
+
+
+const Layout := preload("res://scripts/range_layout.gd")
+
+
+func _through(game, name: String, gate: int) -> Dictionary:
+	for bias in [1, 0, 2, 3]:
+		for hand in [-1.0, 1.0]:
+			game.bias_index = bias
+			game.hand_sign = hand
+			game.disc.configure_bowl(bias, hand)
+			for skip in 2:
+				var t := _find(game, name, skip)
+				if t.is_empty():
+					continue
+				for dx in [0.0, -0.9, 0.9, -1.6, 1.6]:
+					var s := _solve(game, t["pos"] + Vector3(dx, 0, 0))
+					if gate < 0 or _sees(game, s["aim"], s["power"]).has(gate):
+						print("FILM %s by gate %d: bias %d hand %.0f dx %.1f" % [name, gate, bias, hand, dx])
+						return s
+	return {}
+
+
+func _film(_ident: String) -> void:
+	main._play({"rink": "range", "back": "home"})
+	var game = main.current
+	game.round_seed = 5
+	game._open_round()
+	game.green.fly_in(3.0)
+	game.round_done = false
+	await _roll(3.4)
+	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1]]:
+		var s := _through(game, step[0], step[1])
+		if s.is_empty():
+			s = _through(game, step[0], 0)
+		if s.is_empty():
+			s = _through(game, step[0], -1)
+		game.disc.paint_special("gold" if game.bowls_left == 1 else "")
+		game.gesture.arm()
+		for i in 26:
+			var e := smoothstep(0.0, 1.0, float(i) / 22.0)
+			_tug(game, Vector3(0, 0, -1).lerp(s["aim"], e).normalized(), maxf(0.08, float(s["power"]) * e))
+			await get_tree().process_frame
+			await _snap()
+		_send(game, s["aim"], s["power"])
+		await get_tree().process_frame
+		while game.disc.shot_in_progress:
+			await get_tree().process_frame
+			await _snap()
+		if step[0] == "Diamond":
+			game.bowls_used = 4
+			game.bowls_left = 1
+			game.card.append({"label": "Runner", "color": Color("#FF8A1E"), "points": 400, "extra": ""})
+			game.card.append({"label": "Purple hex", "color": Color("#8A3DFF"), "points": 600, "extra": "Bullseye"})
+			game.points += 1000
+		await _roll(3.0 if step[0] != "Grand gold" else 6.0)
 
 
 func _count(tag: String) -> void:
