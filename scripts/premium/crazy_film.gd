@@ -131,7 +131,7 @@ func _stills(game) -> void:
 		await _snap("hole%d_above" % (h + 1))
 		game.green.chase = true
 		await _wait(50)
-		await _pull(game, 210.0, 60.0)
+		await _tug(game, 210.0, 60.0)
 		await _snap("hole%d_pull" % (h + 1))
 		_touch(false, _from_px)
 		await _wait(4)
@@ -149,7 +149,7 @@ var _from_px := Vector2.ZERO
 
 
 ## A real finger on the glass, held back.
-func _pull(game, down: float, across: float) -> void:
+func _tug(game, down: float, across: float) -> void:
 	var cam: Camera3D = game.green.view_camera()
 	_from_px = cam.unproject_position(game.spot + Vector3(0, 0.15, 0))
 	_touch(true, _from_px)
