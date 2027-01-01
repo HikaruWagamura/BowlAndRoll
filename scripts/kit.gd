@@ -93,7 +93,7 @@ const SKINS := [
 ]
 
 const PHOTO_SKINS := ["photo_left", "photo_right", "photo_both", "photo_split", "photo_wrap"]
-const THEME_SKINS := ["club", "split", "both", "camo", "arctic", "desert", "digital", "urban", "carbon", "marble", "metal", "flame", "galaxy"] + FANCY
+const THEME_SKINS := ["club", "split", "both", "camo", "arctic", "desert", "digital", "urban", "carbon", "marble", "metal", "flame", "galaxy"]
 
 const WRAPS := {
 	"camo": "res://assets/wraps/woodland.png",
@@ -171,7 +171,7 @@ static func hides_colour(skin_id: String) -> bool:
 
 
 static func is_theme_skin(skin_id: String) -> bool:
-	return skin_id in THEME_SKINS
+	return skin_id in THEME_SKINS or skin_id in FANCY
 
 
 static func uses_custom_bowl(kit: Dictionary) -> bool:
