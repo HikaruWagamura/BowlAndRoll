@@ -167,6 +167,7 @@ func release(power_ratio: float) -> void:
 
 
 func special(kind: String, db: float = 0.0) -> void:
+	print("FILM say %s %.1f at %s" % [kind, db, Engine.get_meta("film_n", -1)])
 	unlock()
 	if not _streams.has("special_" + kind):
 		_streams["special_" + kind] = load(SPECIAL % kind)

@@ -29,6 +29,7 @@ func _snap(name := "") -> void:
 	if name == "":
 		image.save_jpg("/tmp/film/f%04d.jpg" % _n, 0.93)
 		_n += 1
+		Engine.set_meta("film_n", _n)
 	else:
 		image.save_jpg("/tmp/film/%s.jpg" % name, 0.90)
 
