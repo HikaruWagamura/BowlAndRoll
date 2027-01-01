@@ -1,6 +1,6 @@
 extends "res://scripts/premium/screen.gd"
 
-## Pick a game, a rink and somebody to beat. Everything fiddly is a tap away
+## Pick a rink and somebody to beat. Everything fiddly is a tap away
 ## instead of in your face.
 
 const FOES := [["Easy", "lead"], ["Medium", "skip"], ["Hard", "champion"]]
@@ -20,19 +20,16 @@ func build() -> void:
 	backdrop("scenes/home.webp", -46.0, 500.0).modulate = Color(0.55, 0.58, 0.75)
 	Kit.fade(self, 0, 0, W, 500.0 * W / 390.0, Color(0.02, 0.04, 0.125, 0.55), Kit.NIGHT)
 	column()
-	head("Play", "Against the club" if menu.kind == "classic" else "Two teams, one phone", menu._show.bind("home"))
+	head("Lawn Bowls" if lawn else "Crock & Hole", "Against the club" if menu.kind == "classic" else "Two teams, one phone", menu._show.bind("games"))
 	var kit := Kit.button(col, "navy", 262, T + 14.0, 114, 46, _to_kit, "Your bowl")
 	Kit.bowl(kit.face, your_bowl(), 6, 5, 36)
 	if not lawn:
 		kit.face.get_child(kit.face.get_child_count() - 1).texture = menu.disc_picture(menu.profile.disc_skin, menu.profile.disc_index)
 	Kit.text(kit.face, "My bowl" if lawn else "My disc", 46, 0, 66, 46, 14, Kit.WHITE, "extra")
 	var y := T + 74.0
-	_game(14, y, "tile_green", "Bowls", "On the green", lawn, 0)
-	_game(200, y, "tile_orange", "Crock & Hole", "On the board", not lawn, 1)
-	y += 98.0
 	var foot := H - B - 14.0
 	var fixed := 62.0 + 12.0 + (62.0 if lawn else 0.0) + (54.0 if lawn else 0.0) + 102.0
-	var rink_h := clampf(foot - y - fixed - 12.0, 122.0, 400.0 if lawn else 480.0)
+	var rink_h := clampf(foot - y - fixed - 12.0, 122.0, 480.0 if lawn else 560.0)
 	if lawn:
 		_rink(y, rink_h)
 	else:
@@ -71,26 +68,6 @@ func _to_kit() -> void:
 func _changed() -> void:
 	menu._tap()
 	menu._sync_setup()
-
-
-func _game(x: float, y: float, plate_name: String, title: String, sub: String, on: bool, which: int) -> void:
-	var hit := Kit.button(col, "", x, y, 176, 84, func() -> void:
-		menu.rink = "crokinole" if which == 1 else "lawn"
-		_changed()
-	, title)
-	if on:
-		Kit.plate(hit.face, "ring_gold", 0, 0, 176, 84)
-	Kit.plate(hit.face, plate_name, 0, 0, 176, 84, Color.WHITE if on else Color(0.50, 0.53, 0.66))
-	var clip := Kit.area(hit.face, 2, 4, 172, 74)
-	clip.clip_contents = true
-	if which == 0:
-		Kit.art(clip, Kit.tex("tiles/t_solo.webp"), 86, 4, 84, 72)
-	else:
-		_board_art(clip, 88, 16, 80)
-	if not on:
-		clip.modulate = Color(0.62, 0.65, 0.78)
-	Kit.text(hit.face, title, 13, 9, 150, 26, 17)
-	Kit.wrap(Kit.text(hit.face, sub, 13, 36, 76, 34, 12.5, Kit.WHITE, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 
 func _board_art(parent: Control, x: float, y: float, side: float) -> void:

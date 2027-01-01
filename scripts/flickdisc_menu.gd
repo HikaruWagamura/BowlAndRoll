@@ -228,6 +228,7 @@ const PREMIUM_PAGES := {
 	"ranks": preload("res://scripts/premium/ranks_screen.gd"),
 	"career": preload("res://scripts/premium/career_screen.gd"),
 	"career_table": preload("res://scripts/premium/career_table_screen.gd"),
+	"games": preload("res://scripts/premium/games_screen.gd"),
 	"setup": preload("res://scripts/premium/setup_screen.gd"),
 	"lobby": preload("res://scripts/premium/lobby_screen.gd"),
 	"customise": preload("res://scripts/premium/kit_screen.gd"),
@@ -3049,14 +3050,14 @@ func _launch_solo() -> void:
 
 func _launch_pins() -> void:
 	_tap()
-	_emit_play({"rink": "pins", "back": "practice"})
+	_emit_play({"rink": "pins", "back": "games"})
 
 
-func _launch_range() -> void:
+func _launch_range(back: String = "home") -> void:
 	_tap()
 	_emit_play({
 		"rink": "range",
-		"back": "home",
+		"back": back,
 		"opponent": "local",
 		"match_index": 0,
 		"ditch": false,
@@ -6523,7 +6524,7 @@ func _on_tab(ident: String) -> void:
 
 func _open_play() -> void:
 	_tap()
-	_open_setup("classic")
+	_show("games")
 
 
 

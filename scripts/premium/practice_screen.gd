@@ -17,10 +17,7 @@ func build() -> void:
 	head("Practice", "Nothing on the line but the shot", menu._show.bind("career"))
 	var c := scroll_area(T + 74.0, B, 720.0)
 	var y := 10.0
-	var best: int = menu.profile.best_pins
-	strip(c, y, 72, "Pins", "Your best is %d" % best if best > 0 else "Seven ends, one bowl at each", menu._launch_pins, "goldcard")
-	y += 84.0
-	_way(c, 14, y, "tile_orange", "Range", "Five bowls, gold zones", "tiles/t_range.webp", menu._launch_range)
+	_way(c, 14, y, "tile_orange", "Range", "Five bowls, gold zones", "tiles/t_range.webp", menu._launch_range.bind("practice"))
 	_way(c, 200, y, "tile_green", "Solo ends", "One bowl to win it", "tiles/t_solo.webp", menu._launch_solo)
 	y += 126.0
 	_way(c, 14, y, "tile_red", "Draw shot", "Place the jack, then bowl", "tiles/t_live.webp", menu._practice.bind("jack"))

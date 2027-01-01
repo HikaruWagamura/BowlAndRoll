@@ -43,9 +43,9 @@ func build() -> void:
 	var mark_w := mark_h * 1.507
 	Kit.art(col, menu.logo_tex, (390.0 - mark_w) * 0.5, y + 56.0, mark_w, mark_h)
 
-	var play := Kit.button(col, "", 14, play_y, 362, 60, menu._open_play, "Play a match")
+	var play := Kit.button(col, "", 14, play_y, 362, 60, menu._open_play, "Play")
 	Kit.art(play.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
-	Kit.text(play.face, "Play a match", 0, -1, 362, 60, 25, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
+	Kit.text(play.face, "Play", 0, -1, 362, 60, 27, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
 
 	var strip_y := play_y + 74.0
 	var words: PackedStringArray = menu.ranked.headline()
