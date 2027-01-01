@@ -955,19 +955,22 @@ func _process(delta: float) -> void:
 
 
 func _arm_splash() -> void:
-	splash_token += 1
-	var token := splash_token
-	if splash_dial != null:
-		splash_dial.spinning = false
-		splash_dial.progress = 0.0
-		var tween := create_tween()
-		tween.tween_property(splash_dial, "progress", 1.0, 2.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# The opening runs itself, and calls _enter_hub when it is done.
 	if premium.has("splash"):
 		premium["splash"].start()
-	get_tree().create_timer(premium["splash"].LONG if premium.has("splash") else 2.15).timeout.connect(func() -> void:
-		if screen == "splash" and token == splash_token:
-			_enter_hub()
-	)
+
+
+## The opening is over, so there is time now for the jobs that can wait.
+func _settle_in() -> void:
+	if _settled:
+		return
+	_settled = true
+	await get_tree().create_timer(1.2).timeout
+	if stand != null:
+		stand.warm(int(profile.bowl_color))
+
+
+var _settled := false
 
 
 func _build_splash() -> void:
@@ -6308,7 +6311,6 @@ func _build_premium() -> void:
 	root.add_child(stand)
 	stand.position = Vector2(-4000, 0)
 	stand.photographed.connect(_paint_my_bowl)
-	stand.warm.call_deferred(int(profile.bowl_color))
 	for ident in PREMIUM_PAGES:
 		if pages.has(ident):
 			var before := pages[ident] as Control
@@ -6352,6 +6354,9 @@ func bowl_face() -> String:
 
 
 func _paint_my_bowl() -> void:
+	# New tabs under a finger would lose the tap.
+	while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		await get_tree().process_frame
 	_paint_nav(screen)
 	if premium.has(screen):
 		_redraw_soon()

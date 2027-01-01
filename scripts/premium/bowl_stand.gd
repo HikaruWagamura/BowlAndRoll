@@ -221,14 +221,21 @@ func repaint() -> void:
 
 ## A picture of a bowl, or null while it is being taken. photographed says
 ## when to look again.
-func photo(kit: Dictionary, slot: int = -1) -> Texture2D:
+func photo(kit: Dictionary, slot: int = -1, later: bool = false) -> Texture2D:
 	var key := key_of(kit, slot)
 	if _shots.has(key):
 		return _shots[key]
 	for job in _queue:
 		if job[0] == key:
+			if not later:
+				# Somebody is looking at it now, so say when it is done.
+				job[3] = false
 			return null
-	_queue.append([key, kit.duplicate(), slot])
+	# What you are looking at goes ahead of what you might look at next.
+	var spot := _queue.size()
+	while not later and spot > 1 and bool(_queue[spot - 1][3]):
+		spot -= 1
+	_queue.insert(spot, [key, kit.duplicate(), slot, later])
 	if not _busy:
 		_busy = true
 		_develop()
@@ -239,9 +246,9 @@ func photo(kit: Dictionary, slot: int = -1) -> Texture2D:
 func warm(color: int) -> void:
 	for item in BowlKit.SKINS:
 		if not BowlKit.is_photo_skin(str(item["id"])) and not str(item["id"]) in ["both", "club"]:
-			photo({"bowl_skin": item["id"], "bowl_color": color})
+			photo({"bowl_skin": item["id"], "bowl_color": color}, -1, true)
 	for row in ClubEconomy.SPECIALS:
-		photo({"special": row["id"]})
+		photo({"special": row["id"]}, -1, true)
 
 
 func _develop() -> void:
@@ -271,6 +278,14 @@ func _develop() -> void:
 			_sitter_disc.free()
 			_sitter_disc = null
 		_queue.pop_front()
+		if bool(job[3]):
+			# One at a time and well apart, never under a finger.
+			_studio.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			await get_tree().create_timer(0.25).timeout
+			while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				await get_tree().process_frame
+		else:
+			if _queue.is_empty() or bool(_queue[0][3]):
+				photographed.emit()
 	_studio.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_busy = false
-	photographed.emit()
