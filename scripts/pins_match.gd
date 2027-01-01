@@ -1,26 +1,22 @@
 extends Node3D
 
-## Pins. Your own curving bowl against a rack that grows every time you clear
-## it. Clear a rack and you win bowls back. Run out of bowls and that is the
-## game. The pins are real bodies, so they fall how they fall.
+## Pins. Your own curving bowl, seven ends, one bowl at each. The rack grows
+## every end. Get them all and the next end is worth more. The pins are real
+## bodies, so they fall how they fall.
 
 signal tally_pins(gold: int)
-signal tally_pins_done(score: int, rack: int)
+signal tally_pins_done(score: int, strikes: int)
 
 const BowlScript := preload("res://scripts/bowl.gd")
 const FeelScript := preload("res://scripts/feel.gd")
 const GestureScript := preload("res://scripts/shot_gesture.gd")
 const DashScript := preload("res://scripts/premium/aim_dash.gd")
 const Kit := preload("res://scripts/premium/premium_kit.gd")
-const Economy := preload("res://scripts/economy.gd")
+const Bank := preload("res://scripts/premium/crowd_bank.gd")
 
-const START_BOWLS := 5
-const CLEAR_BACK := 2
-const STRIKE_BACK := 3
-const MOST_BOWLS := 9
-const MORE_BOWLS := 3
-const MORE_GOLD := 40
+const ENDS := 7
 const R := 0.2
+const TROUGH := 0.27
 const HEAD_Z := -19.0
 const GAP := 0.50
 const PIN_TALL := 0.84
@@ -40,20 +36,22 @@ var ball: RigidBody3D
 var look: Node3D
 var pins: Array = []
 var rack := 0
-var bowls := START_BOWLS
+## What a pin is worth this end. One more for every strike in a row.
+var times := 1
+var strikes := 0
+## One entry an end: {points, strike}.
+var card: Array = []
 var score := 0
 var gold_won := 0
-var shots_here := 0
 var hand := 1.0
 var rolling := false
 var over := false
 var half := 2.1
-var continued := 0
 var goal := ""
 var _roll_time := 0.0
 var _hit_time := -1.0
-var _down := 0
 var _lane: Node3D
+var _far := -22.0
 var _wood := AudioStreamPlayer.new()
 var _voices: Array = []
 var _clacks := 0
@@ -63,6 +61,12 @@ var _aim_at := Vector3.ZERO
 var _token := 0
 var _pin_mesh: Mesh
 var _floor_mat: PhysicsMaterial
+var _pin_mat := PhysicsMaterial.new()
+var _crash := AudioStreamPlayer.new()
+var _stands: Array = []
+var _paints := {}
+var _in_trough := false
+var _in_pit := false
 
 
 static func rack_rows(n: int) -> int:
@@ -79,12 +83,18 @@ func _ready() -> void:
 	ui.game = self
 	feel = FeelScript.new()
 	add_child(feel)
-	for i in 7:
+	for i in 9:
 		var voice := AudioStreamPlayer.new()
-		voice.stream = _clack()
+		voice.stream = _clack(0.82 + 0.05 * float(i))
 		add_child(voice)
 		_voices.append(voice)
+	_crash.stream = _smash()
+	add_child(_crash)
+	feel.murmur(true)
+	feel.crowd_up.connect(_crowd)
 	_floor_mat = PhysicsMaterial.new()
+	_pin_mat.friction = 0.4
+	_pin_mat.bounce = 0.36
 	_floor_mat.friction = 0.55
 	_floor_mat.bounce = 0.1
 	_pin_mesh = _turn_pin()
@@ -103,7 +113,6 @@ func _ready() -> void:
 		feel.tap()
 	)
 	ui.again.connect(new_game)
-	ui.more.connect(buy_more)
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	new_game()
@@ -117,10 +126,12 @@ func new_game() -> void:
 	_token += 1
 	Engine.time_scale = 1.0
 	rack = 0
-	bowls = START_BOWLS
+	times = 1
+	strikes = 0
+	card = []
+	rolling = false
 	score = 0
 	gold_won = 0
-	continued = 0
 	over = false
 	ui.shut()
 	_next_rack()
@@ -128,8 +139,6 @@ func new_game() -> void:
 
 func _next_rack() -> void:
 	rack += 1
-	shots_here = 0
-	_down = 0
 	for pin in pins:
 		if is_instance_valid(pin):
 			pin.queue_free()
@@ -137,6 +146,8 @@ func _next_rack() -> void:
 	var rows := rack_rows(rack)
 	half = maxf(2.1, float(rows - 1) * 0.5 * GAP + 1.15)
 	_build_lane()
+	# The bowl carries a little more as the rack gets deeper.
+	ball.mass = 6.5 + 0.9 * float(rack)
 	# One pin in each rack is gold, and it is never the easy one.
 	var total := rack_pins(rack)
 	var golden := randi_range(1, total - 1)
@@ -149,7 +160,10 @@ func _next_rack() -> void:
 			n += 1
 	_ready_ball()
 	ui.show_rack(rack, total)
-	feel.ding()
+	for row in mini(rows, 6):
+		get_tree().create_timer(0.16 + 0.05 * float(row)).timeout.connect(func() -> void: _knock(0.16))
+	if rack == ENDS:
+		feel.tension()
 
 
 func _stand_pin(at: Vector3, golden: bool, wait: float) -> void:
@@ -157,7 +171,7 @@ func _stand_pin(at: Vector3, golden: bool, wait: float) -> void:
 	pin.mass = 0.55
 	pin.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	pin.center_of_mass = Vector3(0, PIN_TALL * 0.40, 0)
-	pin.physics_material_override = _floor_mat
+	pin.physics_material_override = _pin_mat
 	pin.angular_damp = 0.5
 	pin.linear_damp = 0.15
 	pin.contact_monitor = true
@@ -206,15 +220,15 @@ func _ready_ball() -> void:
 	gesture.anchor = ball.position
 	gesture.camera = cam
 	gesture.arm()
-	ui.show_bowls(bowls)
+	_in_trough = false
+	_in_pit = false
+	ui.rolling(false)
 
 
 func _on_fired(power: float, _needle: float) -> void:
-	if over or rolling or bowls <= 0:
+	if over or rolling:
 		gesture.arm()
 		return
-	bowls -= 1
-	shots_here += 1
 	_clacks = 0
 	rolling = true
 	_roll_time = 0.0
@@ -225,7 +239,7 @@ func _on_fired(power: float, _needle: float) -> void:
 	ball.freeze = false
 	ball.linear_velocity = gesture.direct_aim * lerpf(SPEED_LOW, SPEED_HIGH, power)
 	feel.release(power)
-	ui.show_bowls(bowls)
+	feel.hush(true)
 	ui.rolling(true)
 
 
@@ -247,6 +261,7 @@ func _physics_process(delta: float) -> void:
 	_roll_time += delta
 	if ball.position.y > R - 0.06:
 		ball.linear_velocity = _curl(ball.linear_velocity, delta)
+	_listen()
 	var done := false
 	if _hit_time >= 0.0:
 		_hit_time += delta
@@ -270,22 +285,55 @@ func _on_knock(other: Node, pin: RigidBody3D) -> void:
 	if not rolling or not (other is RigidBody3D):
 		return
 	var hard: float = clampf(pin.linear_velocity.length() / 6.0, 0.15, 1.0)
-	if _clacks < 26:
-		var voice: AudioStreamPlayer = _voices[_clacks % _voices.size()]
-		voice.pitch_scale = randf_range(0.86, 1.24)
-		voice.volume_db = linear_to_db(hard) - 4.0 + feel._game_gain_db()
-		if feel._allows_sound():
-			voice.play()
-		_clacks += 1
+	if _clacks < 34:
+		_knock(hard)
 	if other == ball and _hit_time < 0.0:
 		_first_hit()
+
+
+func _knock(hard: float) -> void:
+	if not feel._allows_sound():
+		return
+	var voice: AudioStreamPlayer = _voices[_clacks % _voices.size()]
+	voice.pitch_scale = randf_range(0.90, 1.16)
+	voice.volume_db = linear_to_db(hard) - 6.0 + feel._game_gain_db()
+	voice.play()
+	_clacks += 1
+
+
+## The bowl dropping in the gutter, and landing in the pit behind the pins.
+func _listen() -> void:
+	var low := ball.position.y < R - 0.08
+	if low and not _in_trough and not _in_pit:
+		if ball.position.z > _far:
+			_in_trough = true
+			feel.board("drop", 2.6)
+			feel.crowd_for(-1)
+		else:
+			_in_pit = true
+			feel._play("bank", 0.8, -7.0)
+	if _in_trough and not _in_pit and ball.position.z < _far:
+		_in_pit = true
+		feel._play("bank", 0.8, -7.0)
+
+
+func _crowd(level: float) -> void:
+	for stand in _stands:
+		if is_instance_valid(stand):
+			stand.react(level, 1.9)
 
 
 func _first_hit() -> void:
 	_hit_time = 0.0
 	var speed := ball.linear_velocity.length()
 	_shake = clampf(speed / 11.0, 0.25, 1.0) * 0.10
-	feel.contact(clampf(speed / 9.0, 0.4, 1.0), false, false)
+	feel._play("hit", randf_range(0.94, 1.02), lerpf(-12.0, -5.0, clampf(speed / 14.0, 0.0, 1.0)))
+	feel._vibrate(34)
+	if feel._allows_sound():
+		var full := clampf(float(rack_pins(rack)) / 28.0, 0.15, 1.0)
+		_crash.volume_db = lerpf(-17.0, -4.0, full * clampf(speed / 13.0, 0.3, 1.0)) + feel._game_gain_db()
+		_crash.pitch_scale = lerpf(1.18, 0.96, full)
+		_crash.play()
 	_spark(ball.position + Vector3(0, 0.15, -0.15), 34, Color(1.0, 0.80, 0.36))
 	# A breath of slow motion as they start to go.
 	Engine.time_scale = 0.32
@@ -312,58 +360,56 @@ func _finish_shot() -> void:
 		pin.set_meta("out", true)
 		if pin.get_meta("gold"):
 			gold += 5
-	var clear := left == 0
-	var strike := clear and shots_here == 1
-	var points := fell.size() * (2 if strike else 1)
+	var strike := left == 0
+	var points := fell.size() * times
+	var worth := times
 	score += points
-	_down += fell.size()
-	var back := 0
-	if clear:
+	card.append({"points": points, "strike": strike})
+	if strike:
+		strikes += 1
 		gold += 2 + rack
-		back = STRIKE_BACK if strike else CLEAR_BACK
+		times += 1
+	else:
+		times = 1
 	if gold > 0:
 		gold_won += gold
 		tally_pins.emit(gold)
-	ui.show_shot(fell.size(), left, strike, clear, gold, back)
+	ui.show_shot(fell.size(), points, worth, strike, gold, rack == ENDS)
+	feel.hush(false)
 	if strike:
 		feel.praise(3)
+		feel.result_ting(3)
 		feel.swell(1.0)
-	elif clear:
-		feel.praise(2)
-		feel.swell(0.7)
+		_crowd(1.0)
+		for side in [-1.0, 1.0]:
+			_spark(Vector3(side * (half + 0.6), 0.5, HEAD_Z + 0.5), 46, Color(1.0, 0.78, 0.3))
+	elif float(fell.size()) >= float(pins.size()) * 0.7:
+		feel.result_ting(1)
+		feel.crowd_for(1)
 	elif fell.size() > 0:
 		feel.result_ting(1)
-	_sweep(fell)
-	# Two goes at a rack is a spare. After that it still counts, just slower.
-	await get_tree().create_timer(1.75 if clear else 1.25).timeout
+		feel.crowd_for(0)
+	_sweep(fell, 0.0)
+	_sweep(pins.filter(func(pin) -> bool: return not pin.get_meta("out")), 0.75)
+	await get_tree().create_timer(1.9 if strike else 1.5).timeout
 	if token != _token or not is_inside_tree():
 		return
-	bowls = mini(MOST_BOWLS, bowls + back)
-	ui.rolling(false)
-	if clear:
-		_next_rack()
-	elif bowls <= 0:
+	if rack >= ENDS:
 		_end()
 	else:
-		for pin in pins:
-			if not pin.get_meta("out"):
-				pin.freeze = true
-				pin.rotation = Vector3.ZERO
-				pin.position.y = 0.004
-				pin.set_deferred("freeze", false)
-		_ready_ball()
+		_next_rack()
 
 
-func _sweep(fell: Array) -> void:
+func _sweep(fell: Array, wait: float) -> void:
 	for pin in fell:
 		pin.collision_layer = 0
 		pin.collision_mask = 0
 		pin.freeze = true
 		var body: MeshInstance3D = pin.get_child(1)
-		if pin.get_meta("gold"):
+		if wait == 0.0 and pin.get_meta("gold"):
 			_spark(pin.position + Vector3(0, 0.2, 0), 30, Color(1.0, 0.75, 0.2))
 		var away := create_tween()
-		away.tween_interval(randf_range(0.10, 0.45))
+		away.tween_interval(wait + randf_range(0.10, 0.45))
 		away.tween_property(pin, "position:y", pin.position.y + 0.35, 0.28).set_ease(Tween.EASE_OUT)
 		away.parallel().tween_property(body, "scale", Vector3.ONE * 0.01, 0.28).set_ease(Tween.EASE_IN)
 
@@ -371,29 +417,9 @@ func _sweep(fell: Array) -> void:
 func _end() -> void:
 	over = true
 	gesture.busy()
-	tally_pins_done.emit(score, rack)
-	ui.show_end(score, rack, gold_won, more_price())
-
-
-func more_price() -> int:
-	return MORE_GOLD * (continued + 1)
-
-
-func buy_more() -> void:
-	var profile = ui.profile()
-	if profile == null or not over or profile.gold() < more_price():
-		return
-	profile.wallet = Economy.spend_gold(profile.purse(), more_price(), "pins_bowls")
-	profile.save_profile()
-	continued += 1
-	over = false
-	bowls = MORE_BOWLS
-	feel.ding()
-	ui.shut()
-	for pin in pins:
-		if not pin.get_meta("out"):
-			pin.freeze = false
-	_ready_ball()
+	tally_pins_done.emit(score, strikes)
+	feel._play("rankup", 1.0, -9.0)
+	ui.show_end(score, strikes, gold_won)
 
 
 func _process(delta: float) -> void:
@@ -403,7 +429,9 @@ func _process(delta: float) -> void:
 		_show_aim()
 	if look.visible:
 		_turn_look()
-	feel.set_roll(clampf(ball.linear_velocity.length() / 14.0, 0.0, 1.0) if rolling else 0.0)
+	var pace := clampf(ball.linear_velocity.length() / 14.0, 0.0, 1.0) if rolling else 0.0
+	feel.set_roll(0.0 if _in_trough or _in_pit else pace)
+	feel.set_slide(pace if _in_trough and not _in_pit else 0.0)
 	_move_camera(real)
 
 
@@ -442,11 +470,14 @@ func _move_camera(delta: float) -> void:
 		var z: float = maxf(ball.position.z, HEAD_Z + 2.6)
 		eye = Vector3(ball.position.x * 0.35, 1.62, z + 3.05)
 		aim = Vector3(ball.position.x * 0.3, 0.1, z - 5.0)
+		if _in_trough:
+			eye.x = ball.position.x * 0.62
+			aim.x = ball.position.x * 0.80
 		if _hit_time >= 0.0:
 			eye = Vector3(ball.position.x * 0.2, 2.2 + deep * 0.42, HEAD_Z + 3.5 + deep * 0.55)
 			aim = Vector3(0, 0.05, HEAD_Z - deep * 0.42)
 	elif over:
-		eye = Vector3(0, 3.0, HEAD_Z + 6.5)
+		eye = Vector3(0, 2.8, HEAD_Z + 9.0)
 		aim = Vector3(0, 0.4, HEAD_Z - 1.0)
 	var ease := 1.0 - exp(-delta * (4.6 if rolling else 3.4))
 	_eye = _eye.lerp(eye, ease)
@@ -543,11 +574,8 @@ func _build_room() -> void:
 	wall.position = Vector3(0, 5.35, HEAD_Z - 6.6)
 	add_child(wall)
 	for side in [-1.0, 1.0]:
-		for i in 13:
-			var post := _box(self, Vector3(side * 5.6, 1.9, 3.0 - float(i) * 2.5), Vector3(0.06, 4.4, 0.06), _glow(Color(1.0, 0.76, 0.34), 2.6))
-			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_box(self, Vector3(side * 6.0, 1.9, 3.0 - float(i) * 2.5 - 1.25), Vector3(0.1, 4.6, 2.3), _paint(Color(0.05, 0.08, 0.26), 0.7))
-	_box(self, Vector3(0, -0.52, -11.0), Vector3(24, 0.05, 44), _paint(Color(0.02, 0.03, 0.09), 0.16, 0.4))
+		_box(self, Vector3(side * 8.4, 3.0, -11.0), Vector3(0.1, 7.4, 44), _paint(Color(0.02, 0.03, 0.12), 0.9))
+	_box(self, Vector3(0, -0.52, -11.0), Vector3(24, 0.05, 44), _paint(Color(0.008, 0.012, 0.045), 0.6))
 
 
 ## The lane is as wide as the rack needs.
@@ -558,6 +586,7 @@ func _build_lane() -> void:
 	add_child(_lane)
 	var near := 2.4
 	var far := HEAD_Z - float(rack_rows(rack)) * GAP * 0.87 - 0.55
+	_far = far
 	var long := near - far
 	var mid := (near + far) * 0.5
 	var turf := MeshInstance3D.new()
@@ -578,14 +607,44 @@ func _build_lane() -> void:
 	_solid(Vector3(0, -0.25, mid), Vector3(half * 2.0, 0.5, long))
 	_solid(Vector3(0, -0.62, mid), Vector3(half * 2.0 + 3.0, 0.2, long + 6.0))
 	var gold := _paint(Color(1.0, 0.74, 0.28), 0.25, 0.8, Color(1.0, 0.6, 0.15), 0.35)
-	var navy := _paint(Color(0.06, 0.10, 0.34), 0.25, 0.3)
+	var navy := _paint(Color(0.012, 0.022, 0.10), 0.55)
 	var strip := _glow(Color(1.0, 0.80, 0.42), 2.4)
+	var metal := _paint(Color(0.06, 0.11, 0.42), 0.40, 0.0, Color(0.05, 0.16, 0.9), 0.30)
+	metal.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_stands = []
 	for side in [-1.0, 1.0]:
+		var mid_x: float = side * (half + 0.06 + TROUGH)
 		_box(_lane, Vector3(side * (half + 0.03), -0.05, mid), Vector3(0.06, 0.12, long), gold)
-		_box(_lane, Vector3(side * (half + 0.62), 0.02, mid), Vector3(0.16, 0.40, long), navy)
-		var tube := _box(_lane, Vector3(side * (half + 0.62), 0.24, mid), Vector3(0.05, 0.045, long), strip)
-		tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_solid(Vector3(side * (half + 0.68), 0.5, mid), Vector3(0.24, 2.2, long + 6.0))
+		_trough(mid_x, near, far, metal)
+		# A thread of light along the bottom of it, so you can see how deep it is.
+		_box(_lane, Vector3(mid_x, -TROUGH + 0.006, mid), Vector3(0.018, 0.006, long), _glow(Color(0.28, 0.55, 1.0), 1.1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var edge: float = half + 0.06 + TROUGH * 2.0
+		_box(_lane, Vector3(side * (edge + 0.22), -0.18, mid), Vector3(0.44, 0.44, long), navy)
+		_box(_lane, Vector3(side * (edge + 0.03), 0.05, mid), Vector3(0.05, 0.035, long), strip).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_solid(Vector3(side * (edge + 0.12), 0.85, mid), Vector3(0.24, 2.6, long + 6.0))
+		_stand(side, edge + 0.7, far)
+	# The pit behind, with a padded board across the back of it.
+	var wide := half * 2.0 + 1.9
+	_box(_lane, Vector3(0, 0.10, far - 1.40), Vector3(wide, 1.25, 0.10), _paint(Color(0.016, 0.03, 0.15), 0.7))
+	for i in 9:
+		_box(_lane, Vector3((float(i) - 4.0) * wide / 9.0, 0.10, far - 1.345), Vector3(0.012, 1.2, 0.01), _paint(Color(0.004, 0.008, 0.04), 1.0))
+	_box(_lane, Vector3(0, 0.75, far - 1.38), Vector3(wide, 0.05, 0.14), gold)
+	var bulb := SphereMesh.new()
+	bulb.radius = 0.045
+	bulb.height = 0.09
+	bulb.radial_segments = 10
+	bulb.rings = 5
+	bulb.material = _glow(Color(1.0, 0.84, 0.50), 2.2)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = bulb
+	many.instance_count = int(wide / 0.32)
+	for i in many.instance_count:
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3((float(i) - float(many.instance_count - 1) * 0.5) * 0.32, 0.64, far - 1.33)))
+	var row := MultiMeshInstance3D.new()
+	row.multimesh = many
+	row.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lane.add_child(row)
 	_box(_lane, Vector3(0, -0.24, near), Vector3(half * 2.0 + 0.12, 0.5, 0.06), gold)
 	_solid(Vector3(0, 0.6, far - 1.5), Vector3(half * 2.0 + 3.0, 3.0, 0.3))
 	# Arrows in the grass to line up on, as on a bowling lane.
@@ -599,6 +658,53 @@ func _build_lane() -> void:
 		mark.position = Vector3(float(i - 2) * half * 0.36, 0.006, -6.0 - 0.6 * float(2 - absi(i - 2)))
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_lane.add_child(mark)
+
+
+## The gutter: half a pipe, drawn and solid, so the bowl really runs along it.
+func _trough(x: float, near: float, far: float, paint: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 14:
+		var a := PI * float(k) / 14.0
+		var b := PI * float(k + 1) / 14.0
+		for spot in [[a, near], [b, far], [a, far], [a, near], [b, near], [b, far]]:
+			st.set_normal(Vector3(cos(spot[0]), sin(spot[0]), 0.0))
+			st.add_vertex(Vector3(x - cos(spot[0]) * TROUGH, -sin(spot[0]) * TROUGH, spot[1]))
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = paint
+	_lane.add_child(node)
+	var body := StaticBody3D.new()
+	body.physics_material_override = _floor_mat
+	var hold := CollisionShape3D.new()
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(node.mesh.get_faces())
+	shape.backface_collision = true
+	hold.shape = shape
+	body.add_child(hold)
+	_lane.add_child(body)
+
+
+## Three steps of people down each side of the pins.
+func _stand(side: float, from: float, far: float) -> void:
+	var seats := PackedVector3Array()
+	var step := _paint(Color(0.014, 0.022, 0.10), 0.8)
+	var lip := _glow(Color(1.0, 0.72, 0.30), 0.9)
+	var front := HEAD_Z + 7.5
+	var back := far - 1.0
+	for k in 4:
+		var tall := 0.20 + 0.42 * float(k)
+		_box(_lane, Vector3(side * (from + 0.8 * float(k) + 0.4), tall * 0.5 - 0.25, (front + back) * 0.5), Vector3(0.8, tall + 0.5, front - back), step)
+		_box(_lane, Vector3(side * (from + 0.8 * float(k) + 0.01), tall - 0.01, (front + back) * 0.5), Vector3(0.02, 0.02, front - back), lip).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rows := int((front - back) / 1.05)
+	for i in rows:
+		for k in range(3, -1, -1):
+			seats.append(Vector3(side * (from + 0.8 * float(k) + 0.42), 0.20 + 0.42 * float(k) + 0.24, back + 0.5 + 1.05 * float(i) + 0.3 * float(k % 2)))
+	var bank = Bank.new()
+	_lane.add_child(bank)
+	bank.seat(seats, 0.92, 11 if side < 0.0 else 29)
+	bank.light(Color(0.62, 0.58, 0.72), 0.12, Color(0.05, 0.07, 0.22))
+	_stands.append(bank)
 
 
 func _build_ball() -> void:
@@ -661,7 +767,14 @@ func _box(parent: Node, at: Vector3, size: Vector3, paint: Material) -> MeshInst
 
 
 func _paint(tint: Color, rough: float, metal: float = 0.0, shine := Color.BLACK, much: float = 0.0) -> StandardMaterial3D:
+	var key := [tint, rough, metal, shine, much]
+	if _paints.has(key):
+		return _paints[key]
 	var out := StandardMaterial3D.new()
+	_paints[key] = out
+	# Dark things stay blue. The lamps would turn them brown.
+	if tint.get_luminance() < 0.1 and metal == 0.0:
+		out.metallic_specular = 0.0
 	out.albedo_color = tint
 	out.roughness = rough
 	out.metallic = metal
@@ -715,19 +828,51 @@ func _turn_pin() -> Mesh:
 	return mesh
 
 
-## Maple on maple, made from nothing.
-func _clack() -> AudioStreamWAV:
+## Maple on maple, made from nothing: a hard tick, then a short hollow ring.
+func _clack(size: float) -> AudioStreamWAV:
 	var rate := 22050
-	var many := int(rate * 0.16)
-	var data := PackedByteArray()
-	data.resize(many * 2)
-	var low := 0.0
-	for i in many:
+	var wave := PackedFloat32Array()
+	wave.resize(int(rate * 0.20))
+	_strike_wood(wave, 0, size, 0.8, rate)
+	return _to_wav(wave, rate)
+
+
+## A whole rack going at once: one deep thump and a long tumble of clatter.
+func _smash() -> AudioStreamWAV:
+	var rate := 22050
+	var wave := PackedFloat32Array()
+	wave.resize(int(rate * 1.15))
+	for i in int(rate * 0.25):
 		var t := float(i) / float(rate)
-		var tone := sin(TAU * 980.0 * t) * 0.5 + sin(TAU * 1630.0 * t) * 0.32 + sin(TAU * 2710.0 * t) * 0.2
-		low = lerpf(low, randf_range(-1.0, 1.0), 0.45)
-		var wave := tone * exp(-t * 46.0) + low * exp(-t * 130.0) * 0.9
-		data.encode_s16(i * 2, int(clampf(wave * 0.75, -1.0, 1.0) * 32000.0))
+		wave[i] += sin(TAU * (92.0 - 90.0 * t) * t) * exp(-t * 17.0) * 0.55
+	var at := 0.0
+	for n in 30:
+		_strike_wood(wave, int(at * rate), randf_range(0.72, 1.35), randf_range(0.20, 0.46) * exp(-at * 2.1), rate)
+		at += randf_range(0.004, 0.034) * (1.0 + at * 2.6)
+		if at > 0.92:
+			break
+	return _to_wav(wave, rate)
+
+
+func _strike_wood(wave: PackedFloat32Array, from: int, size: float, loud: float, rate: int) -> void:
+	var low := 0.0
+	var tones := [[760.0, 0.50, 34.0], [1240.0, 0.36, 48.0], [2050.0, 0.22, 70.0], [3350.0, 0.12, 105.0]]
+	for i in mini(int(rate * 0.19), wave.size() - from):
+		var t := float(i) / float(rate)
+		var now := 0.0
+		for tone in tones:
+			now += sin(TAU * tone[0] * size * t) * tone[1] * exp(-t * tone[2])
+		low = lerpf(low, randf_range(-1.0, 1.0), 0.5)
+		now += low * exp(-t * 240.0) * 0.8
+		wave[from + i] += now * loud * minf(1.0, float(i) / 10.0)
+
+
+func _to_wav(wave: PackedFloat32Array, rate: int) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(wave.size() * 2)
+	for i in wave.size():
+		# Soft at the top, so a pile of knocks never crackles.
+		data.encode_s16(i * 2, int(tanh(wave[i]) * 31000.0))
 	var out := AudioStreamWAV.new()
 	out.format = AudioStreamWAV.FORMAT_16_BITS
 	out.mix_rate = rate

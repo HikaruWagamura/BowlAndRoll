@@ -443,10 +443,10 @@ func note_pins(gold: int) -> void:
 	save_profile()
 
 
-func note_pins_round(total: int, rack: int) -> void:
+func note_pins_round(total: int, strikes: int) -> void:
 	best_pins = maxi(best_pins, total)
-	xp += 4 + rack * 3
-	_push_result("Pins %d  ·  rack %d" % [total, rack])
+	xp += 12 + strikes * 4
+	_push_result("Pins %d  ·  %d %s" % [total, strikes, "strike" if strikes == 1 else "strikes"])
 	save_profile()
 
 

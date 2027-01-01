@@ -4,7 +4,6 @@ extends CanvasLayer
 
 signal leave_requested
 signal again
-signal more
 signal hand_picked(to: float)
 
 const Kit := preload("res://scripts/premium/premium_kit.gd")
@@ -24,8 +23,6 @@ var _power: Control
 var _score: Label
 var _rack := 1
 var _total := 3
-var _left := 3
-var _bowls := 5
 var _busy := false
 var _hint: Label
 
@@ -88,7 +85,11 @@ func _draw_top() -> void:
 		Kit.put(hit.face, line, 16.0 + 9.0 * i, 14, 5, 17)
 	_score = Kit.text(_top, str(game.score if game != null else 0), 95, T, 200, 58, 50, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(_score)
-	Kit.text(_top, "Rack %d" % _rack, 95, T + 55.0, 200, 22, 16, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(_top, "End %d of 7" % _rack, 95, T + 55.0, 200, 22, 16, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	if game != null and game.times > 1 and not game.over:
+		var tag := Kit.area(_top, 72, T + 14.0, 52, 32)
+		Kit.plate(tag, "goldcard", 0, 0, 52, 32)
+		Kit.text(tag, "x%d" % game.times, 0, 0, 52, 31, 19, Kit.GOLD, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	# The rack from above. Pins go out as they fall.
 	var rows := 1
 	while rows * (rows + 1) / 2 < _total:
@@ -116,17 +117,11 @@ func _draw_top() -> void:
 func _draw_low() -> void:
 	_wipe(_low)
 	_low = Kit.area(root, (W - 390.0) * 0.5, H - B - 84.0, 390, 84)
+	if game == null or game.over:
+		return
+	_ends(_low, 84, 20, 222, 50, 13)
 	if _busy:
 		return
-	var your := "royal"
-	var who = profile()
-	if who != null:
-		your = who.bowl_ident()
-	var each := minf(31.0, 196.0 / maxf(1.0, float(_bowls)))
-	var wide := each * float(_bowls) + 20.0
-	Kit.plate(_low, "pill", 195.0 - wide * 0.5, 24, wide, 44)
-	for i in _bowls:
-		Kit.bowl(_low, your, 195.0 - wide * 0.5 + 10.0 + each * i, 46.0 - each * 0.5, each)
 	for side in 2:
 		var to := 1.0 if side == 0 else -1.0
 		var on: bool = game != null and game.hand == to
@@ -147,26 +142,47 @@ func _draw_low() -> void:
 		)
 
 
+## The card: seven ends, what each was worth, gold for a strike.
+func _ends(onto: Control, x: float, y: float, wide: float, tall: float, size: int) -> void:
+	var each := wide / 7.0
+	for i in 7:
+		var cell := Kit.area(onto, x + each * i, y, each - 2.0, tall)
+		var done: bool = i < game.card.size()
+		var strike: bool = done and game.card[i]["strike"]
+		var now: bool = i == game.card.size() and not game.over
+		var back := Panel.new()
+		var skin := StyleBoxFlat.new()
+		skin.bg_color = Color("#F5B120") if strike else Color(0.03, 0.06, 0.20, 0.88)
+		skin.border_color = Color.WHITE if now else (Color("#FFE39A") if strike else Color(0.42, 0.55, 1.0, 0.45))
+		skin.set_border_width_all(3 if now else 2)
+		skin.set_corner_radius_all(12)
+		back.add_theme_stylebox_override("panel", skin)
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Kit.put(cell, back, 0, 0, each - 2.0, tall)
+		var ink := Color("#2A1700") if strike else Kit.WHITE
+		Kit.text(cell, str(i + 1), 0, 4, each - 2.0, 14, 10, Color(ink, 0.75), "bold", HORIZONTAL_ALIGNMENT_CENTER)
+		if done:
+			Kit.text(cell, str(game.card[i]["points"]), 0, 17, each - 2.0, tall - 20.0, size, ink, "black", HORIZONTAL_ALIGNMENT_CENTER)
+
+
 func show_rack(rack: int, total: int) -> void:
 	_rack = rack
 	_total = total
-	_left = total
 	_draw_top()
-	shout("Rack %d" % rack, "%d pins" % total if rack > 1 else "Knock them all down", "steel", 1.3)
+	var worth := "%d pins" % total
+	if game.times > 1:
+		worth += "  worth %d each" % game.times
+	shout("Last end" if rack == 7 else "End %d" % rack, worth if rack > 1 else "One bowl. Get them all.", "steel", 1.3)
 	if rack == 1:
 		_wipe(_hint)
 		_hint = Kit.text(root, "Pull back and let go", W * 0.5 - 180.0, H * 0.63, 360, 30, 19, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func show_bowls(many: int) -> void:
-	_bowls = many
-	_draw_low()
-
-
 func rolling(on: bool) -> void:
 	_busy = on
-	_wipe(_hint)
-	_hint = null
+	if on:
+		_wipe(_hint)
+		_hint = null
 	_draw_low()
 
 
@@ -199,31 +215,25 @@ func power(amount: float) -> void:
 	bar.color = Color("#FFD23C").lerp(Color("#FF3D3D"), clampf(amount * 1.5 - 0.5, 0.0, 1.0))
 
 
-func show_shot(fell: int, left: int, strike: bool, clear: bool, gold: int, back: int) -> void:
-	_left = left
-	_draw_top()
+func show_shot(fell: int, points: int, worth: int, strike: bool, gold: int, last: bool) -> void:
+	_draw_all()
 	if _score != null:
 		_score.pivot_offset = _score.size * 0.5
 		_score.scale = Vector2.ONE * 1.35
 		create_tween().tween_property(_score, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var line := ""
-	if back > 0:
-		line = "+%d bowls" % back
-	if gold > 0:
-		line += ("  " if line != "" else "") + "+%d gold" % gold
+	var won := "+%d gold" % gold if gold > 0 else ""
 	if strike:
-		shout("Strike!", line, "gold", 1.7)
-	elif clear:
-		shout("Cleared!", line, "gold", 1.6)
+		shout("Strike!", won if last else "Next end worth x%d" % (worth + 1), "gold", 1.9)
 	elif fell > 0:
-		shout(str(fell), line if line != "" else "%d left" % left, "steel", 1.15)
+		var sum := "%d x %d" % [fell, worth] if worth > 1 else ("%d pin" % fell if fell == 1 else "%d pins" % fell)
+		shout("+%d" % points, sum + ("   " + won if won != "" else ""), "steel", 1.5)
 	else:
-		shout("Missed", "", "steel", 1.1)
+		shout("Gutter" if game._in_trough else "Missed", "", "steel", 1.3)
 
 
 func shout(big: String, small: String, metal: String, secs: float) -> void:
 	_wipe(_call)
-	_call = Kit.area(root, (W - 390.0) * 0.5, H * 0.24, 390, 130)
+	_call = Kit.area(root, (W - 390.0) * 0.5, H * 0.17, 390, 130)
 	var word := Kit.foil(Kit.text(_call, big, 0, 0, 390, 84, 68 if big.length() < 9 else 56, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER), metal)
 	word.pivot_offset = word.size * 0.5
 	word.scale = Vector2.ONE * 2.2
@@ -261,7 +271,7 @@ func _cover() -> void:
 	root.add_child(_sheet)
 
 
-func show_end(score: int, rack: int, gold: int, price: int) -> void:
+func show_end(score: int, strikes: int, gold: int) -> void:
 	_cover()
 	_busy = true
 	_draw_low()
@@ -270,28 +280,17 @@ func show_end(score: int, rack: int, gold: int, price: int) -> void:
 	var best := int(who.best_pins) if who != null else score
 	var record: bool = score >= best and score > 0
 	var page := Kit.area(_sheet, (W - 390.0) * 0.5, H - B - 480.0, 390, 480)
-	Kit.foil(Kit.text(page, "New best" if record else "Out of bowls", 0, 0, 390, 50, 36, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER), "steel")
+	Kit.foil(Kit.text(page, "New best" if record else "Final score", 0, 0, 390, 50, 36, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER), "steel")
 	var big := Kit.foil(Kit.text(page, str(score), 0, 44, 390, 110, 96, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER))
 	big.pivot_offset = big.size * 0.5
 	big.scale = Vector2.ONE * 0.4
 	create_tween().tween_property(big, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var facts := [["Rack", str(rack)], ["Best", str(maxi(best, score))], ["Gold", "+%d" % gold]]
+	var facts := [["Strikes", str(strikes)], ["Best", str(maxi(best, score))], ["Gold", "+%d" % gold]]
 	for i in 3:
 		var x := 14.0 + 122.0 * i
 		Kit.plate(page, "card", x, 166, 118, 70)
 		Kit.text(page, facts[i][0], x, 177, 118, 18, 13, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 		Kit.text(page, facts[i][1], x, 195, 118, 32, 24, Kit.GOLD if i == 2 else Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
-	var rich: bool = who != null and who.gold() >= price
-	var go_on := Kit.button(page, "goldcard", 14, 250, 362, 74, func() -> void: more.emit(), "3 more bowls for %d gold" % price)
-	if not rich:
-		go_on.face.modulate = Color(0.62, 0.62, 0.70)
-		go_on.disabled = true
-	var mine := "royal" if who == null else str(who.bowl_ident())
-	for i in 3:
-		Kit.bowl(go_on.face, mine, 14.0 + 26.0 * i, 16, 40)
-	Kit.text(go_on.face, "Keep this rack going", 118, 13, 160, 24, 15)
-	Kit.text(go_on.face, "3 more bowls", 118, 36, 160, 20, 13, Kit.GOLD_SOFT, "bold")
-	Kit.coin(go_on.face, 284, 25, 22)
-	Kit.text(go_on.face, str(price), 310, 0, 50, 72, 19, Kit.GOLD)
-	Kit.big_button(page, "Play again", 14, 338, 362, 60, func() -> void: again.emit(), "gold", 23)
-	Kit.big_button(page, "Done", 14, 410, 362, 48, func() -> void: leave_requested.emit(), "navy", 16)
+	_ends(page, 14, 250, 364, 66, 20)
+	Kit.big_button(page, "Play again", 14, 334, 362, 60, func() -> void: again.emit(), "gold", 23)
+	Kit.big_button(page, "Done", 14, 406, 362, 48, func() -> void: leave_requested.emit(), "navy", 16)
