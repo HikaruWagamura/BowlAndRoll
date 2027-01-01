@@ -2621,6 +2621,7 @@ func _build_ota_banner() -> void:
 	_paint_button(ota_banner_button, INK, GOLD, GOLD, 14, 10, 1)
 	ota_banner_button.pressed.connect(_run_update)
 	row.add_child(ota_banner_button)
+	ota_banner.minimum_size_changed.connect(_layout_ota_banner, CONNECT_DEFERRED)
 
 
 func _on_ota_status(_text: String) -> void:
@@ -2688,6 +2689,11 @@ func _layout_ota_banner() -> void:
 	var pad := _safe_pad()
 	ota_banner.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	ota_banner.position = Vector2(18.0, pad.x + 6.0)
+	# The words need their width first. Squeezed to nothing, they stack one
+	# letter to a line and the banner swells over the whole page.
+	if ota_banner_label != null:
+		ota_banner_label.custom_minimum_size.x = maxf(120.0, view.x - 36.0 - 108.0 - 10.0 - 44.0)
+		ota_banner_label.max_lines_visible = 3
 	ota_banner.size = Vector2(view.x - 36.0, 64.0)
 
 
