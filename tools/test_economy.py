@@ -32,7 +32,7 @@ def const_int(source: str, name: str) -> int:
 class EconomyTests(unittest.TestCase):
     def test_two_currencies_and_starter_gold(self) -> None:
         self.assertIn("STARTER_GOLD", ECONOMY)
-        self.assertGreaterEqual(const_int(ECONOMY, "STARTER_GOLD"), 100)
+        self.assertEqual(const_int(ECONOMY, "STARTER_GOLD"), 25)
         self.assertIn("STARTER_DIAMONDS", ECONOMY)
         self.assertIn("GOLD_PLAY", ECONOMY)
         self.assertIn("GOLD_WIN", ECONOMY)

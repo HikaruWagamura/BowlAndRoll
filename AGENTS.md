@@ -26,4 +26,4 @@ Do not run the publish workflow against live players for a trial. A local `tools
 
 Every payout is a constant at the top of `scripts/economy.gd`. Do not type an amount anywhere else. Weekly league prizes are `PRIZES` in `club/league.mjs` and change only when the club server is deployed. `tools/pay_check.gd` checks them all.
 
-The Range scores points, not gold. `note_range_round` turns the round into gold (one for every 100 points, 10 at most, three paid rounds a day) and leaves what it paid in `profile.round_gold`. Show that number at the end of a round, never the score.
+The Range scores points, not gold. `note_range_round` turns the round into gold (one for every 500 points, 2 at most, three paid rounds a day) and leaves what it paid in `profile.round_gold`. Show that number at the end of a round, never the score.

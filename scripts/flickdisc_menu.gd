@@ -2096,7 +2096,7 @@ func _build_profile() -> void:
 	profile_title = _label("Club mate", 14, CREAM, bold_font)
 	profile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_title)
-	profile_purse = _label("Gold 180  ·  Diamonds 0", 13, GOLD, bold_font)
+	profile_purse = _label("Gold 25  ·  Diamonds 0", 13, GOLD, bold_font)
 	profile_purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_purse)
 	profile_specials = _label("Specials  2 each", 12, MUTED, body_font)

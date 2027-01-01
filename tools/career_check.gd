@@ -175,7 +175,7 @@ func _check_promotion() -> int:
 		return _fail("you are not on the division 2 list")
 	if not _sizes(rolled):
 		return _fail("promotion broke a division size")
-	if int(rolled.get("purse_due", 0)) != 15:
+	if int(rolled.get("purse_due", 0)) != 8:
 		return _fail("promotion gold missing")
 	return 0
 

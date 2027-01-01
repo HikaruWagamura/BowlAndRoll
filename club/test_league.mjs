@@ -118,7 +118,7 @@ test("prizes need company, go to the winners once, and wait to be claimed", () =
   assert.equal(prizePlaces(20), 5);
   assert.equal(rollLeague(names, NEXT), true);
   assert.equal(rollLeague(names, NEXT), false);
-  assert.deepEqual(names.get("ada").prize, { week: "2026-12-28", place: 1, gold: 100 });
+  assert.deepEqual(names.get("ada").prize, { week: "2026-12-28", place: 1, gold: 50 });
   assert.equal(names.get("bea").prize, undefined);
   assert.equal(names.get("ada").week_gain, 0);
   assert.equal(names.get("ada").rating, 1016);

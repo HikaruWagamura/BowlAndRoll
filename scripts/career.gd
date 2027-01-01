@@ -25,7 +25,7 @@ const RINK_POOL: PackedStringArray = [
 	"club", "village", "garden", "coastal", "harbour", "county",
 	"alpine", "desert", "orchard", "meadow", "night", "stadium",
 ]
-const MEND_GOLD := 10
+const MEND_GOLD := 5
 const MEND_WEAR := 36
 const PEOPLE: Array[String] = [
 	"😎", "🤓", "🤠", "🥳", "😇", "🧐", "😊", "🙂",

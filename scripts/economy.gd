@@ -3,28 +3,29 @@ extends RefCounted
 
 ## Gold, diamonds, catalogue. Elo never reads this file.
 
-## Everything the game pays, in one place. The whole shop is about 12,000
-## gold, and five matches a day earn about 50. Weekly league prizes are paid
-## by the club server: PRIZES in club/league.mjs.
-const GOLD_PLAY := 3
+## Everything the game pays, in one place. Gold is meant to be a grind: the
+## whole shop is about 12,000 gold, and five matches a day earn under 20.
+## Weekly league prizes are paid by the club server: PRIZES in club/league.mjs.
+const GOLD_PLAY := 1
 ## On top of GOLD_PLAY, for beating Easy, Medium and Hard.
-const GOLD_WIN := [2, 5, 8]
-## A live win, plus one for each rank you hold above Vice.
-const GOLD_LIVE_WIN := 8
-const GOLD_DAY_PLAY := 5
-const GOLD_DAY_WIN := 5
-const GOLD_DAY_THREE := 10
-const GOLD_RANK := 50
-const GOLD_ASK := 10
-const GOLD_CAREER := {"cup": 8, "win": 5, "draw": 2, "loss": 1, "champion": 40, "promoted": 15}
-## The Range pays one gold for every hundred points, and never more than this.
-const RANGE_POINTS := 100
-const RANGE_MOST := 10
-const GOLD_CRAZY := 2
-const CRAZY_MOST := 8
+const GOLD_WIN := [1, 2, 4]
+## A live win, plus one for each rank you hold above Vice, up to GOLD_LIVE_RANKS.
+const GOLD_LIVE_WIN := 4
+const GOLD_LIVE_RANKS := 3
+const GOLD_DAY_PLAY := 2
+const GOLD_DAY_WIN := 2
+const GOLD_DAY_THREE := 4
+const GOLD_RANK := 25
+const GOLD_ASK := 4
+const GOLD_CAREER := {"cup": 4, "win": 2, "draw": 1, "loss": 0, "champion": 20, "promoted": 8}
+## The Range pays one gold for every five hundred points, and never more than this.
+const RANGE_POINTS := 500
+const RANGE_MOST := 2
+const GOLD_CRAZY := 1
+const CRAZY_MOST := 3
 ## Rounds of each that pay in a day. You can play on for fun.
 const PAID_ROUNDS := 3
-const STARTER_GOLD := 180
+const STARTER_GOLD := 25
 const STARTER_DIAMONDS := 12
 const STARTER_SPECIAL := 2
 const PACK_COUNT := 4
@@ -680,7 +681,7 @@ static func today_key() -> String:
 ## What a win adds. rank is how many ranks you stand above Vice.
 static func win_gold(them_rating: int, live: bool, rank: int) -> int:
 	if live:
-		return GOLD_LIVE_WIN + clampi(rank, 0, 7)
+		return GOLD_LIVE_WIN + clampi(rank, 0, GOLD_LIVE_RANKS)
 	if them_rating >= 1280:
 		return int(GOLD_WIN[2])
 	if them_rating >= 1000:
