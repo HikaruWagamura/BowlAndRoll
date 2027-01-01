@@ -727,7 +727,14 @@ func show_throw_result(disc_distance: float, closest: float, next_side: String, 
 	if closest < 0.0:
 		score_label.text = "%s TO BOWL  •  NO BOWL ON THE GREEN%s" % [next_side, note]
 	else:
-		score_label.text = "%s TO BOWL  •  CLOSEST %.2f m%s" % [next_side, closest, note]
+		# Three facts do not fit the card. A jack that moved matters more than
+		# whose turn it is, which the next card says anyway.
+		if respotted:
+			score_label.text = "JACK BACK ON THE T  •  CLOSEST %.2f m" % closest
+		elif jack_moved:
+			score_label.text = "JACK MOVED  •  CLOSEST %.2f m" % closest
+		else:
+			score_label.text = "%s TO BOWL  •  CLOSEST %.2f m" % [next_side, closest]
 
 
 func show_end_summary(end_number: int, side_name: String, shots: int, closest: float, score_line: String, match_over: bool) -> void:

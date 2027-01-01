@@ -86,6 +86,13 @@ void fragment() {
 		float soft = 0.012 + fwidth(world_position.x / (stripe_width * 2.0));
 		stripe = smoothstep(0.5 - soft, 0.5 + soft, lane) * (1.0 - smoothstep(1.0 - soft, 1.0, lane)) + (1.0 - smoothstep(0.0, soft, lane));
 	}
+	if (carpet_surface) {
+		// A weave is a quiet thing. Full strength checks swam up the rink, so
+		// they sit back and melt away before they get finer than the screen.
+		float fine = max(fwidth(world_position.x), fwidth(world_position.z)) / max(stripe_width, 0.08);
+		float keep = (1.0 - smoothstep(0.12, 0.5, fine)) * (pattern_mode == 4 ? 0.30 : 1.0);
+		stripe = mix(0.5, stripe, keep);
+	}
 	vec3 color = mix(stripe_b, stripe_a, stripe);
 	float patch = value_noise(world_position.xz * 0.33);
 	color *= 0.98 + patch * 0.06;
