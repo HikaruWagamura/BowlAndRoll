@@ -15,7 +15,8 @@ const MAGNET_RADIUS := 2.40
 const MAGNET_PULL := 0.55
 const MAGNET_MAX := 0.85
 const FREEZE_JACK := false
-const PRECISION_WANT := 0.28
+## Aims to stop this far in front of the jack, close but not moving it.
+const PRECISION_SHORT := 0.38
 
 
 static func ids() -> PackedStringArray:
