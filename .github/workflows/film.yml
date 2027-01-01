@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [range]
+        what: [still]
         drv: [opengl3_es]
         old: ["0"]
     steps:
@@ -27,6 +27,7 @@ jobs:
           timeout 60 godot --headless --path . --check-only --script res://scripts/premium/film.gd >> import.log 2>&1 || true
           grep -A2 "Parse Error" import.log || true
           if grep -q "Parse Error" import.log; then echo "FILM stopped: parse error"; exit 1; fi
+          timeout 100 godot --headless --path . --script res://tools/career_check.gd 2>&1 | grep -i career | sed 's/^/FILM /'
           timeout 100 godot --headless --path . --script res://tools/pay_check.gd 2>&1 | grep PAY | sed 's/^/FILM /'
           sed -i 's#^window/size/mode=.*##' project.godot
           FPS="--fixed-fps 30"; [ "${{ matrix.what }}" = still ] && FPS=""
