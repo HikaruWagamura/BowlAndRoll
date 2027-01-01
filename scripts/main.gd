@@ -3,6 +3,7 @@ extends Node
 ## Bowl & Roll. The club menu is home. Crock & Hole and the long green are the two tables.
 
 const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
+const Pace := preload("res://scripts/premium/pace.gd")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
 const RANGE_SCENE := preload("res://scenes/Range.tscn")
@@ -11,18 +12,24 @@ const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
 const Kit := preload("res://scripts/kit.gd")
 const ClubRating := preload("res://scripts/club_rating.gd")
 const ClubCareer := preload("res://scripts/career.gd")
+const CareerAsks := preload("res://scripts/premium/career_asks.gd")
+const RankedData := preload("res://scripts/premium/ranked_data.gd")
 
 var profile
 var menu
 var current: Node = null
 var return_screen := "home"
 var pending_challenge := ""
+var last_setup := {}
+## What the last finished match was worth. Shown once, on the way out.
+var last_night := {}
 
 
 func _ready() -> void:
 	# Stones step in physics. Interpolate the drawn pose so a 90 Hz
 	# phone does not show the 60 Hz staircase as a jittery roll.
 	get_tree().physics_interpolation = true
+	preload("res://shaders/bowl_kit.gdshader").set_default_texture_parameter("chips_tex", preload("res://assets/premium/match/chips.png"))
 	profile = ProfileScript.new()
 	profile.load_profile()
 	get_tree().root.set_meta("flickdisc_profile", profile)
@@ -41,6 +48,16 @@ func _ready() -> void:
 func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--hubshot"):
 		_hubshot()
+		return
+	if OS.get_cmdline_user_args().has("--premiumshot"):
+		var shots: Node = load("res://scripts/premium/shots.gd").new()
+		add_child(shots)
+		shots.run(self)
+		return
+	if OS.get_cmdline_user_args().has("--matchshot"):
+		var plays: Node = load("res://scripts/premium/match_shots.gd").new()
+		add_child(plays)
+		plays.run(self)
 		return
 	if OS.get_cmdline_user_args().has("--clubshot"):
 		_clubshot()
@@ -63,16 +80,24 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
 		return
-	if OS.get_cmdline_user_args().has("--crazytest"):
-		_play({"rink": "crazy", "back": "home"})
+	if OS.get_cmdline_user_args().has("--looks"):
+		var film: Node = load("res://scripts/premium/looks_film.gd").new()
+		add_child(film)
+		film.run(self)
 		return
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--crazy="):
+			var reel: Node = load("res://scripts/premium/crazy_film.gd").new()
+			add_child(reel)
+			reel.run(self)
+			return
 	if OS.get_cmdline_user_args().has("--rangetest"):
 		_play({"rink": "range", "back": "home"})
 		return
 	if OS.get_cmdline_user_args().has("--crokshot") or OS.get_cmdline_user_args().has("--crokrules"):
 		_play({"rink": "crokinole", "back": "home", "level": 0})
 		return
-	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest") or OS.get_cmdline_user_args().has("--hudshot"):
+	if OS.get_cmdline_user_args().has("--graphtest") or OS.get_cmdline_user_args().has("--cuetest") or OS.get_cmdline_user_args().has("--pulltest") or OS.get_cmdline_user_args().has("--campreview") or OS.get_cmdline_user_args().has("--endreveal") or OS.get_cmdline_user_args().has("--callouttest") or OS.get_cmdline_user_args().has("--rollshot") or OS.get_cmdline_user_args().has("--drawtest") or OS.get_cmdline_user_args().has("--reachtest") or OS.get_cmdline_user_args().has("--hudshot") or OS.get_cmdline_user_args().has("--rainstart"):
 		_play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
 		return
 	if OS.get_cmdline_user_args().has("--livespin"):
@@ -142,10 +167,15 @@ func _host_launch() -> Dictionary:
 
 func _play(setup: Dictionary) -> void:
 	_close_game()
+	last_setup = setup
+	last_night = {}
 	return_screen = str(setup.get("back", "home"))
 	pending_challenge = str(setup.get("challenge", ""))
 	profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
+	if rink_name == "range" or rink_name == "crazy":
+		# The menu has already asked, if this one costs gold.
+		profile.take_go(rink_name)
 	var packed: PackedScene = CROKINOLE_SCENE
 	if rink_name == "range":
 		packed = RANGE_SCENE
@@ -605,8 +635,6 @@ func _hubshot() -> void:
 	await RenderingServer.frame_post_draw
 	_quiet_chrome()
 	_dump_menu("menu_live_search")
-	menu.live_ai_button.visible = true
-	menu.live_body.text = "Still looking. Wait, or play a club player now.\n%s" % menu._live_rules_line()
 	menu._layout_live(menu._view_size(), menu._safe_pad())
 	_quiet_chrome()
 	await get_tree().process_frame
@@ -881,7 +909,17 @@ func _livespin() -> void:
 	Engine.max_fps = 60
 	OS.delta_smoothing = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	_fill_android_phone()
+	_quiet_chrome()
+	if OS.get_environment("BOWL_REEL_MOVIE") == "1":
+		var win := get_window()
+		win.mode = Window.MODE_WINDOWED
+		win.borderless = true
+		win.size = Vector2i(540, 1170)
+		DisplayServer.window_set_size(Vector2i(540, 1170))
+		DisplayServer.window_set_position(Vector2i(40, 10))
+		print("WIN %s VP %s VIS %s" % [DisplayServer.window_get_size(), get_viewport().size, get_viewport().get_visible_rect().size])
+	else:
+		_fill_android_phone()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if menu.has_method("open_screen"):
@@ -892,6 +930,14 @@ func _livespin() -> void:
 		push_error("livespin: menu cannot search")
 		get_tree().quit(1)
 		return
+	if menu.profile != null:
+		menu.profile.player_name = "Scott"
+		menu.profile.name_claimed = true
+		menu.profile.club_games = 0
+		menu.profile.club_rating = ClubRating.START
+		menu.profile.wins = 0
+		menu.profile.losses = 0
+		menu.profile.roll_month()
 	menu._launch_live()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -899,24 +945,10 @@ func _livespin() -> void:
 	await get_tree().create_timer(1.45).timeout
 	await RenderingServer.frame_post_draw
 	_dump_menu("live_spin_fast")
-	if menu.has_method("_begin_live_land"):
-		menu.live_found_name = "Vesper"
-		if menu.live_rival_tag != null:
-			menu.live_rival_tag.text = "CLUB AI  ·  MEDIUM"
-		if menu.live_body != null:
-			menu.live_body.text = "No live player in the club.\nVesper will play you now."
-		menu._begin_live_land(false, "Vesper", Color("#1C6CFF"), "VE", "CLUB AI  ·  MEDIUM", 1, false)
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_above")
-		await get_tree().create_timer(0.62).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_slowing")
-		while str(menu.live_spin_phase) == "land":
-			await get_tree().process_frame
-		await get_tree().create_timer(0.12).timeout
-		await RenderingServer.frame_post_draw
-		_dump_menu("live_spin_landed")
+	menu._lock_live_rival(false, "Vesper", {"name": "Vesper", "mark": "VE", "skill": 1, "color": 2}, false)
+	await get_tree().create_timer(1.6).timeout
+	await RenderingServer.frame_post_draw
+	_dump_menu("live_spin_landed")
 	print("LIVESPIN done")
 	get_tree().quit(0)
 
@@ -961,6 +993,14 @@ func _shopshot() -> void:
 	await RenderingServer.frame_post_draw
 	_dump_menu("shop_featured")
 	_dump_menu("shop_bowls")
+	_drag_shop(720)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_bowls_dragged")
+	_scroll_shop(720)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_dump_menu("shop_bowls_scrolled")
 	menu._set_shop_cat("rinks")
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -998,6 +1038,18 @@ func _scroll_shop(y: int) -> void:
 			(child as ScrollContainer).scroll_vertical = y
 
 
+func _drag_shop(pixels: int) -> void:
+	if menu == null or not menu.pages.has("shop"):
+		return
+	var shop_page := menu.pages["shop"] as Control
+	for child in shop_page.get_children():
+		if child is ScrollContainer:
+			var motion := InputEventMouseMotion.new()
+			motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+			motion.relative = Vector2(0.0, -float(pixels))
+			child._gui_input(motion)
+
+
 func _dump_menu(name: String) -> void:
 	var tex: Texture2D = get_viewport().get_texture()
 	if tex == null:
@@ -1010,11 +1062,78 @@ func _dump_menu(name: String) -> void:
 	print("MENU_SHOT %s" % name)
 
 
+## A yes or no from the game on the table. Not every game has every one.
+func _flag(ident: String) -> bool:
+	return current != null and current.get(ident) == true
+
+
 func _leave() -> void:
 	if menu != null and menu.live_net != null:
 		menu.live_net.close_table()
+	if current == null or not _flag("result_next"):
+		last_night = {}
 	_close_game()
 	menu.open_screen(return_screen)
+	_show_night()
+
+
+func _show_night() -> void:
+	if last_night.is_empty():
+		return
+	var night := last_night
+	last_night = {}
+	if bool(night["rated"]):
+		# The club may have settled it while the last end was being read.
+		night["after"] = profile.club_rating
+		night["delta"] = profile.club_rating - int(night["before"])
+		night["rank_gold"] = profile.claim_rank()
+	var again := Callable()
+	if str(last_setup.get("channel", "")) == "career":
+		pass
+	elif bool(last_setup.get("live", false)):
+		again = menu._play_ranked
+	else:
+		again = _play.bind(last_setup)
+	menu.show_result(night, again)
+
+
+## Read before the result is booked, while the old rating is still there.
+func _start_night(you_won: bool) -> void:
+	last_night = {}
+	if current == null or current.get("result_next") == null or str(current.get("opponent")) == "local":
+		return
+	current.result_next = true
+	var rival := str(current.get("live_rival"))
+	if rival == "":
+		rival = "Club AI" if str(current.get("opponent")) == "ai" else "Rival"
+	var mine: int = current._your_points()
+	var theirs: int = current._their_points()
+	var colours: Array = [current._bowl_ident(current._you_side()), current._bowl_ident(1 - current._you_side())]
+	if colours[0] == colours[1]:
+		colours[1] = "red" if colours[0] == "royal" else "royal"
+	last_night = {
+		"won": you_won, "you": mine, "them": theirs,
+		"rival": rival, "rival_bowl": colours[1],
+		"rated": true, "before": profile.club_rating, "after": profile.club_rating, "delta": 0,
+		"closest": current.closest_bowl, "touchers": current._touchers_this_match, "best_end": current.best_end,
+		"career": _flag("career_play"), "back": return_screen,
+	}
+
+
+## The rating belongs to the club. Tell it, now or when there is a signal.
+func _tell_club(you_won: bool) -> void:
+	if current == null or menu == null:
+		return
+	var who := str(current.get("opponent"))
+	if who == "live":
+		if menu.live_net != null:
+			menu.live_net.send_match_result(current._your_points(), current._their_points())
+	elif who == "ai":
+		profile.owe_club(_obj_int(current, "difficulty", 1), you_won)
+		menu.send_owed_club()
+	if not menu.ranked.standing.has("week_left") and menu.has_method("post_rating"):
+		# A club server from before the league only knows the card.
+		menu.post_rating()
 
 
 func _on_goal() -> void:
@@ -1022,7 +1141,8 @@ func _on_goal() -> void:
 
 
 func _on_match(you_won: bool) -> void:
-	if current != null and bool(current.get("live_play")):
+	_start_night(you_won)
+	if current != null and _flag("live_play"):
 		var rival := str(current.get("live_rival"))
 		if rival == "":
 			rival = "Club AI" if str(current.get("opponent")) == "ai" else "a live player"
@@ -1031,6 +1151,8 @@ func _on_match(you_won: bool) -> void:
 		var them := ClubRating.ai_rating(skill)
 		if live:
 			them = ClubRating.START
+			if menu != null and menu.live_net != null and int(menu.live_net.peer_rating) > 0:
+				them = int(menu.live_net.peer_rating)
 		profile.record_live(you_won, rival, them, live)
 		var players := _obj_int(current, "player_count", 2)
 		if you_won:
@@ -1043,8 +1165,8 @@ func _on_match(you_won: bool) -> void:
 		if str(current.get("opponent")) == "live" and menu != null and menu.live_net != null and menu.live_net.has_method("send_match_over"):
 			var host_points := int(current.get("you_points"))
 			var guest_points := int(current.get("them_points"))
-			var host_name := str(menu.live_net.player_name) if bool(current.get("live_host")) else rival
-			var guest_name := rival if bool(current.get("live_host")) else str(menu.live_net.player_name)
+			var host_name := str(menu.live_net.player_name) if _flag("live_host") else rival
+			var guest_name := rival if _flag("live_host") else str(menu.live_net.player_name)
 			var summary := "Match drawn"
 			if host_points != guest_points:
 				var winner := host_name if host_points > guest_points else guest_name
@@ -1056,9 +1178,10 @@ func _on_match(you_won: bool) -> void:
 		if current != null:
 			players = _obj_int(current, "player_count", 2)
 			skill = _obj_int(current, "difficulty", 1)
-			if bool(current.get("career_play")):
+			if _flag("career_play"):
 				_note_career_result(you_won)
 		profile.record_match(you_won, players, ClubRating.ai_rating(skill) if current != null and str(current.get("opponent")) == "ai" else -1)
+	_tell_club(you_won)
 
 
 func _note_career_result(you_won: bool) -> void:
@@ -1073,6 +1196,13 @@ func _note_career_result(you_won: bool) -> void:
 			break
 	if fixture.is_empty():
 		return
+	if not last_night.is_empty():
+		var ask: Dictionary = CareerAsks.of(season, fixture)
+		last_night["ask"] = str(ask["title"])
+		last_night["ask_done"] = CareerAsks.met(str(ask["id"]), last_night)
+		last_night["ask_gold"] = CareerAsks.GOLD
+		if bool(last_night["ask_done"]):
+			profile.pay_ask(CareerAsks.GOLD)
 	profile.note_career(fixture, _obj_int(current, "you_points", 0), _obj_int(current, "them_points", 0), you_won)
 
 
@@ -1112,3 +1242,4 @@ func _close_game() -> void:
 		old_camera.current = false
 	current.queue_free()
 	current = null
+	Pace.clear_view(get_tree().root)

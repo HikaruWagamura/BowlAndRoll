@@ -25,7 +25,7 @@ const RINK_POOL: PackedStringArray = [
 	"club", "village", "garden", "coastal", "harbour", "county",
 	"alpine", "desert", "orchard", "meadow", "night", "stadium",
 ]
-const MEND_GOLD := 40
+const MEND_GOLD := 5
 const MEND_WEAR := 36
 const PEOPLE: Array[String] = [
 	"😎", "🤓", "🤠", "🥳", "😇", "🧐", "😊", "🙂",
@@ -385,14 +385,14 @@ static func ensure(data) -> Dictionary:
 		if str(fresh["mode"]) == "":
 			fresh["mode"] = "random"
 		fresh["bulletin"] = "The local leagues are drawn. You start in Division 3."
-		return fresh
+		return _keep_record(fresh, season)
 	if not season.has("fixtures") or not season.has("divisions") or not season.has("cards") or not season.has("week"):
-		return new_season(maxi(1, int(season.get("year", 1))))
+		return _keep_record(new_season(maxi(1, int(season.get("year", 1)))), season)
 	var rows: Array = season.get("fixtures", [])
 	if rows.size() != WEEKS:
 		var fresh := new_season(maxi(1, int(season.get("year", 1))))
 		fresh["mode"] = str(season.get("mode", "random"))
-		return fresh
+		return _keep_record(fresh, season)
 	if str(season.get("mode", "")) == "":
 		season["mode"] = "random"
 	if str(season.get("race", "")) == "" or RACES.find(str(season.get("race", ""))) < 0:
@@ -403,6 +403,23 @@ static func ensure(data) -> Dictionary:
 		season["record"] = _fresh_record()
 	_ensure_marks(season)
 	return season
+
+
+## A season too old to carry on is drawn again, but the wins, trophies and
+## unpaid gold in it are still yours.
+static func _keep_record(fresh: Dictionary, old: Dictionary) -> Dictionary:
+	var had: Variant = old.get("record", {})
+	if typeof(had) == TYPE_DICTIONARY:
+		var record: Dictionary = fresh["record"]
+		for key in record:
+			if not had.has(key):
+				continue
+			if typeof(record[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(had[key]) in [TYPE_INT, TYPE_FLOAT]:
+				record[key] = int(had[key])
+			elif typeof(record[key]) == typeof(had[key]):
+				record[key] = had[key].duplicate(true) if typeof(had[key]) in [TYPE_ARRAY, TYPE_DICTIONARY] else had[key]
+	fresh["purse_due"] = maxi(0, int(old.get("purse_due", 0)))
+	return fresh
 
 
 static func next_fixture(season: Dictionary) -> Dictionary:
@@ -1018,9 +1035,9 @@ static func _resolve_cup(season: Dictionary, them: String, you_won: bool) -> voi
 		season["club_champ"] = true
 		_add_trophy(season, "Year %d Club Cup" % int(season.get("year", 1)))
 		var champ: Dictionary = season.get("record", _fresh_record())
-		champ["gold"] = int(champ.get("gold", 0)) + 200
+		champ["gold"] = int(champ.get("gold", 0)) + int(ClubEconomy.GOLD_CAREER["champion"])
 		season["record"] = champ
-		_add_gold(season, 200)
+		_add_gold(season, int(ClubEconomy.GOLD_CAREER["champion"]))
 
 
 static func _in_cup(season: Dictionary) -> bool:
@@ -1163,7 +1180,7 @@ static func _move_pyramid(season: Dictionary) -> Dictionary:
 		record["letters"] = int(record.get("letters", 0)) + 1
 	var gold := 0
 	if up:
-		gold += 60
+		gold += int(ClubEconomy.GOLD_CAREER["promoted"])
 	var bulletin := "Another year in %s." % division_title(you_div)
 	if up:
 		bulletin = "Promoted to %s." % division_title(you_div - 1)
@@ -1274,13 +1291,13 @@ static func _note_record(season: Dictionary, you_points: int, them_points: int, 
 	var gold := 8
 	if draw:
 		rec["drawn"] = int(rec.get("drawn", 0)) + 1
-		gold = 8
+		gold = int(ClubEconomy.GOLD_CAREER["draw"])
 	elif won:
 		rec["won"] = int(rec.get("won", 0)) + 1
-		gold = 40 if kind == KIND_CUP else 24
+		gold = int(ClubEconomy.GOLD_CAREER["cup" if kind == KIND_CUP else "win"])
 	else:
 		rec["lost"] = int(rec.get("lost", 0)) + 1
-		gold = 4
+		gold = int(ClubEconomy.GOLD_CAREER["loss"])
 	rec["gold"] = int(rec.get("gold", 0)) + gold
 	season["record"] = rec
 	_add_gold(season, gold)

@@ -8,6 +8,10 @@ const ClubRating := preload("res://scripts/club_rating.gd")
 const Honours := preload("res://scripts/honours.gd")
 const ClubCareer := preload("res://scripts/career.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
+const Ranked := preload("res://scripts/premium/ranked_data.gd")
+const TRAIL := 10
+## Paid once for each new rank, never twice for the same one.
+const RANK_GOLD := ClubEconomy.GOLD_RANK
 
 const COLORS: Array[Color] = [
 	Color("#e12a32"),
@@ -27,7 +31,7 @@ var wins := 0
 var losses := 0
 var xp := 0
 var rounds := 0
-var disc_index := 1
+var disc_index := Kit.DISC_BLUE
 var bowl_color := 1
 var bowl_skin := "club"
 var disc_skin := "club"
@@ -54,6 +58,16 @@ var club_rating := ClubRating.START
 var club_games := 0
 var last_rating_delta := 0
 var last_rating_vs := 0
+var club_month := ""
+var month_wins := 0
+var month_losses := 0
+var month_games := 0
+var rating_trail: Array = []
+var rating_recent := ""
+var best_tier := -1
+var prize_week := ""
+## Club games played with no connection, kept until the club can count them.
+var owed_club: Array = []
 var honours: PackedStringArray = PackedStringArray()
 var face_id := 0
 var face_photo := false
@@ -61,6 +75,8 @@ var results: PackedStringArray = PackedStringArray()
 var friends: PackedStringArray = PackedStringArray()
 var career := {}
 var wallet := {}
+## What the last Range or Crazy Bowls round paid.
+var round_gold := 0
 
 
 func level() -> int:
@@ -142,7 +158,7 @@ func load_profile() -> void:
 	losses = int(cfg.get_value("player", "losses", 0))
 	xp = int(cfg.get_value("player", "xp", 0))
 	rounds = int(cfg.get_value("player", "rounds", 0))
-	disc_index = int(cfg.get_value("player", "disc", 0))
+	disc_index = int(cfg.get_value("player", "disc", Kit.DISC_BLUE))
 	bowl_color = int(cfg.get_value("player", "bowl_color", 1))
 	bowl_skin = str(cfg.get_value("player", "bowl_skin", "club"))
 	disc_skin = str(cfg.get_value("player", "disc_skin", "club"))
@@ -186,6 +202,25 @@ func load_profile() -> void:
 	club_games = int(cfg.get_value("player", "club_games", 0))
 	last_rating_delta = int(cfg.get_value("player", "last_rating_delta", 0))
 	last_rating_vs = int(cfg.get_value("player", "last_rating_vs", 0))
+	club_month = str(cfg.get_value("player", "club_month", ""))
+	month_wins = int(cfg.get_value("player", "month_wins", 0))
+	month_losses = int(cfg.get_value("player", "month_losses", 0))
+	month_games = int(cfg.get_value("player", "month_games", 0))
+	if club_games <= 0:
+		club_rating = ClubRating.START
+	rating_trail = []
+	for part in str(cfg.get_value("player", "rating_trail", "")).split(",", false):
+		if str(part).is_valid_int():
+			rating_trail.append(int(part))
+	rating_recent = str(cfg.get_value("player", "rating_recent", ""))
+	best_tier = int(cfg.get_value("player", "best_tier", Ranked.tier_index(club_rating)))
+	prize_week = str(cfg.get_value("player", "prize_week", ""))
+	owed_club = []
+	for part in str(cfg.get_value("player", "owed_club", "")).split(",", false):
+		var bits := str(part).split(":")
+		if bits.size() == 2:
+			owed_club.append({"skill": int(bits[0]), "won": bits[1] == "1"})
+	roll_month()
 	honours = PackedStringArray()
 	var medals := str(cfg.get_value("player", "honours", ""))
 	if medals != "":
@@ -232,6 +267,7 @@ func load_profile() -> void:
 		if typeof(money) == TYPE_DICTIONARY:
 			wallet = money
 	wallet = ClubEconomy.ensure_wallet(wallet)
+	_keep_looks()
 	check_tally_honours()
 
 
@@ -272,6 +308,21 @@ func save_profile() -> void:
 	cfg.set_value("player", "club_games", club_games)
 	cfg.set_value("player", "last_rating_delta", last_rating_delta)
 	cfg.set_value("player", "last_rating_vs", last_rating_vs)
+	cfg.set_value("player", "club_month", club_month)
+	cfg.set_value("player", "month_wins", month_wins)
+	cfg.set_value("player", "month_losses", month_losses)
+	cfg.set_value("player", "month_games", month_games)
+	var steps := PackedStringArray()
+	for step in rating_trail:
+		steps.append(str(int(step)))
+	cfg.set_value("player", "rating_trail", ",".join(steps))
+	cfg.set_value("player", "rating_recent", rating_recent)
+	cfg.set_value("player", "best_tier", best_tier)
+	cfg.set_value("player", "prize_week", prize_week)
+	var owed := PackedStringArray()
+	for row in owed_club:
+		owed.append("%d:%d" % [int(row["skill"]), 1 if bool(row["won"]) else 0])
+	cfg.set_value("player", "owed_club", ",".join(owed))
 	cfg.set_value("player", "honours", ",".join(honours))
 	cfg.set_value("player", "face_id", face_id)
 	cfg.set_value("player", "face_photo", face_photo)
@@ -331,6 +382,7 @@ func _grant_career_honours() -> void:
 
 
 func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> void:
+	note_month(you_won)
 	if you_won:
 		wins += 1
 		_push_result("Match won  ·  %d wins" % wins)
@@ -346,7 +398,7 @@ func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> voi
 	xp += 8
 	if them_rating > 0:
 		apply_rating(you_won, them_rating, false)
-	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(them_rating, false, 0))
 	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()
@@ -377,9 +429,8 @@ func note_solo(end_number: int) -> void:
 
 
 func note_crazy(strokes: int, par: int) -> void:
-	if best_crazy <= 0 or strokes < best_crazy:
-		best_crazy = strokes
-	xp += 16
+	round_gold = ClubEconomy.pay_round(purse(), "crazy", ClubEconomy.crazy_gold(strokes, par))
+	xp += 8
 	var vs := strokes - par
 	var line := "EVEN" if vs == 0 else ("%+d" % vs)
 	_push_result("Crazy Bowls %d  ·  %s" % [strokes, line])
@@ -387,18 +438,17 @@ func note_crazy(strokes: int, par: int) -> void:
 
 
 func note_range(gold: int, label: String, kind: String) -> void:
-	if gold > 0:
-		wallet = ClubEconomy.grant_gold(purse(), gold, "range")
+	# These are points. The round pays when it is over.
 	xp += 6 if str(kind) == "super" else (3 if gold > 0 else 1)
-	_push_result("Range %s  ·  %d gold" % [label, gold])
 	save_profile()
 
 
 func note_range_round(total: int) -> void:
 	if total > best_range:
 		best_range = total
+	round_gold = ClubEconomy.pay_round(purse(), "range", ClubEconomy.range_gold(total))
 	xp += 8
-	_push_result("Range round  ·  %d gold" % total)
+	_push_result("Range  ·  %d points" % total)
 	save_profile()
 
 
@@ -417,7 +467,7 @@ func crazy_text() -> String:
 func range_text() -> String:
 	if best_range <= 0:
 		return "NO RANGE YET"
-	return "%d GOLD" % best_range
+	return "%d POINTS" % best_range
 
 
 func live_text() -> String:
@@ -425,18 +475,149 @@ func live_text() -> String:
 
 
 func rating_line() -> String:
-	var record := "%d-%d" % [live_wins, live_losses] if live_wins + live_losses > 0 else "0-0"
+	var record := "%dW-%dL" % [wins, losses]
+	var month := "MONTH %dW" % month_wins
 	if last_rating_delta != 0:
-		return "%s  ·  %+d" % [live_text(), last_rating_delta]
-	return "%s  ·  %s" % [live_text(), record]
+		return "%s  ·  %+d  ·  %s" % [live_text(), last_rating_delta, month]
+	return "%s  ·  %s  ·  %s" % [live_text(), record, month]
 
 
 func rating_detail() -> String:
+	roll_month()
+	var season := "Online season %s. Wins on the monthly board reset on the 1st. The rating stays. New players start at %d." % [ClubRating.month_title(club_month), ClubRating.START]
 	if club_games <= 0:
-		return ClubRating.note()
+		return "%s %s" % [season, ClubRating.note()]
 	var last := "even" if last_rating_delta == 0 else "%+d" % last_rating_delta
 	var vs := last_rating_vs if last_rating_vs > 0 else ClubRating.START
-	return "Last game %s vs %d. %s" % [last, vs, ClubRating.note()]
+	return "%s Last game %s vs %d. This month %d-%d." % [season, last, vs, month_wins, month_losses]
+
+
+func roll_month() -> void:
+	var key := ClubRating.month_key()
+	if club_month != key:
+		club_month = key
+		month_wins = 0
+		month_losses = 0
+		month_games = 0
+
+
+func note_month(you_won: bool) -> void:
+	roll_month()
+	month_games += 1
+	if you_won:
+		month_wins += 1
+	else:
+		month_losses += 1
+
+
+## The palette name of your bowl, so other phones can draw it.
+func bowl_ident() -> String:
+	return str(Kit.palette(bowl_color).get("id", "red"))
+
+
+func owe_club(skill: int, won: bool) -> void:
+	owed_club.append({"skill": skill, "won": won})
+	while owed_club.size() > 10:
+		owed_club.remove_at(0)
+	save_profile()
+
+
+## The first time you reach a rank the club pays. Returns the gold.
+func claim_rank() -> int:
+	var at := Ranked.tier_index(club_rating)
+	if at <= best_tier:
+		return 0
+	var gold := RANK_GOLD * (at - best_tier)
+	best_tier = at
+	wallet = ClubEconomy.grant_gold(purse(), gold, "rank")
+	save_profile()
+	return gold
+
+
+## Last week's league prize. Safe to call twice with the same week.
+func take_prize(prize: Dictionary) -> int:
+	var week := str(prize.get("week", ""))
+	var gold := clampi(int(prize.get("gold", 0)), 0, 5000)
+	if week == "" or gold <= 0 or week <= prize_week:
+		return 0
+	prize_week = week
+	wallet = ClubEconomy.grant_gold(purse(), gold, "league")
+	_push_result("Weekly league  ·  %d gold" % gold)
+	save_profile()
+	return gold
+
+
+func pay_ask(gold: int) -> void:
+	wallet = ClubEconomy.grant_gold(purse(), gold, "captain")
+	save_profile()
+
+
+func rating_card() -> Dictionary:
+	roll_month()
+	var shown := ClubRating.START if club_games <= 0 else club_rating
+	return {
+		"bowl": bowl_ident(),
+		"rating": shown,
+		"games": club_games,
+		"wins": wins,
+		"losses": losses,
+		"month": club_month,
+		"month_wins": month_wins,
+		"month_losses": month_losses,
+		"month_games": month_games,
+	}
+
+
+func apply_server_card(card: Dictionary) -> void:
+	if card.is_empty():
+		return
+	roll_month()
+	if card.has("week_left"):
+		_take_club_word(card)
+		return
+	var changed := false
+	var games := int(card.get("games", 0))
+	if games >= club_games:
+		var next := ClubRating.START if games <= 0 else int(card.get("rating", ClubRating.START))
+		if next != club_rating or games != club_games:
+			club_rating = next
+			club_games = games
+			changed = true
+	var server_wins := int(card.get("wins", 0))
+	var server_losses := int(card.get("losses", 0))
+	if server_wins >= wins and server_losses >= losses and (server_wins != wins or server_losses != losses):
+		wins = server_wins
+		losses = server_losses
+		changed = true
+	if str(card.get("month", "")) == club_month and int(card.get("month_games", 0)) >= month_games:
+		var next_wins := int(card.get("month_wins", 0))
+		var next_losses := int(card.get("month_losses", 0))
+		var next_games := int(card.get("month_games", 0))
+		if next_wins != month_wins or next_losses != month_losses or next_games != month_games:
+			month_wins = next_wins
+			month_losses = next_losses
+			month_games = next_games
+			changed = true
+	if changed:
+		save_profile()
+
+
+## The club keeps the score now, so its card replaces the phone's own sum.
+func _take_club_word(card: Dictionary) -> void:
+	var games := int(card.get("games", 0))
+	club_games = games
+	club_rating = ClubRating.START if games <= 0 else int(card.get("rating", ClubRating.START))
+	if str(card.get("month", "")) == club_month:
+		month_wins = int(card.get("month_wins", month_wins))
+		month_losses = int(card.get("month_losses", month_losses))
+		month_games = int(card.get("month_games", month_games))
+	var trail: Variant = card.get("trail", [])
+	if typeof(trail) == TYPE_ARRAY and (trail as Array).size() > 0:
+		rating_trail = []
+		for step in trail:
+			rating_trail.append(int(step))
+		rating_recent = str(card.get("recent", rating_recent))
+	save_profile()
 
 
 func has_honour(ident: String) -> bool:
@@ -445,6 +626,7 @@ func has_honour(ident: String) -> bool:
 
 func purse() -> Dictionary:
 	wallet = ClubEconomy.ensure_wallet(wallet)
+	_own_titles()
 	return wallet
 
 
@@ -473,6 +655,69 @@ func take_special(ident: String) -> bool:
 	return true
 
 
+## Designs used to be free to try. Whatever a player was wearing when that
+## stopped is theirs for good. Runs once.
+func _keep_looks() -> void:
+	if bool(wallet.get("looks_kept", false)):
+		return
+	var skins := [bowl_skin, disc_skin]
+	var colours := [bowl_color]
+	if disc_index != Kit.DISC_BLUE:
+		colours.append(disc_index)
+	for i in slot_skins.size():
+		skins.append(slot_skins[i])
+		colours.append(slot_colors[i])
+	for skin_id in skins:
+		if not may_wear(str(skin_id)):
+			ClubEconomy.add_owned(wallet, Kit.sold_as(str(skin_id)))
+	for index in colours:
+		if not may_colour(int(index)):
+			ClubEconomy.add_owned(wallet, "bowl_%s" % Kit.palette(int(index))["id"])
+	for i in Kit.SLOT_COUNT:
+		if FileAccess.file_exists(Kit.face_path("a", i)) or FileAccess.file_exists(Kit.face_path("b", i)):
+			ClubEconomy.add_owned(wallet, "bowl_paint")
+	wallet["looks_kept"] = true
+
+
+func may_wear(skin_id: String) -> bool:
+	return Kit.FREE_SKINS.has(skin_id) or ClubEconomy.owns(wallet, Kit.sold_as(skin_id))
+
+
+func may_colour(index: int, for_disc: bool = false) -> bool:
+	if Kit.FREE_COLOURS.has(index) or (for_disc and index == Kit.DISC_BLUE):
+		return true
+	return ClubEconomy.owns(wallet, "bowl_%s" % Kit.palette(index)["id"])
+
+
+func may_paint() -> bool:
+	return ClubEconomy.owns(wallet, "bowl_paint")
+
+
+## Buys it without putting it on. Says why not, or "" when it is yours.
+func unlock(ident: String, pay: String = "gold") -> String:
+	var product: Dictionary = ClubEconomy.product_of(ident)
+	var err := ClubEconomy.can_buy(purse(), product, pay)
+	if err == "":
+		wallet = ClubEconomy.apply_buy(purse(), product, pay)
+		save_profile()
+	return err
+
+
+func free_goes(game: String) -> int:
+	return ClubEconomy.free_goes(purse(), game)
+
+
+func go_price(game: String) -> int:
+	return ClubEconomy.go_price(purse(), game)
+
+
+func take_go(game: String) -> bool:
+	if not ClubEconomy.take_go(purse(), game):
+		return false
+	save_profile()
+	return true
+
+
 func owns_item(ident: String) -> bool:
 	return ClubEconomy.owns(purse(), ident)
 
@@ -484,24 +729,24 @@ func buy_product(ident: String, pay: String = "gold") -> String:
 		return err
 	wallet = ClubEconomy.apply_buy(purse(), product, pay)
 	var kind := str(product.get("kind", ""))
-	var payload := str(product.get("payload", ""))
-	if kind == "kit_skin" and payload != "":
-		bowl_skin = payload
-		for i in slot_skins.size():
-			slot_skins[i] = payload
-	elif kind == "kit_pal" and payload.is_valid_int():
-		bowl_color = int(payload)
-		for i in slot_colors.size():
-			slot_colors[i] = bowl_color
+	if kind == "kit_skin" or kind == "kit_pal":
+		_wear(kind, str(product.get("payload", "")))
 	save_profile()
 	return ""
 
 
 func equip_look(kind: String, ident: String) -> void:
-	var bag := purse()
-	if kind != "kit_skin" and kind != "kit_pal":
+	if kind == "kit_skin" or kind == "kit_pal":
+		_wear(kind, ident)
+	else:
+		var bag := purse()
 		bag[kind] = ident
 		wallet = bag
+	save_profile()
+
+
+## Puts a design or a colour on all four bowls.
+func _wear(kind: String, ident: String) -> void:
 	if kind == "kit_skin" and ident != "":
 		bowl_skin = ident
 		for i in slot_skins.size():
@@ -510,7 +755,11 @@ func equip_look(kind: String, ident: String) -> void:
 		bowl_color = int(ident)
 		for i in slot_colors.size():
 			slot_colors[i] = bowl_color
-	save_profile()
+			# Some designs hide the colour. Show them what they picked.
+			if Kit.hides_colour(slot_skins[i]):
+				slot_skins[i] = "both"
+		if Kit.hides_colour(bowl_skin):
+			bowl_skin = "both"
 
 
 func grant_honour(ident: String) -> bool:
@@ -519,8 +768,16 @@ func grant_honour(ident: String) -> bool:
 	honours.append(ident)
 	xp += 12
 	_push_result("%s  ·  honour" % Honours.title_of(ident))
+	purse()
 	save_profile()
 	return true
+
+
+## A title is yours once you hold the medal it goes with.
+func _own_titles() -> void:
+	for row in ClubEconomy.TITLES:
+		if str(row["earn"]) != "" and has_honour(str(row["earn"])):
+			wallet = ClubEconomy.add_owned(wallet, "title_%s" % row["id"])
 
 
 func check_tally_honours() -> void:
@@ -539,6 +796,12 @@ func apply_rating(you_won: bool, them_rating: int, live: bool) -> bool:
 	var before := club_rating
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	club_rating = ClubRating.apply(club_rating, opp, you_won, live)
+	if rating_trail.is_empty():
+		rating_trail.append(before)
+	rating_trail.append(club_rating)
+	while rating_trail.size() > TRAIL:
+		rating_trail.remove_at(0)
+	rating_recent = (rating_recent + ("W" if you_won else "L")).right(TRAIL)
 	last_rating_delta = club_rating - before
 	last_rating_vs = opp
 	club_games += 1
@@ -551,6 +814,7 @@ func apply_rating(you_won: bool, them_rating: int, live: bool) -> bool:
 
 
 func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live: bool = true) -> void:
+	note_month(you_won)
 	var vs := rival.strip_edges()
 	if vs == "":
 		vs = "the table"
@@ -567,7 +831,7 @@ func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live:
 	xp += 10
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	apply_rating(you_won, opp, live)
-	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(opp, live, Ranked.tier_index(club_rating) - 2))
 	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()
