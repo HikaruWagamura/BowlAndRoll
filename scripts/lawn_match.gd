@@ -17,6 +17,7 @@ const Honours := preload("res://scripts/honours.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
+const SpecialFx := preload("res://scripts/premium/special_fx.gd")
 const MatchMoments := preload("res://scripts/premium/match_moments.gd")
 
 var disc
@@ -94,6 +95,7 @@ var career_play := false
 var career_week := -1
 var special_pick := ""
 var special_used := false
+var special_fx: Node3D
 var fast_play := false
 var _ai_token := 0
 var match_complete := false
@@ -191,6 +193,11 @@ func _ready() -> void:
 
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
+	special_fx = SpecialFx.new()
+	special_fx.setup(disc, jack, feel, rink)
+	add_child(special_fx)
+	disc.exploded.connect(special_fx.blast)
+	disc.shot_started.connect(special_fx.send)
 	disc.shot_started.connect(_on_disc_shot_started)
 	disc.shot_stopped.connect(_on_disc_shot_stopped)
 	disc.impacted.connect(_on_disc_impacted)
@@ -433,9 +440,11 @@ func _on_special_picked(ident: String) -> void:
 	if special_pick == ident:
 		special_pick = ""
 		SpecialBowls.clear(disc)
+		special_fx.arm("")
 	else:
 		special_pick = ident
 		SpecialBowls.apply_send(disc, ident)
+		special_fx.arm(ident)
 		ui.status_label.text = str(ClubEconomy.special_of(ident).get("blurb", ident))
 	_sync_specials()
 
@@ -451,46 +460,65 @@ func _on_emoji_sent(ident: String) -> void:
 	ui.status_label.text = str(row["name"]).to_upper()
 
 
+## Homes in on a spot just in front of the jack. Each trial roll corrects the
+## next, so a dozen do what a wide search took hundreds to do, and the bowl
+## leaves your hand without a pause.
 func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	if jack == null or disc == null:
 		return {"aim": aim, "power": power}
-	var jack_at: Vector3 = jack.global_position
 	var from := Vector3(place_x, 0.0, line_z)
-	var along := maxf(from.z - jack_at.z, 8.0)
+	var bias := float(disc.bias_ratio)
+	var inset := 0.5
+	var want := Vector3(jack.global_position.x, 0.0, jack.global_position.z + SpecialBowls.PRECISION_SHORT)
+	want.x = clampf(want.x, float(disc.green_min.x) + inset, float(disc.green_max.x) - inset)
+	want.z = clampf(want.z, float(disc.green_min.y) + inset, from.z - 4.0)
+	var along := from.z - want.z
+	var line := want.x
+	var p := clampf(power, 0.3, 0.7)
+	var low := 0.1
+	var high := 1.0
+	var last_p := -1.0
+	var last_run := 0.0
+	var best := 9999.0
 	var best_aim := aim
 	var best_power := power
-	var best := 9999.0
-	var bias := float(disc.bias_ratio)
-	var inset := 0.7
-	var lo_x: float = float(disc.green_min.x) + inset
-	var hi_x: float = float(disc.green_max.x) - inset
-	var lo_z: float = float(disc.green_min.y) + inset
-	var hi_z: float = float(disc.green_max.y) - 0.35
-	for sample in 15:
-		var line := clampf(jack_at.x + (float(sample) - 7.0) * 0.16, lo_x, hi_x)
-		var next := Vector3(line - from.x, 0.0, -along)
-		if next.length() < 0.01:
+	for _try in 16:
+		var next := Vector3(line - from.x, 0.0, -along).normalized()
+		var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+		var run := from.z - rest.z
+		var err := Vector2(rest.x - want.x, rest.z - want.z).length()
+		if err < best:
+			best = err
+			best_aim = next
+			best_power = p
+		if err < 0.03:
+			break
+		if rest.x < float(disc.green_min.x) + 0.3 or rest.x > float(disc.green_max.x) - 0.3:
+			# It ran out of the side, so the length it made says nothing. Swing
+			# the line round first.
+			line = clampf(line - (rest.x - want.x) * 1.25 * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
 			continue
-		next = next.normalized()
-		for step in 8:
-			var p := clampf(0.26 + float(step) * 0.08, 0.2, 0.9)
-			if disc.will_ditch(from, next, p, bias):
-				continue
-			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
-			var on_green: bool = rest.x >= lo_x and rest.x <= hi_x and rest.z >= lo_z and rest.z <= hi_z
-			if not on_green:
-				continue
-			var err := Vector2(rest.x, rest.z).distance_to(Vector2(jack_at.x, jack_at.z))
-			if err < best:
-				best = err
-				best_aim = next
-				best_power = p
-	if best > 9000.0:
-		var safe := Vector3(jack_at.x - from.x, 0.0, -along)
-		if safe.length() > 0.01:
-			best_aim = safe.normalized()
-		best_power = 0.42
-	return {"aim": best_aim, "power": best_power}
+		if run < along:
+			low = maxf(low, p)
+		else:
+			high = minf(high, p)
+		line = clampf(line - (rest.x - want.x) * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
+		var step := (along - run) * 0.02
+		if last_p >= 0.0 and absf(run - last_run) > 0.01 and absf(p - last_p) > 0.00001:
+			step = (along - run) * (p - last_p) / (run - last_run)
+		last_p = p
+		last_run = run
+		p += clampf(step, -0.25, 0.25)
+		if p <= low or p >= high:
+			p = (low + high) * 0.5
+	# A very wide bowl at a long jack may have to start off the green. Bring the
+	# line in until it stays on.
+	var straight := Vector3(want.x - from.x, 0.0, -along).normalized()
+	for share in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
+		var safe := best_aim.lerp(straight, share).normalized()
+		if not disc.will_ditch(from, safe, best_power, bias):
+			return {"aim": safe, "power": best_power}
+	return {"aim": aim, "power": power}
 
 
 func _pull_magnet(rest_pos: Vector3) -> void:
@@ -507,7 +535,10 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 			continue
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
+		var was: Vector3 = body.global_position
 		body.rest_at(Vector3(next.x, 0.0, next.z))
+		body.slip_from(was, 0.70, 0.42)
+		body.reset_physics_interpolation()
 
 
 func _boot_weather() -> void:
@@ -1122,6 +1153,8 @@ func _clear_settled() -> void:
 	for body in settled:
 		body.queue_free()
 	settled.clear()
+	if special_fx != null:
+		special_fx.wipe()
 
 
 func _table() -> Array:
@@ -1800,6 +1833,7 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	special_fx.knock(speed, hit_bank)
 	if speed > 0.9:
 		rink.spray(disc.global_position, (speed - 0.9) / 3.5)
 	if speed > 1.2:
@@ -1864,8 +1898,13 @@ func _finish_shot(token: int) -> void:
 		thrown.freeze_pin = thrown.global_position
 	if disc.magnet_armed and not bowl_ditched:
 		_pull_magnet(rest_pos)
+	if disc.special != "":
+		special_fx.rest(thrown, bowl_ditched)
 	settled.append(thrown)
 	throw_index += 1
+	# A special that does its work where it stops is worth a look before the head.
+	var dwell: bool = disc.special in ["freeze", "precision", "phantom"] and not bowl_ditched
+	var was_special: bool = disc.special != ""
 	SpecialBowls.clear(disc)
 	_sync_specials()
 	var respotted := false
@@ -1909,7 +1948,13 @@ func _finish_shot(token: int) -> void:
 	if feel != null:
 		feel.set_roll(0.0)
 	if throws_left > 0:
-		rink.focus_head(jack_pos)
+		rink.focus_head(rest_pos if dwell else jack_pos)
+		if dwell:
+			var seen := _return_token
+			get_tree().create_timer(1.25).timeout.connect(func() -> void:
+				if seen + 1 == _return_token and not disc.shot_in_progress:
+					rink.focus_head(jack_pos)
+			)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
 		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
@@ -1925,7 +1970,7 @@ func _finish_shot(token: int) -> void:
 			return
 		_return_token += 1
 		var return_token := _return_token
-		await get_tree().create_timer(2.2).timeout
+		await get_tree().create_timer(2.9 if was_special else 2.2).timeout
 		if return_token != _return_token or not is_inside_tree() or disc.shot_in_progress:
 			return
 		rink.release_head()

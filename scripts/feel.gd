@@ -27,6 +27,8 @@ const BOARD := {
 	"hole": preload("res://assets/audio/sfx/board/hole.wav"),
 	"swell": preload("res://assets/audio/sfx/board/swell.wav"),
 }
+## The special bowls, loaded the first time each is needed.
+const SPECIAL := "res://assets/audio/sfx/special/%s.wav"
 const SLIDE := preload("res://assets/audio/sfx/board/slide.wav")
 const MURMUR := preload("res://assets/audio/sfx/board/murmur.wav")
 const GRASS := preload("res://assets/audio/sfx/premium/roll.wav")
@@ -162,6 +164,13 @@ func release(power_ratio: float) -> void:
 	_last_aim_bucket = -1
 	_play("release", lerpf(1.08, 0.92, power_ratio), lerpf(-9.0, -4.0, power_ratio))
 	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
+
+
+func special(kind: String, db: float = 0.0) -> void:
+	unlock()
+	if not _streams.has("special_" + kind):
+		_streams["special_" + kind] = load(SPECIAL % kind)
+	_play("special_" + kind, randf_range(0.98, 1.03), db)
 
 
 ## Wood sounds for the round board.

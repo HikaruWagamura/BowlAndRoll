@@ -11,6 +11,8 @@ const NODES := [
 	[138.0, 152.8, 0.803], [195.0, 144.8, 0.788], [245.3, 134.6, 0.77],
 ]
 
+var more := false
+
 
 func build() -> void:
 	var season: Dictionary = menu.profile.season()
@@ -42,6 +44,27 @@ func build() -> void:
 	var content := scroll_area(from, nav_room(), card_block + 58.0)
 	_match_card(content, season, fixture, 24.0)
 	scroll_ready()
+	if more:
+		_options(season)
+
+
+func _options(season: Dictionary) -> void:
+	var shut := func() -> void:
+		more = false
+		rebuild()
+	var sheet := dim_sheet(296.0, "Career matches", shut, nav_room())
+	Kit.text(sheet, "Match", 28, 56, 86, 44, 15, Kit.SOFT, "extra")
+	choice(sheet, ["To 11", "4 ends", "To 21"], maxi(0, Career.RACES.find(Career.race_of(season))), 104, 56, 260, 44, func(i: int) -> void:
+		menu._tap()
+		menu._set_career_race(str(Career.RACES[i]))
+	)
+	Kit.text(sheet, "Weather", 28, 110, 86, 44, 15, Kit.SOFT, "extra")
+	choice(sheet, ["Any", "Still", "Wind", "Rain", "Both"], maxi(0, Career.MODES.find(str(season.get("mode", "random")))), 104, 110, 260, 44, func(i: int) -> void:
+		menu._tap()
+		menu._set_career_mode(str(Career.MODES[i]))
+	)
+	Kit.big_button(sheet, "Done", 24, 168, 342, 54, shut)
+	Kit.big_button(sheet, "Start my career again", 24, 234, 342, 44, menu._confirm_restart_career, "navy", 15)
 
 
 func _road(season: Dictionary, fixture: Dictionary, road_y: float, k: float) -> void:

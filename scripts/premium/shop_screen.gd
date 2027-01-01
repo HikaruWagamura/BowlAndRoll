@@ -68,40 +68,58 @@ func _purse() -> void:
 
 
 func _specials(goods: Array, y: float) -> void:
-	# The single pack and the three-pack of each share one card.
+	# The small pack and the big pack of each share one card.
 	var half := goods.size() / 2
-	var tall := 164.0
-	var content := scroll_area(y, nav_room(), half * (tall + 12.0) + 24.0)
+	var tall := 150.0
+	var content := scroll_area(y, nav_room(), half * (tall + 12.0) + 26.0)
 	for i in half:
 		var product: Dictionary = goods[i]
 		var ident := str(product["payload"])
 		var info: Dictionary = menu.ClubEconomy.special_of(ident)
-		var tint: Color = info["fill"]
-		var card := Kit.area(content, 14, 14.0 + i * (tall + 12.0), 362, tall)
-		_tinted(card, 362, tall, tint)
-		Kit.art(card, Kit.tex("ui/halo.png"), -30, -26, 200, 200).modulate = Color(tint.lightened(0.45), 0.9)
+		var card := Kit.area(content, 14, 10.0 + i * (tall + 12.0), 362, tall)
+		Kit.art(card, Kit.tex("ui/spec_%s.webp" % ident), -24, -24, 410, 198, "fill")
 		var image: Texture2D = menu.bowl_picture({"special": ident})
+		Kit.art(card, Kit.tex("ui/shadow.png"), 18, 116, 108, 28, "fill").modulate = Color(1, 1, 1, 0.75)
 		if image != null:
-			Kit.art(card, image, 0, 0, 138, 138)
+			Kit.art(card, image, -4, 1, 148, 148)
+		var name_row := Kit.text(card, menu.Ui.plain(str(info["name"])), 142, 8, 140, 30, 22)
+		name_row.clip_text = false
 		var have := int(menu.profile.special_count(ident))
-		var tag := Kit.area(card, 28, tall - 32.0, 84, 24)
-		Kit.plate(tag, "well", 0, 0, 84, 24)
-		Kit.text(tag, "You have %d" % have, 0, 0, 84, 24, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
-		Kit.text(card, menu.Ui.plain(str(info["name"])), 142, 8, 200, 32, 24)
-		Kit.wrap(Kit.text(card, str(info["blurb"]), 142, 40, 206, 44, 13.5, Kit.WHITE, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		for n in 2:
-			var pack: Dictionary = goods[i + half * n]
-			var x := 142.0 + 106.0 * n
-			Kit.text(card, "4 bowls" if n == 0 else "12 bowls", x, 84, 100, 18, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
-			_price(card, pack, x, 103, 100)
+		var tag := Kit.area(card, 270, 11, 82, 24)
+		Kit.plate(tag, "well", 0, 0, 82, 24)
+		Kit.text(tag, "You have %s" % (str(have) if have < 100 else "99+"), 0, 0, 82, 24, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		Kit.wrap(Kit.text(card, str(info["blurb"]), 142, 37, 210, 36, 13, Kit.WHITE, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_pack(card, goods[i], 4, 142, "smooth_gold", Kit.GOLD_INK)
+		_pack(card, goods[i + half], 12, 250, "smooth_dark", Kit.WHITE)
 
 
-func _tinted(card: Control, w: float, h: float, tint: Color) -> void:
-	Kit.plate(card, "card", 0, 0, w, h)
-	var frame := Kit.picture(card, null, 2, 2, w - 4.0, h - 6.0, 20, Color(tint.darkened(0.45), 0.9))
-	var ramp := Kit.fade(frame, 0, 0, w, h, Color(tint, 0.75), Color(tint.darkened(0.7), 0.6))
-	(ramp.texture as GradientTexture2D).fill_to = Vector2(1, 1)
-	(ramp.texture as GradientTexture2D).width = 64
+## "4 for 36", with the diamond price under it.
+func _pack(card: Control, product: Dictionary, many: int, x: float, plate_name: String, ink: Color) -> void:
+	var w := 102.0
+	var gold := int(product.get("gold", 0))
+	var gems := int(product.get("diamonds", 0))
+	var ident := str(product["id"])
+	var hit := Kit.button(card, plate_name, x, 76, w, 42, menu._buy_product.bind(ident, "gold"), "%s for %d gold" % [product["name"], gold])
+	if menu.profile.gold() < gold:
+		hit.face.modulate = Color(0.72, 0.72, 0.78)
+	var lead := "%d for" % many
+	var price := Kit.thousands(gold)
+	var a := Kit.width_of(lead, 12.0, "extra")
+	var b := Kit.width_of(price, 16.0)
+	var at := (w - a - b - 25.0) * 0.5
+	for label in [
+		Kit.text(hit.face, lead, at, 0, a + 4.0, 41, 12, ink, "extra"),
+		Kit.text(hit.face, price, at + a + 25.0, 0, b + 4.0, 41, 16, ink),
+	]:
+		if ink == Kit.GOLD_INK:
+			label.remove_theme_color_override("font_shadow_color")
+	Kit.coin(hit.face, at + a + 5.0, 12, 17)
+	if gems > 0:
+		var other := Kit.button(card, "", x, 119, w, 28, menu._buy_product.bind(ident, "diamonds"), "%s for %d diamonds" % [product["name"], gems])
+		var line := "or %d" % gems
+		var lw := Kit.width_of(line, 13.0, "extra") + 20.0
+		Kit.text(other.face, line, (w - lw) * 0.5, 0, 60, 26, 13, Kit.WHITE, "extra")
+		Kit.gem(other.face, (w + lw) * 0.5 - 16.0, 5, 16)
 
 
 ## Gold to buy it. Diamonds sit under it for anyone who has some.

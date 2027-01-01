@@ -15,7 +15,8 @@ const MAGNET_RADIUS := 2.40
 const MAGNET_PULL := 0.55
 const MAGNET_MAX := 0.85
 const FREEZE_JACK := false
-const PRECISION_WANT := 0.28
+## Aims to stop this far in front of the jack, close but not moving it.
+const PRECISION_SHORT := 0.38
 
 
 static func ids() -> PackedStringArray:
@@ -29,17 +30,17 @@ static func valid(ident: String) -> bool:
 static func look(ident: String) -> Dictionary:
 	match ident:
 		"explode":
-			return {"body": Color("#C41018"), "band": Color("#1A1208"), "emit": Color("#E85A12"), "metal": 0.42}
+			return {"body": Color("#C41018"), "band": Color("#1A1208"), "emit": Color("#FF6A14"), "metal": 0.42, "beat": 0.55}
 		"precision":
-			return {"body": Color("#5AD4EA"), "band": Color("#C8D2E0"), "emit": Color("#8EE8FF"), "metal": 0.55}
+			return {"body": Color("#5AD4EA"), "band": Color("#C8D2E0"), "emit": Color("#4CE6FF"), "metal": 0.55, "beat": 0.5}
 		"speed":
-			return {"body": Color("#E85A12"), "band": Color("#E12A32"), "emit": Color("#FFB020"), "metal": 0.38}
+			return {"body": Color("#E85A12"), "band": Color("#E12A32"), "emit": Color("#FFB020"), "metal": 0.38, "beat": 1.3}
 		"phantom":
-			return {"body": Color("#4A1A88"), "band": Color("#7A3DFF"), "emit": Color("#B48CFF"), "metal": 0.62}
+			return {"body": Color("#4A1A88"), "band": Color("#7A3DFF"), "emit": Color("#A060FF"), "metal": 0.62, "beat": 0.3}
 		"magnet":
-			return {"body": Color("#D4A017"), "band": Color("#F4F7FF"), "emit": Color("#FFE08A"), "metal": 0.72}
+			return {"body": Color("#D4A017"), "band": Color("#F4F7FF"), "emit": Color("#FFB52A"), "metal": 0.72, "beat": 0.8}
 		"freeze":
-			return {"body": Color("#9BE7FF"), "band": Color("#F4F7FF"), "emit": Color("#C8F4FF"), "metal": 0.48}
+			return {"body": Color("#9BE7FF"), "band": Color("#F4F7FF"), "emit": Color("#8EE4FF"), "metal": 0.48, "beat": 0.25}
 		_:
 			return {}
 
