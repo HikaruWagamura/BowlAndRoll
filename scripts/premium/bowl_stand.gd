@@ -266,6 +266,8 @@ func _develop() -> void:
 		else:
 			_dress(_sitter, job[1])
 		BowlKit.active_slot = held
+		# A special is shown large in the shop, so it gets a finer picture.
+		_studio.size = Vector2i.ONE * (SHOT * 3 / 2 if (job[1] as Dictionary).has("special") else SHOT)
 		# The badge on a special sits nearer the front than the rings do.
 		_sitter.rotation = Vector3(0.0, FACE + (0.95 if (job[1] as Dictionary).has("special") else 0.0), 0.0)
 		_studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS
