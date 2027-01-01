@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [still, explode, precision, speed, phantom, magnet, freeze]
+        what: [freeze, speed]
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update -qq && apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null

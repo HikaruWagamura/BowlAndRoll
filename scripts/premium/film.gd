@@ -103,7 +103,7 @@ func _film(ident: String) -> void:
 		for i in 9:
 			await get_tree().process_frame
 		lawn.rink.release_head()
-		lawn._commit_fire(0.0, lawn.disc.start_position, aim, power * 1.06, lawn.bias_index, lawn.hand_sign, false, false)
+		lawn._commit_fire(0.0, lawn.disc.start_position, aim, power * 1.7, lawn.bias_index, lawn.hand_sign, false, false)
 		guard = 0
 		while lawn.disc.shot_in_progress and guard < 300:
 			await get_tree().process_frame
