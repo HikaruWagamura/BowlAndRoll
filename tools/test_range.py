@@ -1,155 +1,105 @@
 #!/usr/bin/env python3
-"""Bowl Range: Topgolf-style rings, banks, water, clubhouse, gold."""
+"""The Range: a wide floodlit arena of targets, gates, gold jacks and water."""
 
 from __future__ import annotations
 
+import math
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LAYOUT = (ROOT / "scripts" / "range_layout.gd").read_text(encoding="utf-8")
-GREEN = (ROOT / "scripts" / "range_green.gd").read_text(encoding="utf-8")
-MATCH = (ROOT / "scripts" / "range_match.gd").read_text(encoding="utf-8")
-MENU = (ROOT / "scripts" / "flickdisc_menu.gd").read_text(encoding="utf-8")
-MAIN = (ROOT / "scripts" / "main.gd").read_text(encoding="utf-8")
-UI = (ROOT / "scripts" / "ui_manager.gd").read_text(encoding="utf-8")
-PROFILE = (ROOT / "scripts" / "flickdisc_profile.gd").read_text(encoding="utf-8")
-DISC = (ROOT / "scripts" / "disc_controller.gd").read_text(encoding="utf-8")
-SCENE = (ROOT / "scenes" / "Range.tscn").read_text(encoding="utf-8")
 
 
-def const_float(source: str, name: str) -> float:
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+LAYOUT = read("scripts/range_layout.gd")
+GREEN = read("scripts/range_green.gd")
+MATCH = read("scripts/range_match.gd")
+HUD = read("scripts/premium/range_hud.gd")
+MENU = read("scripts/flickdisc_menu.gd")
+MAIN = read("scripts/main.gd")
+PROFILE = read("scripts/flickdisc_profile.gd")
+DISC = read("scripts/disc_controller.gd")
+SCENE = read("scenes/Range.tscn")
+
+
+def const(source: str, name: str) -> float:
     match = re.search(rf"const {name} := (-?\d+(?:\.\d+)?)", source)
     if not match:
         raise AssertionError(f"missing const {name}")
     return float(match.group(1))
 
 
-def const_int(source: str, name: str) -> int:
-    match = re.search(rf"const {name} := (-?\d+)", source)
-    if not match:
-        raise AssertionError(f"missing const {name}")
-    return int(match.group(1))
+def targets() -> list[tuple[str, int, float, float, float]]:
+    found = [
+        (m[1], int(m[2]), float(m[3]), float(m[4]), float(m[5]))
+        for m in re.finditer(
+            r'_add\(t, rng, flip, "([^"]+)", "\w+", (-?\d+), \w+, (-?[\d.]+), ([\d.]+), ([\d.]+)\)', LAYOUT
+        )
+    ]
+    grand = re.search(r'"gold": 1000.*?_at\(([-\d.]+), ([\d.]+)\), "radius": ([\d.]+)', LAYOUT)
+    found.append(("Grand gold", 1000, float(grand[1]), float(grand[2]), float(grand[3])))
+    return found
 
 
 class RangeTests(unittest.TestCase):
-    def test_board_is_a_wide_readable_range(self) -> None:
-        self.assertGreaterEqual(const_float(LAYOUT, "LENGTH"), 68.0)
-        self.assertGreaterEqual(const_float(LAYOUT, "HALF_WIDTH"), 12.0)
-        self.assertEqual(const_float(LAYOUT, "NEAR_Z"), 6.0)
-        self.assertEqual(const_int(LAYOUT, "BOWLS"), 5)
+    def test_it_is_wider_and_longer_than_the_lawn(self) -> None:
+        self.assertGreaterEqual(const(LAYOUT, "LENGTH"), 78.0)
+        self.assertGreaterEqual(const(LAYOUT, "HALF_WIDTH"), 20.0)
+        self.assertEqual(const(LAYOUT, "BOWLS"), 5)
 
-    def test_rings_pay_like_topgolf(self) -> None:
-        for gold in (50, 100, 150, 200, 250, 300, 400, 500, 750, 1000):
-            self.assertIn(str(gold), LAYOUT)
-        self.assertIn("BONUS x2", LAYOUT)
-        self.assertIn(', "bonus")', LAYOUT)
-        self.assertIn('"kind": "super"', LAYOUT)
-        self.assertIn("func score_at(", LAYOUT)
-        self.assertIn("func score_rest(", LAYOUT)
+    def test_plenty_to_aim_at_and_the_far_ones_pay_more(self) -> None:
+        rows = targets()
+        self.assertGreaterEqual(len(rows), 14)
+        good = [r for r in rows if r[1] > 0]
+        near = [r[1] for r in good if r[3] < 20]
+        far = [r[1] for r in good if r[3] > 50]
+        self.assertLess(max(near), min(far))
+        self.assertTrue(any(r[1] < 0 for r in rows))
 
-    def test_zero_boxes_are_gone_and_minus_still_hurts(self) -> None:
-        self.assertNotIn(', "dead")', LAYOUT)
-        self.assertNotIn("_circle(\"0\"", LAYOUT)
-        self.assertNotIn("_rect(\"0\"", LAYOUT)
-        self.assertNotIn("½", LAYOUT)
-        self.assertIn("kind = \"minus\"", LAYOUT)
-        self.assertIn("GAP := 0.55", LAYOUT)
-        self.assertIn("func _fits(", LAYOUT)
-        self.assertIn("func _fill_board(", LAYOUT)
-        self.assertIn("BONUS x2", LAYOUT)
-        self.assertIn('kind == "minus"', UI)
-        self.assertGreaterEqual(LAYOUT.count("_try_add("), 4)
+    def test_targets_stay_on_the_green_and_never_touch(self) -> None:
+        # Each can shift 0.35 across and 0.5 out. The Runner sweeps 3.4.
+        rows = targets()
+        half = const(LAYOUT, "HALF_WIDTH")
+        for i, (name, _gold, x, out, radius) in enumerate(rows):
+            sweep = 3.4 if name == "Runner" else 0.0
+            self.assertLess(abs(x) + radius + sweep + 0.35, half, name)
+            self.assertLess(out + radius + 0.5, const(LAYOUT, "REACH"), name)
+            for other in rows[i + 1:]:
+                across = max(0.0, abs(x - other[2]) - sweep - (3.4 if other[0] == "Runner" else 0.0))
+                gap = math.hypot(across, out - other[3]) - radius - other[4]
+                self.assertGreater(gap, 0.0, (name, other[0]))
 
-    def test_water_bunkers_and_banks_are_on_the_board(self) -> None:
-        self.assertIn('"label": "WATER"', LAYOUT)
-        self.assertIn('"label": "BUNKER"', LAYOUT)
-        self.assertIn("func _build_banks(", GREEN)
-        self.assertIn("func _build_water(", GREEN)
-        self.assertIn("func _build_sand(", GREEN)
-        self.assertIn("func _build_clubhouse(", GREEN)
-        self.assertIn("BOWL & ROLL", GREEN)
-        self.assertIn("in_sand", DISC)
-        self.assertIn("func _in_sand(", DISC)
-        self.assertNotIn("func _ramps(", LAYOUT)
-        self.assertNotIn("func _ramp_height(", GREEN)
-        self.assertNotIn("func _build_ramps(", GREEN)
-        self.assertNotIn("HIGH JUMP", GREEN)
+    def test_the_climb_is_only_for_the_eye(self) -> None:
+        self.assertIn("disc.set_course(Callable(),", MATCH)
+        self.assertIn('disc.ground_show = Callable(green, "height_at")', MATCH)
+        self.assertIn("var ground_show: Callable = Callable()", DISC)
 
-    def test_default_view_is_behind_the_bowl(self) -> None:
-        self.assertIn("var chase := true", GREEN)
-        self.assertIn("func _overview_pos(", GREEN)
-        self.assertIn("func _follow_pos(", GREEN)
-        self.assertIn("FOLLOW_BACK := 2.45", GREEN)
-        self.assertIn("FOLLOW_AHEAD := 7.2", GREEN)
-        self.assertIn("FOLLOW_FOV := 48.0", GREEN)
-        self.assertIn("FOLLOW_Y := 0.92", GREEN)
-        self.assertIn("drop_fast", GREEN)
-        self.assertIn("PAINT_THICK := 0.01", GREEN)
-        self.assertIn("green.chase = false", MATCH)
-        self.assertIn("func _reveal_follow(", MATCH)
-        self.assertIn("create_timer(0.38)", MATCH)
-        self.assertIn("green.drop_fast = true", MATCH)
-        self.assertIn("_dump(\"range_full_pull\")", MATCH)
-        self.assertNotIn("chat_box", UI)
-        self.assertNotIn("Say something", UI)
-        self.assertIn("emoji_box.visible = false", UI)
-        self.assertNotIn("emoji_box.visible = enabled", UI)
-        self.assertIn("/ 5.0", UI)
-        self.assertIn("_layout_top_bar(", UI)
-        self.assertIn("show_range_camera(true)", UI)
-        self.assertIn("OVERVIEW", MATCH)
-        self.assertIn("FOLLOW", MATCH)
-        self.assertIn("_dump(\"range_overhead\")", MATCH)
-        self.assertIn("STOP ON A COLOUR TO SCORE", UI)
+    def test_the_lawn_keeps_its_own_pull(self) -> None:
+        self.assertIn("var even_reach := 0.0", DISC)
+        for name in ("lawn_match.gd", "crokinole_match.gd"):
+            self.assertNotIn("even_reach", read(f"scripts/{name}"))
 
-    def test_patches_mix_shapes_and_minus_zones(self) -> None:
-        self.assertIn('"shape": "oval"', LAYOUT)
-        self.assertIn('"shape": "rect"', LAYOUT)
-        self.assertIn("kind = \"minus\"", LAYOUT)
-        self.assertIn('kind == "minus"', UI)
-        self.assertIn("func _paint_oval(", GREEN)
-        self.assertIn("func _paint_rect(", GREEN)
-        self.assertIn("GAP := 0.55", LAYOUT)
-        self.assertIn('"yaw"', LAYOUT)
-        self.assertIn("-LENGTH + 7.2", LAYOUT)
-        self.assertIn("randi_range", LAYOUT)
-        self.assertIn("PAINT_THICK", GREEN)
+    def test_same_last_picture_step_as_the_lawn(self) -> None:
+        self.assertIn("env.adjustment_enabled = true", GREEN)
+        self.assertIn("Pace.watch(self)", GREEN)
 
-    def test_hub_opens_range_from_home_not_play(self) -> None:
+    def test_home_opens_it_and_it_can_be_left(self) -> None:
         self.assertIn('"Range"', MENU)
-        self.assertIn("Five bowls · gold zones", MENU)
-        self.assertNotIn("Six bowls · gold zones", MENU)
-        self.assertIn("func _range_table(", MATCH)
-        self.assertIn("disc.obstacles = _range_table()", MATCH)
-        self.assertIn("fastest * delta / 0.10", DISC)
-        self.assertIn('a.get("frozen") == true', DISC)
-        self.assertNotIn('bool(a.get("frozen"))', DISC)
-        self.assertIn("FIVE BOWLS ON THE LONG GREEN", UI)
-        self.assertIn("var bowls_left := 5", MATCH)
-        self.assertIn("func _launch_range(", MENU)
         self.assertIn('"rink": "range"', MENU)
         self.assertIn("RANGE_SCENE", MAIN)
-        self.assertIn("--rangetest", MAIN)
-        self.assertIn("func _on_range(", MAIN)
-        self.assertNotIn(
-            '_home_card(page, Rect2(28, 584, 236, 136), "PRACTICE"',
-            MENU,
-        )
-        self.assertNotIn('_rink_card("RANGE"', MENU)
-        self.assertNotIn("▶  PLAY RANGE", MENU)
-        self.assertIn("Range is a hub tab, not a PLAY table.", MENU)
-
-    def test_gold_lands_on_the_existing_wallet(self) -> None:
-        self.assertIn("func note_range(", PROFILE)
-        self.assertIn("func note_range_round(", PROFILE)
-        self.assertIn('grant_gold(purse(), gold, "range")', PROFILE)
-        self.assertIn("func show_range_prompt(", UI)
-        self.assertIn("func show_range_done(", UI)
         self.assertIn("range_match.gd", SCENE)
-        self.assertIn("signal tally_range", MATCH)
-        self.assertIn("Elo never reads this", MATCH)
+        self.assertIn("leave_requested.emit", MATCH)
+        self.assertIn("signal again", HUD)
+
+    def test_gold_goes_to_the_same_purse_and_has_a_ceiling(self) -> None:
+        self.assertIn('grant_gold(purse(), gold, "range")', PROFILE)
+        self.assertIn("signal tally_range(", MATCH)
+        self.assertIn("Layout.GOLD_CAP - gold_paid", MATCH)
+        self.assertLessEqual(const(LAYOUT, "GOLD_CAP"), 1000)
         self.assertNotIn("club_rating", MATCH)
 
 

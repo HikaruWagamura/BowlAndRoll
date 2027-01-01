@@ -405,13 +405,13 @@ func _build_lines() -> void:
 			for k in 2:
 				var a := lerpf(-half, half, float(i + k) / steps)
 				for r in [float(out) - 0.05, float(out) + 0.05]:
-					var z := tee.z - cos(a) * r
+					var z: float = tee.z - cos(a) * r
 					p.append(Vector3(clampf(sin(a) * r, -HALF_WIDTH, HALF_WIDTH), Layout.lift(z) + 0.022, z))
 			for k in [0, 1, 2, 2, 1, 3]:
 				tool.add_vertex(p[k])
 		_mesh(tool.commit(), white)
 		for side in [-1.0, 1.0]:
-			var z := tee.z - sqrt(maxf(float(out * out) - HALF_WIDTH * HALF_WIDTH, 4.0))
+			var z: float = tee.z - sqrt(maxf(float(out * out) - HALF_WIDTH * HALF_WIDTH, 4.0))
 			_word("%d m" % out, Vector3(side * (HALF_WIDTH + 0.90), Layout.lift(z) + 0.52, z), -side * PI * 0.5, 0.52, Color("#FFD765"))
 
 
