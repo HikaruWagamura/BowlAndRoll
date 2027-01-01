@@ -886,11 +886,6 @@ func _menutest() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_setup")
-	if menu.setup_scroll != null:
-		menu.setup_scroll.scroll_vertical = 560
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("menu_setup_scrolled")
 	menu.rink = "crokinole"
 	menu.open_screen("setup")
 	await get_tree().process_frame

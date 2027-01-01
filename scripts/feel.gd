@@ -120,11 +120,15 @@ func set_roll(speed_ratio: float) -> void:
 	unlock()
 	if _roll == null:
 		return
-	# A bowl you can hear, that falls away and drops in pitch as it dies.
-	_roll.volume_db = lerpf(-24.0, -9.0, sqrt(ratio)) + _game_gain_db()
-	_roll.pitch_scale = lerpf(0.72, 1.25, sqrt(ratio))
+	# A hush under the game, well below the knock and the crowd. It eases in
+	# and out, and the pitch barely moves, so it never whirrs.
+	var want := lerpf(-38.0, -21.0, sqrt(ratio)) + _game_gain_db()
+	_roll.pitch_scale = lerpf(0.88, 1.06, sqrt(ratio))
 	if not _roll.playing:
+		_roll.volume_db = want - 12.0
 		_roll.play()
+		return
+	_roll.volume_db = move_toward(_roll.volume_db, want, 60.0 * get_process_delta_time())
 
 
 func _stop_grass() -> void:
