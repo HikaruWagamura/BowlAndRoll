@@ -227,23 +227,7 @@ func count(number: String) -> void:
 
 
 func _sparks(y: float) -> void:
-	var burst := CPUParticles2D.new()
-	burst.texture = Kit.tex("match/spark.webp")
-	burst.position = Vector2(195.0, y) * Kit.S
-	burst.one_shot = true
-	burst.explosiveness = 0.95
-	burst.amount = 46
-	burst.lifetime = 0.9
-	burst.spread = 180.0
-	burst.gravity = Vector2(0, 520)
-	burst.initial_velocity_min = 160.0
-	burst.initial_velocity_max = 620.0
-	burst.scale_amount_min = 0.10
-	burst.scale_amount_max = 0.42
-	burst.color = Color(1.0, 0.82, 0.36)
-	burst.emitting = false
-	col.add_child(burst)
-	burst.create_tween().tween_property(burst, "emitting", true, 0.0).set_delay(0.30)
+	create_tween().tween_callback(burst.bind(col, 195.0, y, 46)).set_delay(0.30)
 
 
 func _friend() -> void:

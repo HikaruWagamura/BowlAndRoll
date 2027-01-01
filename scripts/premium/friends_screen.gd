@@ -7,18 +7,7 @@ func attach(owner_menu) -> void:
 	super(owner_menu)
 	kept = [menu.friend_add_edit, menu.friend_search_box, menu.friend_join_edit]
 	for edit in [menu.friend_add_edit, menu.friend_join_edit]:
-		var skin := StyleBoxFlat.new()
-		skin.bg_color = Color("#050B22")
-		skin.border_color = Color(0.36, 0.5, 0.92, 0.6)
-		skin.set_border_width_all(2)
-		skin.set_corner_radius_all(int(17 * Kit.S))
-		skin.content_margin_left = 22
-		skin.content_margin_right = 14
-		for state in ["normal", "focus"]:
-			edit.add_theme_stylebox_override(state, skin)
-		edit.add_theme_font_override("font", Kit.EXTRA)
-		edit.add_theme_font_size_override("font_size", 23)
-		edit.custom_minimum_size = Vector2.ZERO
+		dress_edit(edit)
 	menu.friend_search_box.resized.connect(func() -> void:
 		if visible:
 			menu._redraw_soon()
