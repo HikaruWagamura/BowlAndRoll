@@ -8,6 +8,7 @@ signal home
 
 const Kit := preload("res://scripts/premium/premium_kit.gd")
 const Layout := preload("res://scripts/range_layout.gd")
+const ClubEconomy := preload("res://scripts/economy.gd")
 
 var ui
 var green
@@ -267,10 +268,14 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 		var points := int(row["points"])
 		Kit.text(col, ("-" if points < 0 else "") + Kit.thousands(absi(points)), 250, at, 108, row_h, 19, Kit.DOWN if points < 0 else (Kit.GOLD if points > 0 else Kit.SOFT), "black", HORIZONTAL_ALIGNMENT_RIGHT)
 	y += box + 12.0
-	var won := "%s gold won" % Kit.thousands(gold)
-	var w := Kit.width_of(won, 17.0) + 28.0
-	Kit.coin(col, 195.0 - w * 0.5, y + 1.0, 22)
-	Kit.text(col, won, 195.0 - w * 0.5 + 28.0, y, w, 24, 17, Kit.GOLD)
+	if gold > 0:
+		var won := "%s gold won" % Kit.thousands(gold)
+		var w := Kit.width_of(won, 17.0) + 28.0
+		Kit.coin(col, 195.0 - w * 0.5, y + 1.0, 22)
+		Kit.text(col, won, 195.0 - w * 0.5 + 28.0, y, w, 24, 17, Kit.GOLD)
+	else:
+		var none := "You have won all of today's gold here" if total >= ClubEconomy.RANGE_POINTS else "Score %d or more to win gold" % ClubEconomy.RANGE_POINTS
+		Kit.text(col, none, 0, y, 390, 24, 14, Kit.SOFT, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var low := tall - pad.y - 132.0
 	var go := Kit.button(col, "", 14, low, 362, 60, again.emit, "Play again")
 	Kit.art(go.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
