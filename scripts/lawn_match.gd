@@ -536,7 +536,10 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
 		var was: Vector3 = body.global_position
+		# A slide towards the jack never costs a bowl its toucher.
+		var kissed: bool = body.is_toucher
 		body.rest_at(Vector3(next.x, 0.0, next.z))
+		body.is_toucher = kissed
 		body.slip_from(was, 0.70, 0.42)
 		body.reset_physics_interpolation()
 
@@ -1137,7 +1140,7 @@ func _match_label() -> String:
 func _is_match_over() -> bool:
 	if live_play:
 		if live_ends > 0:
-			return end_number >= live_ends
+			return end_number >= live_ends and you_points != them_points
 		var live_lead := maxi(you_points, them_points)
 		return live_lead >= maxi(live_points, 1) and you_points != them_points
 	var fmt: Dictionary = MATCHES[match_index]
@@ -1146,7 +1149,8 @@ func _is_match_over() -> bool:
 	if points_target > 0:
 		var lead := maxi(you_points, them_points)
 		return lead >= points_target and you_points != them_points
-	return end_number >= ends_target
+	# Level after the last end: play one more, and keep going until someone leads.
+	return end_number >= ends_target and you_points != them_points
 
 
 func _clear_settled() -> void:
@@ -2297,6 +2301,9 @@ func _green_ident(body) -> String:
 func _after_summary(count: Dictionary) -> void:
 	_end_counted = true
 	var caption := "Next end"
+	if not match_complete and _ends_target() > 0 and end_number >= _ends_target():
+		caption = "Play one more end"
+		ui.next_button.text = "ONE MORE END"
 	if match_complete:
 		caption = "See the result" if result_next else "New match"
 		if result_next:
@@ -4747,6 +4754,12 @@ func _bowltest() -> void:
 	match_index = 0
 	end_number = 1
 	var one_end: bool = _is_match_over()
+	you_points = 2
+	them_points = 2
+	one_end = one_end and not _is_match_over()
+	end_number = 2
+	you_points = 3
+	one_end = one_end and _is_match_over()
 	you_points = saved_you
 	them_points = saved_them
 	end_number = saved_end

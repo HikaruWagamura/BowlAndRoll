@@ -3178,6 +3178,9 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		live_hosting = hosting
 		live_found_live = true
 		live_found_name = shown
+		# The host sets the rules. Both phones have to play the same match.
+		if not hosting and not live_net.table_options.is_empty():
+			live_options = live_net.table_options.duplicate()
 		if live_body != null:
 			live_body.text = "%s stepped up. Opening the green.\n%s" % [shown, _live_rules_line()]
 		_paint_friend_hold()
@@ -4098,6 +4101,7 @@ func _challenge_friend(who: String) -> void:
 	_ensure_live_net()
 	_ask_for_notifications()
 	_open_friend_hold(who)
+	live_net.host_options = live_options.duplicate()
 	live_net.invite_player(who, live_options)
 
 
@@ -4114,6 +4118,7 @@ func _begin_friend_wait(kind: String, table: String, rival_hint: String) -> void
 	var me: String = str(profile.player_name) if profile != null else "Flicker"
 	var device: String = str(profile.device_id()) if profile != null else ""
 	if kind == "host":
+		live_net.host_options = live_options.duplicate()
 		live_net.start_host(me, table, device)
 	else:
 		live_net.start_join(me, table, device)
@@ -4327,6 +4332,9 @@ func _on_invite_failed(reason: String, player: String) -> void:
 		_toast("%s is not in the club right now." % who)
 	elif reason == "self":
 		_toast("That's your own name.")
+	elif reason == "full":
+		_cancel_live_search()
+		_toast("That table already has two players.")
 	else:
 		_toast("Could not invite %s." % who)
 
@@ -5516,7 +5524,7 @@ func _product_card(product: Dictionary) -> Control:
 			dia_btn.pressed.connect(_buy_product.bind(ident, "diamonds"))
 			pay.add_child(dia_btn)
 		if gold <= 0 and diamonds <= 0:
-			var note := _button("Info", 14)
+			var note := _button("How to earn" if kind == "title" else "Info", 14)
 			note.custom_minimum_size = Vector2(0, 44)
 			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_paint_button(note, Ui.GLASS_LIFT, Ui.HAIR, CREAM, 15, 8)

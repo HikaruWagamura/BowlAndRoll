@@ -256,3 +256,43 @@ test("a new name keeps the rating", async () => {
     assert.equal(hello.standing.week_place, 1);
   });
 });
+
+test("a friend table keeps the host's rules and seats only two", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bowl-seat-"));
+  const club = createClub({ otaDir: dir });
+  const port = await listen(club);
+  const socks = [];
+  try {
+    for (const name of ["Ada", "Bram", "Cleo"]) {
+      const sock = openSocket(port);
+      socks.push(sock);
+      await sock.ready;
+      sock.send({ type: "hello", name, device: `dev-${name}` });
+      await sock.next("hello_ok");
+    }
+    const [ada, bram, cleo] = socks;
+    ada.send({ type: "host", code: "RINK7", name: "Ada", options: { ends: 4, points: 0, race: 1, ditch: false } });
+    await ada.next("hosted");
+    bram.send({ type: "join", code: "RINK7", name: "Bram" });
+    const seated = await bram.next("matched");
+    assert.equal(seated.options.ends, 4);
+    assert.equal(seated.options.ditch, false);
+    assert.equal((await ada.next("matched")).peer, "Bram");
+
+    cleo.send({ type: "join", code: "RINK7", name: "Cleo" });
+    assert.equal((await cleo.next("error")).error, "table_full");
+    ada.send({ type: "relay", payload: { kind: "skip" } });
+    assert.equal((await bram.next("relay")).payload.kind, "skip");
+
+    bram.send({ type: "leave" });
+    await ada.next("peer_left");
+    cleo.send({ type: "join", code: "RINK7", name: "Cleo" });
+    assert.equal((await cleo.next("matched")).options.ends, 4);
+  } finally {
+    for (const sock of socks) {
+      sock.ws.close();
+    }
+    await stop(club);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

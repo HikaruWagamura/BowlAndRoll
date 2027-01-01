@@ -626,6 +626,7 @@ func has_honour(ident: String) -> bool:
 
 func purse() -> Dictionary:
 	wallet = ClubEconomy.ensure_wallet(wallet)
+	_own_titles()
 	return wallet
 
 
@@ -767,8 +768,16 @@ func grant_honour(ident: String) -> bool:
 	honours.append(ident)
 	xp += 12
 	_push_result("%s  ·  honour" % Honours.title_of(ident))
+	purse()
 	save_profile()
 	return true
+
+
+## A title is yours once you hold the medal it goes with.
+func _own_titles() -> void:
+	for row in ClubEconomy.TITLES:
+		if str(row["earn"]) != "" and has_honour(str(row["earn"])):
+			wallet = ClubEconomy.add_owned(wallet, "title_%s" % row["id"])
 
 
 func check_tally_honours() -> void:

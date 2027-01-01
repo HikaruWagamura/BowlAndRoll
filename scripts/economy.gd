@@ -617,7 +617,7 @@ static func can_buy(wallet: Dictionary, product: Dictionary, pay: String = "gold
 	if kind == "title":
 		var row: Dictionary = title_of(str(product.get("payload", "")))
 		if str(row.get("earn", "")) != "":
-			return "Earned in play."
+			return "To earn it: %s" % Honours.body_of(str(row["earn"]))
 	var gold := int(product.get("gold", 0))
 	var diamonds := int(product.get("diamonds", 0))
 	if pay == "diamonds":
