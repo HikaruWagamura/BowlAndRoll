@@ -7,7 +7,7 @@ const Kit := preload("res://scripts/premium/premium_kit.gd")
 const Ranked := preload("res://scripts/premium/ranked_data.gd")
 const Career := preload("res://scripts/career.gd")
 const Economy := preload("res://scripts/economy.gd")
-const NAV_TALL := 80.0
+const NAV_TALL := 88.0
 
 var menu
 var W := 390.0

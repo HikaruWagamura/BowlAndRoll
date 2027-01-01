@@ -42,6 +42,7 @@ const PLATES := {
 	"tile_green": Vector2(30, 22),
 	"tile_orange": Vector2(30, 22),
 	"nav": Vector2(30, 0),
+	"navbar": Vector2(30, 27),
 	"nav_on": Vector2(24, 18),
 	"green": Vector2(2, 15),
 	"chip_w": Vector2(6, 11),
