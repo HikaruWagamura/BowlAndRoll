@@ -101,6 +101,9 @@ func _process(delta: float) -> void:
 	var ready: bool = here and green.chase and not green.flying() and not rolling and _end == null
 	ui.power_track.modulate.a = move_toward(ui.power_track.modulate.a, 1.0 if ready else 0.0, delta * 6.0)
 	ui.skin._card.visible = here and not green.flying() and not rolling and _end == null
+	# The signs step back while a big number is up.
+	var said_now: bool = _pop != null and is_instance_valid(_pop) and not pulling
+	_signs.modulate.a = move_toward(_signs.modulate.a, 0.30 if said_now else 1.0, delta * 4.0)
 	_signs.queue_redraw()
 
 
