@@ -3074,7 +3074,8 @@ func _launch_drive() -> void:
 
 
 func _launch_crazy() -> void:
-	_launch_live()
+	_tap()
+	_emit_play({"rink": "crazy", "back": "home"})
 
 
 func _launch_live() -> void:
