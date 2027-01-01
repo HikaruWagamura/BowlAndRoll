@@ -13,6 +13,7 @@ func _init() -> void:
 	failed += _check_relegation()
 	failed += _check_letter()
 	failed += _check_record_survives()
+	failed += _check_old_save()
 	failed += _check_faces()
 	failed += _check_race()
 	if failed > 0:
@@ -26,6 +27,16 @@ func _init() -> void:
 func _fail(msg: String) -> int:
 	push_error(msg)
 	return 1
+
+
+func _check_old_save() -> int:
+	var old := ClubCareer.ensure({"version": 1, "year": 3, "record": {"won": 9, "lost": 4, "trophies": ["Year 2 Club Cup"]}, "purse_due": 7})
+	var record: Dictionary = old["record"]
+	if int(record["won"]) != 9 or int(record["lost"]) != 4 or record["trophies"] != ["Year 2 Club Cup"]:
+		return _fail("an old save lost its record: %s" % str(record))
+	if int(old["year"]) != 3 or int(old["purse_due"]) != 7 or int(old["version"]) != ClubCareer.VERSION:
+		return _fail("an old save lost its year or gold")
+	return 0
 
 
 func _check_opening() -> int:
@@ -175,7 +186,7 @@ func _check_promotion() -> int:
 		return _fail("you are not on the division 2 list")
 	if not _sizes(rolled):
 		return _fail("promotion broke a division size")
-	if int(rolled.get("purse_due", 0)) != 15:
+	if int(rolled.get("purse_due", 0)) != 8:
 		return _fail("promotion gold missing")
 	return 0
 

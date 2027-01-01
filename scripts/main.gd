@@ -86,6 +86,11 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
 		return
+	if OS.get_cmdline_user_args().has("--looks"):
+		var film: Node = load("res://scripts/premium/looks_film.gd").new()
+		add_child(film)
+		film.run(self)
+		return
 	for arg in OS.get_cmdline_user_args():
 		if str(arg).begins_with("--crazy="):
 			var reel: Node = load("res://scripts/premium/crazy_film.gd").new()
@@ -174,6 +179,9 @@ func _play(setup: Dictionary) -> void:
 	pending_challenge = str(setup.get("challenge", ""))
 	profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
+	if rink_name == "range" or rink_name == "crazy":
+		# The menu has already asked, if this one costs gold.
+		profile.take_go(rink_name)
 	var packed: PackedScene = CROKINOLE_SCENE
 	if rink_name == "range":
 		packed = RANGE_SCENE

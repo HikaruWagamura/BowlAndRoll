@@ -25,7 +25,7 @@ const RINK_POOL: PackedStringArray = [
 	"club", "village", "garden", "coastal", "harbour", "county",
 	"alpine", "desert", "orchard", "meadow", "night", "stadium",
 ]
-const MEND_GOLD := 10
+const MEND_GOLD := 5
 const MEND_WEAR := 36
 const PEOPLE: Array[String] = [
 	"😎", "🤓", "🤠", "🥳", "😇", "🧐", "😊", "🙂",
@@ -385,14 +385,14 @@ static func ensure(data) -> Dictionary:
 		if str(fresh["mode"]) == "":
 			fresh["mode"] = "random"
 		fresh["bulletin"] = "The local leagues are drawn. You start in Division 3."
-		return fresh
+		return _keep_record(fresh, season)
 	if not season.has("fixtures") or not season.has("divisions") or not season.has("cards") or not season.has("week"):
-		return new_season(maxi(1, int(season.get("year", 1))))
+		return _keep_record(new_season(maxi(1, int(season.get("year", 1)))), season)
 	var rows: Array = season.get("fixtures", [])
 	if rows.size() != WEEKS:
 		var fresh := new_season(maxi(1, int(season.get("year", 1))))
 		fresh["mode"] = str(season.get("mode", "random"))
-		return fresh
+		return _keep_record(fresh, season)
 	if str(season.get("mode", "")) == "":
 		season["mode"] = "random"
 	if str(season.get("race", "")) == "" or RACES.find(str(season.get("race", ""))) < 0:
@@ -403,6 +403,23 @@ static func ensure(data) -> Dictionary:
 		season["record"] = _fresh_record()
 	_ensure_marks(season)
 	return season
+
+
+## A season too old to carry on is drawn again, but the wins, trophies and
+## unpaid gold in it are still yours.
+static func _keep_record(fresh: Dictionary, old: Dictionary) -> Dictionary:
+	var had: Variant = old.get("record", {})
+	if typeof(had) == TYPE_DICTIONARY:
+		var record: Dictionary = fresh["record"]
+		for key in record:
+			if not had.has(key):
+				continue
+			if typeof(record[key]) in [TYPE_INT, TYPE_FLOAT] and typeof(had[key]) in [TYPE_INT, TYPE_FLOAT]:
+				record[key] = int(had[key])
+			elif typeof(record[key]) == typeof(had[key]):
+				record[key] = had[key].duplicate(true) if typeof(had[key]) in [TYPE_ARRAY, TYPE_DICTIONARY] else had[key]
+	fresh["purse_due"] = maxi(0, int(old.get("purse_due", 0)))
+	return fresh
 
 
 static func next_fixture(season: Dictionary) -> Dictionary:

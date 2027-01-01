@@ -247,6 +247,9 @@ func photo(kit: Dictionary, slot: int = -1, later: bool = false) -> Texture2D:
 ## Take the ones every page needs before anybody opens it.
 func warm(color: int) -> void:
 	for item in BowlKit.SKINS:
+		# The fancy ones wait until somebody goes to look at them.
+		if BowlKit.FANCY.has(item["id"]):
+			continue
 		if not BowlKit.is_photo_skin(str(item["id"])) and not str(item["id"]) in ["both", "club"]:
 			photo({"bowl_skin": item["id"], "bowl_color": color}, -1, true)
 	for row in ClubEconomy.SPECIALS:

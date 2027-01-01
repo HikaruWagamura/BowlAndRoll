@@ -48,12 +48,16 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.wear(ui)
 	hud.onward.connect(_on_next)
-	hud.again.connect(_start_round)
+	hud.again.connect(_on_again)
 	hud.home.connect(func() -> void: ui.leave_requested.emit())
 	disc.shot_started.connect(_on_shot_started)
 	disc.shot_stopped.connect(_on_shot_stopped)
 	disc.impacted.connect(func(speed: float, _jack: bool, _bank: bool) -> void: feel.contact(speed, false, true))
-	ui.reset_requested.connect(func() -> void: _open_hole(hole_index))
+	ui.reset_requested.connect(func() -> void:
+		# A finished card stays finished.
+		if card.size() < course.size():
+			_open_hole(hole_index)
+	)
 	ui.hand_selected.connect(_on_hand)
 	ui.bias_selected.connect(_on_bias)
 	ui.camera_requested.connect(_on_camera)
@@ -369,10 +373,16 @@ static func word_for(score: int, par: int) -> String:
 	return "%d over" % (score - par)
 
 
+func _on_again() -> void:
+	var profile = get_tree().root.get_meta("flickdisc_profile", null)
+	if profile == null or profile.take_go("crazy"):
+		_start_round()
+
+
 func _on_next() -> void:
 	feel.tap()
 	if card.size() >= course.size():
-		_start_round()
+		_on_again()
 	else:
 		_open_hole(card.size())
 
