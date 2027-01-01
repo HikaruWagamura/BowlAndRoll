@@ -2,7 +2,7 @@ class_name RangeLayout
 extends RefCounted
 
 ## A Topgolf-style bowls range you can see in one look: painted scoring
-## patches of mixed shapes, water, bunkers, and a clubhouse. Six bowls.
+## patches of mixed shapes, water, bunkers, and a clubhouse. Five bowls.
 ## Paint is score-on-rest only — it does not bump or slow the bowl.
 ## Gold for the landings. Live Elo never reads this file.
 
@@ -10,7 +10,7 @@ const LENGTH := 72.0
 const HALF_WIDTH := 14.5
 const NEAR_Z := 6.0
 const TEE := Vector3(0.0, 0.0, -3.2)
-const BOWLS := 6
+const BOWLS := 5
 const PACE := 0.80
 const DRAG := 2.28
 const GAP := 0.55

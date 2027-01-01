@@ -25,6 +25,7 @@ const DIRECT_METRES := 0.78
 var direct_runup := DIRECT_METRES
 const DIRECT_PULL_PX := 278.0
 var direct_pull_px := DIRECT_PULL_PX
+var _reach_px := DIRECT_PULL_PX
 ## Widest send is about 50° so a right drag still fires up the green.
 const DIRECT_MAX_SIDE := 1.15
 const AIM_SMOOTH := 11.0
@@ -40,6 +41,8 @@ var camera: Camera3D
 var hit_test: Callable
 var board_point: Callable
 var blocks_pointer: Callable
+## The round board only: true where a touch slides the disc along its line.
+var slide_test: Callable
 var take
 
 var _from := Vector2.ZERO
@@ -250,12 +253,21 @@ func _direct_input(event: InputEvent) -> void:
 		if frame == _press_frame:
 			return
 		var screen: Vector2 = event.position
+		if slide_test.is_valid() and not _over_blocking_gui(screen) and bool(slide_test.call(screen)):
+			_press_frame = frame
+			phase = "slide"
+			_emit_place(screen)
+			get_viewport().set_input_as_handled()
+			return
 		if not _direct_can_start(screen):
 			return
 		_press_frame = frame
 		phase = "pull"
 		_from = screen
 		_travel = 0.0
+		# Full weight has to fit under your thumb, wherever you took hold.
+		var room := get_viewport().get_visible_rect().size.y - screen.y - 26.0
+		_reach_px = clampf(minf(direct_pull_px, room), 120.0, 400.0)
 		direct_aim = Vector3(0.0, 0.0, -1.0)
 		direct_power = 0.0
 		direct_hold = anchor
@@ -264,6 +276,16 @@ func _direct_input(event: InputEvent) -> void:
 		_raw_hold = anchor
 		_apply_direct(screen)
 		get_viewport().set_input_as_handled()
+		return
+	if phase == "slide":
+		if event is InputEventMouseMotion:
+			_emit_place(event.position)
+			get_viewport().set_input_as_handled()
+		elif _is_mouse_release(event):
+			_release_frame = Engine.get_process_frames()
+			phase = "idle"
+			kept_aim.emit()
+			get_viewport().set_input_as_handled()
 		return
 	if phase != "pull":
 		return
@@ -335,7 +357,7 @@ func _apply_direct(screen: Vector2) -> void:
 		send = Vector3(0.0, 0.0, -1.0)
 	else:
 		send = send.normalized()
-	var travel := clampf(dist / maxf(direct_pull_px, 48.0), 0.0, 1.0)
+	var travel := clampf(dist / maxf(minf(_reach_px, direct_pull_px), 48.0), 0.0, 1.0)
 	_raw_aim = send
 	_raw_power = pow(travel, 0.92)
 	_raw_hold = anchor + Vector3(-send.x, 0.0, -send.z) * (travel * direct_runup)

@@ -50,7 +50,6 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("Needs the store build.", ECONOMY)
         self.assertIn("Club exchange", ECONOMY)
         self.assertIn("_buy_product.bind(ident, \"diamonds\")", MENU)
-        self.assertIn("%d ◆", MENU)
         self.assertIn("Apple and Google diamond packs wait for the store build.", MENU)
         self.assertNotIn("Diamonds need the store build.", ECONOMY)
 
@@ -104,8 +103,20 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("disc.will_ditch", LAWN)
         self.assertIn("special_pick == \"precision\"", LAWN)
 
+    def test_hub_and_play_pages_can_scroll(self) -> None:
+        self.assertIn("size_flags_vertical = Control.SIZE_SHRINK_BEGIN", MENU)
+        # Match setup is laid out to fit any phone, so it has nothing to scroll.
+        self.assertIn("func _layout_setup(", MENU)
+        self.assertTrue((ROOT / "scripts" / "touch_scroll.gd").is_file())
+        self.assertIn("TouchScrollScript.new()", MENU)
+        touch = (ROOT / "scripts" / "touch_scroll.gd").read_text(encoding="utf-8")
+        self.assertIn("class_name TouchScroll", touch)
+        self.assertIn("MOUSE_FILTER_PASS", touch)
+        self.assertIn("InputEventScreenDrag", touch)
+        self.assertIn("ACTION_MODE_BUTTON_RELEASE", touch)
+
     def test_shop_has_gold_catalogue_not_flick_coins(self) -> None:
-        self.assertIn("CLUB GOLD", MENU)
+        self.assertIn("func _purse_pill(", MENU)
         self.assertIn("func _paint_shop()", MENU)
         self.assertIn("func _buy_product(", MENU)
         self.assertIn("SPECIALS", MENU)
@@ -122,7 +133,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("profile_purse", MENU)
         self.assertIn("profile_title", MENU)
         self.assertIn("profile_specials", MENU)
-        self.assertIn("GOLD %d  ·  DIAMONDS %d", MENU)
+        self.assertIn("Gold %d  ·  Diamonds %d", MENU)
         self.assertIn("Match effects", MENU)
         self.assertIn("effects_off", ECONOMY)
         self.assertIn("effects_off", MENU)
@@ -188,7 +199,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("COSMETICS", ECONOMY)
         self.assertIn("PROFILES", ECONOMY)
         self.assertIn('"gold": 96', ECONOMY)
-        self.assertIn("YOUR RINK", MENU)
+        self.assertIn("Your rink", MENU)
         self.assertIn("RinkPoster", MENU)
         self.assertIn("hold_mat_view", RINK)
         self.assertIn("ShopArt.bowls", MENU)

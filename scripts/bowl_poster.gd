@@ -20,17 +20,16 @@ func _ready() -> void:
 	_vp.own_world_3d = true
 	_vp.handle_input_locally = false
 	_vp.gui_disable_input = true
-	_vp.transparent_bg = false
-	_vp.msaa_3d = Viewport.MSAA_DISABLED
-	_vp.size = Vector2i(900, 340)
+	_vp.transparent_bg = true
+	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.size = Vector2i(640, 300)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_world = Node3D.new()
 	_world.name = "BowlStage"
 	_vp.add_child(_world)
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.055, 0.08, 0.16)
+	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.62, 0.68, 0.78)
 	env.ambient_light_energy = 0.55
@@ -49,7 +48,7 @@ func _ready() -> void:
 	fill.shadow_enabled = false
 	_world.add_child(fill)
 	var cam := Camera3D.new()
-	cam.position = Vector3(0.0, 0.78, 2.25)
+	cam.position = Vector3(0.0, 0.62, 1.95)
 	cam.fov = 30.0
 	cam.current = true
 	_world.add_child(cam)
@@ -99,7 +98,7 @@ func _shoot(ident: String) -> void:
 		bowl.name = "PosterBowl%d" % i
 		_world.add_child(bowl)
 		bowl.setup_disc(0, -1.0, i % 4)
-		bowl.rest_at(Vector3(-1.14 + float(i) * 0.76, 0.0, 0.0))
+		bowl.rest_at(Vector3(-0.69 + float(i) * 0.46, 0.0, 0.10 * float((i + 1) % 2)))
 		var holder := bowl.find_child("ClubBowl", true, false) as Node3D
 		if holder != null:
 			BowlScript.apply_special_finish(holder, ident)
