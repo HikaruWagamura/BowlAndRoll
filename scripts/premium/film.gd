@@ -114,41 +114,32 @@ func _film(ident: String) -> void:
 
 
 func _stills() -> void:
-	var stand = null
+	menu._show("home")
+	await get_tree().create_timer(3.0).timeout
+	menu._set_shop_cat("bowls")
 	menu._show("shop")
-	await get_tree().create_timer(10.0).timeout
-	await _snap("shop")
+	await get_tree().create_timer(12.0).timeout
+	await _snap("shop_top")
+	var page = null
 	for node in menu.find_children("*", "Control", true, false):
-		if node.get_script() != null and str(node.get_script().resource_path).ends_with("bowl_stand.gd"):
-			stand = node
-	# Precision, from every sort of jack, hand and bias.
-	var lawn = await _lawn_up([])
-	var rows := []
-	for length in [21.5, 25.0, 29.0, 33.0, 36.0]:
-		for bias in 4:
-			rows.append([[-1.5, 0.0, 1.5][(rows.size()) % 3], length, bias, -1.0 if rows.size() % 2 == 0 else 1.0])
-	for row in rows + [[0.2, 23.0, 0, -1.0], [-1.2, 27.0, 0, 1.0], [1.4, 31.0, 1, -1.0], [0.0, 21.5, 2, 1.0], [-0.8, 25.0, 3, -1.0], [0.6, 33.0, 3, 1.0]]:
-		lawn.jack.rest_at(Vector3(row[0], 0.0, lawn.line_z - row[1]))
-		lawn.disc.configure_bowl(row[2], row[3])
-		lawn.SpecialBowls.apply_send(lawn.disc, "precision")
-		var t0 := Time.get_ticks_usec()
-		var got: Dictionary = lawn._precision_delivery(Vector3(0, 0, -1), 0.5)
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		var rest: Vector3 = lawn.disc.predict_rest(Vector3(lawn.place_x, 0, lawn.line_z), got["aim"], got["power"], lawn.disc.bias_ratio)
-		print("FILM precision %s lands %.2f m from the jack, %.0f ms" % [row, lawn._distance(rest, lawn.jack.global_position), ms])
-	menu = main.menu
-	if stand != null:
-		for row in menu.ClubEconomy.SPECIALS:
-			stand.photo({"special": row["id"]})
-		await get_tree().create_timer(9.0).timeout
-		for key in stand._shots:
-			if str(key).begins_with("special_"):
-				stand._shots[key].get_image().save_png("/tmp/film/%s.png" % key)
-	lawn = await _lawn_up([[1, Vector3(0.75, 0, 0.5)], [1, Vector3(-0.9, 0, 0.35)]])
-	for hand in [-1.0, 1.0]:
-		for ident in lawn.SpecialBowls.ids():
-			lawn.disc.configure_bowl(lawn.SpecialBowls.ids().find(ident) % 4, hand)
-			lawn.SpecialBowls.apply_send(lawn.disc, ident)
-			lawn.special_fx.arm(ident)
-			await get_tree().create_timer(1.1).timeout
-			await _snap("mat_%s_%s" % [ident, "b" if hand > 0.0 else "f"])
+		if node.get_script() != null and str(node.get_script().resource_path).ends_with("shop_screen.gd"):
+			page = node
+	var hold = page._content.get_parent()
+	hold.scroll_vertical = 9999
+	await get_tree().create_timer(0.6).timeout
+	await _snap("shop_low")
+	hold.scroll_vertical = 0
+	var before := [menu.profile.gold(), menu.profile.special_count("explode")]
+	var found := 0
+	for b in page.find_children("*", "Button", true, false):
+		if str(b.get("accessibility_name")).to_lower().contains("explode") and str(b.get("accessibility_name")).contains("gold"):
+			print("FILM button '%s' %s" % [b.get("accessibility_name"), b.size])
+			if found == 0:
+				b.pressed.emit()
+			found += 1
+	await get_tree().create_timer(2.5).timeout
+	print("FILM bought gold %d to %d, explode %d to %d" % [before[0], menu.profile.gold(), before[1], menu.profile.special_count("explode")])
+	await _snap("shop_bought")
+	await _size(720, 1280)
+	await get_tree().create_timer(2.0).timeout
+	await _snap("shop_short")
