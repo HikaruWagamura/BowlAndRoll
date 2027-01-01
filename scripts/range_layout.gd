@@ -17,6 +17,9 @@ const REACH := 80.0
 ## Stop inside this much of a target and it pays double.
 const BULL := 0.34
 const JACK_PAY := 100
+## Stop just off a target and you still get a little.
+const CLOSE := 1.5
+const CLOSE_PAY := 25
 ## Points are for the record. Gold won in one round stops here.
 const GOLD_CAP := 1000
 
@@ -42,20 +45,26 @@ static func deal(round_seed: int) -> Dictionary:
 	var flip := -1.0 if rng.randf() < 0.5 else 1.0
 	var t: Array = []
 	# name, shape, points, colour, across, out, radius
-	_add(t, rng, flip, "Blue ring", "circle", 50, BLUE, -3.5, 13.0, 1.85)
-	_add(t, rng, flip, "Blue ring", "circle", 50, BLUE, 3.7, 14.2, 1.85)
-	_add(t, rng, flip, "Red ring", "circle", -50, RED, 0.2, 19.0, 1.45)
-	_add(t, rng, flip, "Green ring", "circle", 150, GREEN, -6.7, 21.0, 2.0)
-	_add(t, rng, flip, "Green ring", "circle", 150, GREEN, 6.9, 22.4, 2.0)
-	_add(t, rng, flip, "Green star", "star", 200, GREEN, 2.2, 28.0, 2.1)
-	_add(t, rng, flip, "Purple hex", "hex", 300, PURPLE, -6.6, 33.0, 2.25)
-	_add(t, rng, flip, "Red ring", "circle", -100, RED, -12.4, 27.5, 1.9)
-	_add(t, rng, flip, "Red ring", "circle", -100, RED, 5.4, 36.5, 1.7)
-	_add(t, rng, flip, "Purple hex", "hex", 350, PURPLE, 9.2, 44.0, 2.3)
-	_add(t, rng, flip, "Purple hex", "hex", 350, PURPLE, -12.8, 45.0, 2.3)
-	_add(t, rng, flip, "Diamond", "diamond", 600, CYAN, -7.4, 55.0, 2.3)
-	_add(t, rng, flip, "Diamond", "diamond", 750, CYAN, 14.8, 58.5, 2.2)
-	var runner := _add(t, rng, flip, "Runner", "circle", 400, ORANGE, 0.0, 40.5, 2.0)
+	_add(t, rng, flip, "Blue ring", "circle", 50, BLUE, -3.6, 12.6, 2.1)
+	_add(t, rng, flip, "Blue ring", "circle", 50, BLUE, 3.8, 13.8, 2.1)
+	_add(t, rng, flip, "Blue ring", "circle", 100, BLUE, -9.8, 14.8, 2.0)
+	_add(t, rng, flip, "Blue ring", "circle", 100, BLUE, 10.0, 15.8, 2.0)
+	_add(t, rng, flip, "Red ring", "circle", -50, RED, 0.2, 18.8, 1.5)
+	_add(t, rng, flip, "Green ring", "circle", 150, GREEN, -6.5, 21.0, 2.3)
+	_add(t, rng, flip, "Green ring", "circle", 150, GREEN, 7.0, 22.4, 2.3)
+	_add(t, rng, flip, "Green star", "star", 250, GREEN, -13.8, 22.0, 2.2)
+	_add(t, rng, flip, "Green ring", "circle", 250, GREEN, 13.4, 26.0, 2.2)
+	_add(t, rng, flip, "Green star", "star", 200, GREEN, 2.2, 28.6, 2.4)
+	_add(t, rng, flip, "Purple hex", "hex", 300, PURPLE, -6.5, 32.8, 2.5)
+	_add(t, rng, flip, "Red ring", "circle", -100, RED, -12.6, 28.6, 1.9)
+	_add(t, rng, flip, "Red ring", "circle", -100, RED, 5.4, 36.0, 1.7)
+	_add(t, rng, flip, "Purple hex", "hex", 350, PURPLE, 10.6, 43.2, 2.5)
+	_add(t, rng, flip, "Purple hex", "hex", 350, PURPLE, -12.0, 44.4, 2.5)
+	_add(t, rng, flip, "Diamond", "diamond", 500, CYAN, 7.0, 51.4, 2.1)
+	_add(t, rng, flip, "Diamond", "diamond", 600, CYAN, -7.6, 54.6, 2.5)
+	_add(t, rng, flip, "Diamond", "diamond", 750, CYAN, 14.8, 58.4, 2.4)
+	_add(t, rng, flip, "Diamond", "diamond", 750, CYAN, -15.0, 60.0, 2.3)
+	var runner := _add(t, rng, flip, "Runner", "circle", 400, ORANGE, 0.0, 41.0, 2.2)
 	runner["sweep"] = 3.4
 	runner["pace"] = rng.randf_range(0.62, 0.80) * (1.0 if rng.randf() < 0.5 else -1.0)
 	runner["home"] = runner["pos"]
@@ -161,6 +170,9 @@ static func score_at(course: Dictionary, pos: Vector3, wet: bool, sand: bool) ->
 		}
 	if sand or sand_at(course, pos):
 		return {"gold": 0, "label": "In the sand", "kind": "sand", "index": -1, "bull": false}
+	for target in targets:
+		if int(target["gold"]) > 0 and reach_of(target, pos) <= CLOSE:
+			return {"gold": CLOSE_PAY, "label": "So close", "kind": "close", "color": target["color"], "index": -1, "bull": false}
 	return {"gold": 0, "label": "Missed", "kind": "miss", "index": -1, "bull": false}
 
 
