@@ -47,6 +47,7 @@ var _riders: Array = []
 var _times := 1
 var _bonus := 0
 var _passed: Array = []
+var _clipped: Array = []
 var _was := Vector3.ZERO
 var _wet := false
 var _sandy := false
@@ -140,7 +141,7 @@ func _open_round() -> void:
 	disc.ditch_mode = false
 	disc.set_green(Vector2(-green.HALF_WIDTH, green.FAR_Z + 0.4), Vector2(green.HALF_WIDTH, green.NEAR_Z))
 	disc.set_cup(Vector3.ZERO, 0.0)
-	disc.set_course(Callable(), green.water_spots, [], green.sand_spots)
+	disc.set_course(Callable(), green.water_spots, Layout.posts(course), green.sand_spots)
 	disc.configure_bowl(bias_index, hand_sign)
 	disc.set_palette(0)
 	_set_jacks()
@@ -265,6 +266,7 @@ func _on_shot_started() -> void:
 	_times = 1
 	_bonus = 0
 	_passed.clear()
+	_clipped.clear()
 	_wet = false
 	_sandy = false
 	_was = disc.global_position
@@ -291,6 +293,12 @@ func _watch_roll(delta: float) -> void:
 			hud.pop("x%d" % _times, "", "#%s" % (gate["color"] as Color).lerp(Color.WHITE, 0.35).to_html(false), 0.6)
 			feel.special("range_gate", 0.0)
 			green.cheer(0.45, 1.0)
+	for post in disc.tree_spots:
+		var at: Vector3 = post["pos"]
+		if not _clipped.has(post) and Vector2(now.x - at.x, now.z - at.z).length() < float(post["radius"]) + disc.radius + 0.06:
+			_clipped.append(post)
+			feel.contact(maxf(disc.velocity.length(), 3.0), false, true)
+			fx.gate_burst(Vector3(at.x, Layout.lift(at.z), at.z), Color("#FFD765"))
 	for row in jacks:
 		if row[2] or not is_instance_valid(row[0]):
 			continue
