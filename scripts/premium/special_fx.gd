@@ -53,6 +53,8 @@ class Bit:
 	var burn := false
 	var heat := 1.0
 	var owner_id := 0
+	## How steeply the ground under a flat one rises, going away.
+	var climb := 0.0
 
 
 var disc
@@ -853,7 +855,7 @@ func _draw_bits(delta: float) -> void:
 			var wide := size
 			if bit.mode == FLAT:
 				x = Vector3.RIGHT
-				y = Vector3.FORWARD
+				y = Vector3(0.0, bit.climb, -1.0)
 			elif bit.mode == FLY:
 				var fly := bit.go - back * bit.go.dot(back)
 				if fly.length() > 0.00001:
