@@ -213,9 +213,17 @@ func _film(_ident: String) -> void:
 	game.round_seed = 5
 	game._open_round()
 	game.green.fly_in(3.0)
+	game.ui.show_bowl_controls(false)
 	game.round_done = false
-	await _roll(3.4)
+	await _roll(3.1)
+	game.ui.show_bowl_controls(true)
+	await _roll(0.6)
 	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1], ]:
+		if step[0] == "Grand gold":
+			for row in game.jacks:
+				row[0].queue_free()
+			game.jacks.clear()
+			game.disc.obstacles = []
 		var s: Dictionary = _through(game, step[0], step[1])
 		if s.is_empty():
 			s = _through(game, step[0], 0)
