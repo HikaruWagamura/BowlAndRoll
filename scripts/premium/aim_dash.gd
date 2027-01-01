@@ -59,7 +59,8 @@ func clear() -> void:
 
 
 ## points is the path. Pearls of this radius go from one distance to another,
-## one every gap, fading towards fade_to. lift is where the shadows lie.
+## one every gap, fading towards fade_to. lift is how far above the path the
+## shadows lie.
 func lay(points: PackedVector3Array, from: float, to: float, radius: float, gap: float, lift: float, fade_to: float) -> void:
 	clear()
 	if points.size() < 2:
@@ -79,9 +80,9 @@ func lay(points: PackedVector3Array, from: float, to: float, radius: float, gap:
 		var seen := 1.0 - 0.86 * smoothstep(0.30, 1.0, part)
 		var here := _spot(points, run, at)
 		var tell := Color(seen, 0.0, 0.0, 0.0)
-		_balls.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(here.x, size + lift * 0.4, here.z)))
+		_balls.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(here.x, here.y + size + lift * 0.4, here.z)))
 		_balls.multimesh.set_instance_custom_data(n, tell)
-		_shades.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(size * 1.75, 1.0, size * 1.75)), Vector3(here.x + size * 0.5, lift, here.z)))
+		_shades.multimesh.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(size * 1.75, 1.0, size * 1.75)), Vector3(here.x + size * 0.5, here.y + lift, here.z)))
 		_shades.multimesh.set_instance_custom_data(n, tell)
 	_balls.multimesh.visible_instance_count = count
 	_shades.multimesh.visible_instance_count = count

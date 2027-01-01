@@ -29,6 +29,8 @@ static func valid(ident: String) -> bool:
 
 static func look(ident: String) -> Dictionary:
 	match ident:
+		"gold":
+			return {"body": Color("#E89A18"), "band": Color("#FFE7A6"), "emit": Color("#FFB41E"), "metal": 0.70, "beat": 0.9}
 		"explode":
 			return {"body": Color("#C41018"), "band": Color("#1A1208"), "emit": Color("#FF6A14"), "metal": 0.42, "beat": 0.55}
 		"precision":
