@@ -29,6 +29,7 @@ func _ready() -> void:
 
 
 func texture_of(ident: String) -> Texture2D:
+	request(ident)
 	if not frames.has(ident):
 		return null
 	return frames[ident]
@@ -40,6 +41,11 @@ func idle() -> bool:
 
 func request(ident: String) -> void:
 	if ident == "" or frames.has(ident):
+		return
+	# Taken already, so nothing has to be built while you wait.
+	var kept := "res://assets/premium/rinks/%s.webp" % ident
+	if ResourceLoader.exists(kept):
+		frames[ident] = load(kept)
 		return
 	if not _queue.has(ident):
 		_queue.append(ident)

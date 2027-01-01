@@ -27,32 +27,19 @@ varying vec3 obj_n;
 varying vec3 coat;
 varying vec3 bounce;
 
-float cell(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
+uniform sampler2D chips_tex : filter_linear_mipmap, repeat_enable;
 
-// Chips of colour set in the pale half, all sizes and none in rows.
-float chips(vec3 p, float share) {
-	// Chips are under half a cell wide, so the eight nearest are enough.
-	p -= 0.5;
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	float best = 0.0;
-	for (int x = 0; x <= 1; x++) {
-		for (int y = 0; y <= 1; y++) {
-			for (int z = 0; z <= 1; z++) {
-				vec3 g = vec3(float(x), float(y), float(z));
-				vec3 k = i + g;
-				float pick = cell(k);
-				if (pick < share) {
-					vec3 at = g + vec3(cell(k + 3.1), cell(k + 7.7), cell(k + 13.3)) - f;
-					float big = 0.12 + 0.30 * cell(k + 21.0);
-					best = max(best, 1.0 - smoothstep(big - 0.07, big, abs(at.x) + abs(at.y) * 0.8 + abs(at.z) * 0.9));
-				}
-			}
-		}
+// Chips of colour set in the bowl, read from a picture. One look, taken from
+// whichever side of the bowl faces you most.
+float chips(vec3 p, vec3 px, vec3 py) {
+	vec3 a = abs(p);
+	if (a.x > a.y && a.x > a.z) {
+		return textureGrad(chips_tex, p.yz / 16.0 + vec2(0.37, 0.11), px.yz / 16.0, py.yz / 16.0).r;
 	}
-	return best;
+	if (a.y > a.z) {
+		return textureGrad(chips_tex, p.xz / 16.0 + vec2(0.71, 0.53), px.xz / 16.0, py.xz / 16.0).r;
+	}
+	return textureGrad(chips_tex, p.xy / 16.0, px.xy / 16.0, py.xy / 16.0).r;
 }
 
 vec3 grounds(vec3 r) {
@@ -121,7 +108,9 @@ void fragment() {
 	}
 	if (dress > 0.0 && (look == 1 || look >= 3)) {
 		vec3 fleck = rel / max(pole_half, 0.001);
-		float bits = chips(fleck * 9.0, 0.6) * 0.9 + chips(fleck * 17.0 + 4.0, 0.55) * 0.6;
+		vec3 fx = dFdx(fleck);
+		vec3 fy = dFdy(fleck);
+		float bits = chips(fleck * 9.0, fx * 9.0, fy * 9.0) * 0.9 + chips(fleck * 17.0, fx * 17.0, fy * 17.0) * 0.6;
 		paint = mix(paint * 0.62, mix(paint, vec3(1.0), 0.42), clamp(bits, 0.0, 1.0) * 0.55);
 	}	if (look == 2) {
 		vec2 wuv = _wrap_uv(radial, along_n, tanv, bitv);
@@ -153,7 +142,9 @@ void fragment() {
 		paint = mix(paint, paint * paint * 1.25 + paint * 0.12, 0.62);
 		vec3 grain = rel / max(pole_half, 0.001);
 		// The pale half is stone, not plain white.
-		float set_in = side < 1.0 ? chips(grain * 5.0, 0.55) * 0.85 + chips(grain * 10.0 + 4.0, 0.45) * 0.55 : 0.0;
+		vec3 gx = dFdx(grain);
+		vec3 gy = dFdy(grain);
+		float set_in = chips(grain * 5.0, gx * 5.0, gy * 5.0) * 0.85 + chips(grain * 10.0, gx * 10.0, gy * 10.0) * 0.55;
 		vec3 pale = color_b.rgb * vec3(0.60, 0.585, 0.57);
 		pale = mix(pale, mix(color_a.rgb, vec3(0.55), 0.18), clamp(set_in, 0.0, 1.0) * 0.85);
 		paint = mix(paint, pale, 1.0 - side);

@@ -147,6 +147,7 @@ func _rinks(goods: Array, y: float) -> void:
 		if used:
 			Kit.plate(card, "ring_gold", 0, 0, 362, tall)
 		Kit.plate(card, "card", 0, 0, 362, tall)
+		menu.rink_poster.request(ident)
 		var frame := Kit.picture(card, menu.rink_poster.texture_of(ident), 4, 4, 354, tall - 10.0, 18)
 		Kit.fade(frame, 0, 76, 354, tall - 86.0, Color(0.02, 0.04, 0.12, 0), Color(0.02, 0.04, 0.12, 0.95))
 		Kit.text(card, str(product["name"]), 18, tall - 78.0, 216, 30, 22)

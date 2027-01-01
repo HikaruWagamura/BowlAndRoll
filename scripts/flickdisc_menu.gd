@@ -376,7 +376,6 @@ func setup(player_profile) -> void:
 	bowl_poster = BowlPoster.new()
 	bowl_poster.name = "BowlPoster"
 	add_child(bowl_poster)
-	bowl_poster.request_all()
 	room_code = _make_code()
 	_prepare_fonts()
 	logo_tex = _logo_texture()
@@ -535,8 +534,6 @@ func _show(next: String) -> void:
 			studio.refresh()
 		_paint_kit()
 	if next == "shop":
-		if rink_poster != null:
-			rink_poster.request_all()
 		_paint_shop()
 	if next == "friends":
 		_paint_friends()
@@ -544,7 +541,10 @@ func _show(next: String) -> void:
 		_paint_rating_board(_local_board_payload())
 	if next == "rankings" or next == "rank_home" or next == "home":
 		_request_rating_board()
-	_sync_identity()
+	if covered:
+		_sync_identity.call_deferred()
+	else:
+		_sync_identity()
 	if next == "career":
 		_sync_career()
 	if next == "career_green":
@@ -552,7 +552,10 @@ func _show(next: String) -> void:
 	if next == "settings":
 		_sync_settings()
 	_paint_ota()
-	_layout_shell()
+	if covered and premium.has(next) and _laid_out == _view_size():
+		premium[next].freshen()
+	else:
+		_layout_shell()
 	if fresh:
 		_enter(next)
 
@@ -588,10 +591,14 @@ func _safe_pad() -> Vector2:
 	return Vector2(clampf(top, min_top, max_top), clampf(bottom, min_bottom, max_bottom))
 
 
+var _laid_out := Vector2.ZERO
+
+
 func _layout_shell() -> void:
 	if root == null:
 		return
 	var view := _view_size()
+	_laid_out = view
 	var pad := _safe_pad()
 	var wide := view.x
 	var tall := view.y
@@ -1753,7 +1760,7 @@ func _play_career_week() -> void:
 func _sync_career() -> void:
 	_sync_career_labels()
 	if screen == "career" or screen == "career_table":
-		_redraw_premium()
+		_redraw_soon()
 
 
 func _paint_career_faces(season: Dictionary, fixture: Dictionary) -> void:
@@ -5862,11 +5869,7 @@ func _enter(next: String) -> void:
 	if page == null or dump_quiet or _effects_off() or not is_inside_tree():
 		return
 	if premium.has(next):
-		# Painted pages come up whole. Scaling their parts would show the seams.
-		_entering.append([page, 1.0])
-		page.modulate.a = 0.0
-		_enter_tween = create_tween()
-		_enter_tween.tween_property(page, "modulate:a", 1.0, 0.18)
+		# Painted pages are simply there when you tap.
 		return
 	var parts: Array = []
 	for child in page.get_children():

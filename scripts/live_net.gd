@@ -38,6 +38,11 @@ var peer_losses := 0
 var matched := false
 var signed := false
 var last_special := ""
+## Everything the other player has sent, in order, until the green plays it.
+## It starts filling at the match, which can be before a slow phone has the
+## green on screen.
+var inbox: Array = []
+var gone := ""
 var _ws: WebSocketPeer
 var _hello := false
 var _named := false
@@ -345,6 +350,8 @@ func _process(delta: float) -> void:
 		signed = false
 		if was_matched:
 			matched = false
+			if gone == "":
+				gone = "line"
 			club_peer_left.emit()
 		if _want:
 			_retry = 1.2
@@ -443,6 +450,8 @@ func _read_packet() -> void:
 	elif kind == "relay":
 		_on_relay(msg)
 	elif kind == "peer_left":
+		if gone == "":
+			gone = "them"
 		club_peer_left.emit()
 	elif kind == "found":
 		player_found.emit(str(msg.get("name", "")), bool(msg.get("online", false)))
@@ -482,6 +491,8 @@ func _on_matched(msg: Dictionary) -> void:
 	peer_losses = int(msg.get("peer_losses", 0))
 	hosting = role == "host"
 	matched = true
+	inbox.clear()
+	gone = ""
 	searching = false
 	found_peer.emit(hosting, peer_name if peer_name != "" else "Friend")
 	_sync_push_match()
@@ -534,11 +545,17 @@ func _on_relay(msg: Dictionary) -> void:
 	var body: Dictionary = payload
 	var kind := str(body.get("kind", ""))
 	if kind == "skip":
+		inbox.append({})
 		club_skip.emit()
 		return
 	if kind != "shot":
 		return
 	last_special = str(body.get("special", ""))
+	inbox.append({"special": last_special, "shot": [
+		float(body.get("px", 0.0)), float(body.get("hx", 0.0)), float(body.get("hz", 0.0)),
+		float(body.get("ax", 0.0)), float(body.get("az", 0.0)), float(body.get("power", 0.0)),
+		int(body.get("bias", 0)), float(body.get("hand", -1.0)), bool(body.get("jack", false)),
+	]})
 	club_shot.emit(
 		float(body.get("px", 0.0)),
 		float(body.get("hx", 0.0)),
