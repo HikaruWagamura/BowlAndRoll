@@ -85,6 +85,8 @@ func run(owner_main) -> void:
 	await _wait(20)
 	_told("menu says no", main.current == was and p.gold() == 3)
 	await _snap("no_gold")
+	menu._pick_choice(1)
+	_told("and not now means no", main.current == was)
 	p.wallet["gold"] = 50
 	menu._launch_range()
 	await _wait(20)
@@ -100,9 +102,12 @@ func run(owner_main) -> void:
 		for i in 4:
 			p.set_slot(i, id, 1)
 		p.bowl_skin = id
-		main._play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
+		p.wallet["daily"] = {}
+		main._play({"rink": "range", "back": "home"})
 		await _wait(150)
 		await _snap("green_" + id)
+	main._play({"rink": "lawn", "ditch": true, "back": "home", "match_index": 1, "opponent": "local"})
+	await _wait(30)
 	_told("matches are free", p.gold() == 20)
 	print("CRAZY done looks faults=%d" % faults)
 	get_tree().quit(0 if faults == 0 else 2)

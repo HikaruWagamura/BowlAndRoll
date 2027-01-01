@@ -3063,7 +3063,10 @@ func _with_go(game: String, go: Callable) -> void:
 		go.call()
 		return
 	if profile.gold() < price:
-		_toast("Another go is %d gold. You have %d. Free goes return tomorrow." % [price, profile.gold()])
+		_open_choices(PackedStringArray(["Play a match", "Not now"]), 0, func(index: int) -> void:
+			if index == 0:
+				_open_play()
+		, "Out of goes", {"note": "Another go is %d gold and you have %d. Win some in a match, or come back tomorrow for three free goes." % [price, profile.gold()]})
 		return
 	_open_choices(PackedStringArray(["Play for %d gold" % price, "Not now"]), 0, func(index: int) -> void:
 		if index == 0:

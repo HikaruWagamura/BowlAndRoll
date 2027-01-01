@@ -229,13 +229,16 @@ func _picture_of(card: Control, product: Dictionary, kind: String) -> void:
 			Kit.art(card, Kit.tex("ui/halo.png"), 22, -14, 132, 132).modulate = Color(0.55, 0.72, 1.0, 0.8)
 			var kit := {"bowl_skin": payload, "bowl_color": menu.profile.bowl_color} if kind == "kit_skin" else {"bowl_skin": "both", "bowl_color": int(payload)}
 			var image: Texture2D = menu.bowl_picture(kit)
-			if image != null:
+			if image != null and kind == "kit_skin":
+				# Photographs have room round the bowl. The painted ones do not.
+				Kit.art(card, image, 30, -7, 116, 116)
+			elif image != null:
 				Kit.art(card, image, 40, 2, 96, 96)
 		"kit_paint":
 			Kit.art(card, Kit.tex("ui/halo.png"), 22, -14, 132, 132).modulate = Color(0.55, 0.72, 1.0, 0.8)
 			var mine: Texture2D = menu.bowl_picture({"bowl_skin": "photo_split", "bowl_color": 10})
 			if mine != null:
-				Kit.art(card, mine, 40, 2, 96, 96)
+				Kit.art(card, mine, 30, -7, 116, 116)
 		"grass", "carpet":
 			var look: Dictionary = menu.ClubEconomy.grass_of(payload) if kind == "grass" else menu.ClubEconomy.carpet_of(payload)
 			_turf(card, look.get("a", Color.GREEN), look.get("b", Color.DARK_GREEN), kind == "grass")

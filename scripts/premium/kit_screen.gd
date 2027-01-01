@@ -179,7 +179,14 @@ func _finishes(y: float, bottom: float, bowls: bool) -> void:
 		if not profile.may_wear(ident):
 			var price := str(int(menu.ClubEconomy.product_of(BowlKit.sold_as(ident)).get("gold", 0)))
 			var wide := Kit.width_of(price, 12.0, "extra") + 25.0
-			Kit.plate(hit.face, "pill", 113.0 - wide, 4, wide, 20)
+			var tag := Kit.area(hit.face, 113.0 - wide, 4, wide, 20)
+			tag.draw.connect(func() -> void:
+				var r := tag.size.y * 0.5
+				var ink := Color(0.03, 0.06, 0.18)
+				tag.draw_circle(Vector2(r, r), r, ink, true, -1.0, true)
+				tag.draw_circle(Vector2(tag.size.x - r, r), r, ink, true, -1.0, true)
+				tag.draw_rect(Rect2(r, 0.0, tag.size.x - r * 2.0, tag.size.y), ink)
+			)
 			Kit.coin(hit.face, 117.0 - wide, 7, 13)
 			Kit.text(hit.face, price, 132.0 - wide, 4, wide, 19, 12, Kit.GOLD, "extra")
 

@@ -131,6 +131,13 @@ void fragment() {
 		vec2 wy = dFdy(wuv);
 		wx.x -= round(wx.x / turn) * turn;
 		wy.x -= round(wy.x / turn) * turn;
+		if (globe > 0.5) {
+			// At the poles one step crosses half the map, but the picture is the
+			// same all the way round there. Keep it sharp.
+			float most = length(vec2(wx.y, wy.y)) * 0.6;
+			wx.x = clamp(wx.x, -most, most);
+			wy.x = clamp(wy.x, -most, most);
+		}
 		vec4 wrap = textureGrad(graphic_tex, wuv, wx, wy);
 		if (glow > 0.0) {
 			float beat = 0.82 + 0.18 * sin(TIME * 1.7 + along_n * 3.0);

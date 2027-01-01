@@ -762,10 +762,10 @@ func _stamp_star(img: Image, col: Color) -> void:
 	for y in FACE:
 		for x in FACE:
 			var p := Vector2(float(x) - 128.0, float(y) - 128.0)
-			var ang := atan2(p.y, p.x)
-			var r := p.length()
-			var spike := 0.5 + 0.5 * cos(ang * 5.0)
-			if r < 28.0 + spike * 78.0:
+			# Five points, the first straight up, with straight edges between.
+			var ang := absf(fposmod(atan2(p.x, -p.y) + PI / 5.0, TAU / 5.0) - PI / 5.0)
+			var edge := 108.0 * 46.0 * sin(PI / 5.0) / (108.0 * sin(ang) + 46.0 * sin(PI / 5.0 - ang))
+			if p.length() < edge:
 				img.set_pixel(x, y, col)
 
 
