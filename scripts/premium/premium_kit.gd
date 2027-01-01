@@ -27,6 +27,8 @@ const NIGHT := Color("#070E26")
 ## Plate name to shadow padding and corner radius, in design points.
 const PLATES := {
 	"gold": Vector2(34, 19),
+	"smooth_gold": Vector2(34, 16),
+	"smooth_dark": Vector2(4, 16),
 	"navy": Vector2(20, 17),
 	"sky": Vector2(34, 19),
 	"card": Vector2(24, 21),

@@ -216,6 +216,9 @@ const RankedData := preload("res://scripts/premium/ranked_data.gd")
 const NavBar := preload("res://scripts/premium/nav_bar.gd")
 const ResultLayer := preload("res://scripts/premium/result_layer.gd")
 const MatchLayer := preload("res://scripts/premium/match_layer.gd")
+const StartingLayer := preload("res://scripts/premium/starting_layer.gd")
+const WelcomeLayer := preload("res://scripts/premium/welcome_layer.gd")
+const PopupLayer := preload("res://scripts/premium/popup_layer.gd")
 const BowlStand := preload("res://scripts/premium/bowl_stand.gd")
 const PremiumKit := preload("res://scripts/premium/premium_kit.gd")
 const PREMIUM_PAGES := {
@@ -232,6 +235,9 @@ const PREMIUM_PAGES := {
 	"profile": preload("res://scripts/premium/me_screen.gd"),
 	"settings": preload("res://scripts/premium/settings_screen.gd"),
 	"friends": preload("res://scripts/premium/friends_screen.gd"),
+	"splash": preload("res://scripts/premium/splash_screen.gd"),
+	"practice": preload("res://scripts/premium/practice_screen.gd"),
+	"career_green": preload("res://scripts/premium/green_screen.gd"),
 }
 ## Pages that keep the tab bar.
 const HUB_PAGES: PackedStringArray = ["home", "rankings", "rank_home", "career", "career_table", "profile", "customise", "shop", "settings"]
@@ -241,6 +247,8 @@ var premium := {}
 ## Your bowl on its turntable. Whichever page is showing borrows it.
 var stand
 var match_layer
+## Painted pages that stand over the others: loading, your name, small asks.
+var covers := {}
 var _redraw_queued := false
 ## What the search knows, for the one line that says it.
 var live_reached := false
@@ -415,6 +423,7 @@ func setup(player_profile) -> void:
 	_build_starting()
 	_build_ota_banner()
 	_connect_ota()
+	_build_covers()
 	get_viewport().size_changed.connect(_layout_shell)
 	call_deferred("_layout_shell")
 	_ensure_live_net()
@@ -646,6 +655,8 @@ func _layout_shell() -> void:
 		result_layer.relayout(view, pad)
 	if match_layer != null:
 		match_layer.relayout(view, pad)
+	for page in covers.values():
+		page.relayout(view, pad)
 	_layout_live(view, pad)
 	_layout_lobby(view, pad)
 	_layout_setup(view, pad)
@@ -944,17 +955,22 @@ func _process(delta: float) -> void:
 
 
 func _arm_splash() -> void:
-	splash_token += 1
-	var token := splash_token
-	if splash_dial != null:
-		splash_dial.spinning = false
-		splash_dial.progress = 0.0
-		var tween := create_tween()
-		tween.tween_property(splash_dial, "progress", 1.0, 2.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	get_tree().create_timer(2.15).timeout.connect(func() -> void:
-		if screen == "splash" and token == splash_token:
-			_enter_hub()
-	)
+	# The opening runs itself, and calls _enter_hub when it is done.
+	if premium.has("splash"):
+		premium["splash"].start()
+
+
+## The opening is over, so there is time now for the jobs that can wait.
+func _settle_in() -> void:
+	if _settled:
+		return
+	_settled = true
+	await get_tree().create_timer(1.2).timeout
+	if stand != null:
+		stand.warm(int(profile.bowl_color))
+
+
+var _settled := false
 
 
 func _build_splash() -> void:
@@ -1587,9 +1603,9 @@ func _build_career_sheet(page: Control) -> void:
 
 func _open_career_sheet() -> void:
 	_tap()
-	if career_sheet != null:
-		career_sheet.visible = true
+	premium["career"].more = true
 	_sync_career()
+	_redraw_soon()
 
 
 func _set_career_race(race: String) -> void:
@@ -1613,6 +1629,7 @@ func _confirm_restart_career() -> void:
 		profile.save_season(fresh)
 		if career_sheet != null:
 			career_sheet.visible = false
+		premium["career"].more = false
 		_toast("New career. Division 3.")
 		_sync_career()
 	)
@@ -1673,6 +1690,9 @@ func _paint_career_green() -> void:
 			str(arena.get("blurb", "Your home rink.")),
 			ClubCareer.wear_line(season),
 		]
+	if premium.has("career_green"):
+		_redraw_soon()
+		return
 	if career_green_box == null:
 		return
 	for child in career_green_box.get_children():
@@ -2988,6 +3008,7 @@ func _open_choices(options: PackedStringArray, current: int, pick: Callable) -> 
 		if i == current:
 			_paint_button(option, Ui.LIT, Ui.LIT_RIM, CREAM, 16, 18)
 		choice_box.add_child(option)
+	covers["ask"].open("ask", {"words": Array(options), "current": current, "title": "Are you sure?"})
 	choice_layer.visible = true
 
 
@@ -3610,6 +3631,8 @@ func _open_identity_sheet(first_time: bool = false) -> void:
 	if later != null:
 		later.visible = not first_time
 	_paint_identity_face()
+	if covers.has("welcome"):
+		covers["welcome"].rebuild()
 	identity_layer.visible = true
 	_sync_welcome_cover()
 	_layout_identity(_view_size(), _safe_pad())
@@ -3625,6 +3648,8 @@ func _paint_identity_face() -> void:
 			shown = "?"
 		identity_letter.text = shown.substr(0, 1).to_upper()
 		identity_letter.visible = photo == null
+	if covers.has("welcome"):
+		covers["welcome"].letter()
 	if identity_photo != null:
 		identity_photo.texture = photo
 		identity_photo.visible = photo != null
@@ -3725,6 +3750,7 @@ func _open_face_sheet() -> void:
 	if face_layer == null:
 		return
 	_paint_face_sheet()
+	covers["face"].open("face")
 	face_layer.visible = true
 
 
@@ -3821,6 +3847,8 @@ func _emit_play(setup: Dictionary) -> void:
 	# Paint the acknowledgement before the rink is built, so the press
 	# does not look like it missed while the green loads.
 	if starting != null:
+		if covers.has("starting"):
+			covers["starting"].open(setup)
 		starting.visible = true
 	if starting_dial != null:
 		starting_dial.spinning = true
@@ -3917,7 +3945,7 @@ func _practice(which: String) -> void:
 func _challenge(ident: String) -> void:
 	var setup := {
 		"channel": "challenge",
-		"back": "challenges",
+		"back": "practice",
 		"goal": ident,
 		"challenge": ident,
 		"ditch": false,
@@ -4216,6 +4244,7 @@ func _on_invite_received(from_name: String, table: String, options: Dictionary) 
 	if invite_body != null:
 		invite_body.text = "%s wants to bowl.\n%s" % [from_name, _live_rules_line()]
 	if invite_layer != null:
+		covers["invite"].open("invite", {"who": from_name, "race": match_layer._rules()})
 		invite_layer.visible = true
 		_layout_invite(_view_size(), _safe_pad())
 
@@ -4753,6 +4782,18 @@ func _apply_picked_photo(image: Image) -> void:
 	_toast("Photo framed.")
 
 
+func _dress_photo_page(page: Control, dim: ColorRect) -> void:
+	dim.color = PremiumKit.NIGHT
+	var hall := TextureRect.new()
+	hall.texture = PremiumKit.tex("scenes/hall.webp")
+	hall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hall.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hall.modulate = Color(0.34, 0.36, 0.48)
+	hall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(hall)
+
+
 func _build_photo_gallery() -> void:
 	photo_gallery = Control.new()
 	photo_gallery.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -4764,11 +4805,12 @@ func _build_photo_gallery() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.02, 0.03, 0.08, 0.42)
 	photo_gallery.add_child(dim)
+	_dress_photo_page(photo_gallery, dim)
 	var panel := Panel.new()
 	panel.name = "Panel"
-	panel.add_theme_stylebox_override("panel", _chrome(Color(0.05, 0.09, 0.22, 0.78), GOLD, 2, 28, 16, 1.8, Color(0.08, 0.16, 0.55, 0.42)))
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	photo_gallery.add_child(panel)
-	var heading := _label("Choose a photo", 34, GOLD, title_font)
+	var heading := _label("Choose a photo", 38, CREAM, PremiumKit.BLACK)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.position = Vector2(16, 16)
 	heading.size = Vector2(460, 42)
@@ -4908,7 +4950,8 @@ func _build_photo_crop() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.02, 0.03, 0.08, 0.55)
 	photo_crop.add_child(dim)
-	var heading := _label("Frame your photo", 34, GOLD, title_font)
+	_dress_photo_page(photo_crop, dim)
+	var heading := _label("Frame your photo", 38, CREAM, PremiumKit.BLACK)
 	heading.name = "Heading"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	photo_crop.add_child(heading)
@@ -5868,6 +5911,8 @@ func _enter(next: String) -> void:
 	var page := pages.get(next) as Control
 	if page == null or dump_quiet or _effects_off() or not is_inside_tree():
 		return
+	if next == "splash":
+		return
 	if premium.has(next):
 		# Painted pages are simply there when you tap.
 		return
@@ -6266,7 +6311,6 @@ func _build_premium() -> void:
 	root.add_child(stand)
 	stand.position = Vector2(-4000, 0)
 	stand.photographed.connect(_paint_my_bowl)
-	stand.warm.call_deferred(int(profile.bowl_color))
 	for ident in PREMIUM_PAGES:
 		if pages.has(ident):
 			var before := pages[ident] as Control
@@ -6310,13 +6354,16 @@ func bowl_face() -> String:
 
 
 func _paint_my_bowl() -> void:
+	# New tabs under a finger would lose the tap.
+	while Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		await get_tree().process_frame
 	_paint_nav(screen)
 	if premium.has(screen):
 		_redraw_soon()
 
 
 ## Your picture in a ring, or your letter on your colour.
-func face_badge(parent: Node, x: float, y: float, side: float, ring: Color) -> void:
+func face_badge(parent: Node, x: float, y: float, side: float, ring: Color, letter_of: String = "") -> void:
 	var rim := PremiumKit.picture(parent, null, x, y, side, side, side * 0.5, ring)
 	rim.clip_children = CanvasItem.CLIP_CHILDREN_DISABLED
 	var gap := maxf(3.0, side * 0.045)
@@ -6324,7 +6371,7 @@ func face_badge(parent: Node, x: float, y: float, side: float, ring: Color) -> v
 	var fill: Color = profile.face_color()
 	PremiumKit.picture(parent, photo, x + gap, y + gap, side - gap * 2.0, side - gap * 2.0, side * 0.5, fill)
 	if photo == null:
-		var letter := PremiumKit.text(parent, _initial(), x, y, side, side, side * 0.5, LiveFaces.ink_for(fill), "black", HORIZONTAL_ALIGNMENT_CENTER)
+		var letter := PremiumKit.text(parent, letter_of if letter_of != "" else _initial(), x, y, side, side, side * 0.5, LiveFaces.ink_for(fill), "black", HORIZONTAL_ALIGNMENT_CENTER)
 		letter.remove_theme_color_override("font_shadow_color")
 
 
@@ -6340,6 +6387,28 @@ func _redraw_soon() -> void:
 	_redraw_queued = false
 	if premium.has(screen) and premium[screen].visible:
 		premium[screen].rebuild()
+
+
+func _build_covers() -> void:
+	for made in [["starting", starting, StartingLayer], ["welcome", identity_layer, WelcomeLayer], ["face", face_layer, PopupLayer], ["invite", invite_layer, PopupLayer], ["ask", choice_layer, PopupLayer]]:
+		var host := made[1] as Control
+		for child in host.get_children():
+			child.visible = child == identity_edit
+		var page = made[2].new()
+		page.name = "Cover"
+		host.add_child(page)
+		page.attach(self)
+		covers[made[0]] = page
+	rink_poster.request(_hold_rink_ident())
+	# The little message bar, in the same metal as the buttons.
+	toast.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var bar := PremiumKit.PlateScript.new()
+	bar.dress(PremiumKit.box("goldcard"), 32.0 * PremiumKit.S)
+	bar.set_anchors_preset(Control.PRESET_FULL_RECT)
+	toast.add_child(bar)
+	toast.move_child(bar, 0)
+	toast_label.add_theme_font_override("font", PremiumKit.EXTRA)
+	toast_label.add_theme_font_size_override("font_size", 20)
 
 
 func _build_result_layer() -> void:
