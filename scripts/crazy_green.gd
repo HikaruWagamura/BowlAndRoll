@@ -73,7 +73,7 @@ func setup_hole(next: Dictionary) -> void:
 		for p in land:
 			box = box.expand(p)
 	_mid = box.get_center()
-	_reach = maxf(box.size.y, box.size.x * 1.7)
+	_reach = maxf(box.size.y * 1.25, box.size.x * 2.55) + 1.5
 
 
 func height_at(x: float, z: float) -> float:
@@ -84,6 +84,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_sky_and_light()
 	_lens()
+	_low_sun()
 	_far_hills()
 	_ground()
 	_fairway()
@@ -178,7 +179,7 @@ func _move_lens(delta: float) -> void:
 	var want_fov := 54.0
 	var quick := 6.0
 	if not chase:
-		want_pos = Vector3(_mid.x, _reach * 1.18 + 2.0, _mid.y + 2.5)
+		want_pos = Vector3(_mid.x, _reach, _mid.y + 2.5)
 		want_look = Vector3(_mid.x, 0.0, _mid.y)
 		want_fov = 56.0
 	elif _hold:
@@ -344,6 +345,17 @@ func _lens() -> void:
 	add_child(_camera)
 
 
+## A big soft sun going down behind the hole, or the moon over the snow.
+func _low_sun() -> void:
+	var cold: bool = hole["theme"] == "snow"
+	var at := Vector3(-16.0, 30.0, -92.0) if cold else Vector3(13.0, 9.0, -92.0)
+	for row in ([[13.0, Color(0.55, 0.75, 1.0, 0.55)]] if cold else [[74.0, Color(1.0, 0.55, 0.30, 0.55)], [26.0, Color(1.0, 0.86, 0.60, 0.9)]]):
+		var glow := QuadMesh.new()
+		glow.size = Vector2.ONE * float(row[0]) * (2.0 if cold else 1.0)
+		_put(glow, _spark_paint(row[1]), at)
+	_ball(at, 3.0 if cold else 5.0, _flat(Color("#F4F8FF") if cold else Color("#FFE9BE")))
+
+
 ## Two rings of hills all the way round, so the hole never ends in air.
 func _far_hills() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -391,15 +403,25 @@ func _grass(a: Color, b: Color, wide: float, tone: float) -> ShaderMaterial:
 
 
 func _ground() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(170, 170)
+	# Left out under the cup, which has to go down through it.
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	var c := Vector2(cup.x, cup.z)
+	var far := 85.0
+	var gap := CUP_R + 0.06
+	for box in [Rect2(c.x - far, c.y - far, far * 2.0, far - gap), Rect2(c.x - far, c.y + gap, far * 2.0, far - gap), Rect2(c.x - far, c.y - gap, far - gap, gap * 2.0), Rect2(c.x + gap, c.y - gap, far - gap, gap * 2.0)]:
+		var q := [box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y)]
+		for k in [0, 1, 2, 0, 2, 3]:
+			tool.add_vertex(Vector3(q[k].x, 0, q[k].y))
+	var plane := tool.commit()
 	if hole["theme"] == "lagoon":
 		var wet := ShaderMaterial.new()
 		wet.shader = WATER
 		wet.set_shader_parameter("noise_tex", NOISE)
-		_put(plane, wet, Vector3(_mid.x, WET_Y, _mid.y))
+		_put(plane, wet, Vector3(0, WET_Y, 0))
 		return
-	_put(plane, _grass(look["rough_a"], look["rough_b"], 60.0, 0.62 if hole["theme"] == "snow" else 0.50), Vector3(_mid.x, -0.06, _mid.y))
+	_put(plane, _grass(look["rough_a"], look["rough_b"], 60.0, 0.66 if hole["theme"] == "snow" else 0.66), Vector3(0, -0.06, 0))
 
 
 ## A sheet over some shapes that follows every rise, with holes cut in it.
@@ -446,7 +468,7 @@ func _ring_of(r: float, points: int = 32) -> PackedVector2Array:
 
 
 func _fairway() -> void:
-	_sheet(hole["lands"], [_ring_of(CUP_R)], 0.0, _grass(look["a"], look["b"], 0.95, 0.60))
+	_sheet(hole["lands"], [_ring_of(CUP_R)], 0.0, _grass(look["a"], look["b"], 0.95, 0.74))
 	if not (hole["ice"] as PackedVector2Array).is_empty():
 		var ice := ShaderMaterial.new()
 		ice.shader = ICE
@@ -574,7 +596,7 @@ func _bridge() -> void:
 	var wood := ShaderMaterial.new()
 	wood.shader = WOOD
 	wood.set_shader_parameter("base_color", Color("#C98B4E"))
-	wood.set_shader_parameter("grain_color", Color("#9A6132"))
+	wood.set_shader_parameter("grain_color", Color("#B57A42"))
 	var z: float = float(span["from"]) + 0.15
 	var spots: Array = []
 	while z > float(span["to"]) - 0.20:

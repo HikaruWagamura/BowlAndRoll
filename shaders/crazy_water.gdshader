@@ -12,7 +12,9 @@ void fragment() {
 	float b = texture(noise_tex, wp.xz * 0.078 - vec2(TIME * 0.009, TIME * 0.013)).r;
 	float m = a * 0.5 + b * 0.5;
 	float far = clamp(length(wp.xz - CAMERA_POSITION_WORLD.xz) / 42.0, 0.0, 1.0);
-	vec3 c = mix(deep, lit, smoothstep(0.40, 0.64, m));
-	c += glint * smoothstep(0.585, 0.66, m) * mix(0.55, 0.25, far);
+	float fine = texture(noise_tex, wp.xz * vec2(0.16, 0.42) + vec2(TIME * 0.02, -TIME * 0.015)).r;
+	m = m * 0.62 + fine * 0.38;
+	vec3 c = mix(deep, lit, smoothstep(0.30, 0.74, m));
+	c += glint * smoothstep(0.60, 0.74, m) * mix(0.34, 0.18, far);
 	ALBEDO = mix(c, mix(lit, glint, 0.35) * 0.8, far * 0.55);
 }

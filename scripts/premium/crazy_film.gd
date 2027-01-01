@@ -155,12 +155,7 @@ func _tug(game, down: float, across: float) -> void:
 	_touch(true, _from_px)
 	for i in 14:
 		var t := (i + 1) / 14.0
-		var move := InputEventMouseMotion.new()
-		move.button_mask = MOUSE_BUTTON_MASK_LEFT
-		move.position = _from_px + Vector2(-across, down) * t
-		move.global_position = move.position
-		get_viewport().push_input(move, true)
-		Input.parse_input_event(move)
+		game.gesture._apply_direct(_from_px + Vector2(-across, down) * t)
 		await _wait(1)
 	await _wait(12)
 	print("CRAZY pull phase=%s power=%.2f" % [game.gesture.phase, game.gesture.direct_power])

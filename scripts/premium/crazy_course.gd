@@ -190,6 +190,8 @@ func look_at_from(at: Vector3) -> Vector3:
 
 
 func heading(at: Vector3) -> Vector3:
+	if at.length() < 0.35:
+		return Vector3(0.0, 0.0, -1.0)
 	var to := look_at_from(at) - at
 	to.y = 0.0
 	return to.normalized() if to.length() > 0.05 else Vector3(0.0, 0.0, -1.0)

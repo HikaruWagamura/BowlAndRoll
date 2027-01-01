@@ -27,7 +27,8 @@ func wear(owner_ui) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
 	ui.add_child(self)
-	ui.move_child(self, 0)
+	# Just over the dark band at the top, and under everything else.
+	ui.move_child(self, 1)
 	_card = Kit.area(self, 69, 0, 252, 60)
 	Kit.plate(_card, "card", 0, 0, 252, 60)
 	_name = Kit.text(_card, "", 16, 9, 172, 24, 17)
@@ -47,7 +48,7 @@ func hole(row: Dictionary, strokes: int, holes: int) -> void:
 
 
 func over_cup(at: Vector2, metres: float, on: bool) -> void:
-	ui.skin.over_jack(at, metres, on and _sheet == null)
+	ui.skin.over_jack(at, metres, on and _sheet == null and not is_instance_valid(_pop))
 
 
 func _process(_delta: float) -> void:
