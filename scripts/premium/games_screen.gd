@@ -30,9 +30,9 @@ func build() -> void:
 	Kit.art(pins, Kit.tex("tiles/g_pins.webp"), 0, 0, 168, pins.size.y / Kit.S, "cover")
 	y += small + 10.0
 	var ways := _card(14, y, 176, small, "Range", "Five bowls, gold zones", menu._launch_range.bind("games"), _best(menu.profile.best_range))
-	_range_art(ways)
+	Kit.art(ways, Kit.tex("tiles/g_range.webp"), 0, 0, 168, ways.size.y / Kit.S, "cover")
 	var golf := _card(200, y, 176, small, "Crazy Bowls", "Mini golf with bowls", _crazy, "Coming next")
-	_golf_art(golf)
+	Kit.art(golf, Kit.tex("tiles/g_crazy.webp"), 0, 0, 168, golf.size.y / Kit.S, "cover")
 
 
 func _lawn() -> void:
@@ -65,22 +65,3 @@ func _card(x: float, y: float, w: float, h: float, title: String, sub: String, g
 		Kit.plate(chip, "pill", 0, 0, long, 28)
 		Kit.text(chip, tag, 0, 0, long, 27, 12.5, Kit.GOLD, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	return frame
-
-
-## The hall, its grass plinth, and the target standing on it.
-func _range_art(frame: Control) -> void:
-	var w := frame.size.x / Kit.S
-	var h := frame.size.y / Kit.S
-	var tall := w * 1.28
-	Kit.art(frame, Kit.tex("scenes/hall.webp"), 0, h - tall * 0.97, w, tall, "fill")
-	var side := minf(w * 0.72, h * 1.02)
-	Kit.art(frame, Kit.tex("tiles/t_range.webp"), (w - side) * 0.5, h - side * 0.86 - 7.0, side, side * 0.857)
-
-
-func _golf_art(frame: Control) -> void:
-	var w := frame.size.x / Kit.S
-	var h := frame.size.y / Kit.S
-	Kit.fade(frame, 0, 0, w, h, Color("#3B2A86"), Color("#E0715A"))
-	var side := minf(w * 1.04, h * 1.22)
-	Kit.art(frame, Kit.tex("ui/halo.png"), w * 0.5 - side * 0.62, h * 0.5 - side * 0.55, side * 1.24, side * 1.24).modulate = Color(1.0, 0.82, 0.55, 0.55)
-	Kit.art(frame, preload("res://assets/home_crazy.png"), (w - side) * 0.5, h * 0.55 - side * 0.5, side, side)
