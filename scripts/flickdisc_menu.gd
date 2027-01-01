@@ -618,7 +618,7 @@ func _layout_shell() -> void:
 	if nav != null:
 		# The bar reaches the bottom edge and stands its tabs above the
 		# home indicator.
-		var nav_tall := 80.0 * 540.0 / 390.0 + pad.y
+		var nav_tall := NavBar.TALL * 540.0 / 390.0 + pad.y
 		nav.position = Vector2(0.0, tall - nav_tall)
 		nav.size = Vector2(wide, nav_tall)
 	if toast != null:

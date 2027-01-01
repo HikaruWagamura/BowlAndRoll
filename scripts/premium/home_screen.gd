@@ -2,20 +2,24 @@ extends "res://scripts/premium/screen.gd"
 
 ## The main menu.
 
+const TILE := 86.0
+
 
 func build() -> void:
 	var profile = menu.profile
 	# Short phones lose sky and grass, never the buttons.
-	var lower := 64.0 + 17.0 + 68.0 + 12.0 + 112.0 + 13.0 + 112.0 + 12.0
+	var lower := 60.0 + 14.0 + 60.0 + 11.0 + TILE + 10.0 + TILE + 12.0
 	var play_y := H - nav_room() - lower
-	var sink := play_y - 368.0
-	backdrop("scenes/home.webp", minf(-46.0 + sink, 0.0) if sink < 46.0 else 0.0, 500.0)
+	# The jack stands just clear of the gold button on every phone.
+	var tall := maxf(512.0 * W / 390.0, play_y + 26.0)
+	var wide := tall * 1100.0 / 1297.0
+	Kit.art(self, Kit.tex("scenes/home_green.webp"), (W - wide) * 0.5, play_y + 26.0 - tall, wide, tall, "fill")
 	Kit.fade(self, 0, 0, W, 150, Color(0.02, 0.04, 0.125, 0.86), Color(0.02, 0.04, 0.125, 0))
-	Kit.fade(self, 0, play_y - 40.0, W, 130, Color(Kit.NIGHT, 0), Kit.NIGHT)
+	Kit.fade(self, 0, play_y - 84.0, W, 111, Color(Kit.NIGHT, 0), Kit.NIGHT)
 	var under := ColorRect.new()
 	under.color = Kit.NIGHT
 	under.mouse_filter = MOUSE_FILTER_IGNORE
-	Kit.put(self, under, 0, play_y + 90.0, W, H - play_y - 90.0)
+	Kit.put(self, under, 0, play_y + 26.0, W, H - play_y - 26.0)
 	column()
 	var y := T + 12.0
 
@@ -39,31 +43,30 @@ func build() -> void:
 	var mark_w := mark_h * 1.507
 	Kit.art(col, menu.logo_tex, (390.0 - mark_w) * 0.5, y + 56.0, mark_w, mark_h)
 
-	Kit.big_button(col, "Play a match", 14, play_y, 362, 64, menu._open_play, "gold", 25)
+	var play := Kit.button(col, "", 14, play_y, 362, 60, menu._open_play, "Play a match")
+	Kit.art(play.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
+	Kit.text(play.face, "Play a match", 0, -1, 362, 60, 25, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
 
-	var strip_y := play_y + 81.0
+	var strip_y := play_y + 74.0
 	var words: PackedStringArray = menu.ranked.headline()
-	var strip := Kit.button(col, "card", 14, strip_y, 362, 68, menu._show.bind("rank_home"), words[0])
-	Kit.crest(strip.face, Ranked.tier(menu.ranked.rating()), 4, -8, 76)
-	Kit.text(strip.face, words[0], 88, 12, 236, 24, 17)
-	Kit.text(strip.face, words[1], 88, 36, 240, 20, 13, Color("#C9D8FF"), "bold")
-	Kit.icon(strip.face, "right", 330, 23, 22, Color("#FFD866"))
+	var strip := Kit.button(col, "card", 14, strip_y, 362, 60, menu._show.bind("rank_home"), words[0])
+	Kit.crest(strip.face, Ranked.tier(menu.ranked.rating()), 6, -7, 72)
+	Kit.text(strip.face, words[0], 88, 8, 236, 24, 16)
+	Kit.text(strip.face, words[1], 88, 30, 240, 20, 13, Color("#C9D8FF"), "bold")
+	Kit.icon(strip.face, "right", 330, 19, 22, Color("#FFD866"))
 
-	var tile_y := strip_y + 80.0
-	_tile(14, tile_y, "tile_red", "Live game", "First to 7", "tiles/t_live.webp", 106, menu._open_lobby)
-	_tile(200, tile_y, "tile_purple", "Career", _career_line(), "nav/cup.webp", 98, menu._show.bind("career"))
-	_tile(14, tile_y + 125.0, "tile_green", "Solo ends", "One bowl, one jack", "tiles/t_solo.webp", 100, menu._launch_solo)
-	_tile(200, tile_y + 125.0, "tile_orange", "Range", "Gold zones", "tiles/t_range.webp", 108, menu._launch_range)
+	var tile_y := strip_y + 71.0
+	_tile(14, tile_y, "red", "Live game", "First to 7", menu._open_lobby)
+	_tile(200, tile_y, "purple", "Career", _career_line(), menu._show.bind("career"))
+	_tile(14, tile_y + TILE + 10.0, "green", "Solo", "One jack", menu._launch_solo)
+	_tile(200, tile_y + TILE + 10.0, "orange", "Range", "Gold zones", menu._launch_range)
 
 
-func _tile(x: float, y: float, plate_name: String, title: String, sub: String, image: String, side: float, go: Callable) -> void:
-	var hit := Kit.button(col, plate_name, x, y, 176, 112, go, title)
-	var clip := Kit.area(hit.face, 0, 0, 176, 112)
-	clip.clip_contents = true
-	Kit.art(clip, Kit.tex("ui/halo.png"), 14, -22, 146, 146)
-	Kit.art(clip, Kit.tex(image), 180.0 - side, 116.0 - side * 0.86, side, side * 0.86)
-	Kit.text(hit.face, title, 13, 9, 150, 26, 19)
-	Kit.wrap(Kit.text(hit.face, sub, 13, 36, 84, 36, 13, Kit.WHITE, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP
+func _tile(x: float, y: float, colour: String, title: String, sub: String, go: Callable) -> void:
+	var hit := Kit.button(col, "", x, y, 176, TILE, go, title)
+	Kit.art(hit.face, Kit.tex("tiles/home_%s.webp" % colour), -24, -24, 224, 134, "fill")
+	Kit.text(hit.face, title, 14, 20, 110, 24, 18)
+	Kit.text(hit.face, sub, 14, 43, 92, 20, 13, Kit.WHITE, "bold")
 
 
 func _career_line() -> String:
@@ -71,5 +74,5 @@ func _career_line() -> String:
 	var week := int(season.get("week", 0))
 	var cup := int(Career.CUP_WEEKS[0])
 	if week < cup and cup - week <= 9:
-		return "Cup in %d weeks" % (cup - week) if cup - week > 1 else "Cup next week"
-	return "Division %d, week %d" % [Career.division_of(season), mini(week + 1, 52)]
+		return "Cup in %d wks" % (cup - week) if cup - week > 1 else "Cup next"
+	return "Week %d" % mini(week + 1, 52)
