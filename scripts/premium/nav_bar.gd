@@ -1,26 +1,26 @@
 extends Control
 
-## The tab bar. Six places, with the one you are in lifted out of the bar.
+## The tab bar. It floats above the page, with your own bowl set in the middle.
 
 const Kit := preload("res://scripts/premium/premium_kit.gd")
+## Room it takes, the strip of bar inside that, and where the strip starts.
+const TALL := 88.0
+const STRIP := 74.0
+const LIFT := 4.0
+const RING := 64.0
 const TABS := [
-	["home", "Home", "nav/n_home.webp"],
-	["rankings", "Ranked", ""],
-	["career", "Career", "nav/cup.webp"],
-	["customise", "Bowls", ""],
-	["shop", "Shop", "nav/n_shop.webp"],
-	["profile", "Me", ""],
+	["home", "Home", "home"],
+	["rankings", "Ranked", "shield"],
+	["customise", "My bowls", ""],
+	["shop", "Shop", "bag"],
+	["profile", "Me", "me"],
 ]
 ## Pages that belong under a tab without being its front page.
-const UNDER := {"rank_home": "rankings", "ranks": "rankings", "career_table": "career", "season_end": "career", "settings": "profile"}
+const UNDER := {"rank_home": "rankings", "ranks": "rankings", "career": "home", "career_table": "home", "season_end": "home", "settings": "profile"}
 
 var _go: Callable
 var _current := ""
-var _crest := "vice"
 var _bowl := "royal"
-var _foot := 0.0
-## Your picture, or your letter on your colour.
-var _me := {}
 
 
 func attach(go: Callable) -> void:
@@ -28,12 +28,9 @@ func attach(go: Callable) -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 
 
-func paint(current: String, crest: String, bowl: String, foot: float, me: Dictionary = {}) -> void:
+func paint(current: String, _crest: String, bowl: String, _foot: float, _me: Dictionary = {}) -> void:
 	_current = str(UNDER.get(current, current))
-	_crest = crest
 	_bowl = bowl
-	_foot = foot
-	_me = me
 	_draw_tabs()
 
 
@@ -47,44 +44,30 @@ func _draw_tabs() -> void:
 		remove_child(child)
 		child.queue_free()
 	var wide := size.x / Kit.S
-	Kit.plate(self, "nav", 0, 0, wide, size.y / Kit.S)
-	var left := maxf(8.0, (wide - 460.0) * 0.5)
-	var each := (wide - left * 2.0) / float(TABS.size())
+	var high := size.y / Kit.S
+	Kit.fade(self, 0, -18, wide, 50, Color(Kit.NIGHT, 0), Kit.NIGHT)
+	var floor_rect := ColorRect.new()
+	floor_rect.color = Kit.NIGHT
+	floor_rect.mouse_filter = MOUSE_FILTER_IGNORE
+	Kit.put(self, floor_rect, 0, 31.5, wide, high - 31.5)
+	var bar := minf(wide - 24.0, 480.0)
+	var left := (wide - bar) * 0.5
+	Kit.plate(self, "navbar", left, LIFT, bar, STRIP)
+	var each := (bar - 8.0) / float(TABS.size())
 	for i in TABS.size():
 		var ident := str(TABS[i][0])
 		var on := ident == _current
-		var hit := Kit.button(self, "", left + each * i, 0, each, 80, _go.bind(ident), str(TABS[i][1]))
+		var hit := Kit.button(self, "", left + 4.0 + each * i, LIFT, each, STRIP, _go.bind(ident), str(TABS[i][1]))
+		if ident == "customise":
+			var at := Vector2(each - RING, STRIP - RING) * 0.5
+			var air := RING * 18.0 / 66.0
+			if on:
+				Kit.art(hit.face, Kit.tex("ui/halo.png"), at.x - 26.0, at.y - 26.0, RING + 52.0, RING + 52.0).modulate = Color(1.0, 0.82, 0.36, 0.8)
+			Kit.art(hit.face, Kit.tex("nav/ring.webp"), at.x - air, at.y - air, RING + air * 2.0, RING + air * 2.0)
+			Kit.art(hit.face, Kit.bowl_tex(_bowl), at.x + 2.0, at.y + 2.0, RING - 4.0, RING - 4.0)
+			continue
+		var side := 38.0 if on else 33.0
 		if on:
-			Kit.plate(hit.face, "nav_on", 3, 3, each - 6.0, 72)
-		var side := 50.0 if on else 34.0
-		var y := -3.0 if on else 16.0
-		var x := (each - side) * 0.5
-		var image: Texture2D = Kit.tex(str(TABS[i][2])) if str(TABS[i][2]) != "" else null
-		if ident == "rankings":
-			image = Kit.tex("crests/crest_%s.webp" % _crest)
-		elif ident == "customise":
-			image = Kit.bowl_tex(_bowl)
-		if ident == "profile":
-			_draw_me(hit.face, x, y, side)
-		else:
-			Kit.art(hit.face, image, x, y, side, side)
-		Kit.text(hit.face, str(TABS[i][1]), 0, 52, each, 20, 12, Kit.WHITE if on else Color("#AFC2F0"), "extra", HORIZONTAL_ALIGNMENT_CENTER)
-
-
-func _draw_me(parent: Control, x: float, y: float, side: float) -> void:
-	var d := side * 0.86
-	var gap := (side - d) * 0.5
-	var disc := Panel.new()
-	disc.mouse_filter = MOUSE_FILTER_IGNORE
-	disc.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	var skin := StyleBoxFlat.new()
-	skin.bg_color = _me.get("fill", Kit.GOLD)
-	skin.set_corner_radius_all(int(d * Kit.S * 0.5))
-	disc.add_theme_stylebox_override("panel", skin)
-	Kit.put(parent, disc, x + gap, y + gap, d, d)
-	var photo: Texture2D = _me.get("photo", null)
-	if photo != null:
-		Kit.art(disc, photo, 0, 0, d, d, "cover")
-	else:
-		var letter := Kit.text(disc, str(_me.get("letter", "")), 0, 0, d, d, d * 0.52, _me.get("ink", Kit.GOLD_INK), "black", HORIZONTAL_ALIGNMENT_CENTER)
-		letter.remove_theme_color_override("font_shadow_color")
+			Kit.art(hit.face, Kit.tex("ui/halo.png"), each * 0.5 - 34.0, -8, 68, 68).modulate = Color(1.0, 0.78, 0.30, 0.55)
+		Kit.art(hit.face, Kit.tex("nav/i_%s_%s.webp" % [TABS[i][2], "gold" if on else "steel"]), (each - side) * 0.5, 27.0 - side * 0.5, side, side)
+		Kit.text(hit.face, str(TABS[i][1]), 0, 46, each, 20, 12, Color("#FFD765") if on else Color("#C3D0F6"), "extra", HORIZONTAL_ALIGNMENT_CENTER)
