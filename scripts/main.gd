@@ -86,9 +86,12 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
 		return
-	if OS.get_cmdline_user_args().has("--crazytest"):
-		_play({"rink": "crazy", "back": "home"})
-		return
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--crazy="):
+			var reel: Node = load("res://scripts/premium/crazy_film.gd").new()
+			add_child(reel)
+			reel.run(self)
+			return
 	if OS.get_cmdline_user_args().has("--rangetest"):
 		_play({"rink": "range", "back": "home"})
 		return

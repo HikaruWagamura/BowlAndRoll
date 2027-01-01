@@ -374,7 +374,7 @@ func _finish_shot(token: int) -> void:
 		hud.pop("-%d" % absi(gold), "Red ring", "bad")
 		feel.special("range_bad", 0.0)
 	else:
-		hud.pop(str(scored["label"]), "", "#C9D6FF", 1.0)
+		hud.pop(str(scored["label"]), "", "#FFFFFF", 1.0)
 		if not wet:
 			feel.special("range_bad", -8.0)
 	gesture.busy()
