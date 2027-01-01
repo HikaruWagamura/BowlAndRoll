@@ -9,6 +9,9 @@ const DIRT := Color("#E9CF95")
 func _raise(from: int, by: float) -> void:
 	for i in range(from, _bits.size()):
 		_bits[i].at.y += by
+		if _bits[i].mode == FLAT:
+			_bits[i].at.y += 0.05
+			_bits[i].climb = 0.0021 * maxf(0.0, -_bits[i].at.z - 8.0)
 
 
 func score_burst(at: Vector3, tint: Color, big: float) -> void:
