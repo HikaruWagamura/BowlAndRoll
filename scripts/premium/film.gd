@@ -170,6 +170,8 @@ func _sees(game, aim: Vector3, power: float) -> Array:
 		for g in game.green.gates.size():
 			if Layout.through(game.green.gates[g], was, pos):
 				out.append(g)
+		if d._in_sand(pos) or d._in_water(pos):
+			return [-9]
 		if vel.length() < d.STOP_SPEED:
 			break
 	return out
@@ -193,7 +195,7 @@ func _through(game, name: String, gate: int) -> Dictionary:
 					var ends: Vector3 = game.disc.predict_rest(Vector3(game.place_x, 0.0, game.line_z), s["aim"], s["power"], game.disc.bias_ratio)
 					if Layout.reach_of(t, ends) > 0.9:
 						continue
-					if gate < 0 or _sees(game, s["aim"], s["power"]).has(gate):
+					if (gate < 0 and not _sees(game, s["aim"], s["power"]).has(-9)) or _sees(game, s["aim"], s["power"]).has(gate):
 						print("FILM %s by gate %d: bias %d hand %.0f dx %.1f" % [name, gate, bias, hand, dx])
 						return s
 	return {}
