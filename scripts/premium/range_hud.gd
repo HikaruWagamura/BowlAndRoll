@@ -243,7 +243,7 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 	Kit.text(col, "New best!" if record else "Round over", 0, y, 390, 30, 24, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var number := Kit.text(col, "0", 0, y + 24.0, 390, 92, 80, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(number)
-	var under := "%s up on your last best" % Kit.thousands(total - old_best) if record and old_best > 0 else ("Your first score on the board" if record else "Your best is %s" % Kit.thousands(old_best))
+	var under := "%s up on your last best" % Kit.thousands(total - old_best) if record and old_best > 0 else ("Your first score on the board" if record else ("Your best is %s" % Kit.thousands(old_best) if old_best > 0 else "Blue rings are the easy ones"))
 	Kit.text(col, under, 0, y + 122.0, 390, 22, 15, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	y += 156.0
 	var box := rows.size() * row_h + 20.0

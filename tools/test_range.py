@@ -53,7 +53,7 @@ class RangeTests(unittest.TestCase):
 
     def test_plenty_to_aim_at_and_the_far_ones_pay_more(self) -> None:
         rows = targets()
-        self.assertGreaterEqual(len(rows), 14)
+        self.assertGreaterEqual(len(rows), 20)
         good = [r for r in rows if r[1] > 0]
         near = [r[1] for r in good if r[3] < 20]
         far = [r[1] for r in good if r[3] > 50]
@@ -72,6 +72,29 @@ class RangeTests(unittest.TestCase):
                 across = max(0.0, abs(x - other[2]) - sweep - (3.4 if other[0] == "Runner" else 0.0))
                 gap = math.hypot(across, out - other[3]) - radius - other[4]
                 self.assertGreater(gap, 0.0, (name, other[0]))
+
+    def test_water_and_sand_keep_clear_of_the_targets(self) -> None:
+        # Each side can be mirrored, so look at both.
+        spots = [
+            (m[1] == "", float(m[2]) if m[2] else 0.0, float(m[3]), float(m[4]), float(m[5] or m[4]))
+            for m in re.finditer(
+                r'_at\((?=[^)]*\))()(-?[\d.]+)(?: \* flip)?, ([\d.]+)\), "radius": ([\d.]+)(?:, "rx": ([\d.]+))?', LAYOUT
+            )
+        ]
+        self.assertGreaterEqual(len(spots), 5)
+        for name, _gold, x, out, radius in targets():
+            if name == "Grand gold":
+                continue
+            for _ok, px, pout, _r, wide in spots:
+                if pout == 65.5:
+                    continue
+                across = abs(x - px) - (3.4 if name == "Runner" else 0.0)
+                gap = math.hypot(max(across, 0.0), out - pout) - radius - wide
+                self.assertGreater(gap, -0.2, (name, out, px, pout))
+
+    def test_a_near_miss_still_pays_a_little(self) -> None:
+        self.assertGreater(const(LAYOUT, "CLOSE"), 1.0)
+        self.assertLess(const(LAYOUT, "CLOSE_PAY"), 50)
 
     def test_the_climb_is_only_for_the_eye(self) -> None:
         self.assertIn("disc.set_course(Callable(),", MATCH)
