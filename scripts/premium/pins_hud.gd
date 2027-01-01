@@ -171,6 +171,8 @@ func rolling(on: bool) -> void:
 
 
 func power(amount: float) -> void:
+	if is_instance_valid(_hint):
+		_hint.visible = amount <= 0.0
 	if amount <= 0.0:
 		_wipe(_power)
 		_power = null

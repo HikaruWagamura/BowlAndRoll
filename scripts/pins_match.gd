@@ -21,15 +21,15 @@ const MOST_BOWLS := 9
 const MORE_BOWLS := 3
 const MORE_GOLD := 40
 const R := 0.2
-const HEAD_Z := -9.6
+const HEAD_Z := -19.0
 const GAP := 0.50
 const PIN_TALL := 0.84
 ## The pin was drawn at 0.66 tall. Everything about it grows together.
 const BIG := PIN_TALL / 0.66
 const SLOW := 0.85
-const SPEED_LOW := 4.9
-const SPEED_HIGH := 12.5
-const CURL := 0.85
+const SPEED_LOW := 6.4
+const SPEED_HIGH := 16.0
+const CURL := 0.42
 
 var ui
 var feel
@@ -47,7 +47,7 @@ var shots_here := 0
 var hand := 1.0
 var rolling := false
 var over := false
-var half := 1.1
+var half := 2.1
 var continued := 0
 var goal := ""
 var _roll_time := 0.0
@@ -135,7 +135,7 @@ func _next_rack() -> void:
 			pin.queue_free()
 	pins.clear()
 	var rows := rack_rows(rack)
-	half = maxf(1.05, float(rows - 1) * 0.5 * GAP + 0.50)
+	half = maxf(2.1, float(rows - 1) * 0.5 * GAP + 1.15)
 	_build_lane()
 	# One pin in each rack is gold, and it is never the easy one.
 	var total := rack_pins(rack)
@@ -236,7 +236,7 @@ func _curl(v: Vector3, dt: float) -> Vector3:
 	if speed < 0.05:
 		return v
 	# It bends more as it dies, like a bowl on grass.
-	var turn := CURL * hand * dt * clampf(1.25 - speed / 14.0, 0.25, 1.0)
+	var turn := CURL * hand * dt * clampf(1.25 - speed / 18.0, 0.25, 1.0)
 	flat = flat.rotated(Vector3.UP, turn) * (maxf(0.0, speed - SLOW * dt) / speed)
 	return Vector3(flat.x, v.y, flat.z)
 
@@ -253,7 +253,7 @@ func _physics_process(delta: float) -> void:
 		done = _hit_time > 1.2 and _all_still() or _hit_time > 4.2
 	elif _roll_time > 1.0 and (ball.linear_velocity.length() < 0.12 or ball.position.z < HEAD_Z - 5.5 or ball.position.y < -2.0):
 		done = true
-	elif _roll_time > 7.0:
+	elif _roll_time > 11.0:
 		done = true
 	if done:
 		_finish_shot()
@@ -424,7 +424,7 @@ func _show_aim() -> void:
 		v = _curl(v, 1.0 / 60.0)
 		at += v / 60.0
 		path.append(at)
-	dash.lay(path, 0.5, 5.0, 0.05, 0.30, 0.012, 5.2)
+	dash.lay(path, 0.5, 8.5, 0.05, 0.30, 0.012, 5.2)
 
 
 func _turn_look() -> void:
@@ -436,17 +436,17 @@ func _turn_look() -> void:
 
 func _move_camera(delta: float) -> void:
 	var deep := float(rack_rows(rack)) * GAP
-	var eye := Vector3(0, 1.55, 3.1)
-	var aim := Vector3(0, 0.25, -5.2)
+	var eye := Vector3(0, 2.0, 4.1)
+	var aim := Vector3(0, 0.15, -7.5)
 	if rolling:
 		var z: float = maxf(ball.position.z, HEAD_Z + 2.6)
 		eye = Vector3(ball.position.x * 0.35, 1.62, z + 3.05)
 		aim = Vector3(ball.position.x * 0.3, 0.1, z - 5.0)
 		if _hit_time >= 0.0:
-			eye = Vector3(ball.position.x * 0.2, 2.15 + deep * 0.34, HEAD_Z + 3.3 + deep * 0.25)
+			eye = Vector3(ball.position.x * 0.2, 2.2 + deep * 0.42, HEAD_Z + 3.5 + deep * 0.55)
 			aim = Vector3(0, 0.05, HEAD_Z - deep * 0.42)
 	elif over:
-		eye = Vector3(0, 2.6, HEAD_Z + 5.0)
+		eye = Vector3(0, 3.0, HEAD_Z + 6.5)
 		aim = Vector3(0, 0.4, HEAD_Z - 1.0)
 	var ease := 1.0 - exp(-delta * (4.6 if rolling else 3.4))
 	_eye = _eye.lerp(eye, ease)
@@ -511,11 +511,11 @@ func _build_room() -> void:
 	key.light_energy = 0.72
 	key.light_color = Color(1.0, 0.96, 0.88)
 	key.shadow_enabled = true
-	key.directional_shadow_max_distance = 26.0
+	key.directional_shadow_max_distance = 34.0
 	add_child(key)
 	var spot := OmniLight3D.new()
-	spot.position = Vector3(0, 1.9, HEAD_Z + 2.6)
-	spot.omni_range = 7.0
+	spot.position = Vector3(0, 2.6, HEAD_Z + 3.0)
+	spot.omni_range = 10.0
 	spot.light_energy = 2.4
 	spot.light_color = Color(1.0, 0.84, 0.55)
 	add_child(spot)
@@ -531,7 +531,7 @@ func _build_room() -> void:
 	# The hall itself stands behind the pins, ring and all.
 	var wall := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(10.4, 8.0)
+	quad.size = Vector2(15.6, 12.0)
 	wall.mesh = quad
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -540,14 +540,14 @@ func _build_room() -> void:
 	paint.uv1_offset = Vector3(0.0, 0.02, 0.0)
 	paint.albedo_color = Color(0.92, 0.92, 0.98)
 	wall.material_override = paint
-	wall.position = Vector3(0, 3.55, HEAD_Z - 6.4)
+	wall.position = Vector3(0, 5.35, HEAD_Z - 6.6)
 	add_child(wall)
 	for side in [-1.0, 1.0]:
-		for i in 9:
-			var post := _box(self, Vector3(side * 4.3, 1.9, 3.0 - float(i) * 2.5), Vector3(0.06, 4.4, 0.06), _glow(Color(1.0, 0.76, 0.34), 2.6))
+		for i in 13:
+			var post := _box(self, Vector3(side * 5.6, 1.9, 3.0 - float(i) * 2.5), Vector3(0.06, 4.4, 0.06), _glow(Color(1.0, 0.76, 0.34), 2.6))
 			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_box(self, Vector3(side * 4.7, 1.9, 3.0 - float(i) * 2.5 - 1.25), Vector3(0.1, 4.6, 2.3), _paint(Color(0.05, 0.08, 0.26), 0.7))
-	_box(self, Vector3(0, -0.52, -5.0), Vector3(20, 0.05, 30), _paint(Color(0.02, 0.03, 0.09), 0.16, 0.4))
+			_box(self, Vector3(side * 6.0, 1.9, 3.0 - float(i) * 2.5 - 1.25), Vector3(0.1, 4.6, 2.3), _paint(Color(0.05, 0.08, 0.26), 0.7))
+	_box(self, Vector3(0, -0.52, -11.0), Vector3(24, 0.05, 44), _paint(Color(0.02, 0.03, 0.09), 0.16, 0.4))
 
 
 ## The lane is as wide as the rack needs.
@@ -570,7 +570,7 @@ func _build_lane() -> void:
 	grass.set_shader_parameter("noise_tex", preload("res://assets/premium/match/noise.png"))
 	grass.set_shader_parameter("stripe_a", Color(0.15, 0.36, 0.10))
 	grass.set_shader_parameter("stripe_b", Color(0.09, 0.25, 0.065))
-	grass.set_shader_parameter("stripe_width", 0.5)
+	grass.set_shader_parameter("stripe_width", 0.7)
 	grass.set_shader_parameter("half_width", half)
 	grass.set_shader_parameter("depth_fade", 0.05)
 	turf.material_override = grass
@@ -592,11 +592,11 @@ func _build_lane() -> void:
 	for i in 5:
 		var mark := MeshInstance3D.new()
 		var prism := PrismMesh.new()
-		prism.size = Vector3(0.10, 0.34, 0.004)
+		prism.size = Vector3(0.15, 0.55, 0.004)
 		mark.mesh = prism
 		mark.material_override = _paint(Color(0.96, 0.97, 0.90), 0.8)
 		mark.rotation_degrees = Vector3(-90, 0, 0)
-		mark.position = Vector3(float(i - 2) * half * 0.36, 0.006, -3.6 - 0.45 * float(2 - absi(i - 2)))
+		mark.position = Vector3(float(i - 2) * half * 0.36, 0.006, -6.0 - 0.6 * float(2 - absi(i - 2)))
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_lane.add_child(mark)
 
