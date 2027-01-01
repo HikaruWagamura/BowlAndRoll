@@ -40,7 +40,9 @@ func build() -> void:
 	column()
 
 	var titles := {"week": ["Weekly league", _group_line(list)], "all": ["All time", "Every rated bowler"], "friends": ["Friends", "You and your friends this week"]}
-	head(titles[tab][0], titles[tab][1], menu._show.bind("home"), "clock", Kit.time_left(menu.ranked.seconds_left()))
+	# The all-time table never ends, so it has no clock.
+	var left := "" if tab == "all" else Kit.time_left(menu.ranked.seconds_left())
+	head(titles[tab][0], titles[tab][1], menu._show.bind("home"), "clock", left)
 	tabs(top + 70.0, [["week", "This week"], ["all", "All time"], ["friends", "Friends"]], tab, _pick)
 
 	if rest.is_empty():

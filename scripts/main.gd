@@ -80,9 +80,12 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
 		return
-	if OS.get_cmdline_user_args().has("--crazytest"):
-		_play({"rink": "crazy", "back": "home"})
-		return
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--crazy="):
+			var reel: Node = load("res://scripts/premium/crazy_film.gd").new()
+			add_child(reel)
+			reel.run(self)
+			return
 	if OS.get_cmdline_user_args().has("--rangetest"):
 		_play({"rink": "range", "back": "home"})
 		return
@@ -880,11 +883,6 @@ func _menutest() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_dump_menu("menu_setup")
-	if menu.setup_scroll != null:
-		menu.setup_scroll.scroll_vertical = 560
-		await get_tree().process_frame
-		await RenderingServer.frame_post_draw
-		_dump_menu("menu_setup_scrolled")
 	menu.rink = "crokinole"
 	menu.open_screen("setup")
 	await get_tree().process_frame

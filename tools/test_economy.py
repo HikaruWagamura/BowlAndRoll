@@ -73,7 +73,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("freeze_held", BOWL)
         self.assertIn("const PHANTOM_CURL", SPECIALS)
         self.assertIn("const MAGNET_RADIUS", SPECIALS)
-        self.assertIn("const PRECISION_WANT", SPECIALS)
+        self.assertIn("const PRECISION_SHORT", SPECIALS)
         self.assertIn("func apply_send(", SPECIALS)
         self.assertIn("func clear(", SPECIALS)
         self.assertIn("var frozen := false", BOWL)

@@ -1,190 +1,86 @@
 class_name CrazyHoles
 extends RefCounted
 
-## Eighteen bowls-golf holes. Same grass as the rink, a bit wider, with
-## lumps, water, and a cup. Course par 70.
+## Crazy Bowls. Every hole is drawn by hand. Each has four pin positions, and
+## the day picks which one is out, so everybody plays the same course.
+## x is across, y here is the world's z. You bowl towards minus z.
 
-const COURSE_PAR := 70
-const HOLE_COUNT := 18
-const NAMES := [
-	"Opening Green", "The Shoulder", "Water Meadow", "Long Bank",
-	"The Wedge", "Twin Trees", "Far Ditch", "The Hollow",
-	"Cross Pond", "High Ridge", "The Keyhole", "Offset Cup",
-	"The Hook", "Narrow Gate", "The Bean", "Double Carry",
-	"The Fan", "Home Green",
-]
+const PINS := 4
 
 
-static func deal(round_seed: int) -> Array:
-	var holes: Array = []
-	for index in HOLE_COUNT:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash([round_seed, index, 441001])
-		holes.append(_make(index, rng))
-	return holes
+static func count() -> int:
+	return _all().size()
 
 
-static func _make(index: int, rng: RandomNumberGenerator) -> Dictionary:
-	if index == 0:
-		return _hero_hole()
-	var par := _par_for(index)
-	var length := _length_for(par, rng)
-	var half := 7.6 + rng.randf_range(0.2, 1.4)
-	if par == 5:
-		half += 0.6
-	var tee := Vector3(rng.randf_range(-0.8, 0.8), 0.0, -1.55)
-	var cup := _place_cup(length, half, par, rng)
-	var cup_r := 0.78 if par == 3 else (0.68 if par == 4 else 0.60)
-	cup_r += rng.randf_range(-0.04, 0.05)
+static func today() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+static func deal(day: int) -> Array:
+	var out := _all()
+	for i in out.size():
+		put_pin(out[i], posmod(day + i, PINS))
+	return out
+
+
+static func put_pin(hole: Dictionary, pin: int) -> void:
+	hole["pin"] = pin
+	hole["cup"] = hole["pins"][pin]
+
+
+static func _all() -> Array:
+	return [_windmill(), _crossing(), _snow()]
+
+
+static func _windmill() -> Dictionary:
 	return {
-		"index": index,
-		"number": index + 1,
-		"name": NAMES[index],
-		"par": par,
-		"length": length,
-		"half": half,
-		"tee": tee,
-		"cup": cup,
-		"cup_radius": cup_r,
-		"bumps": _bumps(length, half, tee, cup, rng),
-		"waters": _waters(index, length, half, tee, cup, rng),
-		"trees": _trees(length, half, tee, cup, rng),
+		"number": 1, "name": "The Windmill", "par": 2, "theme": "park",
+		"tip": "Time it between the sails", "reach": 24.0,
+		"lands": [PackedVector2Array([
+			Vector2(-1.9, 1.5), Vector2(1.9, 1.5), Vector2(1.9, -11.0), Vector2(3.4, -12.5), Vector2(3.4, -19.4),
+			Vector2(1.8, -21.0), Vector2(-1.8, -21.0), Vector2(-3.4, -19.4), Vector2(-3.4, -12.5), Vector2(-1.9, -11.0)])],
+		"open": [[]], "bridge": {}, "ice": PackedVector2Array(),
+		"blocks": [[Vector2(-1.45, -8.6), Vector2(0.60, 0.85)], [Vector2(1.45, -8.6), Vector2(0.60, 0.85)]],
+		"gates": [],
+		"mill": {"at": Vector2(0.0, -8.6), "front": -7.46, "hub": 2.6, "long": 2.42, "spin": 0.72},
+		"bumps": [[Vector2(0.0, -14.1), 1.7, 0.20]],
+		"way": [Vector2(0.0, -10.9)],
+		"pins": [Vector2(0.0, -17.4), Vector2(2.1, -15.2), Vector2(-2.1, -18.3), Vector2(1.4, -19.5)],
 	}
 
 
-static func _hero_hole() -> Dictionary:
-	# One readable par 3: clean left fairway, water on the right,
-	# a collecting green, and a cup you can see. Same grass as the rink.
-	var tee := Vector3(0.0, 0.0, -1.55)
-	var cup := Vector3(-1.15, 0.0, -24.6)
-	var half := 8.4
-	var length := 28.0
+static func _crossing() -> Dictionary:
 	return {
-		"index": 0,
-		"number": 1,
-		"name": "Opening Green",
-		"par": 3,
-		"length": length,
-		"half": half,
-		"tee": tee,
-		"cup": cup,
-		"cup_radius": 0.92,
-		"bumps": [
-			{"pos": Vector3(2.15, 0.0, -12.4), "radius": 4.6, "height": 0.20},
-			{"pos": Vector3(-3.35, 0.0, -16.2), "radius": 3.8, "height": 0.12},
-			{"pos": Vector3(-0.4, 0.0, -21.0), "radius": 4.4, "height": -0.14},
-			{"pos": cup, "radius": 4.2, "height": -0.08},
+		"number": 2, "name": "Lantern Lagoon", "par": 3, "theme": "lagoon",
+		"tip": "Over the bridge, then off the bank", "reach": 27.0,
+		"lands": [
+			PackedVector2Array([Vector2(-2.0, 1.5), Vector2(2.0, 1.5), Vector2(2.0, -5.6), Vector2(-2.0, -5.6)]),
+			PackedVector2Array([Vector2(-2.3, -10.6), Vector2(2.3, -10.6), Vector2(2.3, -14.2), Vector2(9.8, -14.2), Vector2(9.8, -19.4), Vector2(0.9, -19.4), Vector2(-2.3, -16.2)]),
 		],
-		"waters": [
-			{"pos": Vector3(3.85, 0.0, -14.8), "radius": 3.55},
-		],
-		"trees": [
-			{"pos": Vector3(-9.2, 0.0, -6.5), "radius": 0.42, "scale": 1.18},
-			{"pos": Vector3(-9.6, 0.0, -13.2), "radius": 0.46, "scale": 1.32},
-			{"pos": Vector3(-9.0, 0.0, -21.4), "radius": 0.40, "scale": 1.08},
-			{"pos": Vector3(9.4, 0.0, -5.8), "radius": 0.44, "scale": 1.22},
-			{"pos": Vector3(9.8, 0.0, -18.6), "radius": 0.48, "scale": 1.36},
-			{"pos": Vector3(9.1, 0.0, -25.2), "radius": 0.40, "scale": 1.12},
-			{"pos": Vector3(-4.6, 0.0, -10.8), "radius": 0.36, "scale": 0.92},
-			{"pos": Vector3(5.9, 0.0, -22.4), "radius": 0.38, "scale": 1.02},
-		],
+		# The sides of each land that run straight into the water.
+		"open": [[2], [0]],
+		"bridge": {"from": -5.6, "to": -10.6, "half": 1.05, "rise": 0.26},
+		"ice": PackedVector2Array(), "blocks": [], "gates": [], "mill": {},
+		"bumps": [],
+		"way": [Vector2(0.0, -11.4), Vector2(0.9, -16.8)],
+		"pins": [Vector2(7.9, -16.8), Vector2(5.2, -15.6), Vector2(8.5, -18.2), Vector2(4.6, -18.1)],
 	}
 
 
-static func _par_for(index: int) -> int:
-	# Six par 3s, eight par 4s, four par 5s = 70.
-	var threes := [0, 2, 4, 7, 10, 13]
-	var fives := [3, 9, 15, 17]
-	if index in threes:
-		return 3
-	if index in fives:
-		return 5
-	return 4
-
-
-static func _length_for(par: int, rng: RandomNumberGenerator) -> float:
-	if par == 3:
-		return rng.randf_range(24.0, 31.0)
-	if par == 5:
-		return rng.randf_range(52.0, 62.0)
-	return rng.randf_range(38.0, 47.0)
-
-
-static func _place_cup(length: float, half: float, par: int, rng: RandomNumberGenerator) -> Vector3:
-	var along := length * rng.randf_range(0.78, 0.92)
-	var side_span := half * (0.22 if par == 3 else 0.38)
-	var side := rng.randf_range(-side_span, side_span)
-	return Vector3(side, 0.0, -along)
-
-
-static func _clear_of(at: Vector3, keepers: Array, gap: float) -> bool:
-	for item in keepers:
-		if at.distance_to(item) < gap:
-			return false
-	return true
-
-
-static func _bumps(length: float, half: float, tee: Vector3, cup: Vector3, rng: RandomNumberGenerator) -> Array:
-	var bumps: Array = []
-	var count := 5 + rng.randi() % 4
-	for _i in count:
-		var at := Vector3(
-			rng.randf_range(-half + 1.4, half - 1.4),
-			0.0,
-			rng.randf_range(-length + 3.0, -4.0)
-		)
-		if at.distance_to(tee) < 4.0 or at.distance_to(cup) < 3.2:
-			continue
-		bumps.append({
-			"pos": at,
-			"radius": rng.randf_range(2.4, 5.6),
-			"height": rng.randf_range(-0.22, 0.42),
-		})
-	# A collecting dish around the cup, like a real green.
-	bumps.append({
-		"pos": cup,
-		"radius": rng.randf_range(3.2, 4.6),
-		"height": rng.randf_range(-0.10, -0.04),
-	})
-	return bumps
-
-
-static func _waters(index: int, length: float, half: float, tee: Vector3, cup: Vector3, rng: RandomNumberGenerator) -> Array:
-	var waters: Array = []
-	if index in [0, 4, 7, 10, 13, 17]:
-		return waters
-	var count := 1 if index % 3 != 0 else 2
-	for _i in count:
-		var at := Vector3(
-			rng.randf_range(-half + 2.2, half - 2.2),
-			0.0,
-			rng.randf_range(-length * 0.72, -length * 0.28)
-		)
-		if at.distance_to(tee) < 8.0 or at.distance_to(cup) < 5.5:
-			continue
-		waters.append({
-			"pos": at,
-			"radius": rng.randf_range(2.1, 3.6),
-		})
-	return waters
-
-
-static func _trees(length: float, half: float, tee: Vector3, cup: Vector3, rng: RandomNumberGenerator) -> Array:
-	var trees: Array = []
-	var count := 10 + rng.randi() % 6
-	for i in count:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var in_play := rng.randf() < 0.22
-		var x := side * (half + rng.randf_range(0.6, 2.2))
-		if in_play:
-			x = rng.randf_range(-half + 1.8, half - 1.8)
-		var z := rng.randf_range(-length + 2.0, -3.5)
-		var at := Vector3(x, 0.0, z)
-		if at.distance_to(tee) < 5.0 or at.distance_to(cup) < 4.0:
-			continue
-		trees.append({
-			"pos": at,
-			"radius": rng.randf_range(0.32, 0.52),
-			"scale": rng.randf_range(0.9, 1.35),
-		})
-	return trees
+static func _snow() -> Dictionary:
+	return {
+		"number": 3, "name": "Slippy Pass", "par": 3, "theme": "snow",
+		"tip": "Ice runs on, so go easy", "reach": 22.0,
+		"lands": [PackedVector2Array([
+			Vector2(-2.0, 1.5), Vector2(2.0, 1.5), Vector2(2.0, -4.6), Vector2(3.1, -6.0), Vector2(3.1, -14.8),
+			Vector2(2.6, -15.6), Vector2(2.6, -21.0), Vector2(1.4, -22.2), Vector2(-1.4, -22.2), Vector2(-2.6, -21.0),
+			Vector2(-2.6, -15.6), Vector2(-3.1, -14.8), Vector2(-3.1, -6.0), Vector2(-2.0, -4.6)])],
+		"open": [[]], "bridge": {},
+		"ice": PackedVector2Array([Vector2(-3.1, -6.0), Vector2(3.1, -6.0), Vector2(3.1, -14.8), Vector2(-3.1, -14.8)]),
+		"blocks": [], "mill": {},
+		# middle, half size, how far it slides, speed, where in the swing it starts
+		"gates": [[Vector2(0.0, -8.6), Vector2(0.95, 0.36), 2.05, 1.05, 0.0], [Vector2(0.0, -12.4), Vector2(0.95, 0.36), 2.05, 1.05, PI * 0.5]],
+		"bumps": [[Vector2(-1.5, -17.4), 1.1, 0.20]],
+		"way": [Vector2(0.0, -15.6)],
+		"pins": [Vector2(0.2, -19.4), Vector2(1.6, -17.4), Vector2(-1.5, -20.3), Vector2(1.3, -20.8)],
+	}
