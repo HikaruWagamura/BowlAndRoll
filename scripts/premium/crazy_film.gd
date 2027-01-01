@@ -22,12 +22,26 @@ func run(owner_main) -> void:
 	await _size(720, 1560)
 	_dress()
 	DirAccess.make_dir_recursive_absolute(OUT_TO)
-	main._play({"rink": "crazy", "back": "home"})
+	if what == "rules":
+		menu._show("practice")
+		await _wait(30)
+		await _snap("practice")
+		menu._launch_crazy()
+		await _wait(1)
+		var tries := 0
+		while (main.current == null or main.current.get("green") == null) and tries < 300:
+			tries += 1
+			await _wait(1)
+		print("CRAZY opened from the menu: %s" % (main.current != null and main.current.get("green") != null))
+	else:
+		main._play({"rink": "crazy", "back": "home"})
 	for _i in 6:
 		await get_tree().process_frame
 	var game = main.current
 	if what == "check":
 		_check(game)
+	elif what == "rules":
+		await _rules(game)
 	elif what == "still":
 		await _stills(game)
 	else:
@@ -199,3 +213,69 @@ func _film(game, h: int) -> void:
 			await _wait(1)
 	await _wait(100)
 	print("CRAZY film frames %d strokes %s" % [_n, game.card])
+
+
+func _say_if(ok: bool, what: String) -> void:
+	print("CRAZY %s %s" % ["ok" if ok else "BAD", what])
+
+
+func _stop(game) -> void:
+	var guard := 0
+	while game.busy and guard < 900:
+		guard += 1
+		await _wait(1)
+
+
+## The parts of a round a good player never shows you.
+func _rules(game) -> void:
+	_open(game, 1, false)
+	await _wait(10)
+	game.launch(game.spot, Vector3(0.32, 0.0, -1.0).normalized(), _power_for(game.green.course, 9.0))
+	await _wait(38)
+	await _snap("splash")
+	await _stop(game)
+	_say_if(game.strokes == 2, "the water costs one more (%d)" % game.strokes)
+	_say_if(game.spot.length() < 0.1 and game.disc.visible and not game.disc.in_ditch, "the bowl goes back where it was")
+	_open(game, 0, false)
+	await _wait(10)
+	var course = game.green.course
+	game.spot = Vector3(course.cup.x * 0.6, 0.0, course.cup.z - 1.0)
+	game.strokes = 1
+	game._ready_shot()
+	await _wait(60)
+	var back: Vector3 = game.green.forward()
+	_say_if(back.z > 0.5, "past the cup you turn round (%.2f)" % back.z)
+	await _snap("turned_round")
+	var to := Vector3(course.cup) - Vector3(game.spot)
+	to.y = 0.0
+	game.launch(game.spot, to.normalized(), _power_for(course, to.length() + 0.4))
+	await _stop_or_sheet(game, 0)
+	_say_if(game.card.size() == 1 and int(game.card[0]) == 2, "and can hole it from there %s" % [game.card])
+	game._on_next()
+	await _wait(5)
+	_say_if(game.hole_index == 1, "next hole opens")
+	game.green.skip_fly()
+	await _wait(5)
+	game.strokes = 7
+	game.launch(game.spot, Vector3(0.0, 0.0, -1.0), _power_for(game.green.course, 2.0))
+	await _stop_or_sheet(game, 1)
+	_say_if(game.card.size() == 2 and int(game.card[1]) == 8, "you pick up after five over %s" % [game.card])
+	game._open_hole(2, false)
+	await _wait(5)
+	game.launch(game.spot, Vector3(0.0, 0.0, -1.0), 1.0)
+	await _wait(10)
+	game.ui.reset_requested.emit()
+	await _wait(5)
+	game.green.skip_fly()
+	await _wait(10)
+	_say_if(game.strokes == 0 and not game.disc.shot_in_progress and not game.busy, "start again works while the bowl is rolling")
+	game.ui.leave_requested.emit()
+	await _wait(20)
+	_say_if(main.current == null, "home closes the game")
+
+
+func _stop_or_sheet(game, had: int) -> void:
+	var guard := 0
+	while game.card.size() == had and guard < 900:
+		guard += 1
+		await _wait(1)

@@ -37,6 +37,8 @@ func wear(owner_ui) -> void:
 	Kit.foil(_count)
 	Kit.text(_card, "bowls", 184, 37, 56, 16, 11.5, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	_reach_tag = Kit.text(self, "", 0, 0, 90, 26, 18)
+	_reach_tag.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.16, 0.9))
+	_reach_tag.add_theme_constant_override("outline_size", 9)
 	_reach_tag.visible = false
 
 
@@ -105,6 +107,8 @@ static func against_par(diff: int) -> String:
 
 func sheet(course: Array, card: Array) -> void:
 	clear_sheet()
+	if is_instance_valid(_pop):
+		_pop.queue_free()
 	var done := card.size() >= course.size()
 	var view := get_viewport_rect().size
 	var tall := view.y / Kit.S
