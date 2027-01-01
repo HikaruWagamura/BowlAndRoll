@@ -99,7 +99,7 @@ func _find(game, name: String, skip := 0) -> Dictionary:
 	return {}
 
 
-func _touch(at: Vector2, down: bool) -> void:
+func _press(at: Vector2, down: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = down
@@ -109,7 +109,7 @@ func _touch(at: Vector2, down: bool) -> void:
 	get_viewport().push_input(e)
 
 
-func _drag(at: Vector2) -> void:
+func _slide(at: Vector2) -> void:
 	Input.action_release("ui_accept")
 	var e := InputEventMouseMotion.new()
 	e.button_mask = MOUSE_BUTTON_MASK_LEFT
@@ -123,15 +123,15 @@ func _stills() -> void:
 	game.round_seed = 5
 	await get_tree().create_timer(0.5).timeout
 	print("FILM flying %s" % game.green.flying())
-	_touch(Vector2(270, 500), true)
-	_touch(Vector2(270, 500), false)
+	_press(Vector2(270, 500), true)
+	_press(Vector2(270, 500), false)
 	await get_tree().create_timer(1.5).timeout
 	print("FILM flying after tap %s phase %s" % [game.green.flying(), game.gesture.phase])
 	await _snap("a_skipped")
 	# A real pull with a finger, five different lengths.
 	for px in [60.0, 110.0, 160.0, 220.0, 300.0]:
 		var at: Vector2 = game.green.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))
-		_touch(at, true)
+		_press(at, true)
 		await get_tree().process_frame
 		for i in 10:
 			# The held button is a real one on a phone; here it is set by hand.
@@ -141,7 +141,7 @@ func _stills() -> void:
 		if px == 220.0:
 			await _snap("b_finger")
 		print("FILM finger %d px -> power %.2f reach %.1f phase %s at %s" % [int(px), game.gesture.direct_power, game.disc.reach_for(game.gesture.direct_power), game.gesture.phase, at])
-		_touch(at + Vector2(px * 0.12, px), false)
+		_press(at + Vector2(px * 0.12, px), false)
 		await get_tree().process_frame
 		print("FILM let go, rolling %s" % game.disc.shot_in_progress)
 		while game.disc.shot_in_progress:
