@@ -1,0 +1,94 @@
+# Builds the payment add-ons and buys gold from a pretend store. Signs with the
+# public debug key, uploads nothing and ships nothing.
+name: Gold check
+on:
+  push:
+    branches: [claude/gold-packs-check]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set -e
+          apt-get update -qq; apt-get install -y -qq python3 unzip curl >/dev/null
+          mkdir -p "$HOME/.local/share" "$HOME/.config"
+          [ "$HOME" = /root ] || { ln -sfn /root/.local/share/godot "$HOME/.local/share/godot"; ln -sfn /root/.config/godot "$HOME/.config/godot"; }
+          V=$(grep -o 'billing:[0-9.]*' android/plugins/BowlStore.gdap | cut -d: -f2)
+          curl -fsSL -o /tmp/b.aar "https://dl.google.com/dl/android/maven2/com/android/billingclient/billing/$V/billing-$V.aar"
+          (cd /tmp && unzip -qo b.aar classes.jar)
+          SDK="${ANDROID_HOME:-/usr/lib/android-sdk}"; ls "$SDK/platforms" || true
+          M="$(find "$SDK" -type f -name sdkmanager -print -quit || true)"
+          [ -z "$M" ] || { yes | "$M" --licenses >/dev/null 2>&1 || true; "$M" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" >/dev/null 2>&1 || true; }
+          export ANDROID_JAR="$(ls -d $SDK/platforms/android-3*/android.jar | tail -1)" BILLING_JAR=/tmp/classes.jar
+          python3 tools/build_android_store.py
+          echo; echo "PIC BowlStore.aar $(base64 -w0 android/plugins/BowlStore.aar)"
+      - name: Export a real bundle with the add-on inside
+        shell: bash
+        run: |
+          set +e
+          K=/root/debug.keystore
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$K" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          mkdir -p build/store
+          godot --headless --path . --import --quit > i.log 2>&1
+          godot --headless --path . --install-android-build-template --export-release "Android AAB" "$PWD/build/store/t.aab" > e.log 2>&1; echo "RESULT aab exit $?"
+          grep -nE "error:|ERROR|FAILED|What went wrong|BUILD" -A3 e.log | head -40
+          ls -la build/store
+          cd build/store && unzip -qo t.aab -d x && { grep -aoE "com.android.vending.BILLING|plugin.v2.BowlStore|plugin.v2.BowlPush|billingclient.version" x/base/manifest/AndroidManifest.xml | sort -u | sed 's/^/FOUND /'; grep -l "bowlandroll/store/BowlStorePlugin" x/base/dex/*.dex | sed 's/^/FOUND plugin in /'; grep -l "com/android/billingclient/api/BillingClient" x/base/dex/*.dex | sed 's/^/FOUND billing in /'; }
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in BowlStore BowlPush; do
+            xcrun --sdk iphoneos clang -fobjc-arc -fmodules -target arm64-apple-ios14.0 -Wall -Wno-deprecated-declarations -c native/ios/$f.m -o /tmp/$f.o && echo "RESULT $f.m compiles"
+          done
+  buy:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - shell: bash
+        run: |
+          set +e
+          apt-get update -qq; apt-get install -y -qq xvfb python3 libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
+          (cd club && npm ci >/dev/null 2>&1; for t in test_*.mjs; do node --test $t >/tmp/t.log 2>&1; echo "RESULT $t exit $?"; done)
+          for t in tools/test_*.py; do python3 $t >/tmp/t.log 2>&1; echo "RESULT $t exit $?"; done
+          sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:8099/ws#' scripts/live_net.gd
+          sed -i 's#^window/size/mode=.*##' project.godot
+          node club/pretend_gold_club.mjs > club.log 2>&1 &
+          godot --headless --path . --import > import.log 2>&1
+          grep -nE "SCRIPT ERROR|Parse Error" import.log | head
+          timeout 240 xvfb-run -a -s "-screen 0 720x1560x24" godot --path . --resolution 720x1560 --audio-driver Dummy --rendering-driver opengl3 -- --goldshot > run.log 2>&1
+          echo "RESULT goldshot exit $?"
+          grep -E -A3 "^GOLD|SCRIPT ERROR" run.log; cat club.log
+          timeout 120 godot --headless --path . --script res://tools/pay_check.gd 2>&1 | grep -E "PAY bad|SCRIPT"
+          for f in /tmp/crazy/*.jpg; do echo; echo "PIC $(basename $f) $(base64 -w0 $f)"; done
+  regress:
+    name: regress-${{ matrix.what }}
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [matchshot, premiumshot]
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          set +e
+          apt-get update -qq; apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
+          godot --headless --path . --import > import.log 2>&1
+          timeout 850 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --${{ matrix.what }} > run.log 2>&1
+          echo "RESULT ${{ matrix.what }} exit $?"; grep -E "SCRIPT ERROR|PASS|FAIL" run.log
