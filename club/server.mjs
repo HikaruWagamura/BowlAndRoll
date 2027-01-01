@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { createPushService, createTransport } from "./push.mjs";
+import { createShop } from "./shop.mjs";
 import { START, adoptCard, monthKey, monthTitle, viewStanding } from "./rating.mjs";
 import {
   FORFEIT_SHOTS,
@@ -35,6 +36,7 @@ const names = new Map();
 const seats = new Map();
 const MAX_FACE_BYTES = 220 * 1024;
 let push = null;
+let shop = null;
 let namesPath = "";
 let facesPath = "";
 
@@ -436,10 +438,38 @@ function hello(ws, name, device, card) {
     name: display,
     photo: Boolean(record.photo) && !record.flagged,
     standing: leagueStanding(names, record),
+    shop: shop.status(),
   });
+  for (const row of shop.waiting(record.device)) {
+    send(ws, { type: "gold_credit", ...row });
+  }
   const pending = push.takePendingInvite(key);
   if (pending && tables.has(pending.code)) {
     send(ws, { type: "invite", from: pending.from, code: pending.code, options: pending.options || {} });
+  }
+}
+
+// A receipt from a phone. The store is asked before any gold is promised.
+async function redeemGold(ws, msg) {
+  const record = recordOf(ws);
+  const receipt = String(msg.receipt || "").slice(0, 2000);
+  if (!record) {
+    send(ws, { type: "gold_refused", receipt, reason: "no_hello", final: false });
+    return;
+  }
+  const t = now();
+  ws.goldAsks = (ws.goldAsks || []).filter((at) => t - at < 60_000);
+  if (ws.goldAsks.length >= 12) {
+    send(ws, { type: "gold_refused", receipt, reason: "try_later", final: false });
+    return;
+  }
+  ws.goldAsks.push(t);
+  const { device, name } = record;
+  const got = await shop.redeem(msg, device, name);
+  if (got.ok) {
+    send(ws, { type: "gold_credit", receipt, id: got.id, gold: got.gold, product: got.product, taken: got.taken });
+  } else {
+    send(ws, { type: "gold_refused", receipt, reason: got.reason, final: got.final });
   }
 }
 
@@ -1013,6 +1043,12 @@ export function createClub(options = {}) {
     now: options.now,
     configured: () => transport.configured(),
   });
+  shop = createShop({
+    env: options.env,
+    file: options.goldFile ?? (settings.otaDir ? path.join(settings.otaDir, "gold-payments.json") : ""),
+    stores: options.goldStores,
+    now: options.now,
+  });
   const server = http.createServer((req, res) => {
     const url = String(req.url || "").split("?")[0];
     if (url === "/health" || url === "/") {
@@ -1027,6 +1063,8 @@ export function createClub(options = {}) {
         ota_durable: Boolean(settings.otaDir && fs.existsSync(settings.otaDir)),
         push_fcm: push.configured().fcm,
         push_apns: push.configured().apns,
+        gold_google: shop.open("google"),
+        gold_apple: shop.open("apple"),
       });
       return;
     }
@@ -1200,6 +1238,10 @@ export function createClub(options = {}) {
         if (claimPrize(record, msg.week)) {
           persistNames();
         }
+      } else if (type === "gold_receipt") {
+        redeemGold(ws, msg);
+      } else if (type === "gold_taken") {
+        shop.taken(msg.id, recordOf(ws)?.device || "");
       } else if (type === "relay") {
         const found = seatOf(ws);
         if (found?.table) {

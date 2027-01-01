@@ -241,6 +241,7 @@ static func ensure_wallet(data) -> Dictionary:
 	base["effects_off"] = bool(wallet.get("effects_off", false))
 	base["daily"] = wallet.get("daily", {})
 	base["ledger"] = wallet.get("ledger", [])
+	base["bought"] = wallet.get("bought", [])
 	return base
 
 

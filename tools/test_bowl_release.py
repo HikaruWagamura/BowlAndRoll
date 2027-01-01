@@ -19,8 +19,8 @@ import bowl_release  # noqa: E402
 class ReleaseTests(unittest.TestCase):
     def test_repo_matches_recorded_binary(self) -> None:
         record = bowl_release.check_repo(ROOT)
-        self.assertEqual(record["version"], "1.5.57")
-        self.assertEqual(record["version_code"], 66)
+        self.assertEqual(record["version"], "1.6.0")
+        self.assertEqual(record["version_code"], 120)
         self.assertEqual(record["store_package"], "com.hikarutech.bowlandroll")
         self.assertEqual(record["sideload_package"], "com.hikarutech.flickdisc")
         self.assertEqual(record["fingerprint"], bowl_release.fingerprint(ROOT))
@@ -64,17 +64,17 @@ class ReleaseTests(unittest.TestCase):
 
     def test_manifest_sets_min_apk_from_the_binary_not_the_pack(self) -> None:
         sha = "cd" * 32
-        manifest = bowl_release.build_manifest(ROOT, "1.5.58", 67, sha, "A small rules tweak")
-        self.assertEqual(manifest["min_apk"], 66)
-        self.assertEqual(manifest["version_code"], 67)
-        self.assertEqual(manifest["binary_version_code"], 66)
-        self.assertTrue(manifest["pck_url"].endswith("/packs/BowlAndRoll-1.5.58.pck"))
-        self.assertEqual(bowl_release.client_decision(66, manifest), "download")
+        manifest = bowl_release.build_manifest(ROOT, "1.6.1", 121, sha, "A small rules tweak")
+        self.assertEqual(manifest["min_apk"], 120)
+        self.assertEqual(manifest["version_code"], 121)
+        self.assertEqual(manifest["binary_version_code"], 120)
+        self.assertTrue(manifest["pck_url"].endswith("/packs/BowlAndRoll-1.6.1.pck"))
+        self.assertEqual(bowl_release.client_decision(120, manifest), "download")
         self.assertEqual(bowl_release.client_decision(61, manifest), "need_binary")
 
     def test_manifest_rejects_a_pack_that_is_not_newer(self) -> None:
         with self.assertRaises(bowl_release.ReleaseError):
-            bowl_release.build_manifest(ROOT, "1.5.57", 66, "ab" * 32, "nope")
+            bowl_release.build_manifest(ROOT, "1.6.0", 120, "ab" * 32, "nope")
 
     def test_manifest_rejects_a_missing_hash(self) -> None:
         with self.assertRaises(bowl_release.ReleaseError):
@@ -308,7 +308,7 @@ class WorkflowCommandTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout)
-        self.assertEqual(payload["version_code"], 66)
+        self.assertEqual(payload["version_code"], 120)
 
 
 if __name__ == "__main__":

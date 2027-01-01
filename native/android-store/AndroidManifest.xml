@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.hikarutech.bowlandroll.store">
+
+    <uses-permission android:name="com.android.vending.BILLING" />
+
+    <application>
+        <meta-data
+            android:name="org.godotengine.plugin.v2.BowlStore"
+            android:value="com.hikarutech.bowlandroll.store.BowlStorePlugin" />
+    </application>
+</manifest>

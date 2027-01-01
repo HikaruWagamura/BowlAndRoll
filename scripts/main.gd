@@ -80,6 +80,11 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
 		return
+	if OS.get_cmdline_user_args().has("--goldshot"):
+		var till: Node = load("res://scripts/premium/gold_shots.gd").new()
+		add_child(till)
+		till.run(self)
+		return
 	for arg in OS.get_cmdline_user_args():
 		if str(arg).begins_with("--crazy="):
 			var reel: Node = load("res://scripts/premium/crazy_film.gd").new()

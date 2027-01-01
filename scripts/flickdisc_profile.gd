@@ -546,6 +546,21 @@ func take_prize(prize: Dictionary) -> int:
 	return gold
 
 
+## Gold paid for with real money. The same payment never counts twice.
+func take_bought(ident: String, gold: int) -> int:
+	var bag := purse()
+	var seen: Array = bag.get("bought", [])
+	if ident == "" or gold <= 0 or ident in seen:
+		return 0
+	seen.append(ident)
+	while seen.size() > 200:
+		seen.remove_at(0)
+	bag["bought"] = seen
+	wallet = ClubEconomy.grant_gold(bag, gold, "bought")
+	save_profile()
+	return gold
+
+
 func pay_ask(gold: int) -> void:
 	wallet = ClubEconomy.grant_gold(purse(), gold, "captain")
 	save_profile()

@@ -6,6 +6,8 @@ Phone notifications are separate from that pack. Android uses a small Firebase C
 
 The 1.5.52 line, including the over-the-air loader, is on `main`. The push binary is **1.5.57**, version code **66**. Later release work starts from that line.
 
+The gold packs branch raises the binary to **1.6.0**, version code **120**, because payments are native code. The number is past the live pack (113), or a new install would download an older game over itself. Once that is merged, phones on an older app stop taking over-the-air packs, so merge it only when a store build is ready to go out. Read `docs/GOLD_PACKS.md` before changing `scripts/gold_store.gd`, `club/shop.mjs`, or `native/`.
+
 ## Packages
 
 - Sideload installs stay `com.hikarutech.flickdisc`. That is a different Android app from the store build. Do not change it if you still want those installs to take over-the-air packs.

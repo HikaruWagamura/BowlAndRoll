@@ -25,18 +25,26 @@ func build() -> void:
 	under.mouse_filter = MOUSE_FILTER_IGNORE
 	Kit.put(self, under, 0, 60.0 + 379.0 * W / 390.0, W, H)
 	column()
+	if menu.live_net == null and menu.profile != null and not menu.profile.needs_username():
+		menu._ensure_live_net.call_deferred()
+	var selling: bool = menu.gold_store != null and menu.gold_store.ready_to_sell()
+	if menu.shop_cat == "gold" and not selling:
+		menu.shop_cat = "bowls"
 	head("Shop", "Win gold, spend it here", menu._show.bind("home"))
 	_purse()
 	var y := T + 76.0
 	var names: Array = []
 	var at := 0
-	for i in TABS.size():
-		names.append(TABS[i][1])
-		if TABS[i][0] == menu.shop_cat:
+	var tabs := TABS.duplicate()
+	if selling:
+		tabs.append(["gold", "Gold"])
+	for i in tabs.size():
+		names.append(tabs[i][1])
+		if tabs[i][0] == menu.shop_cat:
 			at = i
 	choice(col, names, at, 14, y, 362, 46, func(i: int) -> void:
 		menu._tap()
-		menu._set_shop_cat(str(TABS[i][0]))
+		menu._set_shop_cat(str(tabs[i][0]))
 	)
 	y += 54.0
 	var goods: Array = []
@@ -44,6 +52,8 @@ func build() -> void:
 		if str(product.get("cat", "")) == menu.shop_cat and str(product.get("kind", "")) != "iap":
 			goods.append(product)
 	match menu.shop_cat:
+		"gold":
+			_gold(y)
 		"bowls":
 			_specials(goods, y)
 		"rinks":
@@ -65,6 +75,36 @@ func _purse() -> void:
 	Kit.text(pill, gold, 33, 0, a + 4.0, 38, 15, Kit.GOLD, "extra")
 	Kit.gem(pill, 42.0 + a, 9, 20)
 	Kit.text(pill, gems, 66.0 + a, 0, b + 4.0, 38, 15, Color("#BDE9FF"), "extra")
+
+
+## Gold for real money. The price is always the one the store gave us, in the
+## player's own currency.
+func _gold(y: float) -> void:
+	var store = menu.gold_store
+	var packs: Array = store.packs()
+	var tall := 92.0
+	var content := scroll_area(y, nav_room(), packs.size() * (tall + 10.0) + 96.0)
+	for i in packs.size():
+		var pack: Dictionary = packs[i]
+		var top := 10.0 + i * (tall + 10.0)
+		var card := Kit.area(content, 14, top, 362, tall)
+		Kit.plate(card, "goldcard" if bool(pack["best"]) else "card", 0, 0, 362, tall)
+		# A taller pile for a bigger pack.
+		for n in i + 2:
+			Kit.coin(card, 22.0 + 15.0 * (n % 3) + 7.0 * floorf(n / 3.0), 46.0 - 20.0 * floorf(n / 3.0), 32)
+		Kit.text(card, Kit.thousands(int(pack["gold"])), 104, 15 if bool(pack["best"]) else 20, 130, 38, 29)
+		Kit.text(card, "Most gold for your money" if bool(pack["best"]) else "gold", 104, 53 if bool(pack["best"]) else 55, 140, 20, 12 if bool(pack["best"]) else 14, Kit.GOLD if bool(pack["best"]) else Kit.SOFT, "extra")
+		var waiting: bool = store.busy == str(pack["id"])
+		var hit := Kit.button(card, "gold", 246, 23, 102, 46, menu._buy_gold.bind(str(pack["id"])), "%s gold for %s" % [pack["gold"], pack["price"]])
+		var label := "Wait" if waiting else str(pack["price"])
+		var size := 18.0
+		while size > 11.0 and Kit.width_of(label, size) > 90.0:
+			size -= 1.0
+		Kit.text(hit.face, label, 0, -1, 102, 46, size, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
+		if store.busy != "":
+			hit.face.modulate = Color(0.70, 0.70, 0.76)
+	var note := Kit.wrap(Kit.text(content, "Real money, paid through %s. Everything gold buys can also be won by playing." % ("the App Store" if store.platform == "apple" else "Google Play"), 30, packs.size() * (tall + 10.0) + 16.0, 330, 44, 13, Kit.SOFT, "bold"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _specials(goods: Array, y: float) -> void:

@@ -163,6 +163,7 @@ var friend_list_box: VBoxContainer
 var friend_code_label: Label
 var profile_friend_edit: LineEdit
 var profile_friend_box: VBoxContainer
+const GoldStoreScript := preload("res://scripts/gold_store.gd")
 const LiveNetScript := preload("res://scripts/live_net.gd")
 var home_face: TextureRect
 var profile_face: TextureRect
@@ -366,6 +367,7 @@ var profile_specials: Label
 const RinkPoster := preload("res://scripts/rink_poster.gd")
 const BowlPoster := preload("res://scripts/bowl_poster.gd")
 var shop_cat := "bowls"
+var gold_store: Node
 var rink_poster
 var bowl_poster
 var shop_list: GridContainer
@@ -4027,6 +4029,13 @@ func _ensure_live_net() -> void:
 	live_net.standing_ready.connect(_on_standing)
 	live_net.board_ready.connect(_on_board)
 	live_net.rated.connect(_on_rated)
+	gold_store = GoldStoreScript.new()
+	gold_store.name = "GoldStore"
+	add_child(gold_store)
+	gold_store.setup(profile, live_net)
+	gold_store.said.connect(_toast)
+	gold_store.arrived.connect(_on_gold_bought)
+	gold_store.changed.connect(_on_gold_store)
 	_sign_live_net()
 
 
@@ -5345,6 +5354,21 @@ func _wide_card(title: String, body: String, trailing: String) -> Button:
 	trail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	button.add_child(trail)
 	return button
+
+
+func _on_gold_bought(gold: int) -> void:
+	_toast("%d gold added. Thank you." % gold)
+	_paint_shop()
+
+
+func _buy_gold(ident: String) -> void:
+	_tap()
+	gold_store.buy(ident)
+
+
+func _on_gold_store() -> void:
+	if screen == "shop":
+		_paint_shop()
 
 
 func _set_shop_cat(ident: String) -> void:

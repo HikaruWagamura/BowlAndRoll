@@ -100,6 +100,33 @@ def check_google_plist(source: Path) -> None:
         )
 
 
+def add_store(project: Path, pbx_path: Path) -> None:
+    """Compile native/ios/BowlStore.m, the gold pack payments, into the app."""
+    source = Path(__file__).resolve().parent.parent / "native" / "ios" / "BowlStore.m"
+    shutil.copyfile(source, project.parent / "BowlStore.m")
+    text = pbx_path.read_text(encoding="utf-8")
+    if "BowlStore.m" in text:
+        return
+    file_ref, build_file, kit_ref, kit_build = _ident(), _ident(), _ident(), _ident()
+    text = _insert_before(
+        text,
+        "/* End PBXBuildFile section */",
+        f"\t\t{build_file} /* BowlStore.m in Sources */ = {{isa = PBXBuildFile; fileRef = {file_ref} /* BowlStore.m */; settings = {{COMPILER_FLAGS = \"-fobjc-arc\"; }}; }};\n"
+        f"\t\t{kit_build} /* StoreKit.framework in Frameworks */ = {{isa = PBXBuildFile; fileRef = {kit_ref} /* StoreKit.framework */; }};\n",
+    )
+    text = _insert_before(
+        text,
+        "/* End PBXFileReference section */",
+        f"\t\t{file_ref} /* BowlStore.m */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BowlStore.m; sourceTree = \"<group>\"; }};\n"
+        f"\t\t{kit_ref} /* StoreKit.framework */ = {{isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; }};\n",
+    )
+    text = _insert_in_phase(text, "PBXSourcesBuildPhase", f"{build_file} /* BowlStore.m in Sources */,")
+    text = _insert_in_phase(text, "PBXFrameworksBuildPhase", f"{kit_build} /* StoreKit.framework in Frameworks */,")
+    text = _insert_in_group(text, f"{file_ref} /* BowlStore.m */,")
+    text = _insert_in_group(text, f"{kit_ref} /* StoreKit.framework */,")
+    pbx_path.write_text(text, encoding="utf-8")
+
+
 def patch_project(export_dir: Path, source_m: Path, google_plist: Path | None = None) -> None:
     projects = sorted(export_dir.rglob("*.xcodeproj"))
     if not projects:
@@ -140,6 +167,8 @@ def patch_project(export_dir: Path, source_m: Path, google_plist: Path | None = 
         text = _insert_in_group(text, f"{file_ref} /* BowlPush.m */,")
         text = _insert_in_group(text, f"{framework_ref} /* UserNotifications.framework */,")
         pbx_path.write_text(text, encoding="utf-8")
+
+    add_store(project, pbx_path)
 
     plists = [path for path in export_dir.rglob("Info.plist") if "BowlPush" not in path.name and path.is_file()]
     if not plists:

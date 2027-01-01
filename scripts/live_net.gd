@@ -20,6 +20,9 @@ signal face_ok(player: String)
 signal standing_ready(card: Dictionary)
 signal board_ready(payload: Dictionary)
 signal rated(change: Dictionary)
+signal shop_known(open: Dictionary)
+signal gold_credit(row: Dictionary)
+signal gold_refused(row: Dictionary)
 
 const CLUB_URL := "wss://bowl-roll-club.fly.dev/ws"
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -210,6 +213,14 @@ func connected() -> bool:
 func claim_prize(week: String) -> void:
 	_claim_week = week
 	_flush_pending()
+
+
+func send_gold_receipt(store: String, product: String, receipt: String) -> void:
+	_send({"type": "gold_receipt", "store": store, "product": product, "receipt": receipt})
+
+
+func send_gold_taken(ident: String) -> void:
+	_send({"type": "gold_taken", "id": ident})
 
 
 func send_match_over(summary: String) -> void:
@@ -424,6 +435,7 @@ func _read_packet() -> void:
 		signed_in.emit(player_name)
 		if msg.has("standing"):
 			standing_ready.emit(_as_dict(msg.get("standing", {})))
+		shop_known.emit(_as_dict(msg.get("shop", {})))
 		_bind_push()
 		_flush_pending()
 	elif kind == "standing":
@@ -431,6 +443,10 @@ func _read_packet() -> void:
 	elif kind == "rated":
 		standing_ready.emit(_as_dict(msg.get("standing", {})))
 		rated.emit(msg)
+	elif kind == "gold_credit":
+		gold_credit.emit(msg)
+	elif kind == "gold_refused":
+		gold_refused.emit(msg)
 	elif kind == "board":
 		board_ready.emit(msg)
 	elif kind == "name_taken":
