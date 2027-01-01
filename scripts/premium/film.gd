@@ -15,9 +15,7 @@ func run(owner_main) -> void:
 	await _size(720, 1560)
 	_dress()
 	DirAccess.make_dir_recursive_absolute("/tmp/film")
-	if _what == "range":
-		await _range_film()
-	elif _what == "still":
+	if _what == "still":
 		await _stills()
 	else:
 		await _film(_what)
@@ -138,7 +136,7 @@ func _solve(game, want: Vector3) -> Dictionary:
 	return {"aim": Vector3(line - from.x, 0.0, -along).normalized(), "power": p}
 
 
-func _pull(game, aim: Vector3, power: float) -> void:
+func _tug(game, aim: Vector3, power: float) -> void:
 	game.gesture.phase = "pull"
 	game.gesture._raw_aim = aim
 	game.gesture._raw_power = power
@@ -193,9 +191,9 @@ func _stills() -> void:
 		else:
 			want = _find(game, goes[n])["pos"]
 		var s := _solve(game, want)
-		_pull(game, s["aim"], s["power"])
+		_tug(game, s["aim"], s["power"])
 		await get_tree().create_timer(0.8).timeout
-		_pull(game, s["aim"], s["power"])
+		_tug(game, s["aim"], s["power"])
 		await get_tree().process_frame
 		await _snap("d%d_pull" % n)
 		_send(game, s["aim"], s["power"])

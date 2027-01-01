@@ -24,6 +24,7 @@ jobs:
           sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:9/ws#' scripts/live_net.gd
           godot --headless --path . --import > import.log 2>&1 || true
           grep -nE "SCRIPT ERROR|Parse Error|ERROR:|SHADER" import.log | head -40 || true
+          if grep -q "Parse Error" import.log; then echo "FILM stopped: parse error"; exit 1; fi
           sed -i 's#^window/size/mode=.*##' project.godot
           FPS="--fixed-fps 30"; [ "${{ matrix.what }}" = still ] && FPS=""
           export OLDWAY=${{ matrix.old }}; timeout 1300 xvfb-run -a -s "-screen 0 720x1560x24" godot --path . $FPS --resolution 720x1560 --audio-driver Dummy --rendering-driver ${{ matrix.drv }} -- --film=${{ matrix.what }} > run.log 2>&1 || true
