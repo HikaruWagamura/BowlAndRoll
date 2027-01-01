@@ -67,6 +67,7 @@ var _stands: Array = []
 var _paints := {}
 var _in_trough := false
 var _in_pit := false
+var _pit_time := 0.0
 
 
 static func rack_rows(n: int) -> int:
@@ -222,6 +223,7 @@ func _ready_ball() -> void:
 	gesture.arm()
 	_in_trough = false
 	_in_pit = false
+	_pit_time = 0.0
 	ui.rolling(false)
 
 
@@ -268,6 +270,10 @@ func _physics_process(delta: float) -> void:
 		done = _hit_time > 1.2 and _all_still() or _hit_time > 4.2
 	elif _roll_time > 1.0 and (ball.linear_velocity.length() < 0.12 or ball.position.z < HEAD_Z - 5.5 or ball.position.y < -2.0):
 		done = true
+	elif _in_pit:
+		# Nothing was hit and the bowl has gone. No sense in waiting.
+		_pit_time += delta
+		done = _pit_time > 0.55
 	elif _roll_time > 11.0:
 		done = true
 	if done:
@@ -331,7 +337,7 @@ func _first_hit() -> void:
 	feel._vibrate(34)
 	if feel._allows_sound():
 		var full := clampf(float(rack_pins(rack)) / 28.0, 0.15, 1.0)
-		_crash.volume_db = lerpf(-17.0, -4.0, full * clampf(speed / 13.0, 0.3, 1.0)) + feel._game_gain_db()
+		_crash.volume_db = lerpf(-19.0, -6.0, full * clampf(speed / 13.0, 0.3, 1.0)) + feel._game_gain_db()
 		_crash.pitch_scale = lerpf(1.18, 0.96, full)
 		_crash.play()
 	_spark(ball.position + Vector3(0, 0.15, -0.15), 34, Color(1.0, 0.80, 0.36))
