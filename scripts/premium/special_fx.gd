@@ -261,9 +261,12 @@ func blast(at: Vector3) -> void:
 	scorch.solid = 1.0
 	scorch.heat = 0.0
 	scorch.fade_out = 0.45
-	var cinders := _flat(SCORCH, on, 1.3, 1.6, 1.9, Color("#FF5A14"), 0.9)
+	var cinders := _flat(SCORCH, on, 1.5, 1.7, 1.0, Color("#FFA638"), 0.95)
 	cinders.burn = true
-	cinders.fade_out = 0.8
+	cinders.tint_b = Color("#E8430A")
+	cinders.heat = 1.4
+	cinders.solid = 0.35
+	cinders.fade_out = 0.7
 	for i in 12:
 		var ang := TAU * i / 12.0 + _rng.randf() * 0.4
 		var out := Vector3(cos(ang), _rng.randf_range(0.25, 1.25), sin(ang)).normalized()
@@ -339,7 +342,7 @@ func wipe() -> void:
 # ---- The big moments --------------------------------------------------------
 
 func _magnet(at: Vector3) -> void:
-	var gold := Color("#FFC23C")
+	var gold := Color("#FFAE22")
 	var heart := at
 	if jack != null and jack.visible:
 		heart = Vector3(jack.global_position.x, 0.0, jack.global_position.z)
@@ -595,7 +598,7 @@ func _run(delta: float) -> void:
 		"magnet":
 			if _drip > 0.16 and speed > 0.2:
 				_drip = 0.0
-				var ring := _flat(PULL, under, 1.15, 0.42, 0.42, Color("#FFC23C"), 0.65)
+				var ring := _flat(PULL, under, 1.15, 0.42, 0.42, Color("#FFAE22"), 0.65)
 				ring.fade_in = 0.3
 				ring.spin = 2.0
 		"precision":
@@ -701,7 +704,7 @@ func _flat(cell: int, at: Vector3, a: float, b: float, life: float, tint: Color,
 	var bit := _put(cell, FLAT, Vector3(at.x, 0.030, at.z), a, b, life, tint)
 	bit.show = show
 	bit.fade_out = 0.6
-	bit.solid = 0.12
+	bit.solid = 0.12 if cell == GLOW else 0.45
 	return bit
 
 

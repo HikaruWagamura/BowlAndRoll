@@ -1,6 +1,6 @@
 shader_type spatial;
 // Where the phantom was a moment ago.
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 uniform vec3 tint : source_color = vec3(0.56, 0.22, 1.0);
 uniform float show = 1.0;
 void fragment() {

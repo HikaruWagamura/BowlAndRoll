@@ -1,6 +1,6 @@
 shader_type spatial;
 // Every spark, flame, ring and frost flower on the green, in one draw.
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 // r: how hot the middle is. g: cover. b: which bits burn away last.
 uniform sampler2D sheet : filter_linear_mipmap, repeat_disable;

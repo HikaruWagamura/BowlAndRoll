@@ -1,6 +1,6 @@
 shader_type spatial;
 // The mark a special bowl leaves behind it on the grass.
-render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D flow : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0, 0.5, 0.1);
