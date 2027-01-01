@@ -80,10 +80,17 @@ func _film(ident: String) -> void:
 	lawn.gesture.busy()
 	lawn._commit_fire(0.0, lawn.disc.start_position, aim, power, lawn.bias_index, lawn.hand_sign, false, false)
 	var guard := 0
+	var most := 0
+	var slow := 0
 	while lawn.disc.shot_in_progress and guard < 420:
 		await get_tree().process_frame
+		var t1 := Time.get_ticks_usec()
+		lawn.special_fx._process(0.0)
+		slow = maxi(slow, Time.get_ticks_usec() - t1)
+		most = maxi(most, lawn.special_fx._bits.size())
 		await _snap()
 		guard += 1
+	print("FILM %s most bits %d, slowest effects step %.2f ms" % [ident, most, slow / 1000.0])
 	print("FILM %s jack gap %.2f" % [ident, lawn._distance(lawn.disc.global_position, lawn.jack.global_position)])
 	print("FILM %s rolled %d frames" % [ident, guard])
 	lawn.special_used = true
