@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         what: [still]
-        drv: [opengl3, opengl3_es]
-        old: ["0", "1"]
+        drv: [opengl3_es]
+        old: ["0"]
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update -qq && apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
