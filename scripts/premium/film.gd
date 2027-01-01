@@ -50,6 +50,55 @@ func _lawn_up(spots: Array):
 	return lawn
 
 
+func _range_up():
+	main._play({"rink": "range", "back": "home"})
+	await get_tree().process_frame
+	return main.current
+
+
+## The aim and the pull that stop it here.
+func _solve(game, want: Vector3) -> Dictionary:
+	var d = game.disc
+	var from := Vector3(game.place_x, 0.0, game.line_z)
+	var along: float = from.z - want.z
+	var line := want.x
+	var p := clampf(along / 80.0, 0.05, 1.0)
+	for i in 24:
+		var aim := Vector3(line - from.x, 0.0, -along).normalized()
+		var rest: Vector3 = d.predict_rest(from, aim, p, d.bias_ratio)
+		if Vector2(rest.x - want.x, rest.z - want.z).length() < 0.05:
+			break
+		line -= (rest.x - want.x) * 0.9
+		p = clampf(p + (along - (from.z - rest.z)) / 80.0 * 0.9, 0.02, 1.0)
+	return {"aim": Vector3(line - from.x, 0.0, -along).normalized(), "power": p}
+
+
+func _tug(game, aim: Vector3, power: float) -> void:
+	game.gesture.phase = "pull"
+	game.gesture._raw_aim = aim
+	game.gesture._raw_power = power
+	game.gesture.direct_aim = aim
+	game.gesture.direct_power = power
+	game.gesture.direct_hold = Vector3(game.place_x, 0.0, game.line_z) - aim * 0.45 * power
+	game.gesture._raw_hold = game.gesture.direct_hold
+
+
+func _send(game, aim: Vector3, power: float) -> void:
+	game.gesture.direct_hold = Vector3(game.place_x, 0.0, game.line_z)
+	game.gesture.phase = "busy"
+	game.gesture.direct_aim = aim
+	game._on_shot_fired(power, 0.0)
+
+
+func _find(game, name: String, skip := 0) -> Dictionary:
+	for t in game.green.targets:
+		if t["name"] == name:
+			if skip == 0:
+				return t
+			skip -= 1
+	return {}
+
+
 func _touch(at: Vector2, down: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
@@ -146,11 +195,11 @@ func _through(game, name: String, gate: int) -> Dictionary:
 			game.hand_sign = hand
 			game.disc.configure_bowl(bias, hand)
 			for skip in 2:
-				var t := _find(game, name, skip)
+				var t: Dictionary = _find(game, name, skip)
 				if t.is_empty():
 					continue
 				for dx in [0.0, -0.9, 0.9, -1.6, 1.6]:
-					var s := _solve(game, t["pos"] + Vector3(dx, 0, 0))
+					var s: Dictionary = _solve(game, t["pos"] + Vector3(dx, 0, 0))
 					if gate < 0 or _sees(game, s["aim"], s["power"]).has(gate):
 						print("FILM %s by gate %d: bias %d hand %.0f dx %.1f" % [name, gate, bias, hand, dx])
 						return s
@@ -166,7 +215,7 @@ func _film(_ident: String) -> void:
 	game.round_done = false
 	await _roll(3.4)
 	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1]]:
-		var s := _through(game, step[0], step[1])
+		var s: Dictionary = _through(game, step[0], step[1])
 		if s.is_empty():
 			s = _through(game, step[0], 0)
 		if s.is_empty():
