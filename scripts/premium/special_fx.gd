@@ -707,6 +707,7 @@ func _flat(cell: int, at: Vector3, a: float, b: float, life: float, tint: Color,
 	bit.show = show
 	bit.fade_out = 0.6
 	bit.solid = 0.12 if cell == GLOW else 0.45
+	bit.heat = 0.25 if cell == GLOW else 1.0
 	return bit
 
 
