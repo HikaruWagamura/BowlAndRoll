@@ -563,7 +563,7 @@ func show_range_done(gold_total: int, card: Array) -> void:
 	var keeper = get_tree().root.get_meta("flickdisc_profile", null)
 	var paid: int = int(keeper.round_gold) if keeper != null else 0
 	var won := "%d GOLD WON" % paid if paid > 0 else "NO GOLD THIS TIME"
-	summary_detail.text = "%s\n%s" % [won, _range_card_line(card)]
+	summary_detail.text = "FIVE BOWLS ON THE LONG GREEN\n%s\n%s" % [won, _range_card_line(card)]
 	status_label.text = "ROUND COMPLETE"
 	score_label.text = "LAND THE ZONES  •  FIND THE SUPER HOLES"
 	next_button.text = "NEW ROUND"

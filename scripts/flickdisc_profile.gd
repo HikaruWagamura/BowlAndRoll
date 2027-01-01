@@ -439,7 +439,6 @@ func note_crazy(strokes: int, par: int) -> void:
 func note_range(gold: int, label: String, kind: String) -> void:
 	# These are points. The round pays when it is over.
 	xp += 6 if str(kind) == "super" else (3 if gold > 0 else 1)
-	_push_result("Range %s  ·  %d points" % [label, gold])
 	save_profile()
 
 
