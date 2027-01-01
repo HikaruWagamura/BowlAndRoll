@@ -482,7 +482,7 @@ func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	var best := 9999.0
 	var best_aim := aim
 	var best_power := power
-	for _try in 12:
+	for _try in 16:
 		var next := Vector3(line - from.x, 0.0, -along).normalized()
 		var rest: Vector3 = disc.predict_rest(from, next, p, bias)
 		var run := from.z - rest.z
@@ -493,6 +493,11 @@ func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 			best_power = p
 		if err < 0.03:
 			break
+		if rest.x < float(disc.green_min.x) + 0.3 or rest.x > float(disc.green_max.x) - 0.3:
+			# It ran out of the side, so the length it made says nothing. Swing
+			# the line round first.
+			line = clampf(line - (rest.x - want.x) * 1.25 * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
+			continue
 		if run < along:
 			low = maxf(low, p)
 		else:
