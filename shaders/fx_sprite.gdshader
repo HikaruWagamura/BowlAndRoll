@@ -18,7 +18,8 @@ void vertex() {
 void fragment() {
 	vec3 s = texture(sheet, UV).rgb;
 	float left = smoothstep(job.z * 1.25 - 0.25, job.z * 1.25, s.b + 0.001);
-	float cover = s.g * left * tint.a;
+	// The last sliver of each picture is dropped, so no card shows its edge.
+	float cover = max(s.g - 0.02, 0.0) * 1.0204 * left * tint.a;
 	vec3 hot = mix(tint.rgb, vec3(1.0, 0.97, 0.90), 0.88);
 	ALBEDO = mix(tint.rgb, hot, clamp(s.r * job.w, 0.0, 1.0)) * cover;
 	ALPHA = cover * job.y;

@@ -460,45 +460,54 @@ func _on_emoji_sent(ident: String) -> void:
 	ui.status_label.text = str(row["name"]).to_upper()
 
 
+## Homes in on a spot just in front of the jack. Each trial roll corrects the
+## next, so a dozen do what a wide search took hundreds to do, and the bowl
+## leaves your hand without a pause.
 func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	if jack == null or disc == null:
 		return {"aim": aim, "power": power}
-	var jack_at: Vector3 = jack.global_position
 	var from := Vector3(place_x, 0.0, line_z)
-	var along := maxf(from.z - jack_at.z, 8.0)
+	var bias := float(disc.bias_ratio)
+	var inset := 0.5
+	var want := Vector3(jack.global_position.x, 0.0, jack.global_position.z + SpecialBowls.PRECISION_SHORT)
+	want.x = clampf(want.x, float(disc.green_min.x) + inset, float(disc.green_max.x) - inset)
+	want.z = clampf(want.z, float(disc.green_min.y) + inset, from.z - 4.0)
+	var along := from.z - want.z
+	var line := want.x
+	var p := clampf(power, 0.3, 0.7)
+	var low := 0.1
+	var high := 1.0
+	var last_p := -1.0
+	var last_run := 0.0
+	var best := 9999.0
 	var best_aim := aim
 	var best_power := power
-	var best := 9999.0
-	var bias := float(disc.bias_ratio)
-	var inset := 0.7
-	var lo_x: float = float(disc.green_min.x) + inset
-	var hi_x: float = float(disc.green_max.x) - inset
-	var lo_z: float = float(disc.green_min.y) + inset
-	var hi_z: float = float(disc.green_max.y) - 0.35
-	for sample in 15:
-		var line := clampf(jack_at.x + (float(sample) - 7.0) * 0.16, lo_x, hi_x)
-		var next := Vector3(line - from.x, 0.0, -along)
-		if next.length() < 0.01:
-			continue
-		next = next.normalized()
-		for step in 8:
-			var p := clampf(0.26 + float(step) * 0.08, 0.2, 0.9)
-			if disc.will_ditch(from, next, p, bias):
-				continue
-			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
-			var on_green: bool = rest.x >= lo_x and rest.x <= hi_x and rest.z >= lo_z and rest.z <= hi_z
-			if not on_green:
-				continue
-			var err := Vector2(rest.x, rest.z).distance_to(Vector2(jack_at.x, jack_at.z))
-			if err < best:
-				best = err
-				best_aim = next
-				best_power = p
-	if best > 9000.0:
-		var safe := Vector3(jack_at.x - from.x, 0.0, -along)
-		if safe.length() > 0.01:
-			best_aim = safe.normalized()
-		best_power = 0.42
+	for _try in 12:
+		var next := Vector3(line - from.x, 0.0, -along).normalized()
+		var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+		var run := from.z - rest.z
+		var err := Vector2(rest.x - want.x, rest.z - want.z).length()
+		if err < best:
+			best = err
+			best_aim = next
+			best_power = p
+		if err < 0.03:
+			break
+		if run < along:
+			low = maxf(low, p)
+		else:
+			high = minf(high, p)
+		line = clampf(line - (rest.x - want.x) * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
+		var step := (along - run) * 0.02
+		if last_p >= 0.0 and absf(run - last_run) > 0.01 and absf(p - last_p) > 0.00001:
+			step = (along - run) * (p - last_p) / (run - last_run)
+		last_p = p
+		last_run = run
+		p += clampf(step, -0.25, 0.25)
+		if p <= low or p >= high:
+			p = (low + high) * 0.5
+	if disc.will_ditch(from, best_aim, best_power, bias):
+		return {"aim": aim, "power": power}
 	return {"aim": best_aim, "power": best_power}
 
 
@@ -518,7 +527,7 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
 		var was: Vector3 = body.global_position
 		body.rest_at(Vector3(next.x, 0.0, next.z))
-		body.slip_from(was, 0.62, 0.20)
+		body.slip_from(was, 0.70, 0.42)
 		body.reset_physics_interpolation()
 
 
@@ -1883,6 +1892,9 @@ func _finish_shot(token: int) -> void:
 		special_fx.rest(thrown, bowl_ditched)
 	settled.append(thrown)
 	throw_index += 1
+	# A special that does its work where it stops is worth a look before the head.
+	var dwell: bool = disc.special in ["freeze", "precision", "phantom"] and not bowl_ditched
+	var was_special: bool = disc.special != ""
 	SpecialBowls.clear(disc)
 	_sync_specials()
 	var respotted := false
@@ -1926,7 +1938,13 @@ func _finish_shot(token: int) -> void:
 	if feel != null:
 		feel.set_roll(0.0)
 	if throws_left > 0:
-		rink.focus_head(jack_pos)
+		rink.focus_head(rest_pos if dwell else jack_pos)
+		if dwell:
+			var seen := _return_token
+			get_tree().create_timer(1.25).timeout.connect(func() -> void:
+				if seen + 1 == _return_token and not disc.shot_in_progress:
+					rink.focus_head(jack_pos)
+			)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
 		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
@@ -1942,7 +1960,7 @@ func _finish_shot(token: int) -> void:
 			return
 		_return_token += 1
 		var return_token := _return_token
-		await get_tree().create_timer(2.2).timeout
+		await get_tree().create_timer(2.9 if was_special else 2.2).timeout
 		if return_token != _return_token or not is_inside_tree() or disc.shot_in_progress:
 			return
 		rink.release_head()

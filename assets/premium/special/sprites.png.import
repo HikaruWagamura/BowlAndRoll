@@ -14,7 +14,7 @@ dest_files=["res://.godot/imported/sprites.png-7cf4cebf6b114f7a32b1b6efbc9f6790.
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.92
 compress/uastc_level=0

@@ -23,8 +23,8 @@ const LOOKS := {
 	"explode": {"tint": Color("#FF5A12"), "core": Color("#FFE08A"), "life": 0.42, "wide": 0.17, "solid": 0.35, "rough": 1.0, "drift": 2.0, "gain": 1.0},
 	"speed": {"tint": Color("#FF4A10"), "core": Color("#FFF0B0"), "life": 0.60, "wide": 0.23, "solid": 0.30, "rough": 0.9, "drift": 4.0, "gain": 1.25},
 	"precision": {"tint": Color("#18C8F0"), "core": Color("#E8FFFF"), "life": 1.10, "wide": 0.055, "solid": 0.15, "rough": 0.05, "drift": 0.0, "gain": 0.95},
-	"phantom": {"tint": Color("#7A2CFF"), "core": Color("#D9B8FF"), "life": 0.95, "wide": 0.20, "solid": 0.30, "rough": 1.1, "drift": 0.6, "gain": 0.85},
-	"magnet": {"tint": Color("#F0A018"), "core": Color("#FFF0B8"), "life": 0.50, "wide": 0.13, "solid": 0.15, "rough": 0.5, "drift": 3.0, "gain": 0.8},
+	"phantom": {"tint": Color("#7A2CFF"), "core": Color("#D9B8FF"), "life": 0.95, "wide": 0.20, "solid": 0.60, "rough": 1.1, "drift": 0.6, "gain": 0.80},
+	"magnet": {"tint": Color("#F08A10"), "core": Color("#FFD070"), "life": 0.42, "wide": 0.085, "solid": 0.75, "rough": 0.5, "drift": 3.0, "gain": 0.9},
 	"freeze": {"tint": Color("#BFEFFF"), "core": Color("#FFFFFF"), "life": 3.40, "wide": 0.19, "solid": 0.75, "rough": 1.0, "drift": 0.0, "gain": 0.62},
 }
 
@@ -264,18 +264,18 @@ func blast(at: Vector3) -> void:
 	var cinders := _flat(SCORCH, on, 1.3, 1.6, 1.9, Color("#FF5A14"), 0.9)
 	cinders.burn = true
 	cinders.fade_out = 0.8
-	for i in 15:
-		var ang := TAU * i / 15.0 + _rng.randf() * 0.4
+	for i in 12:
+		var ang := TAU * i / 12.0 + _rng.randf() * 0.4
 		var out := Vector3(cos(ang), _rng.randf_range(0.25, 1.25), sin(ang)).normalized()
 		_flame(on + Vector3(0, 0.16, 0) + out * 0.15, out * _rng.randf_range(1.6, 3.4), _rng.randf_range(0.55, 0.95), _rng.randf_range(0.42, 0.72))
-	for i in 9:
-		var ang := TAU * i / 9.0 + _rng.randf()
-		var smoke := _put(SMOKE, FACE, on + Vector3(cos(ang) * 0.3, 0.3, sin(ang) * 0.3), 0.7, 1.9, _rng.randf_range(1.0, 1.7), Color(0.30, 0.25, 0.24), Color(0.52, 0.49, 0.50))
+	for i in 6:
+		var ang := TAU * i / 6.0 + _rng.randf()
+		var smoke := _put(SMOKE, FACE, on + Vector3(cos(ang) * 0.3, 0.3, sin(ang) * 0.3), 0.6, 1.5, _rng.randf_range(0.8, 1.3), Color(0.30, 0.25, 0.24), Color(0.52, 0.49, 0.50))
 		smoke.age = -0.10 - _rng.randf() * 0.1
 		smoke.go = Vector3(cos(ang) * 1.1, _rng.randf_range(0.7, 1.5), sin(ang) * 1.1)
 		smoke.drag = 1.6
 		smoke.solid = 0.9
-		smoke.show = 0.55
+		smoke.show = 0.42
 		smoke.heat = 0.35
 		smoke.burn = true
 		smoke.fade_in = 0.12
@@ -348,7 +348,7 @@ func _magnet(at: Vector3) -> void:
 	# Waves close in on the jack, and the last one lands as the bowls arrive.
 	for i in 5:
 		var wave := _flat(PULL if i % 2 == 0 else RING, heart, SpecialBowls.MAGNET_RADIUS * 2.2, 0.35, 0.72, gold, 0.95)
-		wave.age = -0.13 * i
+		wave.age = -0.18 - 0.14 * i
 		wave.slow = -2.0
 		wave.fade_in = 0.35
 		wave.fade_out = 0.12
@@ -358,11 +358,11 @@ func _magnet(at: Vector3) -> void:
 		var ang := _rng.randf() * TAU
 		var far := _rng.randf_range(0.9, SpecialBowls.MAGNET_RADIUS)
 		var filing := _put(STREAK, FLY, heart + Vector3(cos(ang) * far, 0.05 + _rng.randf() * 0.12, sin(ang) * far), 0.045, 0.03, 0.55, gold)
-		filing.age = -_rng.randf() * 0.45
+		filing.age = -0.25 - _rng.randf() * 0.5
 		filing.go = -Vector3(cos(ang), 0, sin(ang)) * (far - 0.25) / 0.55
 		filing.long = 4.0
 		filing.fade_in = 0.2
-	_later(0.80, func() -> void:
+	_later(1.10, func() -> void:
 		_put(STAR, FACE, heart + Vector3(0, 0.15, 0), 1.6, 0.6, 0.30, Color("#FFE8A0"))
 		_flat(SHOCK, heart, 0.2, 2.2, 0.5, gold, 0.9)
 		_shake(1)
@@ -376,7 +376,7 @@ func _arc(a: Vector3, b: Vector3, tint: Color) -> void:
 		return
 	for k in 5:
 		var bolt := _put(ARC, FLY, a.lerp(b, 0.5) + Vector3(0, 0.14, 0), 0.42, 0.28, 0.13, tint)
-		bolt.age = -0.14 * k
+		bolt.age = -0.15 * k
 		bolt.go = gap.normalized() * 0.001
 		bolt.long = -far
 
@@ -404,7 +404,7 @@ func _freeze(body: Node3D, at: Vector3) -> void:
 		mist.fade_in = 0.15
 	for i in 14:
 		var ang := _rng.randf() * TAU
-		var flake := _put(FLAKE, FACE, at + Vector3(cos(ang) * 0.3, 0.2, sin(ang) * 0.3), 0.07, 0.05, _rng.randf_range(0.9, 1.7), Color("#E8FAFF"))
+		var flake := _put(FLAKE, FACE, at + Vector3(cos(ang) * 0.3, 0.2, sin(ang) * 0.3), 0.09, 0.05, _rng.randf_range(0.9, 1.7), Color("#E8FAFF"))
 		flake.go = Vector3(cos(ang) * 0.8, _rng.randf_range(0.7, 1.7), sin(ang) * 0.8)
 		flake.fall = 1.5
 		flake.drag = 1.3
@@ -749,6 +749,7 @@ static func tell(body, charge: float) -> void:
 	var skin := _skin_of(body)
 	if skin != null and skin.material_override is ShaderMaterial:
 		skin.material_override.set_shader_parameter("charge", charge)
+		skin.material_override.set_shader_parameter("hand", 1.0 if cos(skin.get_parent().rotation.y) < 0.0 else -1.0)
 
 
 func _dress_trail() -> void:

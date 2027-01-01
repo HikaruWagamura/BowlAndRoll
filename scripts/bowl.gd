@@ -170,6 +170,7 @@ static func apply_special_finish(holder: Node3D, ident: String) -> void:
 		mat.set_shader_parameter("relief_tex", maps[1])
 		mat.set_shader_parameter("glow", look.get("emit", Color.WHITE))
 		mat.set_shader_parameter("beat", float(look.get("beat", 0.5)))
+		mat.set_shader_parameter("hand", 1.0 if cos(holder.rotation.y) < 0.0 else -1.0)
 		mi.material_override = mat
 
 

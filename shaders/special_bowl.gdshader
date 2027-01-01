@@ -11,7 +11,9 @@ uniform vec3 glow : source_color = vec3(1.0, 0.5, 0.1);
 // 0 is spent, 1 is at rest, 2 is at full tilt.
 uniform float charge = 1.0;
 uniform float beat = 2.0;
-uniform float turn = 0.0;
+uniform float turn = 0.25;
+// Which way round the bowl is carried, so the medal is never upside down.
+uniform float hand = 1.0;
 uniform vec3 pole_axis = vec3(1.0, 0.0, 0.0);
 uniform vec3 mesh_center = vec3(0.0);
 uniform float pole_half = 1.0;
@@ -42,7 +44,7 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(obj_n);
-	vec3 pole = normalize(pole_axis);
+	vec3 pole = normalize(pole_axis) * hand;
 	vec3 rel = obj_pos - mesh_center;
 	float along_n = dot(rel, pole) / max(pole_half, 0.001);
 	vec3 radial = rel - pole * (along_n * pole_half);
@@ -53,12 +55,11 @@ void fragment() {
 	// The join in the angle would pick the smallest copy of the picture, so
 	// the slopes come from whichever side of the join is calm.
 	float other = fract(round_it + 0.5);
-	vec2 sx = vec2(dFdx(round_it), dFdx(along_n) * -0.5);
-	vec2 sy = vec2(dFdy(round_it), dFdy(along_n) * -0.5);
-	if (fwidth(other) < fwidth(round_it)) {
-		sx.x = dFdx(other);
-		sy.x = dFdy(other);
-	}
+	vec2 near_side = vec2(dFdx(round_it), dFdy(round_it));
+	vec2 far_side = vec2(dFdx(other), dFdy(other));
+	vec2 calm = dot(abs(far_side), vec2(1.0)) < dot(abs(near_side), vec2(1.0)) ? far_side : near_side;
+	vec2 sx = vec2(calm.x, dFdx(along_n) * -0.5);
+	vec2 sy = vec2(calm.y, dFdy(along_n) * -0.5);
 	vec2 uv = vec2(round_it + turn, 0.5 - along_n * 0.5);
 	vec3 tu = normalize(cross(pole, radial));
 	vec3 tv = -pole;
@@ -71,9 +72,9 @@ void fragment() {
 	vec2 face_uv = vec2(0.25 + flat_uv.x * 0.0939, 0.5 + flat_uv.y * 0.3189);
 	vec4 skin = textureGrad(skin_tex, uv, sx, sy);
 	vec3 relief = textureGrad(relief_tex, uv, sx, sy).rgb;
+	vec2 fx = dFdx(flat_uv) * vec2(0.0939, 0.3189);
+	vec2 fy = dFdy(flat_uv) * vec2(0.0939, 0.3189);
 	if (cap > 0.0) {
-		vec2 fx = dFdx(flat_uv) * vec2(0.0939, 0.3189);
-		vec2 fy = dFdy(flat_uv) * vec2(0.0939, 0.3189);
 		skin = mix(skin, textureGrad(skin_tex, face_uv, fx, fy), medal);
 		relief = mix(relief, textureGrad(relief_tex, face_uv, fx, fy).rgb, medal);
 		tu = normalize(mix(tu, bitv, medal));
@@ -94,17 +95,18 @@ void fragment() {
 	float skim = pow(1.0 - clamp(dot(smooth_n, eye), 0.0, 1.0), 4.0);
 	float key = smoothstep(0.955, 0.974, dot(r, normalize(vec3(-0.42, 0.86, 0.30))));
 	float strip = smoothstep(0.984, 0.992, dot(r, normalize(vec3(0.58, 0.78, 0.22))));
-	vec3 paint = skin.rgb * (1.0 - crease);
-	vec3 lacquer = mix(grounds(r), vec3(0.6, 0.66, 0.85), dress * 0.6) * (0.03 + 0.42 * skim) + vec3(1.0, 0.95, 0.86) * (key * 0.34 + strip * 0.22);
+	// A spent bowl goes dark where it used to glow.
+	vec3 paint = skin.rgb * (1.0 - crease) * mix(1.0, 0.16, lit * clamp(1.0 - charge, 0.0, 1.0));
+	vec3 lacquer = mix(grounds(r), vec3(0.6, 0.66, 0.85), dress * 0.6) * (0.022 + 0.30 * skim) + vec3(1.0, 0.95, 0.86) * (key * 0.34 + strip * 0.22);
 	float high = rm.y * 0.5 + 0.5;
 	float lamp = smoothstep(0.74, 0.97, dot(rm, normalize(vec3(-0.36, 0.86, 0.36))));
 	float side_lamp = smoothstep(0.84, 0.98, dot(rm, normalize(vec3(0.62, 0.44, 0.60))));
-	vec3 shine = paint * (mix(0.16, 1.05, smoothstep(0.22, 0.80, high)) + side_lamp * 0.7) + vec3(1.0, 0.92, 0.74) * lamp * 1.1;
-	coat = mix(lacquer * (1.0 - crease), shine * 1.15, metal);
+	vec3 shine = paint * (mix(0.12, 0.92, smoothstep(0.24, 0.86, high)) + side_lamp * 0.55) + vec3(1.0, 0.84, 0.52) * lamp * 0.62;
+	coat = mix(lacquer * (1.0 - crease), shine, metal);
 	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint * (1.0 - dress);
 	float pulse = 0.86 + 0.14 * sin(TIME * beat * TAU + along_n * 3.0 + round_it * TAU);
 	float rim = pow(1.0 - clamp(dot(smooth_n, eye), 0.0, 1.0), 2.6);
-	ALBEDO = mix(paint, paint * 0.34, metal);
+	ALBEDO = mix(paint, paint * 0.30, metal);
 	EMISSION = mix(glow, skin.rgb, 0.55) * lit * lit * pulse * charge * 0.85 + glow * rim * max(charge - 1.0, 0.0) * 0.55 + shine * metal * 0.16;
 	ROUGHNESS = mix(0.30, 0.22, metal);
 	METALLIC = 0.0;
