@@ -6,6 +6,7 @@ const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
 const PINS_SCENE := preload("res://scenes/Pins.tscn")
+const GOLF_SCENE := preload("res://scenes/Golf.tscn")
 const RANGE_SCENE := preload("res://scenes/Range.tscn")
 const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
@@ -168,6 +169,8 @@ func _play(setup: Dictionary) -> void:
 	var packed: PackedScene = CROKINOLE_SCENE
 	if rink_name == "pins":
 		packed = PINS_SCENE
+	elif rink_name == "golf":
+		packed = GOLF_SCENE
 	elif rink_name == "range":
 		packed = RANGE_SCENE
 	elif rink_name == "crazy":

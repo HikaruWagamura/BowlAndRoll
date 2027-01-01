@@ -31,7 +31,7 @@ func build() -> void:
 	y += small + 10.0
 	var ways := _card(14, y, 176, small, "Range", "Five bowls, gold zones", menu._launch_range.bind("games"), _best(menu.profile.best_range))
 	Kit.art(ways, Kit.tex("tiles/g_range.webp"), 0, 0, 168, ways.size.y / Kit.S, "cover")
-	var golf := _card(200, y, 176, small, "Crazy Bowls", "Mini golf with bowls", _crazy, "Coming next")
+	var golf := _card(200, y, 176, small, "Crazy Bowls", "Mini golf with bowls", menu._launch_golf, "First hole")
 	Kit.art(golf, Kit.tex("tiles/g_crazy.webp"), 0, 0, 168, golf.size.y / Kit.S, "cover")
 
 
@@ -39,11 +39,6 @@ func _lawn() -> void:
 	menu._tap()
 	menu.rink = "lawn"
 	menu._open_setup("classic")
-
-
-func _crazy() -> void:
-	menu._tap()
-	menu._toast("Crazy Bowls is being built. It is next.")
 
 
 func _best(score: int) -> String:

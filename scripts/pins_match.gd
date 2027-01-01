@@ -68,6 +68,8 @@ var _paints := {}
 var _in_trough := false
 var _in_pit := false
 var _pit_time := 0.0
+var _turned := 0.0
+var _heading := Vector3.FORWARD
 
 
 static func rack_rows(n: int) -> int:
@@ -434,7 +436,7 @@ func _process(delta: float) -> void:
 	if not rolling and not over:
 		_show_aim()
 	if look.visible:
-		_turn_look()
+		_turn_look(delta)
 	var pace := clampf(ball.linear_velocity.length() / 14.0, 0.0, 1.0) if rolling else 0.0
 	feel.set_roll(0.0 if _in_trough or _in_pit else pace)
 	feel.set_slide(pace if _in_trough and not _in_pit else 0.0)
@@ -461,11 +463,16 @@ func _show_aim() -> void:
 	dash.lay(path, 0.5, 8.5, 0.05, 0.30, 0.012, 5.2)
 
 
-func _turn_look() -> void:
+func _turn_look(delta: float) -> void:
 	look.position = ball.position - Vector3(0, R, 0)
-	if rolling:
-		var v := ball.linear_velocity
-		look.travel = Vector3(v.x, 0, v.z)
+	var v := Vector3(ball.linear_velocity.x, 0.0, ball.linear_velocity.z) if rolling else Vector3.ZERO
+	if v.length() > 0.05:
+		_turned = fposmod(_turned + v.length() * delta / R, TAU)
+		_heading = v
+	elif not rolling:
+		_heading = Vector3.FORWARD
+	look.roll_basis = BowlScript.running_basis(_turned, _heading)
+	look.present(v.length())
 
 
 func _move_camera(delta: float) -> void:

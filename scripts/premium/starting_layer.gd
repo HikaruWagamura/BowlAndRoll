@@ -31,6 +31,10 @@ func build() -> void:
 		title = "Pins"
 		sub = "Seven ends, one bowl at each"
 		hall(low - 26.0)
+	elif rink == "golf":
+		title = "Crazy Bowls"
+		sub = "Mini golf with bowls"
+		Kit.art(self, Kit.tex("tiles/g_crazy.webp"), 0, 0, W, low + 40.0, "cover")
 	elif rink == "range" or solo:
 		title = "Range" if rink == "range" else "Solo ends"
 		sub = "Five bowls at the gold zones" if rink == "range" else "One bowl to win the end"

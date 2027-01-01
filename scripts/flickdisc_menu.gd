@@ -3053,6 +3053,11 @@ func _launch_pins() -> void:
 	_emit_play({"rink": "pins", "back": "games"})
 
 
+func _launch_golf() -> void:
+	_tap()
+	_emit_play({"rink": "golf", "back": "games"})
+
+
 func _launch_range(back: String = "home") -> void:
 	_tap()
 	_emit_play({
