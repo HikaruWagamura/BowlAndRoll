@@ -24,13 +24,15 @@ void fragment() {
 	float w = max(fwidth(t) * 0.8, 0.002);
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 	float sheen = pow(1.0 - clamp(dot(normalize(wn), eye), 0.0, 1.0), 2.0);
-	vec3 deep = paint * 0.62;
+	vec3 deep = paint * mix(vec3(0.60), paint, 0.28);
 	vec3 cream = vec3(0.84, 0.82, 0.79);
 	vec3 c = mix(paint * 1.0 + 0.05, cream, past(bull - 0.05, t, w));
 	c = mix(c, deep, past(bull, t, w));
 	c = mix(c, cream * 0.96, past(0.56, t, w));
 	c = mix(c, deep, past(0.64, t, w));
 	c += vec3(0.10, 0.11, 0.14) * sheen;
+	// The floodlights catch one side of it more than the other.
+	c *= 1.0 + 0.20 * t * cos(UV.y * 6.28318 + 2.3);
 	// The light that runs round the edge.
 	float run = 0.5 + 0.5 * sin(UV.y * 6.28318 * 3.0 - TIME * 2.6);
 	float beam = mix(0.85, 1.0 + run * 0.9, chase);

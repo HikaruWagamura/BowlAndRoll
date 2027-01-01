@@ -363,7 +363,7 @@ func _finish_shot(token: int) -> void:
 	if gold > 0:
 		green.light_up(int(scored["index"]))
 		fx.score_burst(seen, scored["color"], big)
-		hud.pop("+%s" % hud.Kit.thousands(gold), "Bullseye!" if bool(scored["bull"]) else str(scored["label"]), "gold")
+		hud.pop("+%s" % hud.Kit.thousands(gold), extra if extra != "" else str(scored["label"]), "gold")
 		feel.special("range_big" if gold >= 400 else "range_hit", 0.0)
 		feel._vibrate(70 if gold >= 400 else 35)
 		green.cheer(0.35 + big * 0.65, 1.6 + big)

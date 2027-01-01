@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 	var here: bool = green != null and is_instance_valid(green)
 	var ready: bool = here and green.chase and not green.flying() and not rolling and _end == null
 	ui.power_track.modulate.a = move_toward(ui.power_track.modulate.a, 1.0 if ready else 0.0, delta * 6.0)
-	ui.skin._card.visible = here and not green.flying() and _end == null
+	ui.skin._card.visible = here and not green.flying() and not rolling and _end == null
 	_signs.queue_redraw()
 
 
@@ -244,7 +244,7 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 	var number := Kit.text(col, "0", 0, y + 24.0, 390, 92, 80, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(number)
 	var under := "%s up on your last best" % Kit.thousands(total - old_best) if record and old_best > 0 else ("Your first score on the board" if record else "Your best is %s" % Kit.thousands(old_best))
-	Kit.text(col, under, 0, y + 116.0, 390, 22, 15, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(col, under, 0, y + 122.0, 390, 22, 15, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	y += 156.0
 	var box := rows.size() * row_h + 20.0
 	Kit.plate(col, "card", 14, y, 362, box)

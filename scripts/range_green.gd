@@ -240,8 +240,8 @@ func _move_lens(delta: float) -> void:
 	var response := 4.6
 	if not chase:
 		goal_pos = Vector3(0.0, 62.0, FAR_Z * 0.24)
-		goal_look = Vector3(0.0, 0.0, FAR_Z * 0.485)
-		goal_fov = 64.0
+		goal_look = Vector3(0.0, 0.0, FAR_Z * 0.465)
+		goal_fov = 69.0
 		response = 4.0
 	elif _head_hold:
 		var h := Layout.lift(_head.z)
@@ -303,10 +303,10 @@ func _build_sky() -> void:
 	var sky := Sky.new()
 	var paint := ProceduralSkyMaterial.new()
 	paint.sky_top_color = Color("#060B2A")
-	paint.sky_horizon_color = Color("#2A2C86")
+	paint.sky_horizon_color = Color("#232A74")
 	paint.sky_curve = 0.20
 	paint.ground_bottom_color = Color("#070C26")
-	paint.ground_horizon_color = Color("#2A2C86")
+	paint.ground_horizon_color = Color("#232A74")
 	paint.sun_angle_max = 0.0
 	sky.sky_material = paint
 	env.sky = sky
@@ -544,7 +544,7 @@ func _build_far_end() -> void:
 	for r in ROWS + 2:
 		_slab(Vector3(0.0, base + 1.0 + float(r) * RISE, FAR_Z - 0.8 - float(r) * DEEP), Vector3(wall * 2.0 + 8.0, RISE, DEEP), Color("#101A42"))
 	# The sky glows a little over the far stand, as it does over any ground.
-	_light.set_color(_lit(Color("#5A48FF"), 0.55))
+	_light.set_color(_lit(Color("#5A48FF"), 0.34))
 	for i in SPOKES:
 		for k in [-1, i, i + 1]:
 			var a := TAU * float(k) / SPOKES
@@ -696,7 +696,7 @@ func _build_target(index: int) -> void:
 	add_child(holder)
 	var paint := ShaderMaterial.new()
 	paint.shader = TARGET
-	paint.set_shader_parameter("paint", tint)
+	paint.set_shader_parameter("paint", Color("#F58F0A") if str(target["kind"]) == "super" else tint)
 	paint.set_shader_parameter("bull", Layout.BULL if int(target["gold"]) > 0 else 0.34)
 	paint.set_shader_parameter("chase", 1.0 if absf(float(target["gold"])) >= 400.0 else 0.35)
 	var face := _mesh(_sheet(shape, radius, at, [[0.0, 0.034, 0.0], [0.34, 0.034, 0.34], [0.80, 0.036, 0.80], [0.90, 0.050, 0.90], [0.94, 0.105, 0.94], [0.99, 0.085, 0.985], [1.03, 0.0, 1.0]]), paint)
