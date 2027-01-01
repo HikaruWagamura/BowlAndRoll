@@ -1,0 +1,42 @@
+# Scratch: runs the game and photographs it. Ships nothing.
+name: Soft roll check
+on:
+  push:
+    branches: [claude/soft-roll-check]
+permissions:
+  contents: read
+jobs:
+  run:
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [matchshot, premiumshot, crazytest, tests]
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq xvfb imagemagick libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
+      - shell: bash
+        run: |
+          set +e
+          mkdir -p /opt/cursor/artifacts /tmp/premium-shots/small
+          sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:9/ws#' scripts/live_net.gd
+          godot --headless --path . --import > import.log 2>&1
+          grep -nE "SCRIPT ERROR|Parse Error|SHADER" import.log | head
+          G="xvfb-run -a -s '-screen 0 1600x2400x24' godot --path . --audio-driver Dummy --rendering-driver opengl3"
+          W="${{ matrix.what }}"
+          if [ "$W" = tests ]; then
+            for t in menutest bowltest endtest; do
+              s=""; [ $t = menutest ] || s="res://scenes/Lawn.tscn"
+              eval timeout 240 $G $s -- --$t > $t.log 2>&1; echo "RESULT $t exit $?"; grep -E "SCRIPT ERROR|TEST|FAIL" $t.log | head -30
+            done
+            timeout 120 godot --headless --path . --script res://scripts/sfx_check.gd -- --menutest 2>&1 | grep -E "SFXCHECK|SCRIPT ERROR"; echo "RESULT sfx exit ${PIPESTATUS[0]}"
+          else
+            [ "$W" = crazytest ] && G="$G --resolution 720x1560"
+            eval timeout 900 $G -- --$W > run.log 2>&1; echo "RESULT $W exit $?"
+            grep -E "SCRIPT ERROR|SHADER ERROR|FAIL|PASS|CRAZY|faults|not ok" run.log | head -40
+            [ "$W" = crazytest ] && for f in /opt/cursor/artifacts/crazy*.png; do convert $f -resize 540x -quality 88 /tmp/premium-shots/small/$(basename $f .png).jpg; done
+            for f in /tmp/premium-shots/small/*.jpg; do echo; echo "PIC $(basename $f) $(base64 -w0 $f)"; done
+          fi
