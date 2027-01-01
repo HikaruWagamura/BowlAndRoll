@@ -17,6 +17,7 @@ const REACH := 80.0
 ## Stop inside this much of a target and it pays double.
 const BULL := 0.34
 const JACK_PAY := 100
+const POST := 0.25
 ## Stop just off a target and you still get a little.
 const CLOSE := 1.5
 const CLOSE_PAY := 25
@@ -182,4 +183,14 @@ static func through(gate: Dictionary, from: Vector3, to: Vector3) -> bool:
 	if (from.z - at.z) * (to.z - at.z) > 0.0 or is_equal_approx(from.z, to.z):
 		return false
 	var x := lerpf(from.x, to.x, (at.z - from.z) / (to.z - from.z))
-	return absf(x - at.x) <= float(gate["half"])
+	return absf(x - at.x) < float(gate["half"]) - POST
+
+
+## The gates stand on real posts. Clip one and the bowl comes off it.
+static func posts(course: Dictionary) -> Array:
+	var out: Array = []
+	for gate in course.get("gates", []):
+		for side in [-1.0, 1.0]:
+			var at: Vector3 = gate["pos"]
+			out.append({"pos": Vector3(at.x + side * float(gate["half"]), 0.0, at.z), "radius": POST})
+	return out
