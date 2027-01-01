@@ -124,28 +124,18 @@ func _stills() -> void:
 	game._on_camera()
 	await get_tree().create_timer(2.0).timeout
 	await _count("range now")
-	# A real pull with a finger, five different lengths.
-	for px in [60.0, 110.0, 160.0, 220.0, 300.0]:
-		var at: Vector2 = game.green.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))
-		_touch(true, at)
-		await get_tree().process_frame
-		for i in 10:
-			# The held button is a real one on a phone; here it is set by hand.
-			game.gesture._apply_direct(at + Vector2(px * 0.12, px) * float(i + 1) / 10.0)
-			await get_tree().process_frame
-		await get_tree().create_timer(0.3).timeout
-		if px == 220.0:
-			await _snap("b_finger")
-		print("FILM finger %d px -> power %.2f reach %.1f phase %s at %s" % [int(px), game.gesture.direct_power, game.disc.reach_for(game.gesture.direct_power), game.gesture.phase, at])
-		_touch(false, at + Vector2(px * 0.12, px))
-		await get_tree().process_frame
-		print("FILM let go, rolling %s" % game.disc.shot_in_progress)
-		while game.disc.shot_in_progress:
-			await get_tree().process_frame
-		await get_tree().create_timer(0.35).timeout
-		print("FILM stopped %s %s" % [game.disc.global_position, str(game.card[-1]["label"])])
-		await _snap("c_rest%d" % int(px))
-		await get_tree().create_timer(3.6).timeout
+	var post: Dictionary = game.disc.tree_spots[0]
+	_send(game, Vector3(0, 0, -1), 0.5)
+	await get_tree().physics_frame
+	game.disc.global_position = post["pos"] + Vector3(0.16, 0.0, 5.0)
+	game.disc.velocity = Vector3(0, 0, -9.0)
+	game.disc.bias_ratio = 0.0
+	var least := 99.0
+	while game.disc.shot_in_progress:
+		await get_tree().physics_frame
+		least = minf(least, Vector2(game.disc.global_position.x - post["pos"].x, game.disc.global_position.z - post["pos"].z).length())
+	print("FILM post: nearest %.2f, clipped %d, passed %s, rest %s from %s" % [least, game._clipped.size(), str(game._passed), game.disc.global_position, post["pos"]])
+	await get_tree().create_timer(3.6).timeout
 	await _snap("d_finish")
 	game.hud.home.emit()
 	await get_tree().create_timer(1.2).timeout
