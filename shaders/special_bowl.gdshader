@@ -4,9 +4,9 @@ shader_type spatial;
 render_mode cull_back;
 
 // rgb is the paint. a is how much that spot glows, from 0.2 (none) to 1.
-uniform sampler2D skin_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D skin_tex : source_color, filter_linear_mipmap, repeat_enable;
 // rg is the lean of the surface, b is where it is metal.
-uniform sampler2D relief_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D relief_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 glow : source_color = vec3(1.0, 0.5, 0.1);
 // 0 is spent, 1 is at rest, 2 is at full tilt.
 uniform float charge = 1.0;
@@ -52,17 +52,11 @@ void fragment() {
 	vec3 tanv = normalize(cross(up, pole));
 	vec3 bitv = cross(pole, tanv);
 	float round_it = atan(dot(radial, bitv), dot(radial, tanv)) / TAU + 0.5;
-	// The join in the angle would pick the smallest copy of the picture, so
-	// the slopes come from whichever side of the join is calm.
-	float other = fract(round_it + 0.5);
-	vec2 near_side = vec2(dFdx(round_it), dFdy(round_it));
-	vec2 far_side = vec2(dFdx(other), dFdy(other));
-	bool past = dot(abs(far_side), vec2(1.0)) < dot(abs(near_side), vec2(1.0));
-	vec2 calm = past ? far_side : near_side;
-	float whole_turn = past ? other - 0.5 : round_it;
-	vec2 sx = vec2(calm.x, dFdx(along_n) * -0.5);
-	vec2 sy = vec2(calm.y, dFdy(along_n) * -0.5);
-	vec2 uv = vec2(whole_turn + turn, 0.5 - along_n * 0.5);
+	// Measured from both sides, so each half of the bowl is read well away from
+	// the join in the angle and no line shows.
+	float other = fract(round_it + 0.5) - 0.5;
+	float down = 0.5 - along_n * 0.5;
+	bool front = abs(round_it - 0.5) < 0.25;
 	vec3 tu = normalize(cross(pole, radial));
 	vec3 tv = -pole;
 	// The ends wear the same medal as the sides, only larger.
@@ -72,13 +66,17 @@ void fragment() {
 	float aim = along_n > 0.0 ? 1.0 : -1.0;
 	vec2 flat_uv = vec2(dot(radial, bitv), dot(radial, tanv) * aim) / max(pole_half, 0.001) / 0.60;
 	vec2 face_uv = vec2(0.25 + flat_uv.x * 0.0939, 0.5 + flat_uv.y * 0.3189);
-	vec4 skin = textureGrad(skin_tex, uv, sx, sy);
-	vec3 relief = textureGrad(relief_tex, uv, sx, sy).rgb;
-	vec2 fx = dFdx(flat_uv) * vec2(0.0939, 0.3189);
-	vec2 fy = dFdy(flat_uv) * vec2(0.0939, 0.3189);
+	vec4 skin_a = texture(skin_tex, vec2(round_it + turn, down));
+	vec4 skin_b = texture(skin_tex, vec2(other + turn, down));
+	vec3 relief_a = texture(relief_tex, vec2(round_it + turn, down)).rgb;
+	vec3 relief_b = texture(relief_tex, vec2(other + turn, down)).rgb;
+	vec4 skin_c = texture(skin_tex, face_uv);
+	vec3 relief_c = texture(relief_tex, face_uv).rgb;
+	vec4 skin = front ? skin_a : skin_b;
+	vec3 relief = front ? relief_a : relief_b;
 	if (cap > 0.0) {
-		skin = mix(skin, textureGrad(skin_tex, face_uv, fx, fy), medal);
-		relief = mix(relief, textureGrad(relief_tex, face_uv, fx, fy).rgb, medal);
+		skin = mix(skin, skin_c, medal);
+		relief = mix(relief, relief_c, medal);
 		tu = normalize(mix(tu, bitv, medal));
 		tv = normalize(mix(tv, tanv * aim, medal));
 	}

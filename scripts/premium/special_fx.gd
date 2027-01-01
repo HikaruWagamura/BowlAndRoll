@@ -261,12 +261,13 @@ func blast(at: Vector3) -> void:
 	scorch.solid = 1.0
 	scorch.heat = 0.0
 	scorch.fade_out = 0.45
-	var cinders := _flat(SCORCH, on, 1.5, 1.7, 1.0, Color("#FFA638"), 0.95)
-	cinders.burn = true
-	cinders.tint_b = Color("#E8430A")
-	cinders.heat = 1.4
-	cinders.solid = 0.35
-	cinders.fade_out = 0.7
+	_flat(GLOW, on, 2.4, 1.9, 1.1, Color("#FF7A18"), 0.8).fade_out = 1.0
+	for i in 18:
+		var far := sqrt(_rng.randf()) * 0.95
+		var way := _rng.randf() * TAU
+		var coal := _flat(EMBER, on + Vector3(cos(way) * far, 0.0, sin(way) * far), 0.20, 0.10, _rng.randf_range(1.0, 2.6), Color("#FF9A30"), 1.0)
+		coal.tint_b = Color("#E03A06")
+		coal.fade_in = 0.08
 	for i in 12:
 		var ang := TAU * i / 12.0 + _rng.randf() * 0.4
 		var out := Vector3(cos(ang), _rng.randf_range(0.25, 1.25), sin(ang)).normalized()
@@ -693,7 +694,8 @@ func _smoke(at: Vector3, size: float, show: float) -> void:
 func _wisp(at: Vector3) -> void:
 	var bit := _put(WISP, FACE, at + Vector3(_rng.randf_range(-0.16, 0.16), _rng.randf_range(-0.08, 0.14), 0.05), 0.34, 0.85, _rng.randf_range(0.7, 1.2), Color("#A468FF"), Color("#4A12B8"))
 	bit.go = Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(0.2, 0.55), 0.0)
-	bit.solid = 0.35
+	bit.solid = 0.5
+	bit.heat = 0.25
 	bit.burn = true
 	bit.fade_in = 0.2
 	bit.turn = _rng.randf_range(-0.7, 0.7)
