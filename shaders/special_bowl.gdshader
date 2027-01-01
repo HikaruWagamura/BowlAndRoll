@@ -57,10 +57,12 @@ void fragment() {
 	float other = fract(round_it + 0.5);
 	vec2 near_side = vec2(dFdx(round_it), dFdy(round_it));
 	vec2 far_side = vec2(dFdx(other), dFdy(other));
-	vec2 calm = dot(abs(far_side), vec2(1.0)) < dot(abs(near_side), vec2(1.0)) ? far_side : near_side;
+	bool past = dot(abs(far_side), vec2(1.0)) < dot(abs(near_side), vec2(1.0));
+	vec2 calm = past ? far_side : near_side;
+	float whole_turn = past ? other - 0.5 : round_it;
 	vec2 sx = vec2(calm.x, dFdx(along_n) * -0.5);
 	vec2 sy = vec2(calm.y, dFdy(along_n) * -0.5);
-	vec2 uv = vec2(round_it + turn, 0.5 - along_n * 0.5);
+	vec2 uv = vec2(whole_turn + turn, 0.5 - along_n * 0.5);
 	vec3 tu = normalize(cross(pole, radial));
 	vec3 tv = -pole;
 	// The ends wear the same medal as the sides, only larger.

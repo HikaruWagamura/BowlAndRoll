@@ -506,9 +506,14 @@ func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 		p += clampf(step, -0.25, 0.25)
 		if p <= low or p >= high:
 			p = (low + high) * 0.5
-	if disc.will_ditch(from, best_aim, best_power, bias):
-		return {"aim": aim, "power": power}
-	return {"aim": best_aim, "power": best_power}
+	# A very wide bowl at a long jack may have to start off the green. Bring the
+	# line in until it stays on.
+	var straight := Vector3(want.x - from.x, 0.0, -along).normalized()
+	for share in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
+		var safe := best_aim.lerp(straight, share).normalized()
+		if not disc.will_ditch(from, safe, best_power, bias):
+			return {"aim": safe, "power": best_power}
+	return {"aim": aim, "power": power}
 
 
 func _pull_magnet(rest_pos: Vector3) -> void:
