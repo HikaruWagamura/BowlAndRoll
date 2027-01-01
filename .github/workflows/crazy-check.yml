@@ -1,0 +1,53 @@
+# Scratch: plays and photographs Crazy Bowls. Ships nothing.
+name: Crazy check
+on:
+  push:
+    branches: [claude/crazy-bowls-check]
+permissions:
+  contents: read
+jobs:
+  run:
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [rules, film1, film2, film3]
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
+      - shell: bash
+        run: |
+          set +e
+          sed -i 's#wss://bowl-roll-club.fly.dev/ws#ws://127.0.0.1:9/ws#' scripts/live_net.gd
+          sed -i 's#^window/size/mode=.*##' project.godot
+          godot --headless --path . --import > import.log 2>&1
+          W="${{ matrix.what }}"
+          ( while sleep 4; do grep -qE "SCRIPT ERROR|Parse Error" run.log 2>/dev/null && sleep 6 && pkill -f -- "--crazy=" ; done ) &
+          timeout 1300 xvfb-run -a -s "-screen 0 720x1560x24" godot --path . --fixed-fps 30 --resolution 720x1560 --audio-driver Dummy --rendering-driver opengl3 -- --crazy=$W > run.log 2>&1
+          echo "RESULT $W exit $?"
+          grep -hE -A3 "SCRIPT ERROR|Parse Error|SHADER ERROR|^CRAZY|^ERROR: [^U]" run.log | grep -v fontconfig | head -90
+          cd /tmp/crazy || exit 1
+          case "$W" in film*) ffmpeg -loglevel error -y -framerate 30 -i f%04d.jpg -c:v libx264 -crf 21 -preset medium -pix_fmt yuv420p -movflags +faststart $W.mp4; rm -f f*.jpg;; esac
+          for f in *; do echo; echo "PIC $f $(base64 -w0 $f)"; done
+  regress:
+    name: regress-${{ matrix.what }}
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [matchshot, premiumshot]
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
+      - shell: bash
+        run: |
+          set +e
+          godot --headless --path . --import > import.log 2>&1
+          timeout 850 xvfb-run -a -s "-screen 0 1600x2400x24" godot --path . --audio-driver Dummy --rendering-driver opengl3 -- --${{ matrix.what }} > run.log 2>&1
+          echo "RESULT ${{ matrix.what }} exit $?"
+          grep -E "SCRIPT ERROR|PASS|FAIL|faults" run.log
