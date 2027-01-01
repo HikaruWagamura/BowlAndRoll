@@ -1,10 +1,10 @@
 {
-  "version": "1.5.102",
-  "version_code": 111,
+  "version": "1.5.103",
+  "version_code": 112,
   "min_apk": 61,
-  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.102.pck",
-  "pck_sha256": "9b6134d35f02935b309213ba7be9136c2ece59b7a3d84573f1ca0c6d2917505a",
-  "notes": "New menus, weekly league, match look, and one aiming guide.",
+  "pck_url": "https://bowl-roll-club.fly.dev/packs/BowlAndRoll-1.5.103.pck",
+  "pck_sha256": "549b48e0d2f7ce89e54d36efbf0b8b3ec40e0d04b61357c712f164655831a857",
+  "notes": "Smoother menus and lawn. Live games keep the first shot and share the wind.",
   "binary_fingerprint": "bb1badd045b6b1838cad452e38f5b1a98211108a7ac56b602498a2ed1d79f1d6",
   "binary_version": "1.5.57",
   "binary_version_code": 66
