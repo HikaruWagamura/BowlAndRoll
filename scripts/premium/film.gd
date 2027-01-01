@@ -163,6 +163,10 @@ func _find(game, name: String, skip := 0) -> Dictionary:
 
 
 func _stills() -> void:
+	var lawn = await _lawn_up([[1, Vector3(0.35, 0, 0.45)], [0, Vector3(-1.1, 0, 0.9)]])
+	await _count("LAWN")
+	main._leave()
+	await get_tree().create_timer(0.5).timeout
 	var game = await _range_up()
 	game.round_seed = 5
 	for i in 4:
@@ -174,6 +178,17 @@ func _stills() -> void:
 	await _snap("b_ready")
 	var rs := RenderingServer
 	print("FILM draws %d prims %d" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	await _count("all")
+	var hide := {"ui": game.ui, "disc": game.disc, "bank": game.green._bank, "dash": game.dash, "green": game.green, "fx": game.fx}
+	for k in hide:
+		hide[k].visible = false
+		await _count("no " + k)
+		hide[k].visible = true
+	for row in game.jacks:
+		row[0].visible = false
+	await _count("no jacks")
+	for row in game.jacks:
+		row[0].visible = true
 	game._on_camera()
 	await get_tree().create_timer(1.8).timeout
 	await _snap("c_over")
@@ -221,3 +236,11 @@ func _stills() -> void:
 	game._on_next()
 	await get_tree().create_timer(1.6).timeout
 	await _snap("g_ready_short")
+
+
+func _count(tag: String) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var rs := RenderingServer
+	print("FILM count %s draws %d prims %d" % [tag, rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
