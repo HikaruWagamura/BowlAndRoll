@@ -9,6 +9,7 @@ signal aim_changed(direction: Vector2, power_ratio: float)
 signal bias_changed(bias_ratio: float)
 signal shot_started
 signal shot_stopped
+signal exploded(at: Vector3)
 signal impacted(speed: float, hit_jack: bool, hit_bank: bool)
 
 const DISC_RADIUS := 0.20
@@ -74,6 +75,9 @@ var drag := DECEL
 var in_ditch := false
 var in_cup := false
 var in_sand := false
+var frozen := false
+var freeze_held := false
+var freeze_pin := Vector3.ZERO
 var green_poly: PackedVector2Array = PackedVector2Array()
 var cup_center := Vector3.ZERO
 var cup_radius := 0.0
@@ -165,9 +169,9 @@ func _physics_process(delta: float) -> void:
 	var fastest := velocity.length()
 	for body in obstacles:
 		fastest = maxf(fastest, body.velocity.length())
-	var substeps := 6
-	if fastest > FIRE_SPEED * 1.35:
-		substeps = clampi(int(ceil(fastest * delta / 0.12)), 8, 40)
+	# Keep steps shorter than a bowl, including after a hitch, so heads
+	# cannot tunnel through each other on the range or a long green.
+	var substeps := clampi(int(ceil(fastest * delta / 0.10)), 6, 48)
 	var step := delta / float(substeps)
 	for _sub in substeps:
 		if in_cup:
@@ -447,6 +451,8 @@ func reset_to_start() -> void:
 	in_ditch = false
 	in_cup = false
 	in_sand = false
+	frozen = false
+	freeze_held = false
 	is_aiming = false
 	shot_in_progress = false
 	if weather != null and weather.has_method("release_shot"):
@@ -519,7 +525,7 @@ func _advance(body, delta: float, use_shot_bias: bool) -> void:
 		return
 	if body.get("frozen"):
 		body.velocity = Vector3.ZERO
-		if bool(body.get("freeze_held")):
+		if body.get("freeze_held") == true:
 			var pin: Vector3 = body.freeze_pin
 			body.global_position = Vector3(pin.x, body.global_position.y, pin.z)
 		return
@@ -610,9 +616,9 @@ func _bounce(a, b) -> void:
 	var jack_hit: bool = a.is_jack or b.is_jack
 	var a_mass := float(a.mass)
 	var b_mass := float(b.mass)
-	if bool(a.get("frozen")):
+	if a.get("frozen") == true:
 		a_mass = 100000.0
-	if bool(b.get("frozen")):
+	if b.get("frozen") == true:
 		b_mass = 100000.0
 	var resolved: Dictionary = BowlScript.resolve(
 		a.global_position, a.velocity, a.radius, a_mass,
@@ -628,15 +634,15 @@ func _bounce(a, b) -> void:
 		_still_touching[key] = true
 	_hold_stone(a)
 	_hold_stone(b)
-	if bool(a.get("frozen")) and not bool(b.get("frozen")):
+	if a.get("frozen") == true and b.get("frozen") != true:
 		_shove_off_stone(b, a)
-	elif bool(b.get("frozen")) and not bool(a.get("frozen")):
+	elif b.get("frozen") == true and a.get("frozen") != true:
 		_shove_off_stone(a, b)
 	if impact <= 0.2:
 		return
 	if special_knock > 1.01 and (a == self or b == self):
 		var struck = b if a == self else a
-		if not bool(struck.get("frozen")):
+		if struck.get("frozen") != true:
 			struck.velocity *= special_knock
 	if explode_armed and not _exploded and (a == self or b == self) and impact > 0.35:
 		_exploded = true
@@ -658,10 +664,10 @@ func _bounce(a, b) -> void:
 
 
 func _hold_stone(body) -> void:
-	if body == null or not bool(body.get("frozen")):
+	if body == null or body.get("frozen") != true:
 		return
 	body.velocity = Vector3.ZERO
-	if bool(body.get("freeze_held")):
+	if body.get("freeze_held") == true:
 		var pin: Vector3 = body.freeze_pin
 		body.global_position = Vector3(pin.x, body.global_position.y, pin.z)
 
@@ -679,14 +685,9 @@ func _shove_off_stone(mover, stone) -> void:
 
 
 func _explode_head(at: Vector3) -> void:
-	if get_parent() != null:
-		var burst := BowlScript.make_burst(get_parent(), at)
-		get_tree().create_timer(0.55).timeout.connect(func() -> void:
-			if is_instance_valid(burst):
-				burst.queue_free()
-		)
+	exploded.emit(at)
 	for body in obstacles:
-		if body == null or bool(body.get("frozen")) or bool(body.get("in_ditch")):
+		if body == null or body.get("frozen") == true or body.get("in_ditch") == true:
 			continue
 		var delta: Vector3 = body.global_position - at
 		delta.y = 0.0
@@ -696,7 +697,10 @@ func _explode_head(at: Vector3) -> void:
 		var dir := delta.normalized()
 		var falloff := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.35, 1.0)
 		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * SpecialBowls.EXPLODE_MAX * falloff
+		var was: Vector3 = body.global_position
 		body.global_position = Vector3(next.x, 0.0, next.z)
+		if body.has_method("slip_from"):
+			body.slip_from(was, 0.13)
 		body.velocity = dir * SpecialBowls.EXPLODE_FORCE * falloff
 		body.moving = true
 		body.stop_timer = 0.0
@@ -1182,10 +1186,10 @@ func _seat_shadow(body_radius: float) -> void:
 		return
 	var mesh := _shadow.mesh as CylinderMesh
 	if mesh != null:
-		mesh.top_radius = body_radius * 0.7
-		mesh.bottom_radius = body_radius * 0.92
+		mesh.top_radius = body_radius * 1.35
+		mesh.bottom_radius = body_radius * 1.36
 		mesh.height = 0.002
-	_shadow.position = Vector3(0.0, 0.001, body_radius * 0.04)
+	_shadow.position = Vector3(0.0, 0.0245, body_radius * 0.04)
 	_shadow.visible = global_position.y > -0.06
 
 
@@ -1212,14 +1216,14 @@ func grass_cue(_power: float) -> PackedVector3Array:
 	else:
 		axis = axis.normalized()
 	var bias := 0.0 if delivering_jack else bias_ratio
-	var want := 6.6
+	var want := 12.6
 	var raw := PackedVector3Array()
 	var dist := PackedFloat32Array()
 	raw.append(pos)
 	dist.append(0.0)
 	var travelled := 0.0
 	var step := 0.012
-	for _i in 420:
+	for _i in 740:
 		var prev := pos
 		var moved := _move_planar(pos, vel, radius, bias, not delivering_jack, step, pace, axis, delivering_jack)
 		pos = Vector3(moved[0].x, 0.0, moved[0].z)
@@ -1310,10 +1314,8 @@ func _build_visual() -> void:
 	shadow_mesh.height = 0.003
 	shadow_mesh.radial_segments = 24
 	_shadow.mesh = shadow_mesh
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_mat.albedo_color = Color(0.02, 0.05, 0.03, 0.32)
+	var shadow_mat := ShaderMaterial.new()
+	shadow_mat.shader = BowlScript.SOFT_SHADOW
 	_shadow.material_override = shadow_mat
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shadow.position = Vector3(0.04, 0.002, 0.05)
@@ -1462,7 +1464,7 @@ func _paint_club_bowl() -> void:
 		BowlScript.apply_special_finish(holder, special)
 		return
 	BowlScript.clear_special_mark(holder)
-	if palette_index % 2 == 0:
+	if palette_index % 2 == BowlScript.my_side:
 		var kit := Kit.from_meta(get_tree())
 		if Kit.uses_custom_bowl(kit):
 			Kit.paint_holder(holder, kit, false)

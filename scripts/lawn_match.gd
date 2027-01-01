@@ -17,6 +17,8 @@ const Honours := preload("res://scripts/honours.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
+const SpecialFx := preload("res://scripts/premium/special_fx.gd")
+const MatchMoments := preload("res://scripts/premium/match_moments.gd")
 
 var disc
 var ui
@@ -46,6 +48,12 @@ var team_names := PackedStringArray()
 var _holder_mid := -1
 var _ends_won_run := 0
 var _touchers_this_match := 0
+## Kept for the result screen, always from this phone's side.
+var closest_bowl := -1.0
+var best_end := 0
+## Set by main when the result screen will follow the match.
+var result_next := false
+var moments
 var shot_token := 0
 var delivering_jack := true
 var hand_sign := -1.0
@@ -61,11 +69,17 @@ var them_points := 0
 var opponent := "local"
 var live_play := false
 var live_host := true
+var _live_ready := false
+var _live_shots := 0
+var _live_late := 0.0
+var _end_counted := false
 var live_rival := ""
 var live_net
 var shot_clock := 30.0
 var clock_live := false
 const LIVE_CLOCK := 30.0
+## The club counts a walk-off once this many have been sent down.
+const LIVE_COUNTS_FROM := 6
 var live_points := 7
 var live_ends := 0
 var difficulty := 1
@@ -81,6 +95,7 @@ var career_play := false
 var career_week := -1
 var special_pick := ""
 var special_used := false
+var special_fx: Node3D
 var fast_play := false
 var _ai_token := 0
 var match_complete := false
@@ -92,6 +107,7 @@ var gesture
 var fan
 var cue
 var cue_blocks
+var dash
 var cue_solid
 var cue_kind := 0
 var _cue_compare := false
@@ -177,9 +193,19 @@ func _ready() -> void:
 
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
+	special_fx = SpecialFx.new()
+	special_fx.setup(disc, jack, feel, rink)
+	add_child(special_fx)
+	disc.exploded.connect(special_fx.blast)
+	disc.shot_started.connect(special_fx.send)
 	disc.shot_started.connect(_on_disc_shot_started)
 	disc.shot_stopped.connect(_on_disc_shot_stopped)
 	disc.impacted.connect(_on_disc_impacted)
+	feel.crowd_up.connect(func(level: float) -> void: rink.cheer(level, 1.2 + level * 1.8))
+	feel.murmur(true)
+	BowlScript.my_side = _you_side() % 2
+	ui.skin.bowl_wanted.connect(_wear_bowl)
+	ui.skin.stock_shelf(_player_profile())
 	ui.reset_requested.connect(_on_reset_requested)
 	ui.next_level_requested.connect(_on_next_level_requested)
 	ui.bias_cycle_requested.connect(_on_bias_cycle_requested)
@@ -194,8 +220,11 @@ func _ready() -> void:
 		ui.special_picked.connect(_on_special_picked)
 	if ui.has_signal("emoji_sent"):
 		ui.emoji_sent.connect(_on_emoji_sent)
+	moments = MatchMoments.new()
+	moments.name = "Moments"
+	add_child(moments)
+	moments.setup(self)
 	_wire_shot()
-	_wire_live_club()
 	_lock_portrait_on_device()
 	if _wants_bowltest():
 		fast_play = true
@@ -242,6 +271,8 @@ func _ready() -> void:
 		call_deferred("_rollshot")
 	elif OS.get_cmdline_user_args().has("--hudshot"):
 		call_deferred("_hudshot")
+	elif OS.get_cmdline_user_args().has("--rainstart"):
+		call_deferred("_rainstart")
 	elif OS.get_cmdline_user_args().has("--aitest"):
 		call_deferred("_aitest")
 	elif OS.get_cmdline_user_args().has("--graphtest"):
@@ -267,7 +298,10 @@ func _process(delta: float) -> void:
 			fastest = maxf(fastest, body.velocity.length())
 	if feel != null:
 		feel.set_roll(fastest / DiscScript.MAX_SPEED)
+		# They go quiet while the last bowl of an end runs in.
+		feel.hush(disc != null and disc.shot_in_progress and not delivering_jack and throws_left <= 1)
 	_tick_live_clock(delta)
+	_read_live_mail(delta)
 	if weather != null:
 		weather.tick(delta)
 		if ui != null:
@@ -277,6 +311,11 @@ func _process(delta: float) -> void:
 		var head_at: Vector3 = jack.global_position if jack != null and jack.visible else disc.global_position
 		rink.note_delivery(disc.global_position, disc.velocity, disc.shot_in_progress, mat, head_at, disc.is_aiming)
 		_sync_head_rings()
+		var cam: Camera3D = rink.view_camera()
+		if ui != null and ui.skin != null and cam != null and jack != null:
+			var over: Vector3 = jack.global_position + Vector3(0.0, 0.62, 0.0)
+			var tell: bool = jack.visible and not delivering_jack and not disc.shot_in_progress and disc.visible and not rink.overview and gesture != null and str(gesture.phase) != "busy" and not cam.is_position_behind(over)
+			ui.skin.over_jack(cam.unproject_position(over) if tell else Vector2.ZERO, _distance(disc.global_position, jack.global_position), tell)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -348,6 +387,25 @@ func _home_pace() -> float:
 	return ClubEconomy.pace_of(bag)
 
 
+## A different one of your own bowls, picked during the match. Bowls you have
+## already sent change with it, so the head still shows whose is whose.
+func _wear_bowl(slot: int) -> void:
+	var profile = _player_profile()
+	if profile == null or disc == null or disc.shot_in_progress:
+		return
+	profile.bowl_slot = slot
+	profile.bowl_skin = profile.slot_skin(slot)
+	profile.bowl_color = profile.slot_color(slot)
+	profile.save_profile()
+	get_tree().root.set_meta("flickdisc_kit", profile.kit())
+	feel.tap()
+	disc._paint_club_bowl()
+	for body in settled + rack:
+		if body != null and is_instance_valid(body) and not body.is_jack:
+			body._paint_club_if_custom(int(body.palette_index) if body.get("palette_index") != null else int(body.side))
+	ui.skin.stock_shelf(profile)
+
+
 func _player_profile():
 	if get_tree().root.has_meta("flickdisc_profile"):
 		return get_tree().root.get_meta("flickdisc_profile")
@@ -382,9 +440,11 @@ func _on_special_picked(ident: String) -> void:
 	if special_pick == ident:
 		special_pick = ""
 		SpecialBowls.clear(disc)
+		special_fx.arm("")
 	else:
 		special_pick = ident
 		SpecialBowls.apply_send(disc, ident)
+		special_fx.arm(ident)
 		ui.status_label.text = str(ClubEconomy.special_of(ident).get("blurb", ident))
 	_sync_specials()
 
@@ -400,46 +460,65 @@ func _on_emoji_sent(ident: String) -> void:
 	ui.status_label.text = str(row["name"]).to_upper()
 
 
+## Homes in on a spot just in front of the jack. Each trial roll corrects the
+## next, so a dozen do what a wide search took hundreds to do, and the bowl
+## leaves your hand without a pause.
 func _precision_delivery(aim: Vector3, power: float) -> Dictionary:
 	if jack == null or disc == null:
 		return {"aim": aim, "power": power}
-	var jack_at: Vector3 = jack.global_position
 	var from := Vector3(place_x, 0.0, line_z)
-	var along := maxf(from.z - jack_at.z, 8.0)
+	var bias := float(disc.bias_ratio)
+	var inset := 0.5
+	var want := Vector3(jack.global_position.x, 0.0, jack.global_position.z + SpecialBowls.PRECISION_SHORT)
+	want.x = clampf(want.x, float(disc.green_min.x) + inset, float(disc.green_max.x) - inset)
+	want.z = clampf(want.z, float(disc.green_min.y) + inset, from.z - 4.0)
+	var along := from.z - want.z
+	var line := want.x
+	var p := clampf(power, 0.3, 0.7)
+	var low := 0.1
+	var high := 1.0
+	var last_p := -1.0
+	var last_run := 0.0
+	var best := 9999.0
 	var best_aim := aim
 	var best_power := power
-	var best := 9999.0
-	var bias := float(disc.bias_ratio)
-	var inset := 0.7
-	var lo_x: float = float(disc.green_min.x) + inset
-	var hi_x: float = float(disc.green_max.x) - inset
-	var lo_z: float = float(disc.green_min.y) + inset
-	var hi_z: float = float(disc.green_max.y) - 0.35
-	for sample in 15:
-		var line := clampf(jack_at.x + (float(sample) - 7.0) * 0.16, lo_x, hi_x)
-		var next := Vector3(line - from.x, 0.0, -along)
-		if next.length() < 0.01:
+	for _try in 16:
+		var next := Vector3(line - from.x, 0.0, -along).normalized()
+		var rest: Vector3 = disc.predict_rest(from, next, p, bias)
+		var run := from.z - rest.z
+		var err := Vector2(rest.x - want.x, rest.z - want.z).length()
+		if err < best:
+			best = err
+			best_aim = next
+			best_power = p
+		if err < 0.03:
+			break
+		if rest.x < float(disc.green_min.x) + 0.3 or rest.x > float(disc.green_max.x) - 0.3:
+			# It ran out of the side, so the length it made says nothing. Swing
+			# the line round first.
+			line = clampf(line - (rest.x - want.x) * 1.25 * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
 			continue
-		next = next.normalized()
-		for step in 8:
-			var p := clampf(0.26 + float(step) * 0.08, 0.2, 0.9)
-			if disc.will_ditch(from, next, p, bias):
-				continue
-			var rest: Vector3 = disc.predict_rest(from, next, p, bias)
-			var on_green: bool = rest.x >= lo_x and rest.x <= hi_x and rest.z >= lo_z and rest.z <= hi_z
-			if not on_green:
-				continue
-			var err := Vector2(rest.x, rest.z).distance_to(Vector2(jack_at.x, jack_at.z))
-			if err < best:
-				best = err
-				best_aim = next
-				best_power = p
-	if best > 9000.0:
-		var safe := Vector3(jack_at.x - from.x, 0.0, -along)
-		if safe.length() > 0.01:
-			best_aim = safe.normalized()
-		best_power = 0.42
-	return {"aim": best_aim, "power": best_power}
+		if run < along:
+			low = maxf(low, p)
+		else:
+			high = minf(high, p)
+		line = clampf(line - (rest.x - want.x) * along / maxf(run, 2.0), from.x - 14.0, from.x + 14.0)
+		var step := (along - run) * 0.02
+		if last_p >= 0.0 and absf(run - last_run) > 0.01 and absf(p - last_p) > 0.00001:
+			step = (along - run) * (p - last_p) / (run - last_run)
+		last_p = p
+		last_run = run
+		p += clampf(step, -0.25, 0.25)
+		if p <= low or p >= high:
+			p = (low + high) * 0.5
+	# A very wide bowl at a long jack may have to start off the green. Bring the
+	# line in until it stays on.
+	var straight := Vector3(want.x - from.x, 0.0, -along).normalized()
+	for share in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
+		var safe := best_aim.lerp(straight, share).normalized()
+		if not disc.will_ditch(from, safe, best_power, bias):
+			return {"aim": safe, "power": best_power}
+	return {"aim": aim, "power": power}
 
 
 func _pull_magnet(rest_pos: Vector3) -> void:
@@ -456,7 +535,10 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 			continue
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
+		var was: Vector3 = body.global_position
 		body.rest_at(Vector3(next.x, 0.0, next.z))
+		body.slip_from(was, 0.70, 0.42)
+		body.reset_physics_interpolation()
 
 
 func _boot_weather() -> void:
@@ -476,6 +558,7 @@ func _boot_weather() -> void:
 		weather = WeatherScript.from_dict(weather_pack)
 	else:
 		weather = WeatherScript.roll(weather_mode)
+	weather.steady = opponent == "live"
 	if disc != null:
 		disc.weather = weather
 	if rink != null:
@@ -494,21 +577,53 @@ func _input(event: InputEvent) -> void:
 		feel.unlock()
 
 
-func _wire_live_club() -> void:
-	if live_net == null or opponent != "live":
+## Play what the other phone sent, one at a time, once this phone is ready for
+## it. A slower phone, or somebody still reading the last end, misses nothing.
+func _read_live_mail(delta: float) -> void:
+	if opponent != "live" or live_net == null or match_complete or disc == null or disc.shot_in_progress:
 		return
-	if live_net.has_signal("club_shot") and not live_net.club_shot.is_connected(_on_club_shot):
-		live_net.club_shot.connect(_on_club_shot)
-	if live_net.has_signal("club_skip") and not live_net.club_skip.is_connected(_on_club_skip):
-		live_net.club_skip.connect(_on_club_skip)
+	var end_over := throws_left <= 0 and not delivering_jack
+	if end_over and not _end_counted:
+		return
+	if live_net.inbox.is_empty():
+		if live_net.gone != "":
+			_end_live_early()
+		return
+	if end_over:
+		# They have gone on to the next end, so this phone goes too.
+		_live_late += delta
+		if _live_late >= 1.2:
+			_live_late = 0.0
+			_on_next_level_requested()
+		return
+	if not _live_ready or not _waiting_live():
+		return
+	_live_ready = false
+	var item: Dictionary = live_net.inbox.pop_front()
+	if not item.has("shot"):
+		_apply_live_skip()
+		return
+	live_net.last_special = item["special"]
+	_rpc_live_shot.callv(item["shot"])
 
 
-func _on_club_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool) -> void:
-	_rpc_live_shot(px, hx, hz, ax, az, power, bias, hand, jack)
-
-
-func _on_club_skip() -> void:
-	_apply_live_skip()
+## Nobody is left to bowl against. Say so, and offer the way out.
+func _end_live_early() -> void:
+	match_complete = true
+	match_reported = true
+	result_next = true
+	clock_live = false
+	_return_token += 1
+	shot_token += 1
+	if gesture != null:
+		gesture.busy()
+	moments.clear()
+	var title := "CONNECTION LOST"
+	var line := "The match can't carry on."
+	if live_net.gone == "them":
+		title = "%s LEFT" % _them_label().to_upper()
+		line = "The win goes to you." if _live_shots >= LIVE_COUNTS_FROM else "Too early to count for either of you."
+	ui.show_live_over(title, line, _score_line())
 
 
 func _wire_shot() -> void:
@@ -532,6 +647,9 @@ func _wire_shot() -> void:
 	ui.add_child(fan)
 	cue_blocks = preload("res://scripts/aim_cue.gd").new()
 	cue_blocks.name = "AimCueBlocks"
+	dash = preload("res://scripts/premium/aim_dash.gd").new()
+	dash.name = "AimDash"
+	add_child(dash)
 	add_child(cue_blocks)
 	cue_solid = preload("res://scripts/aim_cue_solid.gd").new()
 	cue_solid.name = "AimCueSolid"
@@ -563,6 +681,7 @@ func _begin_ready() -> void:
 		disc.set_palette(_side())
 		ui.show_live_wait(_side_name(_side()), _score_line())
 		clock_live = false
+		_live_ready = true
 		return
 	if gesture != null:
 		gesture.arm()
@@ -582,6 +701,8 @@ func _begin_ready() -> void:
 	_head_said = false
 	_maybe_head_voice()
 	_maybe_tension_voice()
+	if _is_deciding_bowl():
+		_call_last_bowl()
 
 
 func _on_place_at(spot: Vector3) -> void:
@@ -605,7 +726,7 @@ func _on_take_opened() -> void:
 	disc.global_position = Vector3(place_x, 0.0, line_z)
 	ui.show_take_shot(delivering_jack)
 	ui.set_power_ratio(0.0)
-	feel.tap()
+	feel.ding()
 
 
 func _on_pull_cancelled() -> void:
@@ -765,9 +886,16 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		var rim := cam.unproject_position(live_pos + Vector3(cos(ang), 0.2, sin(ang)) * disc.radius)
 		bowl_r = maxf(bowl_r, centre.distance_to(rim))
 	fan.present(bowl_px, power, 0.0, false, -PI * 0.5, 120.0)
+	var shown_dash := false
 	if rink != null and rink.overview:
 		if cue != null:
 			cue.clear()
+	elif cue != null and cue_kind == 0:
+		cue.clear()
+		if live and not delivering_jack or pulling:
+			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
+			dash.lay(points, 0.70, 7.7 if pulling else 4.1, 0.058, 0.66, 0.026, 8.0 if pulling else 4.8)
+			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:
 			cue.present(disc.grass_cue(power), power, disc.aim_direction)
@@ -777,6 +905,8 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 			cue.clear()
 	elif cue != null:
 		cue.clear()
+	if not shown_dash:
+		dash.clear()
 	fan.set_cue(PackedVector2Array(), PackedFloat32Array(), false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
@@ -793,6 +923,9 @@ func _new_match() -> void:
 	match_reported = false
 	_ends_won_run = 0
 	_touchers_this_match = 0
+	closest_bowl = -1.0
+	best_end = 0
+	result_next = false
 	_holder_mid = -1
 	player_hand = -1.0
 	player_bias = 0
@@ -810,6 +943,10 @@ func _begin_end() -> void:
 		return
 	_return_token += 1
 	shot_token += 1
+	moments.clear()
+	_end_counted = false
+	_live_ready = false
+	_live_late = 0.0
 	delivering_jack = true
 	jack_length = 0.0
 	match_complete = false
@@ -1016,6 +1153,8 @@ func _clear_settled() -> void:
 	for body in settled:
 		body.queue_free()
 	settled.clear()
+	if special_fx != null:
+		special_fx.wipe()
 
 
 func _table() -> Array:
@@ -1622,9 +1761,14 @@ func _paint_closest() -> void:
 			best = body
 	if best != null and best.has_method("set_scoring"):
 		best.set_scoring(true)
+	if best == null:
+		rink.lead_with(0)
+	else:
+		rink.lead_with(1 if int(best.side) == _you_side() else 2)
 
 
 func _clear_closest() -> void:
+	rink.lead_with(0)
 	for body in settled:
 		if body != null and is_instance_valid(body) and body.has_method("set_scoring"):
 			body.set_scoring(false)
@@ -1676,6 +1820,12 @@ func _on_disc_shot_started() -> void:
 		throws_left -= 1
 		ui.set_power_ratio(0.0)
 		ui.show_in_motion(_player_label(), _bowl_name(bias_index), hand_sign < 0.0, _score_line())
+		if not distance_play and not solo_play:
+			if _is_deciding_bowl():
+				ui.hide_shout()
+				moments.away()
+			else:
+				moments.clear()
 	feel.release(disc.power_ratio)
 
 
@@ -1683,9 +1833,16 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	special_fx.knock(speed, hit_bank)
+	if speed > 0.9:
+		rink.spray(disc.global_position, (speed - 0.9) / 3.5)
+	if speed > 1.2:
+		rink.kick((speed - 1.2) / 3.5)
+		rink.cheer(0.22 if speed < 2.6 else 0.5, 1.1)
 	if hit_jack and not delivering_jack:
 		_shout_toucher = true
-		_touchers_this_match += 1
+		if _side() == _you_side():
+			_touchers_this_match += 1
 		_grant_honour("toucher")
 		var said := ""
 		if feel != null and feel.announcer != null:
@@ -1741,8 +1898,13 @@ func _finish_shot(token: int) -> void:
 		thrown.freeze_pin = thrown.global_position
 	if disc.magnet_armed and not bowl_ditched:
 		_pull_magnet(rest_pos)
+	if disc.special != "":
+		special_fx.rest(thrown, bowl_ditched)
 	settled.append(thrown)
 	throw_index += 1
+	# A special that does its work where it stops is worth a look before the head.
+	var dwell: bool = disc.special in ["freeze", "precision", "phantom"] and not bowl_ditched
+	var was_special: bool = disc.special != ""
 	SpecialBowls.clear(disc)
 	_sync_specials()
 	var respotted := false
@@ -1777,13 +1939,22 @@ func _finish_shot(token: int) -> void:
 	score_manager.set_table(distances)
 	var disc_distance := _distance(rest_pos, jack_pos)
 	_check_draw(disc_distance, bowl_ditched)
+	moments.rest(disc_distance, bowl_ditched and not thrown.is_toucher, thrown.is_toucher)
+	if thrown.side == _you_side() and _bowl_is_live(thrown) and (closest_bowl < 0.0 or disc_distance < closest_bowl):
+		closest_bowl = disc_distance
 	var closest: float = score_manager.get_closest_distance()
 	var jack_moved: bool = jack_pos.distance_to(jack_home) > 0.2
 	ui.set_power_ratio(0.0)
 	if feel != null:
 		feel.set_roll(0.0)
 	if throws_left > 0:
-		rink.focus_head(jack_pos)
+		rink.focus_head(rest_pos if dwell else jack_pos)
+		if dwell:
+			var seen := _return_token
+			get_tree().create_timer(1.25).timeout.connect(func() -> void:
+				if seen + 1 == _return_token and not disc.shot_in_progress:
+					rink.focus_head(jack_pos)
+			)
 		var just_mine := ((throw_index - 1) % 2) == _you_side()
 		if not _cheer_rest(disc_distance, bowl_ditched, just_mine, rest_pos, jack_moved):
 			feel.settled(closest if closest >= 0.0 else 9.0)
@@ -1799,7 +1970,7 @@ func _finish_shot(token: int) -> void:
 			return
 		_return_token += 1
 		var return_token := _return_token
-		await get_tree().create_timer(2.2).timeout
+		await get_tree().create_timer(2.9 if was_special else 2.2).timeout
 		if return_token != _return_token or not is_inside_tree() or disc.shot_in_progress:
 			return
 		rink.release_head()
@@ -1815,6 +1986,8 @@ func _finish_shot(token: int) -> void:
 			you_points += shots
 		elif holder == 1:
 			them_points += shots
+		if holder == _you_side():
+			best_end = maxi(best_end, shots)
 		match_complete = _is_match_over()
 		if match_complete and not match_reported and you_points != them_points:
 			match_reported = true
@@ -1832,6 +2005,7 @@ func _finish_shot(token: int) -> void:
 		var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 		ui.show_end_summary(end_number, holder_name, shots, closest, _score_line(), match_complete)
 		_open_end_reveal()
+		_after_summary(count)
 		if gesture != null:
 			gesture.busy()
 		if cheered:
@@ -1871,8 +2045,12 @@ func _finish_jack(rest_pos: Vector3) -> void:
 	ui.show_hand(hand_sign < 0.0, _bowl_name(bias_index))
 	_place_rack()
 	ui.show_jack_set(jack_length, _bowl_name(bias_index), _side_name(0), note)
-	if note == "" and feel != null:
-		feel.crowd_for(0)
+	if feel != null:
+		# Kill the grass bed before the camera comes back to the mat.
+		# The live generator used to crank here; the polite ding is the
+		# same cue overview already uses.
+		feel.set_roll(0.0)
+		feel.ding()
 	_begin_ready()
 
 
@@ -1928,6 +2106,7 @@ func _clear_spot(spot: Vector3) -> Vector3:
 func _count_end() -> Dictionary:
 	var jack_pos: Vector3 = jack.global_position
 	var nearest := [-1.0, -1.0]
+	var bodies := [null, null]
 	for body in settled:
 		body.set_scoring(false)
 		if not _bowl_is_live(body):
@@ -1936,6 +2115,7 @@ func _count_end() -> Dictionary:
 		var side := int(body.side)
 		if nearest[side] < 0.0 or dist < nearest[side]:
 			nearest[side] = dist
+			bodies[side] = body
 	var closest := -1.0
 	if nearest[0] >= 0.0 and nearest[1] >= 0.0:
 		closest = minf(nearest[0], nearest[1])
@@ -1959,7 +2139,7 @@ func _count_end() -> Dictionary:
 			if limit < 0.0 or dist + 0.01 < limit:
 				body.set_scoring(true)
 				shots += 1
-	return {"side": holder, "shots": shots, "closest": closest}
+	return {"side": holder, "shots": shots, "closest": closest, "nearest": nearest, "bodies": bodies}
 
 
 func _check_draw(distance: float, ditched: bool) -> void:
@@ -2065,6 +2245,83 @@ func _note_end_honours(shots: int, holder: int, jack_moved: bool) -> void:
 	_holder_mid = -1
 
 
+## Your last bowl of an end that can settle the match.
+func _is_deciding_bowl() -> bool:
+	if delivering_jack or distance_play or solo_play or match_complete:
+		return false
+	if _computer_turn() or _waiting_live() or throws_left > player_count:
+		return false
+	if _player_bowls_left() > 1:
+		return false
+	return _is_last_end_now() or _is_match_point_now()
+
+
+func _call_last_bowl() -> void:
+	var holder := int(_count_end().get("side", -1))
+	var line := "Nobody is holding shot"
+	if holder == _side():
+		line = "You hold shot. Make it safe"
+	elif holder >= 0:
+		line = "%s holds shot. Beat it" % _side_name(holder)
+	var mine := _your_points()
+	var theirs := _their_points()
+	var score := "Level at %d all" % mine
+	if mine > theirs:
+		score = "You lead %d to %d" % [mine, theirs]
+	elif theirs > mine:
+		score = "You trail %d to %d" % [mine, theirs]
+	if opponent == "local":
+		score = _score_line()
+	moments.last_bowl(line, score)
+	if feel != null:
+		feel.tension()
+
+
+## The colour a side has on the green, as the kit names it.
+func _bowl_ident(side: int) -> String:
+	if side == 1:
+		return "royal"
+	var holder = get_tree().root.get_meta("flickdisc_profile", null)
+	if _you_side() == 0 and holder != null and holder.has_method("bowl_ident"):
+		return holder.bowl_ident()
+	return "red"
+
+
+## The colour a settled bowl really has out there. Bias picks it on one side.
+func _green_ident(body) -> String:
+	if body == null or int(body.side) == 1:
+		return "royal"
+	return ["red", "tangerine", "forest", "gold"][int(body.bias_type) % 4]
+
+
+func _after_summary(count: Dictionary) -> void:
+	_end_counted = true
+	var caption := "Next end"
+	if match_complete:
+		caption = "See the result" if result_next else "New match"
+		if result_next:
+			ui.next_button.text = "SEE RESULT"
+			ui.reset_button.visible = false
+	if not MatchMoments.too_close(count) or rink == null or not jack.visible:
+		moments.clear()
+		return
+	var mine := _your_points()
+	var theirs := _their_points()
+	var after := "Level at %d all" % mine
+	if match_complete:
+		after = "It finishes %d to %d" % [maxi(mine, theirs), mini(mine, theirs)]
+	elif mine > theirs:
+		after = "You now lead %d to %d" % [mine, theirs]
+	elif theirs > mine:
+		after = "%s leads %d to %d" % [_them_label(), theirs, mine]
+	ui.summary.visible = false
+	ui.next_button.visible = false
+	ui.reset_button.visible = false
+	var near: Array = count["nearest"]
+	rink.enter_measure(jack.global_position, maxf(float(near[0]), float(near[1])))
+	moments.measure(count, _you_side(), _them_label(), after, caption, _on_next_level_requested)
+
+
 func _paint_scoreboard() -> void:
 	if ui == null:
 		return
@@ -2130,6 +2387,9 @@ func _commit_fire(px: float, hold: Vector3, aim: Vector3, power: float, bias: in
 			SpecialBowls.clear(disc)
 	else:
 		SpecialBowls.clear(disc)
+	_live_ready = false
+	if opponent == "live":
+		_live_shots += 1
 	disc.fire_taken(aim, power)
 	if send and not jack and disc.shot_in_progress:
 		_consume_special_if_needed()
@@ -2237,6 +2497,8 @@ func _apply_live_skip() -> void:
 		you_points += shots
 	elif holder == 1:
 		them_points += shots
+	if holder == _you_side():
+		best_end = maxi(best_end, shots)
 	match_complete = _is_match_over()
 	if match_complete and not match_reported and you_points != them_points:
 		match_reported = true
@@ -2250,6 +2512,7 @@ func _apply_live_skip() -> void:
 	var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 	ui.show_end_summary(end_number, holder_name, shots, float(count.get("closest", -1.0)), _score_line(), match_complete)
 	_open_end_reveal()
+	_after_summary(count)
 
 
 func _play_computer(token: int) -> void:
@@ -3613,28 +3876,106 @@ func _kitshot() -> void:
 
 
 func _hudshot() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if ui != null:
 		ui.visible = true
-		ui.show_board("You", 4, "Ivy", 2)
+		ui.show_board("Hikaru", 0, "Marlow", 0)
 		ui.show_match("4 ENDS")
 		if weather != null:
 			weather.rain = WeatherScript.RAIN_CLEAR
 			weather.base_mph = 8.0
-			weather.dir = Vector2(0.0, 1.0)
+			weather.dir = Vector2(0.72, -0.55).normalized()
 			weather._gust = 0.0
 			weather._wobble = 0.0
 			ui.show_weather(weather)
-		ui.set_power_ratio(0.62)
+		ui.set_power_ratio(0.0)
+		ui.show_computer("Marlow", 1)
 	if rink != null:
 		rink.pose_lock = false
 		rink.hold_mat_view()
+	if ui != null and ui.has_method("_layout_hud"):
+		ui._layout_hud()
+	if ui != null:
+		print("HUDSHOT_V2 cam_x=%.1f board_x=%.1f compass_x=%.1f sound_x=%.1f compass=%s" % [
+			ui.overview_button.position.x if ui.overview_button != null else -1.0,
+			ui.board.position.x if ui.board != null else -1.0,
+			ui.weather_box.position.x if ui.weather_box != null else -1.0,
+			ui.sound_button.position.x if ui.sound_button != null else -1.0,
+			str(ui.weather_compass.size) if ui.weather_compass != null else "none",
+		])
 	for _i in 18:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("club_hud_empty")
+	if ui != null:
+		ui.set_power_ratio(0.62)
+		ui.show_board("Hikaru", 0, "Marlow", 0)
+		ui.show_match("4 ENDS")
+		ui.show_computer("Marlow", 1)
+		if ui.has_method("_layout_hud"):
+			ui._layout_hud()
+	for _j in 6:
+		await get_tree().process_frame
+	if ui != null and ui.has_method("_layout_hud"):
+		ui._layout_hud()
+	await RenderingServer.frame_post_draw
 	await _dump_compare_shot("club_hud")
 	print("HUDSHOT done")
+	get_tree().quit(0)
+
+
+func _rainstart() -> void:
+	# First frames of a wet match, then the jack-to-bowl ding.
+	printerr("RAINSTART begin")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	DisplayServer.window_set_size(Vector2i(1080, 2340))
+	weather = WeatherScript.roll("max_rain")
+	weather.steady = opponent == "live"
+	if disc != null:
+		disc.weather = weather
+	if rink != null:
+		rink.apply_weather(weather)
+		rink.reset_view()
+	if ui != null:
+		ui.show_weather(weather)
+		ui.show_jack_prompt(1, "4 ENDS", "0-0")
+	for _i in 4:
+		await get_tree().process_frame
+	await _dump_compare_shot("rain_start_1")
+	await get_tree().process_frame
+	await _dump_compare_shot("rain_start_2")
+	for _j in 10:
+		await get_tree().process_frame
+	await _dump_compare_shot("rain_start_12")
+	var rain_on := rink != null and rink._rain != null and bool(rink._rain.emitting)
+	var preprocess := 0.0
+	if rink != null and rink._rain != null:
+		preprocess = float(rink._rain.preprocess)
+	print("RAINSTART emitting=%s preprocess=%.2f wet=%.2f" % [
+		"1" if rain_on else "0",
+		preprocess,
+		float(weather.rain_amount()) if weather != null else 0.0,
+	])
+	var jack_at := Vector3(0.0, 0.0, rink.tee_z() + 6.0 if rink != null else -40.0)
+	if jack != null:
+		jack.rest_at(jack_at)
+		jack.visible = true
+	_finish_jack(jack_at)
+	if feel != null and feel._streams.has("ding"):
+		var ding_stream: Variant = feel._streams.get("ding")
+		if ding_stream is AudioStreamWAV:
+			(ding_stream as AudioStreamWAV).save_to_wav("/opt/cursor/artifacts/jack_first_bowl.wav")
+			print("JACKDING wav=/opt/cursor/artifacts/jack_first_bowl.wav")
+	print("JACKDING cue=ding")
+	_on_take_opened()
+	print("TAKEOPEN cue=ding")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	await _dump_compare_shot("jack_set_first_bowl")
+	print("RAINSTART done")
 	get_tree().quit(0)
 
 
@@ -4490,6 +4831,9 @@ func _on_next_level_requested() -> void:
 		_begin_solo()
 		return
 	if match_complete:
+		if result_next:
+			ui.leave_requested.emit()
+			return
 		_new_match()
 		return
 	end_number += 1

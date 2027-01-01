@@ -10,7 +10,20 @@ const LOGO_PATH := "res://assets/bowl_and_roll_logo.png"
 const MARK_PATH := "res://assets/bowl_and_roll_logo.png"
 const COURSE_PATH := "res://assets/course_background.png"
 
+const TableScene := preload("res://scripts/premium/table_scene.gd")
+
+var table
+
+
 func _ready() -> void:
+	table = TableScene.new()
+	table.name = "Table"
+	add_child(table)
+	return
+
+
+## The table before the redraw. Kept for the shop's board pictures.
+func _build_old() -> void:
 	_build_room()
 	var club := _mount_club()
 	if not club:

@@ -6,6 +6,7 @@ extends Node3D
 
 const Metrics = preload("res://scripts/table_metrics.gd")
 const Kit := preload("res://scripts/kit.gd")
+const DiscScript := preload("res://scripts/premium/table_disc.gd")
 
 var velocity := Vector3.ZERO
 var moving := false
@@ -15,17 +16,19 @@ var removed := false
 var is_player := true
 var shot_bias := 0.0
 var stop_timer := 0.0
+## Turning, in radians a second. It dies with the disc.
+var whirl := 0.0
 var played := false
 var start_flat := Vector2.ZERO
 
 var tint := Color("#d4222a")
-var _kit_index := 0
 var _visual: Node3D
+var _disc
+var _drop: Tween
 
-func setup(player_disc: bool, disc_tint: Color = Color("#d4222a"), kit_index: int = 0) -> void:
+func setup(player_disc: bool, disc_tint: Color = Color("#d4222a"), _kit_index: int = 0) -> void:
 	is_player = player_disc
 	tint = disc_tint
-	_kit_index = kit_index
 	_build_visual()
 
 func flat() -> Vector2:
@@ -59,20 +62,32 @@ func in_15_or_20() -> bool:
 
 
 func park_twenty(index: int) -> void:
+	if _drop != null:
+		_drop.kill()
 	sunk = true
 	moving = false
 	in_ditch = false
 	removed = false
 	velocity = Vector3.ZERO
 	scale = Vector3.ONE
+	reset_physics_interpolation.call_deferred()
+	if _disc != null:
+		_disc.lift_out()
+	# Twenties are kept on the slanted rail: yours near you, theirs opposite.
 	var side := 1.0 if is_player else -1.0
-	var col := index % 4
-	var row := int(index / 4)
-	position = Vector3(
-		side * (Metrics.DITCH_OUTER * 0.62 + float(col) * Metrics.DISC_RADIUS * 2.2),
-		Metrics.DISC_CENTER_Y,
-		Metrics.DITCH_OUTER * 0.22 + float(row) * Metrics.DISC_RADIUS * 2.2
-	)
+	var rail := (Metrics.DITCH_OUTER + 17.1 * Metrics.INCH) * 0.5
+	var out := Vector3(1.0, 0.0, 1.0).normalized() * side
+	var along := Vector3(1.0, 0.0, -1.0).normalized() * side
+	position = out * rail + along * (float(index) - 3.0) * Metrics.DISC_RADIUS * 2.16
+	position.y = 0.079 + Metrics.DISC_CENTER_Y
+
+## Over the edge and down into the gutter.
+func enter_ditch() -> void:
+	in_ditch = true
+	position.y = Metrics.DITCH_Y
+	if _disc != null:
+		_disc.fall(Metrics.DISC_CENTER_Y - Metrics.DITCH_Y)
+
 
 func displaced_from_start() -> float:
 	return flat().distance_to(start_flat)
@@ -83,20 +98,27 @@ func mark_start() -> void:
 func take_off() -> void:
 	if removed:
 		return
+	if _drop != null:
+		_drop.kill()
+	if _disc != null:
+		_disc.lift_out()
 	removed = true
 	moving = false
 	played = true
 	sunk = false
 	in_ditch = false
 	velocity = Vector3.ZERO
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(self, "scale", Vector3(0.08, 0.08, 0.08), 0.22)
-	tween.tween_property(self, "position:y", position.y + 0.08, 0.22)
-	tween.finished.connect(func() -> void:
-		visible = false
-		scale = Vector3.ONE
-	)
+
+
+## Lift the disc, carry it over the edge and set it in the ditch.
+func carry_to(spot: Vector2) -> void:
+	var from := position
+	var to := Vector3(spot.x, Metrics.sit_y(true), spot.y)
+	scale = Vector3.ONE
+	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_method(func(k: float) -> void:
+		position = from.lerp(to, k) + Vector3(0.0, sin(k * PI) * 0.16, 0.0)
+	, 0.0, 1.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func points() -> int:
 	if not is_player:
@@ -106,95 +128,30 @@ func points() -> int:
 func spin(delta: float) -> void:
 	if _visual == null:
 		return
-	var speed := Vector2(velocity.x, velocity.z).length()
-	if speed <= 0.01:
-		return
-	var spin_sign := -1.0 if shot_bias < 0.0 else 1.0
-	_visual.rotation.y += spin_sign * lerpf(1.2, 7.0, clampf(speed / Metrics.MAX_SPEED, 0.0, 1.0)) * delta
+	whirl *= pow(0.35, delta)
+	_visual.rotation.y += whirl * delta
+
 
 func sink_into_hole() -> void:
 	if sunk:
 		return
 	sunk = true
 	moving = false
+	var heading := velocity
 	velocity = Vector3.ZERO
 	shot_bias = 0.0
 	var drop := create_tween()
+	_drop = drop
 	drop.set_parallel(true)
-	drop.tween_property(self, "position:y", -0.045, 0.22)
-	drop.tween_property(self, "scale", Vector3(0.62, 0.62, 0.62), 0.22)
+	drop.tween_property(self, "position:x", 0.0, 0.10)
+	drop.tween_property(self, "position:z", 0.0, 0.10)
+	if _disc != null:
+		_disc.sink(heading)
 
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	if _wear_club():
-		return
-	var body_color := tint
-	var rim_color := Color("#c4a574") if is_player else Color("#3a1c0c")
-	var center_color := Color("#fff8f0") if is_player else Color("#4a2410")
-	var ring_color := Color("#e8d2a8") if is_player else Color("#8a5228")
-
-	var body := CylinderMesh.new()
-	body.top_radius = Metrics.DISC_RADIUS
-	body.bottom_radius = Metrics.DISC_RADIUS * 0.96
-	body.height = Metrics.DISC_HEIGHT
-	body.radial_segments = 64
-	Metrics.add_mesh(_visual, body, Metrics.plastic(rim_color, 0.34, 0.0))
-
-	var top := Metrics.cylinder(Metrics.DISC_RADIUS * 0.9, 0.004, 64)
-	Metrics.add_mesh(_visual, top, Metrics.plastic(body_color, 0.28, 0.0), Vector3(0.0, Metrics.DISC_HEIGHT * 0.46, 0.0))
-
-	var band := Metrics.cylinder(Metrics.DISC_RADIUS * 0.72, 0.005, 64)
-	var band_glow := 0.12 if is_player else 0.0
-	Metrics.add_mesh(_visual, band, Metrics.plastic(ring_color, 0.24, band_glow), Vector3(0.0, Metrics.DISC_HEIGHT * 0.52, 0.0))
-
-	var groove := Metrics.cylinder(Metrics.DISC_RADIUS * 0.5, 0.004, 48)
-	Metrics.add_mesh(_visual, groove, Metrics.plastic(body_color, 0.3, 0.0), Vector3(0.0, Metrics.DISC_HEIGHT * 0.56, 0.0))
-
-	var cap := Metrics.cylinder(Metrics.DISC_RADIUS * 0.3, 0.005, 40)
-	Metrics.add_mesh(_visual, cap, Metrics.plastic(center_color, 0.22, 0.0), Vector3(0.0, Metrics.DISC_HEIGHT * 0.6, 0.0))
-
-	var shadow := Metrics.cylinder(Metrics.DISC_RADIUS * 1.15, 0.003, 28)
-	var shadow_material := StandardMaterial3D.new()
-	shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_material.albedo_color = Color(0.0, 0.0, 0.0, 0.32)
-	var shadow_mesh := Metrics.add_mesh(self, shadow, shadow_material, Vector3(0.02, -Metrics.sit_y(false) + 0.003, 0.02))
-	shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _build_kit_disc(kit: Dictionary) -> void:
-	var body := CylinderMesh.new()
-	body.top_radius = Metrics.DISC_RADIUS
-	body.bottom_radius = Metrics.DISC_RADIUS * 0.96
-	body.height = Metrics.DISC_HEIGHT
-	body.radial_segments = 72
-	var mi := MeshInstance3D.new()
-	mi.mesh = body
-	Kit.paint_disc(mi, kit)
-	_visual.add_child(mi)
-	_add_disc_shadow()
-
-
-func _add_disc_shadow() -> void:
-	var shadow := Metrics.cylinder(Metrics.DISC_RADIUS * 1.12, 0.003, 28)
-	var shadow_material := StandardMaterial3D.new()
-	shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_material.albedo_color = Color(0.0, 0.0, 0.0, 0.28)
-	var shadow_mesh := Metrics.add_mesh(self, shadow, shadow_material, Vector3(0.018, -Metrics.sit_y(false) + 0.002, 0.018))
-	shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
-func _wear_club() -> bool:
-	var mesh: Mesh = Metrics.club_disc_mesh(is_player, _kit_index)
-	if mesh == null:
-		return false
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.transform = Metrics.club_disc_xform
-	if Metrics.club_figures_mat != null:
-		mi.material_override = Metrics.club_figures_mat
-	_visual.add_child(mi)
-	_add_disc_shadow()
-	return true
+	_disc = DiscScript.new()
+	_visual.add_child(_disc)
+	# The disc you made in the studio is the disc you play.
+	_disc.dress(is_player, Kit.from_meta(Engine.get_main_loop() as SceneTree))
