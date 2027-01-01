@@ -75,6 +75,8 @@ func _purse() -> void:
 	Kit.text(pill, gold, 33, 0, a + 4.0, 38, 15, Kit.GOLD, "extra")
 	Kit.gem(pill, 42.0 + a, 9, 20)
 	Kit.text(pill, gems, 66.0 + a, 0, b + 4.0, 38, 15, Color("#BDE9FF"), "extra")
+	if menu.gold_store != null and menu.gold_store.ready_to_sell():
+		Kit.button(col, "", 376.0 - w, T + 12.0, w, 50, menu._set_shop_cat.bind("gold"), "Get gold")
 
 
 ## Gold for real money. The price is always the one the store gave us, in the
@@ -90,10 +92,11 @@ func _gold(y: float) -> void:
 		var card := Kit.area(content, 14, top, 362, tall)
 		Kit.plate(card, "goldcard" if bool(pack["best"]) else "card", 0, 0, 362, tall)
 		# A taller pile for a bigger pack.
+		var base := 30.0 + 10.0 * floorf((i + 1) / 3.0)
 		for n in i + 2:
-			Kit.coin(card, 22.0 + 15.0 * (n % 3) + 7.0 * floorf(n / 3.0), 46.0 - 20.0 * floorf(n / 3.0), 32)
+			Kit.coin(card, 22.0 + 15.0 * (n % 3) + 7.0 * floorf(n / 3.0), base - 20.0 * floorf(n / 3.0), 32)
 		Kit.text(card, Kit.thousands(int(pack["gold"])), 104, 15 if bool(pack["best"]) else 20, 130, 38, 29)
-		Kit.text(card, "Most gold for your money" if bool(pack["best"]) else "gold", 104, 53 if bool(pack["best"]) else 55, 140, 20, 12 if bool(pack["best"]) else 14, Kit.GOLD if bool(pack["best"]) else Kit.SOFT, "extra")
+		Kit.text(card, "Best value" if bool(pack["best"]) else "gold", 104, 53 if bool(pack["best"]) else 55, 140, 20, 14, Kit.GOLD if bool(pack["best"]) else Kit.SOFT, "extra")
 		var waiting: bool = store.busy == str(pack["id"])
 		var hit := Kit.button(card, "gold", 246, 23, 102, 46, menu._buy_gold.bind(str(pack["id"])), "%s gold for %s" % [pack["gold"], pack["price"]])
 		var label := "Wait" if waiting else str(pack["price"])
