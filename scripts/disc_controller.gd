@@ -82,6 +82,10 @@ var green_poly: PackedVector2Array = PackedVector2Array()
 var cup_center := Vector3.ZERO
 var cup_radius := 0.0
 var ground_height: Callable = Callable()
+## How high the ground looks. It lifts the picture and never the physics.
+var ground_show: Callable = Callable()
+## Above zero, a full pull runs this far and the pull is even all the way up.
+var even_reach := 0.0
 var water_spots: Array = []
 var tree_spots: Array = []
 var sand_spots: Array = []
@@ -428,6 +432,8 @@ func reach_for(power: float) -> float:
 
 func _launch_speed(power: float) -> float:
 	var p := clampf(power, 0.0, 1.0)
+	if even_reach > 0.0:
+		return sqrt(2.0 * drag * lerpf(4.0, even_reach, p)) / maxf(pace_scale * bowl_pace, 0.2)
 	if p <= DRAW_END:
 		return lerpf(MIN_SPEED, CRUISE_SPEED, p / DRAW_END)
 	if p <= LIP_END:
@@ -735,6 +741,8 @@ func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, u
 		vel.x += ((y - yx) / step) * SLOPE_G * delta
 		vel.z += ((y - yz) / step) * SLOPE_G * delta
 		pos.y = y
+	elif ground_show.is_valid():
+		pos.y = float(ground_show.call(pos.x, pos.z))
 	else:
 		pos.y = 0.0
 	var wet := _in_water(pos)

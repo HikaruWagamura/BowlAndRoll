@@ -29,7 +29,7 @@ func build() -> void:
 		Kit.art(self, Kit.tex("tiles/t_board.webp"), (W - side) * 0.5, T + 34.0 + (low - T - 60.0 - side) * 0.4, side, side)
 	elif rink == "range" or solo:
 		title = "Range" if rink == "range" else "Solo ends"
-		sub = "Five bowls at the gold zones" if rink == "range" else "One bowl to win the end"
+		sub = "Five bowls. The last one is gold" if rink == "range" else "One bowl to win the end"
 		hall(low - 26.0)
 		var wide := minf(300.0, (low - T) * 0.72)
 		Kit.art(self, Kit.tex("tiles/t_range.webp" if rink == "range" else "tiles/t_solo.webp"), (W - wide) * 0.5, low - 40.0 - wide * 0.80, wide, wide * 0.86)

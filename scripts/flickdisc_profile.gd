@@ -439,7 +439,6 @@ func note_range(gold: int, label: String, kind: String) -> void:
 	if gold > 0:
 		wallet = ClubEconomy.grant_gold(purse(), gold, "range")
 	xp += 6 if str(kind) == "super" else (3 if gold > 0 else 1)
-	_push_result("Range %s  ·  %d gold" % [label, gold])
 	save_profile()
 
 
@@ -447,7 +446,7 @@ func note_range_round(total: int) -> void:
 	if total > best_range:
 		best_range = total
 	xp += 8
-	_push_result("Range round  ·  %d gold" % total)
+	_push_result("Range  ·  %d points" % total)
 	save_profile()
 
 
@@ -466,7 +465,7 @@ func crazy_text() -> String:
 func range_text() -> String:
 	if best_range <= 0:
 		return "NO RANGE YET"
-	return "%d GOLD" % best_range
+	return "%d POINTS" % best_range
 
 
 func live_text() -> String:

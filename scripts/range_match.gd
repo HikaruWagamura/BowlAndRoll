@@ -1,7 +1,8 @@
 extends Node3D
 
-## Bowl Range: five bowls on a long, wide green. Zones pay gold. Super
-## holes pay more. Water and bunkers score nothing. Elo never reads this.
+## The Range. Five bowls on a wide floodlit green full of targets. Stop on one
+## to score, roll through a gate to multiply it, knock a gold jack for a bonus,
+## and the last bowl is gold and counts double. Ranked never reads this.
 
 signal tally_range(gold: int, label: String, kind: String)
 signal tally_range_done(total: int)
@@ -11,8 +12,12 @@ const BowlScript := preload("res://scripts/bowl.gd")
 const FeelScript := preload("res://scripts/feel.gd")
 const GreenScript := preload("res://scripts/range_green.gd")
 const Layout := preload("res://scripts/range_layout.gd")
+const HudScript := preload("res://scripts/premium/range_hud.gd")
+const FxScript := preload("res://scripts/premium/range_fx.gd")
+const DashScript := preload("res://scripts/premium/aim_dash.gd")
 
 const PLACE_HALF := 1.65
+static var _seen_it := false
 
 var disc
 var ui
@@ -20,10 +25,9 @@ var green
 var feel
 var gesture
 var fan
-var cue
-var cue_blocks
-var cue_kind := 0
-var cue_solid
+var dash
+var hud
+var fx
 var course: Dictionary = {}
 var round_seed := 0
 var hand_sign := -1.0
@@ -32,12 +36,21 @@ var place_x := 0.0
 var line_z := 0.0
 var shot_token := 0
 var round_done := false
-var bowls_left := 5
+var bowls_left := Layout.BOWLS
 var bowls_used := 0
-var gold_total := 0
+var points := 0
+var gold_paid := 0
 var card: Array = []
 var settled: Array = []
-var _intro_follow := false
+var jacks: Array = []
+var _riders: Array = []
+var _times := 1
+var _bonus := 0
+var _passed: Array = []
+var _was := Vector3.ZERO
+var _wet := false
+var _sandy := false
+var _drip := 0.0
 
 
 func _ready() -> void:
@@ -48,7 +61,13 @@ func _ready() -> void:
 	disc = DiscScript.new()
 	disc.name = "PlayerDisc"
 	add_child(disc)
-	disc.aim_changed.connect(_on_aim)
+	fx = FxScript.new()
+	fx.setup(disc, null, feel, null)
+	add_child(fx)
+	hud = HudScript.new()
+	hud.wear(ui)
+	hud.again.connect(_on_next)
+	hud.home.connect(func() -> void: ui.leave_requested.emit())
 	disc.shot_started.connect(_on_shot_started)
 	disc.shot_stopped.connect(_on_shot_stopped)
 	disc.impacted.connect(_on_impacted)
@@ -58,82 +77,129 @@ func _ready() -> void:
 	ui.bias_selected.connect(_on_bias)
 	ui.camera_requested.connect(_on_camera)
 	ui.overview_requested.connect(_on_camera)
-	ui.cue_cycle_requested.connect(_on_cue)
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
-	round_seed = Time.get_unix_time_from_system()
-	if OS.get_cmdline_user_args().has("--rangetest"):
-		round_seed = 44
+	if round_seed == 0:
+		round_seed = int(Time.get_unix_time_from_system())
+	feel.murmur(true)
 	_open_round()
-	if OS.get_cmdline_user_args().has("--rangetest"):
-		call_deferred("_rangetest")
+
+
+func _input(event: InputEvent) -> void:
+	if green != null and green.flying() and (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		green.skip_fly()
 
 
 func _process(delta: float) -> void:
 	if gesture != null:
 		gesture.advance(delta)
-	_sync_fan()
+	_sync_aim()
 	if feel != null and disc != null:
 		var speed: float = disc.velocity.length() if disc.shot_in_progress else 0.0
 		feel.set_roll(speed / DiscScript.MAX_SPEED)
-	if green != null and disc != null:
-		green.note_delivery(
-			disc.global_position,
-			disc.velocity,
-			disc.shot_in_progress,
-			Vector3(place_x, 0.0, line_z),
-			disc.global_position,
-			disc.is_aiming
-		)
+	if green == null or disc == null:
+		return
+	if disc.shot_in_progress:
+		_watch_roll(delta)
+	for rider in _riders:
+		if is_instance_valid(rider[0]):
+			rider[0].global_position.x = float(green.targets[rider[1]]["pos"].x) + float(rider[2])
+	green.note_delivery(
+		disc.get_global_transform_interpolated().origin,
+		disc.velocity,
+		disc.shot_in_progress,
+		Vector3(place_x, 0.0, line_z),
+		disc.global_position,
+		disc.is_aiming
+	)
 
 
 func _open_round() -> void:
+	shot_token += 1
 	round_done = false
 	bowls_left = Layout.BOWLS
 	bowls_used = 0
-	gold_total = 0
+	points = 0
+	gold_paid = 0
 	card.clear()
 	_clear_settled()
 	course = Layout.deal(round_seed)
 	if green != null:
 		green.queue_free()
-		green = null
 	green = GreenScript.new()
 	green.name = "Green"
 	green.setup_course(course)
-	green.chase = false
 	add_child(green)
+	hud.green = green
+	hud.clear_finish()
 	_wire_shot()
-	if gesture != null:
-		gesture.camera = green.view_camera()
+	gesture.camera = green.view_camera()
 	disc.set_pace(Layout.PACE, Layout.DRAG)
+	disc.even_reach = Layout.REACH
+	disc.ground_show = Callable(green, "height_at")
 	disc.ditch_mode = false
-	disc.set_green(Vector2(-green.HALF_WIDTH, green.FAR_Z), Vector2(green.HALF_WIDTH, green.NEAR_Z))
+	disc.set_green(Vector2(-green.HALF_WIDTH, green.FAR_Z + 0.4), Vector2(green.HALF_WIDTH, green.NEAR_Z))
 	disc.set_cup(Vector3.ZERO, 0.0)
-	disc.set_course(Callable(green, "height_at"), green.water_spots, green.tree_spots, green.sand_spots)
+	disc.set_course(Callable(), green.water_spots, [], green.sand_spots)
 	disc.configure_bowl(bias_index, hand_sign)
 	disc.set_palette(0)
+	_set_jacks()
 	place_x = green.tee.x
 	line_z = green.tee.z
-	disc.start_position = Vector3(place_x, green.height_at(place_x, line_z), line_z)
+	disc.start_position = Vector3(place_x, 0.0, line_z)
 	disc.reset_to_start()
 	green.reset_view()
 	ui.hide_summary()
 	ui.show_ditch_mode(false)
 	ui.show_weather(null)
-	if ui.ditch_button != null:
-		ui.ditch_button.visible = false
-	ui.show_camera_mode(green.chase)
-	if ui.camera_button != null:
-		ui.camera_button.text = "FOLLOW" if green.chase else "OVERVIEW"
-	ui.show_match("BOWL RANGE")
-	ui.show_bias(bias_index, 0)
-	ui.show_hand(hand_sign < 0.0, _bowl_name())
-	ui.show_range_prompt(bowls_left, gold_total)
+	var profile = _profile()
+	hud.best(int(profile.best_range) if profile != null else 0)
+	hud.score(0, true)
 	_begin_ready()
-	_intro_follow = not OS.get_cmdline_user_args().has("--rangetest")
-	if _intro_follow:
-		_reveal_follow()
+	if not _seen_it:
+		_seen_it = true
+		_fly_in()
+
+
+func _fly_in() -> void:
+	gesture.busy()
+	ui.show_bowl_controls(false)
+	green.fly_in(3.0)
+	var token := shot_token
+	while green != null and green.flying():
+		await get_tree().process_frame
+		if not is_inside_tree() or token != shot_token:
+			return
+	_begin_ready()
+
+
+func _profile():
+	return get_tree().root.get_meta("flickdisc_profile", null)
+
+
+## Three gold jacks stand about the green. Knock one and it pays.
+func _set_jacks() -> void:
+	for row in jacks:
+		if is_instance_valid(row[0]):
+			row[0].queue_free()
+	jacks.clear()
+	for at in course["jacks"]:
+		var body = BowlScript.new()
+		body.setup_jack()
+		add_child(body)
+		body.rest_at(at)
+		body.global_position.y = Layout.lift(at.z)
+		body.reset_physics_interpolation()
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color("#FFB21C")
+		gold.metallic = 0.55
+		gold.roughness = 0.22
+		gold.emission_enabled = true
+		gold.emission = Color("#C56A00")
+		gold.emission_energy_multiplier = 0.55
+		for mesh in body._spin.find_children("*", "MeshInstance3D", true, false):
+			mesh.material_override = gold
+		jacks.append([body, Vector3(at.x, 0.0, at.z), false])
 
 
 func _wire_shot() -> void:
@@ -143,10 +209,6 @@ func _wire_shot() -> void:
 	shot.name = "ShotGesture"
 	shot.hit_test = _pointer_hits_disc
 	shot.board_point = _board_point
-	shot.place_at.connect(_on_place_at)
-	shot.aim_set.connect(_on_aim_set)
-	shot.kept_aim.connect(func() -> void: ui.show_aim_ready(false))
-	shot.opened_take.connect(_on_take_opened)
 	shot.cancelled_pull.connect(_on_pull_cancelled)
 	shot.fired.connect(_on_shot_fired)
 	shot.direct = true
@@ -156,81 +218,104 @@ func _wire_shot() -> void:
 	fan = preload("res://scripts/shot_fan.gd").new()
 	fan.name = "ShotFan"
 	ui.add_child(fan)
-	cue_blocks = preload("res://scripts/aim_cue.gd").new()
-	add_child(cue_blocks)
-	cue_solid = preload("res://scripts/aim_cue_solid.gd").new()
-	add_child(cue_solid)
-	cue = cue_blocks
+	dash = DashScript.new()
+	add_child(dash)
 
 
 func _begin_ready() -> void:
 	shot_token += 1
-	var y := 0.0
-	if green != null:
-		y = green.height_at(place_x, line_z)
-	disc.start_position = Vector3(place_x, y, line_z)
+	disc.start_position = Vector3(place_x, 0.0, line_z)
 	disc.global_position = disc.start_position
 	disc.in_sand = false
-	disc.obstacles = _range_table()
+	disc.obstacles = _bodies()
 	disc.configure_bowl(bias_index, hand_sign)
-	if gesture != null:
-		gesture.arm()
-		gesture.anchor = disc.start_position
-		if green != null:
-			gesture.camera = green.view_camera()
+	var last := bowls_left == 1
+	disc.paint_special("gold" if last else "")
+	if last:
+		fx.score_burst(Vector3(place_x, 0.0, line_z), Color("#FFB41E"), 0.2)
+		feel.special("arm", -2.0)
+	gesture.arm()
+	gesture.anchor = disc.start_position
+	gesture.camera = green.view_camera()
 	ui.show_bowl_controls(true)
 	ui.show_bias(bias_index, 0)
 	ui.show_hand(hand_sign < 0.0, _bowl_name())
-	ui.show_place_line(false)
-
-
-func _on_place_at(spot: Vector3) -> void:
-	if round_done or disc.shot_in_progress:
-		return
-	place_x = clampf(spot.x, -PLACE_HALF, PLACE_HALF)
-	var y: float = green.height_at(place_x, line_z) if green != null else 0.0
-	disc.start_position = Vector3(place_x, y, line_z)
-	disc.global_position = disc.start_position
-	if green != null:
-		green.release_head()
-	ui.show_sliding(false)
-
-
-func _on_aim_set(_amount: float) -> void:
-	ui.show_aiming_line(false)
-
-
-func _on_take_opened() -> void:
-	ui.show_take_shot(false)
-	ui.set_power_ratio(0.0)
-	feel.tap()
+	ui.status_label.visible = true
+	ui.status_label.text = "Gold bowl, double points" if last else "Stop on a target"
+	ui.score_label.text = " "
+	hud.bowls(bowls_left, last)
 
 
 func _on_pull_cancelled() -> void:
-	var y: float = green.height_at(place_x, line_z) if green != null else 0.0
-	disc.global_position = Vector3(place_x, y, line_z)
+	disc.global_position = Vector3(place_x, 0.0, line_z)
 	if disc.is_aiming:
 		disc.preview_take(Vector3(0.0, 0.0, -1.0), 0.0)
-	ui.show_take_shot(false)
 	ui.set_power_ratio(0.0)
 
 
 func _on_shot_fired(power: float, _needle: float) -> void:
-	var y: float = green.height_at(place_x, line_z) if green != null else 0.0
-	disc.start_position = Vector3(place_x, y, line_z)
-	if gesture != null and gesture.direct:
-		disc.global_position = gesture.direct_hold
-		disc.fire_taken(gesture.direct_aim, power)
-		return
-	disc.fire_taken(Vector3(0.0, 0.0, -1.0), power)
+	disc.start_position = Vector3(place_x, 0.0, line_z)
+	disc.global_position = gesture.direct_hold
+	disc.fire_taken(gesture.direct_aim, power)
 
 
 func _on_shot_started() -> void:
 	bowls_used += 1
 	bowls_left = maxi(Layout.BOWLS - bowls_used, 0)
+	_times = 1
+	_bonus = 0
+	_passed.clear()
+	_wet = false
+	_sandy = false
+	_was = disc.global_position
+	if not green.chase:
+		_on_camera()
 	ui.set_power_ratio(0.0)
-	ui.show_in_motion("YOU", _bowl_name(), hand_sign < 0.0, _score_line())
+	ui.show_bowl_controls(false)
+	ui.status_label.text = ""
+	hud.bowls(bowls_left, false)
 	feel.release(disc.power_ratio)
+
+
+## Gates, gold jacks, water and sand, as the bowl meets them.
+func _watch_roll(delta: float) -> void:
+	var now: Vector3 = disc.global_position
+	var seen := Vector3(now.x, Layout.lift(now.z), now.z)
+	for i in green.gates.size():
+		if not _passed.has(i) and Layout.through(green.gates[i], _was, now):
+			_passed.append(i)
+			var gate: Dictionary = green.gates[i]
+			_times *= int(gate["times"])
+			green.light_gate(i)
+			fx.gate_burst(Vector3(gate["pos"].x, Layout.lift(gate["pos"].z), gate["pos"].z), gate["color"])
+			hud.pop("x%d" % _times, "", "#%s" % (gate["color"] as Color).lerp(Color.WHITE, 0.35).to_html(false), 0.6)
+			feel.special("range_gate", 0.0)
+			green.cheer(0.45, 1.0)
+	for row in jacks:
+		if row[2] or not is_instance_valid(row[0]):
+			continue
+		var at: Vector3 = row[0].global_position
+		if Vector2(at.x - row[1].x, at.z - row[1].z).length() > 0.10:
+			row[2] = true
+			_bonus += Layout.JACK_PAY
+			fx.score_burst(at, Color("#FFB41E"), 0.3)
+			hud.pop("+%d" % Layout.JACK_PAY, "Gold jack", "gold", 0.7)
+			feel.special("range_hit", -2.0)
+			green.cheer(0.4, 1.0)
+	if disc.in_ditch and not _wet:
+		_wet = true
+		fx.splash(seen)
+		feel.special("range_splash", 0.0)
+		disc.visible = false
+	if disc.in_sand and not _sandy:
+		_sandy = true
+		fx.puff(seen)
+	if bowls_left == 0 and not _wet and disc.velocity.length() > 0.5:
+		_drip += delta
+		if _drip > 0.03:
+			_drip = 0.0
+			fx.trail_gold(seen + Vector3(0.0, 0.18, 0.0))
+	_was = now
 
 
 func _on_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
@@ -238,87 +323,138 @@ func _on_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 
 
 func _on_shot_stopped() -> void:
-	call_deferred("_finish_shot", shot_token)
+	_finish_shot.call_deferred(shot_token)
 
 
 func _finish_shot(token: int) -> void:
 	if token != shot_token or not is_inside_tree() or green == null or round_done:
 		return
 	var rest: Vector3 = disc.global_position
+	var seen := Vector3(rest.x, Layout.lift(rest.z), rest.z)
 	var wet: bool = disc.in_ditch
-	var sand: bool = disc.in_sand or Layout.sand_at(course, rest)
-	var scored: Dictionary = Layout.score_at(course, rest, wet, sand)
+	var scored: Dictionary = Layout.score_at(course, rest, wet, disc.in_sand)
 	var gold := int(scored["gold"])
-	var label := str(scored["label"])
-	var kind := str(scored["kind"])
-	gold_total += gold
-	card.append(scored)
-	tally_range.emit(gold, label, kind)
-	_leave_bowl(rest, wet)
-	if green != null:
-		green.focus_rest(rest)
-	ui.show_range_result(scored, bowls_left, gold_total, rest.distance_to(green.tee))
+	var last := bowls_left == 0
+	var notes := PackedStringArray()
+	if bool(scored["bull"]):
+		notes.append("bullseye")
+	if gold > 0 and _times > 1:
+		gold *= _times
+		notes.append("x%d gate" % _times)
+	if gold > 0 and last:
+		gold *= 2
+		notes.append("gold bowl")
+	var won := gold + _bonus
+	points += won
+	if _bonus > 0:
+		notes.append("gold jack" if _bonus == Layout.JACK_PAY else "%d gold jacks" % int(_bonus / Layout.JACK_PAY))
+	var extra := ", ".join(notes)
+	if extra != "":
+		extra = extra.substr(0, 1).to_upper() + extra.substr(1)
+	card.append({"label": scored["label"], "color": scored.get("color", Color("#55648F")), "points": won, "extra": extra})
+	var pay := clampi(won, 0, Layout.GOLD_CAP - gold_paid)
+	gold_paid += pay
+	tally_range.emit(pay, str(scored["label"]), str(scored["kind"]))
+	_leave_bowl(rest, wet, int(scored["index"]), last)
+	hud.score(points)
+	green.focus_rest(rest)
+	var big := clampf(absf(float(gold)) / 800.0, 0.0, 1.0)
+	if gold > 0:
+		green.light_up(int(scored["index"]))
+		fx.score_burst(seen, scored["color"], big)
+		hud.pop("+%s" % hud.Kit.thousands(gold), "Bullseye!" if bool(scored["bull"]) else str(scored["label"]), "gold")
+		feel.special("range_big" if gold >= 400 else "range_hit", 0.0)
+		feel._vibrate(70 if gold >= 400 else 35)
+		green.cheer(0.35 + big * 0.65, 1.6 + big)
+		if gold >= 400:
+			feel.praise(2)
+	elif gold < 0:
+		green.light_up(int(scored["index"]))
+		hud.pop("-%d" % absi(gold), "Red ring", "bad")
+		feel.special("range_bad", 0.0)
+	else:
+		hud.pop(str(scored["label"]), "", "#C9D6FF", 1.0)
+		if not wet:
+			feel.special("range_bad", -8.0)
+	gesture.busy()
+	var wait := 2.3 if gold >= 400 else 1.9
+	await get_tree().create_timer(wait).timeout
+	if token != shot_token or not is_inside_tree() or round_done:
+		return
 	if bowls_left <= 0:
 		_finish_round()
 		return
-	if gesture != null:
-		gesture.busy()
-	await get_tree().create_timer(1.8).timeout
-	if token != shot_token or not is_inside_tree() or round_done:
-		return
-	if green != null:
-		green.release_head()
+	green.release_head()
+	green.drop_fast = true
 	place_x = green.tee.x
 	line_z = green.tee.z
+	disc.visible = true
 	disc.reset_to_start()
 	_begin_ready()
-	ui.show_range_prompt(bowls_left, gold_total)
 
 
-func _leave_bowl(rest: Vector3, wet: bool) -> void:
+func _leave_bowl(rest: Vector3, wet: bool, index: int, gold: bool) -> void:
+	disc.visible = false
+	if wet:
+		return
 	var thrown = BowlScript.new()
-	thrown.setup_disc(0, hand_sign)
+	thrown.setup_disc(0, hand_sign, bias_index)
 	thrown.side = 0
 	thrown.roll_basis = disc.roll_basis
 	thrown.lean = disc.rest_lean
 	thrown.travel = disc.travel_facing
 	add_child(thrown)
-	if wet:
-		thrown.drop_in_ditch(rest)
-	else:
-		thrown.rest_at(rest)
-		if green != null:
-			thrown.global_position = Vector3(rest.x, green.height_at(rest.x, rest.z), rest.z)
+	thrown.rest_at(rest)
+	thrown.global_position = Vector3(rest.x, Layout.lift(rest.z), rest.z)
+	thrown.reset_physics_interpolation()
+	if gold:
+		var holder = thrown._spin.get_node_or_null("ClubBowl")
+		if holder != null:
+			BowlScript.apply_special_finish(holder, "gold")
 	settled.append(thrown)
+	if index >= 0 and green.targets[index].has("sweep"):
+		# It stopped on the one that moves, so it goes along for the ride.
+		thrown.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_riders.append([thrown, index, rest.x - float(green.targets[index]["pos"].x)])
 
 
 func _finish_round() -> void:
 	round_done = true
-	tally_range_done.emit(gold_total)
-	ui.show_range_done(gold_total, card)
-	if gesture != null:
-		gesture.busy()
+	var profile = _profile()
+	var old: int = int(profile.best_range) if profile != null else 0
+	tally_range_done.emit(points)
+	gesture.busy()
+	ui.show_bowl_controls(false)
+	ui.status_label.text = ""
+	green.release_head()
+	green.chase = true
+	if points > old and points > 0:
+		feel.special("range_big", 0.0)
+		green.cheer(1.0, 3.0)
+	hud.finish(card, points, old, gold_paid)
 
 
 func _clear_settled() -> void:
 	for body in settled:
-		if body != null:
+		if is_instance_valid(body):
 			body.queue_free()
 	settled.clear()
+	_riders.clear()
 	if disc != null:
 		disc.obstacles = []
 
 
-func _range_table() -> Array:
-	var bodies: Array = []
+func _bodies() -> Array:
+	var out: Array = []
 	for body in settled:
-		if body != null and is_instance_valid(body):
-			bodies.append(body)
-	return bodies
-
-
-func _score_line() -> String:
-	return "BOWL %d / %d  •  %d GOLD" % [bowls_used, Layout.BOWLS, gold_total]
+		if is_instance_valid(body):
+			out.append(body)
+	for row in jacks:
+		if is_instance_valid(row[0]) and not row[2]:
+			out.append(row[0])
+		elif is_instance_valid(row[0]):
+			row[0].visible = false
+	return out
 
 
 func _bowl_name() -> String:
@@ -326,16 +462,13 @@ func _bowl_name() -> String:
 
 
 func _on_reset() -> void:
-	feel.tap()
-	round_seed = Time.get_unix_time_from_system()
-	if OS.get_cmdline_user_args().has("--rangetest"):
-		round_seed = 44
-	_open_round()
+	_on_next()
 
 
 func _on_next() -> void:
 	feel.tap()
-	round_seed = Time.get_unix_time_from_system()
+	round_seed += 1 + randi() % 9973
+	disc.visible = true
 	_open_round()
 
 
@@ -354,52 +487,23 @@ func _on_bias(index: int) -> void:
 	feel.tap()
 	bias_index = clampi(index, 0, 3)
 	disc.configure_bowl(bias_index, hand_sign)
+	disc.paint_special("gold" if bowls_left == 1 else "")
 	ui.show_bias(bias_index, 0)
 	ui.show_hand(hand_sign < 0.0, _bowl_name())
 
 
-func _reveal_follow() -> void:
-	var token := shot_token
-	await get_tree().create_timer(0.38).timeout
-	if not _intro_follow or token != shot_token or round_done or green == null:
-		return
-	_intro_follow = false
-	green.drop_fast = true
-	green.chase = true
-	ui.show_camera_mode(true)
-	if ui.camera_button != null:
-		ui.camera_button.text = "FOLLOW"
-
-
+## Up in the floodlights to see it all, and back down.
 func _on_camera() -> void:
+	if green == null or round_done:
+		return
 	feel.tap()
-	_intro_follow = false
-	if green != null:
-		green.chase = not green.chase
-		ui.show_camera_mode(green.chase)
-		if ui.camera_button != null:
-			ui.camera_button.text = "FOLLOW" if green.chase else "OVERVIEW"
-
-
-func _on_cue() -> void:
-	feel.tap()
-	cue_kind = (cue_kind + 1) % 4
-	if cue_blocks != null and cue_blocks.has_method("set_heads"):
-		var heads := 8
-		if cue_kind == 1:
-			heads = 5
-		elif cue_kind == 2:
-			heads = 3
-		cue_blocks.set_heads(heads)
-	ui.show_cue_kind(cue_kind)
-
-
-func _on_aim(_direction: Vector2, power_ratio: float) -> void:
-	ui.set_power_ratio(power_ratio)
+	green.skip_fly()
+	green.chase = not green.chase
+	green.drop_fast = green.chase
 
 
 func _pointer_hits_disc(screen_position: Vector2) -> bool:
-	if disc == null or not disc.visible or disc.shot_in_progress or green == null:
+	if disc == null or not disc.visible or disc.shot_in_progress or green == null or not green.chase:
 		return false
 	var cam: Camera3D = green.view_camera()
 	if cam == null:
@@ -425,270 +529,46 @@ func _board_point(screen_position: Vector2) -> Vector3:
 	return origin + direction * distance
 
 
-func _sync_fan() -> void:
+func _sync_aim() -> void:
 	if gesture == null or fan == null or disc == null or green == null:
 		return
 	var cam: Camera3D = green.view_camera()
 	if cam == null:
 		return
 	gesture.camera = cam
-	var placed := Vector3(place_x, disc.global_position.y, line_z)
+	var placed := Vector3(place_x, 0.0, line_z)
 	gesture.anchor = placed
 	var phase := str(gesture.phase)
 	var live: bool = phase != "busy" and bool(disc.visible) and not bool(disc.shot_in_progress)
 	var pulling: bool = live and phase == "pull"
 	var power: float = gesture.direct_power if pulling else 0.0
-	if ui != null:
-		ui.lock_shot_hud(pulling)
+	ui.lock_shot_hud(pulling)
+	hud.pulling = pulling
+	green.aim_side = 0.0
 	if live:
 		if pulling:
 			disc.global_position = gesture.direct_hold
 			disc.preview_take(gesture.direct_aim, maxf(power, 0.12))
 			feel.aim(power)
-			ui.show_drag(disc.reach_for(power), false)
 			ui.set_power_ratio(power)
+			hud.reach = disc.reach_for(power)
+			green.aim_side = atan2(gesture.direct_aim.x, -gesture.direct_aim.z)
 		else:
 			disc.global_position = placed
 			disc.preview_take(Vector3(0.0, 0.0, -1.0), 0.0)
-	var live_pos: Vector3 = disc.global_position
-	var bowl_px := cam.unproject_position(live_pos + Vector3(0.0, 0.16, 0.0))
-	var centre := cam.unproject_position(live_pos)
+	var at: Vector3 = disc.global_position
+	var bowl_px := cam.unproject_position(at + Vector3(0.0, 0.16, 0.0))
 	fan.present(bowl_px, power, 0.0, false, -PI * 0.5, 120.0)
-	if cue != null and cue_kind != 3:
-		if pulling:
-			cue.present(disc.grass_cue(power), power, disc.aim_direction)
-		else:
-			cue.clear()
-	elif cue != null:
-		cue.clear()
+	if live and green.chase and not green.flying():
+		var path: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
+		for i in path.size():
+			path[i].y = Layout.lift(path[i].z)
+		dash.lay(path, 0.70, 11.0 if pulling else 5.2, 0.062, 0.74, 0.030, 11.6 if pulling else 6.0)
+	else:
+		dash.clear()
 	fan.set_cue(PackedVector2Array(), PackedFloat32Array(), false)
 	fan.set_aim(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_line(Vector2.ZERO, Vector2.ZERO, false)
 	fan.set_disc(bowl_px, false)
-	fan.set_bowl(centre, 28.0)
+	fan.set_bowl(cam.unproject_position(at), 34.0)
 	fan.set_finger(gesture.finger, pulling)
-
-
-func _rangetest() -> void:
-	print("RANGECAM_V2 follow_y=0.92 back=2.45")
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	DisplayServer.window_set_size(Vector2i(1080, 2340))
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await get_tree().create_timer(0.55).timeout
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_overview")
-	if green != null:
-		green.pose_lock = true
-		var cam: Camera3D = green.view_camera()
-		if cam != null:
-			cam.current = true
-			cam.position = green._follow_pos()
-			cam.look_at(green._follow_look(), Vector3.UP)
-			cam.fov = green.FOLLOW_FOV
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_tee")
-	if green != null:
-		var mid_cam: Camera3D = green.view_camera()
-		if mid_cam != null:
-			mid_cam.position = Vector3(0.0, 16.0, -12.0)
-			mid_cam.look_at(Vector3(0.0, 0.1, -28.0), Vector3.UP)
-			mid_cam.fov = 40.0
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_mid")
-	if green != null and green.holes.size() > 0:
-		var hole_at: Vector3 = green.holes[0]["pos"]
-		var hole_cam: Camera3D = green.view_camera()
-		if hole_cam != null:
-			hole_cam.position = hole_at + Vector3(0.4, 8.2, 9.5)
-			hole_cam.look_at(hole_at + Vector3(0.0, 0.05, 0.0), Vector3.UP)
-			hole_cam.fov = 32.0
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_super")
-	if green != null and green.water_spots.size() > 0:
-		var pond_at: Vector3 = green.water_spots[0]["pos"]
-		var water_cam: Camera3D = green.view_camera()
-		if water_cam != null:
-			water_cam.position = pond_at + Vector3(-3.4, 9.5, 7.8)
-			water_cam.look_at(pond_at + Vector3(0.0, 0.1, 0.0), Vector3.UP)
-			water_cam.fov = 34.0
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_water")
-	if green != null:
-		var edge_cam: Camera3D = green.view_camera()
-		if edge_cam != null:
-			edge_cam.position = Vector3(green.HALF_WIDTH + 6.5, 9.0, -26.0)
-			edge_cam.look_at(Vector3(green.HALF_WIDTH - 1.0, 0.2, -26.0), Vector3.UP)
-			edge_cam.fov = 38.0
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_hero_edge")
-	if green != null:
-		green.pose_lock = false
-		green.chase = false
-		ui.show_camera_mode(false)
-		green.reset_view()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_overhead")
-	if green != null:
-		green.chase = true
-		ui.show_camera_mode(true)
-		green.reset_view()
-		green.pose_lock = true
-		var ready_cam: Camera3D = green.view_camera()
-		if ready_cam != null:
-			ready_cam.position = green._follow_pos()
-			ready_cam.look_at(green._follow_look(), Vector3.UP)
-			ready_cam.fov = green.FOLLOW_FOV
-	for _wait in 10:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_ready")
-	_dump_bowl_frame("idle")
-	if gesture != null and disc != null:
-		gesture.phase = "pull"
-		gesture.direct_hold = disc.start_position + Vector3(0.0, 0.0, 0.72)
-		gesture._raw_hold = gesture.direct_hold
-		gesture.direct_aim = Vector3(0.0, 0.0, -1.0)
-		gesture._raw_aim = gesture.direct_aim
-		gesture.direct_power = 1.0
-		gesture._raw_power = 1.0
-		disc.global_position = gesture.direct_hold
-		disc.is_aiming = true
-	for _pull in 8:
-		await get_tree().process_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_full_pull")
-	_dump_bowl_frame("pull")
-	if gesture != null:
-		gesture.phase = "idle"
-		gesture.direct_power = 0.0
-		gesture._raw_power = 0.0
-		gesture.direct_hold = disc.start_position
-		gesture._raw_hold = disc.start_position
-	if disc != null:
-		disc.global_position = disc.start_position
-		disc.is_aiming = false
-	if green != null:
-		green.pose_lock = false
-	disc.fire_taken(Vector3(-0.18, 0.0, -1.0), 0.18)
-	var waited := 0.0
-	while disc.shot_in_progress and waited < 10.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	await get_tree().create_timer(0.4).timeout
-	await RenderingServer.frame_post_draw
-	_dump("range_rest")
-	await _dump_knock()
-	print("RANGE_PACK n=%d" % int(course.get("patches", []).size()))
-	print("RANGETEST done gold=%d bowls=%d" % [gold_total, bowls_used])
-	get_tree().quit(0)
-
-
-func _dump_knock() -> void:
-	if green == null or disc == null:
-		return
-	shot_token += 1
-	_clear_settled()
-	disc.reset_to_start()
-	disc.bowl_bias = 0.0
-	disc.bias_ratio = 0.0
-	disc.shot_bias = 0.0
-	var sit: Vector3 = Vector3(disc.start_position.x, 0.0, disc.start_position.z - 0.95)
-	sit.y = green.height_at(sit.x, sit.z)
-	var other = BowlScript.new()
-	other.setup_disc(1, 1.0)
-	other.side = 1
-	add_child(other)
-	other.rest_at(sit)
-	other.global_position = sit
-	settled.append(other)
-	disc.obstacles = _range_table()
-	var before: Vector3 = other.global_position
-	var look: Camera3D = green.view_camera()
-	if look != null:
-		green.pose_lock = true
-		look.position = sit + Vector3(-0.35, 1.55, 3.1)
-		look.look_at(sit + Vector3(0.0, 0.12, -0.2), Vector3.UP)
-		look.fov = 46.0
-	for _settle in 8:
-		await get_tree().physics_frame
-	await RenderingServer.frame_post_draw
-	_dump("range_knock_ready")
-	print("RANGE_KNOCK fire pos=(%.2f,%.2f) sit=(%.2f,%.2f) n=%d" % [
-		disc.global_position.x, disc.global_position.z,
-		other.global_position.x, other.global_position.z,
-		disc.obstacles.size(),
-	])
-	for _cool in 6:
-		await get_tree().physics_frame
-	disc.fire_taken(Vector3(0.0, 0.0, -1.0), 0.55)
-	var frames := 0
-	while disc.shot_in_progress and frames < 300:
-		await get_tree().physics_frame
-		frames += 1
-		if frames == 10:
-			await RenderingServer.frame_post_draw
-			_dump("range_knock_hit")
-			print("RANGE_KNOCK mid disc=(%.2f,%.2f) sit=(%.2f,%.2f) moving=%s" % [
-				disc.global_position.x,
-				disc.global_position.z,
-				other.global_position.x,
-				other.global_position.z,
-				str(other.moving),
-			])
-	await get_tree().create_timer(0.2).timeout
-	await RenderingServer.frame_post_draw
-	_dump("range_knock")
-	print("RANGE_KNOCK moved=%.3f disc=(%.2f,%.2f) sit=(%.2f,%.2f) obstacles=%d" % [
-		before.distance_to(other.global_position),
-		disc.global_position.x,
-		disc.global_position.z,
-		other.global_position.x,
-		other.global_position.z,
-		disc.obstacles.size(),
-	])
-	if green != null:
-		green.pose_lock = false
-
-
-func tee_cam_z() -> float:
-	if green == null:
-		return 1.4
-	return green.tee.z + green.FOLLOW_BACK
-
-
-func _dump_bowl_frame(tag: String) -> void:
-	if green == null or disc == null:
-		return
-	var cam: Camera3D = green.view_camera()
-	if cam == null:
-		return
-	var view := get_viewport().get_visible_rect().size
-	var px := cam.unproject_position(disc.global_position)
-	print("RANGECAM %s bowl_y=%.3f cam_y=%.2f cam_z=%.2f fov=%.1f" % [
-		tag,
-		px.y / maxf(view.y, 1.0),
-		cam.position.y,
-		cam.position.z,
-		cam.fov,
-	])
-
-
-func _dump(name: String) -> void:
-	var tex: Texture2D = get_viewport().get_texture()
-	if tex == null:
-		return
-	var img := tex.get_image()
-	if img == null:
-		return
-	DirAccess.make_dir_recursive_absolute("/opt/cursor/artifacts")
-	img.save_png("/opt/cursor/artifacts/%s.png" % name)
-	print("RANGE_SHOT %s" % name)
