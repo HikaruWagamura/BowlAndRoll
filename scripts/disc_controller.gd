@@ -9,6 +9,7 @@ signal aim_changed(direction: Vector2, power_ratio: float)
 signal bias_changed(bias_ratio: float)
 signal shot_started
 signal shot_stopped
+signal exploded(at: Vector3)
 signal impacted(speed: float, hit_jack: bool, hit_bank: bool)
 
 const DISC_RADIUS := 0.20
@@ -684,12 +685,7 @@ func _shove_off_stone(mover, stone) -> void:
 
 
 func _explode_head(at: Vector3) -> void:
-	if get_parent() != null:
-		var burst := BowlScript.make_burst(get_parent(), at)
-		get_tree().create_timer(0.55).timeout.connect(func() -> void:
-			if is_instance_valid(burst):
-				burst.queue_free()
-		)
+	exploded.emit(at)
 	for body in obstacles:
 		if body == null or body.get("frozen") == true or body.get("in_ditch") == true:
 			continue
@@ -701,7 +697,10 @@ func _explode_head(at: Vector3) -> void:
 		var dir := delta.normalized()
 		var falloff := clampf((SpecialBowls.EXPLODE_RADIUS - dist) / SpecialBowls.EXPLODE_RADIUS, 0.35, 1.0)
 		var next := Vector3(float(body.global_position.x), 0.0, float(body.global_position.z)) + dir * SpecialBowls.EXPLODE_MAX * falloff
+		var was: Vector3 = body.global_position
 		body.global_position = Vector3(next.x, 0.0, next.z)
+		if body.has_method("slip_from"):
+			body.slip_from(was, 0.13)
 		body.velocity = dir * SpecialBowls.EXPLODE_FORCE * falloff
 		body.moving = true
 		body.stop_timer = 0.0

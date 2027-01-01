@@ -17,6 +17,7 @@ const Honours := preload("res://scripts/honours.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
+const SpecialFx := preload("res://scripts/premium/special_fx.gd")
 const MatchMoments := preload("res://scripts/premium/match_moments.gd")
 
 var disc
@@ -94,6 +95,7 @@ var career_play := false
 var career_week := -1
 var special_pick := ""
 var special_used := false
+var special_fx: Node3D
 var fast_play := false
 var _ai_token := 0
 var match_complete := false
@@ -191,6 +193,11 @@ func _ready() -> void:
 
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
+	special_fx = SpecialFx.new()
+	special_fx.setup(disc, jack, feel, rink)
+	add_child(special_fx)
+	disc.exploded.connect(special_fx.blast)
+	disc.shot_started.connect(special_fx.send)
 	disc.shot_started.connect(_on_disc_shot_started)
 	disc.shot_stopped.connect(_on_disc_shot_stopped)
 	disc.impacted.connect(_on_disc_impacted)
@@ -433,9 +440,11 @@ func _on_special_picked(ident: String) -> void:
 	if special_pick == ident:
 		special_pick = ""
 		SpecialBowls.clear(disc)
+		special_fx.arm("")
 	else:
 		special_pick = ident
 		SpecialBowls.apply_send(disc, ident)
+		special_fx.arm(ident)
 		ui.status_label.text = str(ClubEconomy.special_of(ident).get("blurb", ident))
 	_sync_specials()
 
@@ -507,7 +516,10 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 			continue
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
+		var was: Vector3 = body.global_position
 		body.rest_at(Vector3(next.x, 0.0, next.z))
+		body.slip_from(was, 0.62, 0.20)
+		body.reset_physics_interpolation()
 
 
 func _boot_weather() -> void:
@@ -1122,6 +1134,8 @@ func _clear_settled() -> void:
 	for body in settled:
 		body.queue_free()
 	settled.clear()
+	if special_fx != null:
+		special_fx.wipe()
 
 
 func _table() -> Array:
@@ -1800,6 +1814,7 @@ func _on_disc_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
 	if not hit_jack and not hit_bank:
 		_bowl_knocks += 1
 	feel.contact(speed, hit_jack, hit_bank)
+	special_fx.knock(speed, hit_bank)
 	if speed > 0.9:
 		rink.spray(disc.global_position, (speed - 0.9) / 3.5)
 	if speed > 1.2:
@@ -1864,6 +1879,8 @@ func _finish_shot(token: int) -> void:
 		thrown.freeze_pin = thrown.global_position
 	if disc.magnet_armed and not bowl_ditched:
 		_pull_magnet(rest_pos)
+	if disc.special != "":
+		special_fx.rest(thrown, bowl_ditched)
 	settled.append(thrown)
 	throw_index += 1
 	SpecialBowls.clear(disc)

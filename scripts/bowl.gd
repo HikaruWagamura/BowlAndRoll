@@ -72,6 +72,11 @@ var hand_sign := -1.0
 ## Kept so a finished bowl can remember the delivery. The mesh stays on the grass.
 var lean := 0.0
 var travel := Vector3.ZERO
+## How far the picture still has to catch up. Never touches the rules.
+var slip := Vector3.ZERO
+var _slip_gap := Vector3.ZERO
+var _slip_len := 0.1
+var _slip_at := 0.0
 
 var _spin: Node3D
 var _shadow: MeshInstance3D
@@ -134,7 +139,16 @@ static func preset_body_color(team: int, bias: int) -> Color:
 	return colors[bias % 4]
 
 
-static var _badge_cache: Dictionary = {}
+const SPECIAL_SHADER := preload("res://shaders/special_bowl.gdshader")
+const SPECIAL_ART := "res://assets/premium/special/%s_%s.png"
+static var _special_maps: Dictionary = {}
+
+
+## The two pictures a special bowl wears. Kept once they are loaded.
+static func special_maps(ident: String) -> Array:
+	if not _special_maps.has(ident):
+		_special_maps[ident] = [load(SPECIAL_ART % ["skin", ident]), load(SPECIAL_ART % ["relief", ident])]
+	return _special_maps[ident]
 
 
 static func apply_special_finish(holder: Node3D, ident: String) -> void:
@@ -144,26 +158,18 @@ static func apply_special_finish(holder: Node3D, ident: String) -> void:
 	if look.is_empty():
 		return
 	clear_special_mark(holder)
-	var body: Color = look.get("body", Color("#C41018"))
-	var band: Color = look.get("band", Color("#F4F7FF"))
-	var badge := _badge(ident)
+	var maps := special_maps(ident)
 	for child in holder.get_children():
 		var mi := child as MeshInstance3D
 		if mi == null:
 			continue
 		var mat := ShaderMaterial.new()
-		mat.shader = CLUB_FINISH_SHADER
-		mat.set_shader_parameter("color_a", body)
-		mat.set_shader_parameter("color_b", band)
-		mat.set_shader_parameter("look", 2)
-		mat.set_shader_parameter("seam", 0.02)
+		mat.shader = SPECIAL_SHADER
 		_apply_pole_params(mat, mi)
-		mat.set_shader_parameter("graphic_tex", badge)
-		mat.set_shader_parameter("graphic_mix", 1.0)
-		mat.set_shader_parameter("graphic_scale", 1.0)
-		mat.set_shader_parameter("graphic_tint", Vector3(1.0, 1.0, 1.0))
-		mat.set_shader_parameter("roughness_val", 0.34)
-		mat.set_shader_parameter("metallic_val", float(look.get("metal", 0.12)) * 0.25)
+		mat.set_shader_parameter("skin_tex", maps[0])
+		mat.set_shader_parameter("relief_tex", maps[1])
+		mat.set_shader_parameter("glow", look.get("emit", Color.WHITE))
+		mat.set_shader_parameter("beat", float(look.get("beat", 0.5)))
 		mi.material_override = mat
 
 
@@ -174,227 +180,6 @@ static func clear_special_mark(holder: Node3D) -> void:
 	if old != null:
 		holder.remove_child(old)
 		old.free()
-
-
-static func make_burst(parent: Node3D, at: Vector3) -> Node3D:
-	var burst := Node3D.new()
-	burst.name = "ExplodeBurst"
-	burst.position = at
-	if parent != null:
-		parent.add_child(burst)
-	_fill_explode(burst, 1.85)
-	return burst
-
-
-static func _badge(ident: String) -> Texture2D:
-	if _badge_cache.has(ident):
-		return _badge_cache[ident]
-	var image := Image.create(256, 128, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	# Two prints, opposite each other, so the mark sits on the skin the camera sees.
-	for spot in [0, 128]:
-		_paint_badge(image, ident, spot, 64)
-	var tex := ImageTexture.create_from_image(image)
-	_badge_cache[ident] = tex
-	return tex
-
-
-static func _paint_badge(image: Image, ident: String, cx: int, cy: int) -> void:
-	var ink := Color(0.08, 0.05, 0.04, 1.0)
-	var paper := Color(0.98, 0.96, 0.9, 1.0)
-	match ident:
-		"explode":
-			_triangle(image, cx, cy + 2, 30, Color(0.06, 0.04, 0.03, 1.0))
-			_triangle(image, cx, cy + 3, 24, Color(1.0, 0.78, 0.12, 1.0))
-			_stroke(image, cx, cy - 10, cx, cy + 8, 3.4, ink)
-			_disc(image, cx, cy + 14, 2.4, ink)
-		"precision":
-			_ring(image, cx, cy, 24, 3.0, paper)
-			_ring(image, cx, cy, 13, 2.4, paper)
-			_stroke(image, cx - 28, cy, cx + 28, cy, 2.2, paper)
-			_stroke(image, cx, cy - 28, cx, cy + 28, 2.2, paper)
-			_disc(image, cx, cy, 3, Color(0.08, 0.2, 0.28, 1.0))
-		"speed":
-			_stroke(image, cx + 10, cy - 26, cx - 4, cy - 2, 5.0, paper)
-			_stroke(image, cx - 4, cy - 2, cx + 12, cy + 2, 5.0, paper)
-			_stroke(image, cx + 12, cy + 2, cx - 8, cy + 28, 5.0, paper)
-		"phantom":
-			_crescent(image, cx, cy, 24, paper)
-		"magnet":
-			_horseshoe(image, cx, cy)
-		"freeze":
-			_snow(image, cx, cy, paper)
-		_:
-			_disc(image, cx, cy, 8, paper)
-
-
-static func _px(image: Image, x: int, y: int, color: Color) -> void:
-	var w := image.get_width()
-	var h := image.get_height()
-	if y < 0 or y >= h:
-		return
-	var xx := posmod(x, w)
-	if color.a >= 0.99:
-		image.set_pixel(xx, y, color)
-		return
-	image.set_pixel(xx, y, image.get_pixel(xx, y).blend(color))
-
-
-static func _disc(image: Image, cx: int, cy: int, radius: float, color: Color) -> void:
-	var r := int(ceil(radius))
-	var r2 := radius * radius
-	for y in range(cy - r, cy + r + 1):
-		for x in range(cx - r, cx + r + 1):
-			var dx := float(x) - float(cx)
-			var dy := float(y) - float(cy)
-			if dx * dx + dy * dy <= r2:
-				_px(image, x, y, color)
-
-
-static func _triangle(image: Image, cx: int, cy: int, radius: float, color: Color) -> void:
-	var top := Vector2(float(cx), float(cy) - radius)
-	var left := Vector2(float(cx) - radius * 0.92, float(cy) + radius * 0.78)
-	var right := Vector2(float(cx) + radius * 0.92, float(cy) + radius * 0.78)
-	var min_x := int(floor(minf(left.x, right.x))) - 1
-	var max_x := int(ceil(maxf(left.x, right.x))) + 1
-	var min_y := int(floor(top.y)) - 1
-	var max_y := int(ceil(maxf(left.y, right.y))) + 1
-	var denom := (left.y - right.y) * (top.x - right.x) + (right.x - left.x) * (top.y - right.y)
-	if absf(denom) < 0.001:
-		return
-	for y in range(min_y, max_y + 1):
-		for x in range(min_x, max_x + 1):
-			var px := float(x)
-			var py := float(y)
-			var a := ((left.y - right.y) * (px - right.x) + (right.x - left.x) * (py - right.y)) / denom
-			var b := ((right.y - top.y) * (px - right.x) + (top.x - right.x) * (py - right.y)) / denom
-			var c := 1.0 - a - b
-			if a >= 0.0 and b >= 0.0 and c >= 0.0:
-				_px(image, x, y, color)
-
-
-static func _ring(image: Image, cx: int, cy: int, radius: float, width: float, color: Color) -> void:
-	var outer := radius + width * 0.5
-	var inner := maxf(radius - width * 0.5, 0.0)
-	var r := int(ceil(outer))
-	var o2 := outer * outer
-	var i2 := inner * inner
-	for y in range(cy - r, cy + r + 1):
-		for x in range(cx - r, cx + r + 1):
-			var dx := float(x) - float(cx)
-			var dy := float(y) - float(cy)
-			var d2 := dx * dx + dy * dy
-			if d2 <= o2 and d2 >= i2:
-				_px(image, x, y, color)
-
-
-static func _stroke(image: Image, x0: int, y0: int, x1: int, y1: int, width: float, color: Color) -> void:
-	var steps := maxi(int(Vector2(x1 - x0, y1 - y0).length()), 1)
-	var r := width * 0.5
-	for i in steps + 1:
-		var t := float(i) / float(steps)
-		_disc(image, int(round(lerpf(float(x0), float(x1), t))), int(round(lerpf(float(y0), float(y1), t))), r, color)
-
-
-static func _crescent(image: Image, cx: int, cy: int, radius: float, color: Color) -> void:
-	var r := int(ceil(radius))
-	var ox := float(cx) + radius * 0.42
-	var oy := float(cy) - radius * 0.08
-	var cut := radius * 0.78
-	for y in range(cy - r, cy + r + 1):
-		for x in range(cx - r, cx + r + 1):
-			var dx := float(x) - float(cx)
-			var dy := float(y) - float(cy)
-			var ex := float(x) - ox
-			var ey := float(y) - oy
-			if dx * dx + dy * dy <= radius * radius and ex * ex + ey * ey >= cut * cut:
-				_px(image, x, y, color)
-
-
-static func _horseshoe(image: Image, cx: int, cy: int) -> void:
-	var red := Color(0.78, 0.1, 0.12, 1.0)
-	var blue := Color(0.12, 0.32, 0.82, 1.0)
-	var paper := Color(0.98, 0.96, 0.9, 1.0)
-	for y in range(cy - 4, cy + 22):
-		_disc(image, cx - 14, y, 6.0, red)
-		_disc(image, cx + 14, y, 6.0, blue)
-	var steps := 16
-	for i in steps + 1:
-		var t := float(i) / float(steps)
-		var ang := lerpf(PI, TAU, t)
-		var x := int(round(float(cx) + cos(ang) * 14.0))
-		var y := int(round(float(cy - 4) + sin(ang) * 14.0))
-		_disc(image, x, y, 6.0, paper)
-
-
-static func _snow(image: Image, cx: int, cy: int, color: Color) -> void:
-	for i in 6:
-		var ang := float(i) / 6.0 * TAU
-		var x := int(round(float(cx) + cos(ang) * 24.0))
-		var y := int(round(float(cy) + sin(ang) * 24.0))
-		_stroke(image, cx, cy, x, y, 3.2, color)
-		var mx := int(round(float(cx) + cos(ang) * 14.0))
-		var my := int(round(float(cy) + sin(ang) * 14.0))
-		_stroke(image, mx, my, int(round(float(mx) + cos(ang + 0.7) * 7.0)), int(round(float(my) + sin(ang + 0.7) * 7.0)), 2.2, color)
-		_stroke(image, mx, my, int(round(float(mx) + cos(ang - 0.7) * 7.0)), int(round(float(my) + sin(ang - 0.7) * 7.0)), 2.2, color)
-
-
-static func _fill_explode(mark: Node3D, scale: float) -> void:
-	for i in 10:
-		var ang := float(i) / 10.0 * TAU
-		var dir := Vector3(cos(ang), 0.28 + float(i % 3) * 0.12, sin(ang)).normalized()
-		var shard := _shard(Vector3(0.04, 0.04, 0.2) * scale, Color(1.0, 0.46, 0.08), 3.2)
-		shard.position = dir * 0.3 * scale
-		shard.transform = Transform3D(_aim_basis(dir), dir * 0.3 * scale)
-		mark.add_child(shard)
-	for i in 6:
-		var ang2 := float(i) / 6.0 * TAU + 0.35
-		var spark := _sphere(0.035 * scale, Color(1.0, 0.82, 0.28), 3.6)
-		spark.position = Vector3(cos(ang2), 0.35, sin(ang2)) * 0.48 * scale
-		mark.add_child(spark)
-	var core := _sphere(0.07 * scale, Color(1.0, 0.28, 0.08), 4.0)
-	mark.add_child(core)
-
-
-static func _shard(size: Vector3, color: Color, energy: float) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	node.mesh = mesh
-	node.material_override = _glow_mat(color, energy)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return node
-
-
-static func _sphere(radius: float, color: Color, energy: float) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = 10
-	mesh.rings = 6
-	node.mesh = mesh
-	node.material_override = _glow_mat(color, energy)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return node
-
-
-static func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = energy
-	mat.roughness = 0.22
-	mat.metallic = 0.15
-	return mat
-
-
-static func _aim_basis(dir: Vector3) -> Basis:
-	var up := Vector3.UP
-	if absf(dir.dot(Vector3.UP)) > 0.92:
-		up = Vector3.FORWARD
-	return Basis.looking_at(dir, up)
 
 
 static func apply_team(mat: StandardMaterial3D, index: int, _wide: bool = false, bias: int = 0) -> void:
@@ -764,9 +549,38 @@ func present(speed: float) -> void:
 	if _spin == null:
 		return
 	punch = move_toward(punch, 0.0, 0.08)
-	_spin.position.y = _bowl_sit
+	_spin.position = Vector3(slip.x, _bowl_sit, slip.z)
 	_spin.transform.basis = roll_basis
 	_seat_shadow(radius)
+
+
+## The rules have put this bowl somewhere else in one go. Let the eye see it
+## travel there. Only the picture moves; the bowl is already where it counts.
+func slip_from(old: Vector3, secs: float, wait: float = 0.0) -> void:
+	var gap := old - global_position
+	gap.y = 0.0
+	if gap.length() < 0.004:
+		return
+	_slip_gap = gap
+	_slip_len = maxf(secs, 0.01)
+	_slip_at = -wait
+	slip = gap
+	set_physics_process(true)
+	present(0.0)
+	if _score_ring != null:
+		_score_ring.position = Vector3(slip.x, 0.05, slip.z)
+
+
+func _physics_process(delta: float) -> void:
+	if slip == Vector3.ZERO:
+		set_physics_process(false)
+		return
+	_slip_at += delta
+	var t := clampf(_slip_at / _slip_len, 0.0, 1.0)
+	slip = _slip_gap * (1.0 - t * t * (3.0 - 2.0 * t)) if t < 1.0 else Vector3.ZERO
+	present(0.0)
+	if _score_ring != null:
+		_score_ring.position = Vector3(slip.x, 0.05, slip.z)
 
 
 func set_hand(hand: float) -> void:
@@ -875,7 +689,7 @@ func _seat_shadow(body_radius: float) -> void:
 		mesh.top_radius = body_radius * 1.35
 		mesh.bottom_radius = body_radius * 1.36
 		mesh.height = 0.002
-	_shadow.position = Vector3(0.0, 0.0245, body_radius * 0.04)
+	_shadow.position = Vector3(slip.x, 0.0245, body_radius * 0.04 + slip.z)
 	_shadow.visible = global_position.y > -0.06
 
 

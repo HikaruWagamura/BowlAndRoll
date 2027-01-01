@@ -143,6 +143,8 @@ func _dress(bowl: Node3D, kit: Dictionary) -> void:
 		return
 	if kit.has("special"):
 		BowlScript.apply_special_finish(holder, str(kit["special"]))
+		for mesh in holder.find_children("*", "MeshInstance3D", true, false):
+			(mesh as MeshInstance3D).material_override.set_shader_parameter("dress", 1.0)
 		return
 	BowlScript.clear_special_mark(holder)
 	var mine := kit.duplicate()
