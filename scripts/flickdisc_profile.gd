@@ -52,6 +52,7 @@ var solo_cleared := 0
 var solo_wins := 0
 var best_crazy := 0
 var best_range := 0
+var best_pins := 0
 var live_wins := 0
 var live_losses := 0
 var club_rating := ClubRating.START
@@ -193,6 +194,7 @@ func load_profile() -> void:
 	solo_cleared = int(cfg.get_value("player", "solo_cleared", 0))
 	solo_wins = int(cfg.get_value("player", "solo_wins", 0))
 	best_crazy = int(cfg.get_value("player", "best_crazy", 0))
+	best_pins = int(cfg.get_value("player", "best_pins", 0))
 	best_range = int(cfg.get_value("player", "best_range", 0))
 	live_wins = int(cfg.get_value("player", "live_wins", 0))
 	live_losses = int(cfg.get_value("player", "live_losses", 0))
@@ -299,6 +301,7 @@ func save_profile() -> void:
 	cfg.set_value("player", "solo_wins", solo_wins)
 	cfg.set_value("player", "best_crazy", best_crazy)
 	cfg.set_value("player", "best_range", best_range)
+	cfg.set_value("player", "best_pins", best_pins)
 	cfg.set_value("player", "live_wins", live_wins)
 	cfg.set_value("player", "live_losses", live_losses)
 	cfg.set_value("player", "club_rating", club_rating)
@@ -432,6 +435,18 @@ func note_crazy(strokes: int, par: int) -> void:
 	var vs := strokes - par
 	var line := "EVEN" if vs == 0 else ("%+d" % vs)
 	_push_result("Crazy Bowls %d  ·  %s" % [strokes, line])
+	save_profile()
+
+
+func note_pins(gold: int) -> void:
+	wallet = ClubEconomy.grant_gold(purse(), gold, "pins")
+	save_profile()
+
+
+func note_pins_round(total: int, rack: int) -> void:
+	best_pins = maxi(best_pins, total)
+	xp += 4 + rack * 3
+	_push_result("Pins %d  ·  rack %d" % [total, rack])
 	save_profile()
 
 

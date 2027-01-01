@@ -3047,6 +3047,11 @@ func _launch_solo() -> void:
 	})
 
 
+func _launch_pins() -> void:
+	_tap()
+	_emit_play({"rink": "pins", "back": "practice"})
+
+
 func _launch_range() -> void:
 	_tap()
 	_emit_play({

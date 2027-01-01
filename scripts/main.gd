@@ -5,6 +5,7 @@ extends Node
 const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
+const PINS_SCENE := preload("res://scenes/Pins.tscn")
 const RANGE_SCENE := preload("res://scenes/Range.tscn")
 const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
@@ -165,7 +166,9 @@ func _play(setup: Dictionary) -> void:
 	profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
 	var packed: PackedScene = CROKINOLE_SCENE
-	if rink_name == "range":
+	if rink_name == "pins":
+		packed = PINS_SCENE
+	elif rink_name == "range":
 		packed = RANGE_SCENE
 	elif rink_name == "crazy":
 		packed = CRAZY_SCENE
@@ -230,6 +233,9 @@ func _play(setup: Dictionary) -> void:
 		current.tally_crazy.connect(_on_crazy)
 	if current.has_signal("tally_range"):
 		current.tally_range.connect(_on_range)
+	if current.has_signal("tally_pins"):
+		current.tally_pins.connect(profile.note_pins)
+		current.tally_pins_done.connect(profile.note_pins_round)
 	if current.has_signal("tally_range_done"):
 		current.tally_range_done.connect(_on_range_done)
 	var ui := current.get_node_or_null("UI")

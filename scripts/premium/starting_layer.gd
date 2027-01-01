@@ -27,6 +27,10 @@ func build() -> void:
 		Kit.art(self, Kit.tex("match/table.webp"), 0, 0, W, low + 40.0, "cover")
 		var side := minf(low - T - 70.0, 350.0)
 		Kit.art(self, Kit.tex("tiles/t_board.webp"), (W - side) * 0.5, T + 34.0 + (low - T - 60.0 - side) * 0.4, side, side)
+	elif rink == "pins":
+		title = "Pins"
+		sub = "Clear the rack and it grows"
+		hall(low - 26.0)
 	elif rink == "range" or solo:
 		title = "Range" if rink == "range" else "Solo ends"
 		sub = "Five bowls at the gold zones" if rink == "range" else "One bowl to win the end"
