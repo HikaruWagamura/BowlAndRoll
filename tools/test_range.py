@@ -144,7 +144,7 @@ class RangeTests(unittest.TestCase):
     def test_gold_lands_on_the_existing_wallet(self) -> None:
         self.assertIn("func note_range(", PROFILE)
         self.assertIn("func note_range_round(", PROFILE)
-        self.assertIn('grant_gold(purse(), gold, "range")', PROFILE)
+        self.assertIn('pay_round(purse(), "range"', PROFILE)
         self.assertIn("func show_range_prompt(", UI)
         self.assertIn("func show_range_done(", UI)
         self.assertIn("range_match.gd", SCENE)

@@ -520,7 +520,7 @@ func show_crazy_holed(hole: Dictionary, strokes: int, to_par: int) -> void:
 func show_range_prompt(left: int, gold_total: int) -> void:
 	show_board_title("BOWL RANGE")
 	status_label.text = "DRAG BACK  •  STOP ON A COLOUR TO SCORE"
-	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
+	score_label.text = "%d POINTS  •  %d BOWLS LEFT" % [gold_total, left]
 	if throws_label != null:
 		throws_label.visible = true
 		throws_label.text = "%d LEFT" % left
@@ -538,29 +538,32 @@ func show_range_result(scored: Dictionary, left: int, gold_total: int, travelled
 		throws_label.visible = true
 		throws_label.text = "%d LEFT" % left
 	if kind == "water":
-		status_label.text = "IN THE WATER  •  0 GOLD"
+		status_label.text = "IN THE WATER  •  0 POINTS"
 	elif kind == "sand":
-		status_label.text = "IN THE BUNKER  •  0 GOLD"
+		status_label.text = "IN THE BUNKER  •  0 POINTS"
 	elif kind == "dead":
-		status_label.text = "DEAD RING  •  0 GOLD"
+		status_label.text = "DEAD RING  •  0 POINTS"
 	elif kind == "minus":
-		status_label.text = "%s  •  %d GOLD" % [label, gold]
+		status_label.text = "%s  •  %d POINTS" % [label, gold]
 	elif kind == "half":
-		status_label.text = "%s  •  %d GOLD" % [label, gold]
+		status_label.text = "%s  •  %d POINTS" % [label, gold]
 	elif kind == "super":
-		status_label.text = "SUPER HOLE  •  %d GOLD" % gold
+		status_label.text = "SUPER HOLE  •  %d POINTS" % gold
 	elif gold > 0:
-		status_label.text = "%s  •  %d GOLD" % [label, gold]
+		status_label.text = "%s  •  %d POINTS" % [label, gold]
 	else:
 		status_label.text = "MISS  •  %d m" % int(round(travelled))
-	score_label.text = "%d GOLD  •  %d BOWLS LEFT" % [gold_total, left]
+	score_label.text = "%d POINTS  •  %d BOWLS LEFT" % [gold_total, left]
 
 
 func show_range_done(gold_total: int, card: Array) -> void:
 	_open_summary()
 	summary_title.text = "BOWL RANGE"
-	summary_shots.text = "%d GOLD" % gold_total
-	summary_detail.text = "FIVE BOWLS ON THE LONG GREEN\n%s" % _range_card_line(card)
+	summary_shots.text = "%d POINTS" % gold_total
+	var keeper = get_tree().root.get_meta("flickdisc_profile", null)
+	var paid: int = int(keeper.round_gold) if keeper != null else 0
+	var won := "%d GOLD WON" % paid if paid > 0 else "NO GOLD THIS TIME"
+	summary_detail.text = "%s\n%s" % [won, _range_card_line(card)]
 	status_label.text = "ROUND COMPLETE"
 	score_label.text = "LAND THE ZONES  •  FIND THE SUPER HOLES"
 	next_button.text = "NEW ROUND"

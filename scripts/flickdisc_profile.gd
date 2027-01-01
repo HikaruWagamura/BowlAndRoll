@@ -11,7 +11,7 @@ const ClubEconomy := preload("res://scripts/economy.gd")
 const Ranked := preload("res://scripts/premium/ranked_data.gd")
 const TRAIL := 10
 ## Paid once for each new rank, never twice for the same one.
-const RANK_GOLD := 250
+const RANK_GOLD := ClubEconomy.GOLD_RANK
 
 const COLORS: Array[Color] = [
 	Color("#e12a32"),
@@ -75,6 +75,8 @@ var results: PackedStringArray = PackedStringArray()
 var friends: PackedStringArray = PackedStringArray()
 var career := {}
 var wallet := {}
+## What the last Range or Crazy Bowls round paid.
+var round_gold := 0
 
 
 func level() -> int:
@@ -395,7 +397,7 @@ func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> voi
 	xp += 8
 	if them_rating > 0:
 		apply_rating(you_won, them_rating, false)
-	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(them_rating, false, 0))
 	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()
@@ -426,9 +428,8 @@ func note_solo(end_number: int) -> void:
 
 
 func note_crazy(strokes: int, par: int) -> void:
-	if best_crazy <= 0 or strokes < best_crazy:
-		best_crazy = strokes
-	xp += 16
+	round_gold = ClubEconomy.pay_round(purse(), "crazy", ClubEconomy.crazy_gold(strokes, par))
+	xp += 8
 	var vs := strokes - par
 	var line := "EVEN" if vs == 0 else ("%+d" % vs)
 	_push_result("Crazy Bowls %d  ·  %s" % [strokes, line])
@@ -436,18 +437,18 @@ func note_crazy(strokes: int, par: int) -> void:
 
 
 func note_range(gold: int, label: String, kind: String) -> void:
-	if gold > 0:
-		wallet = ClubEconomy.grant_gold(purse(), gold, "range")
+	# These are points. The round pays when it is over.
 	xp += 6 if str(kind) == "super" else (3 if gold > 0 else 1)
-	_push_result("Range %s  ·  %d gold" % [label, gold])
+	_push_result("Range %s  ·  %d points" % [label, gold])
 	save_profile()
 
 
 func note_range_round(total: int) -> void:
 	if total > best_range:
 		best_range = total
+	round_gold = ClubEconomy.pay_round(purse(), "range", ClubEconomy.range_gold(total))
 	xp += 8
-	_push_result("Range round  ·  %d gold" % total)
+	_push_result("Range  ·  %d points" % total)
 	save_profile()
 
 
@@ -466,7 +467,7 @@ func crazy_text() -> String:
 func range_text() -> String:
 	if best_range <= 0:
 		return "NO RANGE YET"
-	return "%d GOLD" % best_range
+	return "%d POINTS" % best_range
 
 
 func live_text() -> String:
@@ -754,7 +755,7 @@ func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live:
 	xp += 10
 	var opp := them_rating if them_rating > 0 else ClubRating.START
 	apply_rating(you_won, opp, live)
-	wallet = ClubEconomy.note_play(purse(), you_won)
+	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(opp, live, Ranked.tier_index(club_rating) - 2))
 	wallet = ClubEconomy.claim_dailies(wallet)
 	check_tally_honours()
 	save_profile()

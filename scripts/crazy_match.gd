@@ -1,5 +1,7 @@
 extends Node3D
 
+signal tally_crazy(strokes: int, par: int)
+
 ## Crazy Bowls: crazy golf with a bowl. Get it in the cup in as few as you can.
 ## The bias still bends, the kerbs bounce, and the water costs you one.
 
@@ -339,7 +341,17 @@ func _holed(score: int, gave_up: bool) -> void:
 	await get_tree().create_timer(2.1).timeout
 	if mine != token or not is_inside_tree():
 		return
-	hud.sheet(course, card)
+	var paid := -1
+	if card.size() >= course.size():
+		var all := 0
+		var level := 0
+		for i in card.size():
+			all += int(card[i])
+			level += int(course[i]["par"])
+		tally_crazy.emit(all, level)
+		var keeper = get_tree().root.get_meta("flickdisc_profile", null)
+		paid = int(keeper.round_gold) if keeper != null else 0
+	hud.sheet(course, card, paid)
 
 
 static func word_for(score: int, par: int) -> String:
