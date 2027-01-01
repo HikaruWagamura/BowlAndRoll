@@ -12,6 +12,7 @@ const Layout := preload("res://scripts/range_layout.gd")
 var ui
 var green
 var pulling := false
+var rolling := false
 var reach := 0.0
 var show_signs := true
 var _score: Label
@@ -28,6 +29,7 @@ var _end: Control
 var _boxes := {}
 var _taken := {}
 var _reach_tag: Label
+var _step := {}
 
 
 func wear(owner_ui) -> void:
@@ -94,6 +96,11 @@ func _process(delta: float) -> void:
 	if pulling:
 		_reach_tag.text = "%d m" % int(round(reach))
 		_reach_tag.position = ui.power_track.position + Vector2(ui.power_track.size.x + 9.0, ui.power_track.size.y * (1.0 - clampf(reach / Layout.REACH, 0.0, 1.0)) - 18.0)
+	# The pull bar goes while the bowl is away, and in the fly-in.
+	var here: bool = green != null and is_instance_valid(green)
+	var ready: bool = here and green.chase and not green.flying() and not rolling and _end == null
+	ui.power_track.modulate.a = move_toward(ui.power_track.modulate.a, 1.0 if ready else 0.0, delta * 6.0)
+	ui.skin._card.visible = here and not green.flying() and _end == null
 	_signs.queue_redraw()
 
 
@@ -137,9 +144,14 @@ func _draw_signs() -> void:
 		rows.append([green.sign_at(i), ("-" if int(t["gold"]) < 0 else "") + Kit.thousands(absi(int(t["gold"]))), t["color"]])
 	for i in green.gates.size():
 		rows.append([green.gate_sign(i), "x%d" % int(green.gates[i]["times"]), green.gates[i]["color"]])
-	rows.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
+	for i in rows.size():
+		(rows[i] as Array).append(i)
+	# Nearest first. One that would sit on a nearer sign steps up above it.
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z > (b[0] as Vector3).z)
 	var eye := cam.global_position
 	var wide := get_viewport_rect().size
+	var placed: Array[Rect2] = []
+	var ease_by := 1.0 - exp(-get_process_delta_time() * 12.0)
 	for row in rows:
 		var at: Vector3 = row[0]
 		if cam.is_position_behind(at):
@@ -153,14 +165,29 @@ func _draw_signs() -> void:
 		var size := clampf(520.0 / far, 15.0, 27.0)
 		if str(row[1]).length() > 4:
 			size = maxf(size, 19.0)
-		var tint: Color = row[2]
 		var w: float = Kit.BLACK.get_string_size(row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 		var pad := size * 0.48
 		var h := size * 1.36
 		var spot := Rect2(px.x - w * 0.5 - pad, px.y - h, w + pad * 2.0, h)
+		var up := 0.0
+		for other in placed:
+			if Rect2(spot.position - Vector2(0.0, up), spot.size).grow(2.0).intersects(other):
+				up = spot.end.y - other.position.y + 3.0
+		up = lerpf(float(_step.get(row[3], up)), up, ease_by)
+		_step[row[3]] = up
+		spot.position.y -= up
+		placed.append(spot)
+		row.append_array([spot, size, w])
+	rows.reverse()
+	for row in rows:
+		if row.size() < 7:
+			continue
+		var tint: Color = row[2]
+		var spot: Rect2 = row[4]
+		var size: float = row[5]
 		_signs.draw_style_box(_box(tint), spot)
-		var ink := Color("#3A1F00") if tint.get_luminance() > 0.50 else Color.WHITE
-		_signs.draw_string(Kit.BLACK, Vector2(px.x - w * 0.5, px.y - h * 0.5 + size * 0.36), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), ink)
+		var ink := Color("#3A1F00") if tint.get_luminance() > 0.62 else Color.WHITE
+		_signs.draw_string(Kit.BLACK, Vector2(spot.get_center().x - float(row[6]) * 0.5, spot.get_center().y + size * 0.36), row[1], HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), ink)
 
 
 # ---- The big numbers --------------------------------------------------------
@@ -205,8 +232,8 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 	_end.set_anchors_preset(PRESET_FULL_RECT)
 	_end.z_index = 30
 	ui.add_child(_end)
-	Kit.fade(_end, 0, 0, wide, tall * 0.45, Color(Kit.NIGHT, 0.55), Color(Kit.NIGHT, 0.45))
-	Kit.fade(_end, 0, tall * 0.45, wide, tall * 0.55, Color(Kit.NIGHT, 0.45), Kit.NIGHT)
+	Kit.fade(_end, 0, 0, wide, tall * 0.45, Color(Kit.NIGHT, 0.94), Color(Kit.NIGHT, 0.74))
+	Kit.fade(_end, 0, tall * 0.45, wide, tall * 0.55, Color(Kit.NIGHT, 0.74), Kit.NIGHT)
 	var col := Kit.area(_end, (wide - 390.0) * 0.5, 0, 390, tall)
 	var pad: Vector2 = ui._safe_pad() / Kit.S
 	var row_h := clampf((tall - 430.0 - pad.x - pad.y) / maxf(rows.size(), 1.0), 34.0, 47.0)

@@ -1,17 +1,23 @@
 shader_type spatial;
+// A lit pool: deep blue, soft moving light, a bright lip and a stone edge.
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float a = texture(noise_tex, wp.xz * 0.045 + vec2(TIME * 0.010, TIME * 0.006)).r;
-	float b = texture(noise_tex, wp.xz * 0.070 - vec2(TIME * 0.008, TIME * 0.012)).r;
-	float ripple = smoothstep(0.50, 0.62, a * 0.5 + b * 0.5);
-	float glint = smoothstep(0.60, 0.68, a * 0.5 + b * 0.5);
-	vec3 c = mix(vec3(0.010, 0.045, 0.14), vec3(0.03, 0.20, 0.42), ripple) + vec3(0.55, 0.75, 1.0) * glint * 0.7;
-	float rim = smoothstep(0.86, 0.90, UV.x);
-	float stone = smoothstep(0.90, 0.92, UV.x);
-	c = mix(c, vec3(0.35, 0.80, 1.0), rim * (1.0 - stone));
-	c = mix(c, vec3(0.16, 0.19, 0.30) + texture(noise_tex, wp.xz * 0.5).r * 0.10, stone);
+	vec2 p = wp.xz;
+	float t = TIME * 0.8;
+	float a = sin(p.x * 1.9 + t + 1.4 * sin(p.y * 1.3 + t * 0.7));
+	float b = sin(p.y * 2.3 - t * 0.9 + 1.6 * sin(p.x * 1.1 - t * 0.6));
+	float web = 1.0 - abs(a * 0.5 + b * 0.5);
+	web *= web; web *= web;
+	float far = smoothstep(6.0, 40.0, length(CAMERA_POSITION_WORLD - wp));
+	web = mix(web, 0.22, far);
+	vec3 c = mix(vec3(0.004, 0.050, 0.20), vec3(0.010, 0.17, 0.42), UV.x * UV.x);
+	c += vec3(0.10, 0.42, 0.62) * web * 0.55;
+	float w = max(fwidth(UV.x), 0.003);
+	float lip = smoothstep(0.84, 0.90, UV.x);
+	float stone = smoothstep(0.90 - w, 0.90 + w, UV.x);
+	c = mix(c, vec3(0.22, 0.72, 1.0), lip * 0.9);
+	c = mix(c, mix(vec3(0.62, 0.66, 0.78), vec3(0.20, 0.24, 0.38), smoothstep(0.91, 1.0, UV.x)), stone);
 	ALBEDO = c;
 }
