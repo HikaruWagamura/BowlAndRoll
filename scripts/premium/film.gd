@@ -99,16 +99,6 @@ func _find(game, name: String, skip := 0) -> Dictionary:
 	return {}
 
 
-func _press(at: Vector2, down: bool) -> void:
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = down
-	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-	e.position = at
-	e.global_position = at
-	get_viewport().push_input(e)
-
-
 func _slide(at: Vector2) -> void:
 	Input.action_release("ui_accept")
 	var e := InputEventMouseMotion.new()
@@ -123,15 +113,15 @@ func _stills() -> void:
 	game.round_seed = 5
 	await get_tree().create_timer(0.5).timeout
 	print("FILM flying %s" % game.green.flying())
-	_press(Vector2(270, 500), true)
-	_press(Vector2(270, 500), false)
+	_touch(true, Vector2(270, 500))
+	_touch(false, Vector2(270, 500))
 	await get_tree().create_timer(1.5).timeout
 	print("FILM flying after tap %s phase %s" % [game.green.flying(), game.gesture.phase])
 	await _snap("a_skipped")
 	# A real pull with a finger, five different lengths.
 	for px in [60.0, 110.0, 160.0, 220.0, 300.0]:
 		var at: Vector2 = game.green.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))
-		_press(at, true)
+		_touch(true, at)
 		await get_tree().process_frame
 		for i in 10:
 			# The held button is a real one on a phone; here it is set by hand.
@@ -141,7 +131,7 @@ func _stills() -> void:
 		if px == 220.0:
 			await _snap("b_finger")
 		print("FILM finger %d px -> power %.2f reach %.1f phase %s at %s" % [int(px), game.gesture.direct_power, game.disc.reach_for(game.gesture.direct_power), game.gesture.phase, at])
-		_press(at + Vector2(px * 0.12, px), false)
+		_touch(false, at + Vector2(px * 0.12, px))
 		await get_tree().process_frame
 		print("FILM let go, rolling %s" % game.disc.shot_in_progress)
 		while game.disc.shot_in_progress:
@@ -198,8 +188,11 @@ func _through(game, name: String, gate: int) -> Dictionary:
 				var t: Dictionary = _find(game, name, skip)
 				if t.is_empty():
 					continue
-				for dx in [0.0, -0.9, 0.9, -1.6, 1.6]:
+				for dx in [0.0, -0.4, 0.4, -0.9, 0.9, -1.6, 1.6]:
 					var s: Dictionary = _solve(game, t["pos"] + Vector3(dx, 0, 0))
+					var ends: Vector3 = game.disc.predict_rest(Vector3(game.place_x, 0.0, game.line_z), s["aim"], s["power"], game.disc.bias_ratio)
+					if Layout.reach_of(t, ends) > 0.9:
+						continue
 					if gate < 0 or _sees(game, s["aim"], s["power"]).has(gate):
 						print("FILM %s by gate %d: bias %d hand %.0f dx %.1f" % [name, gate, bias, hand, dx])
 						return s
@@ -214,7 +207,7 @@ func _film(_ident: String) -> void:
 	game.green.fly_in(3.0)
 	game.round_done = false
 	await _roll(3.4)
-	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1]]:
+	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1], ]:
 		var s: Dictionary = _through(game, step[0], step[1])
 		if s.is_empty():
 			s = _through(game, step[0], 0)
