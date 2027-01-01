@@ -114,32 +114,15 @@ func _film(ident: String) -> void:
 
 
 func _stills() -> void:
-	menu._show("home")
-	await get_tree().create_timer(3.0).timeout
-	menu._set_shop_cat("bowls")
-	menu._show("shop")
-	await get_tree().create_timer(12.0).timeout
-	await _snap("shop_top")
-	var page = null
-	for node in menu.find_children("*", "Control", true, false):
-		if node.get_script() != null and str(node.get_script().resource_path).ends_with("shop_screen.gd"):
-			page = node
-	var hold = page._content.get_parent()
-	hold.scroll_vertical = 9999
-	await get_tree().create_timer(0.6).timeout
-	await _snap("shop_low")
-	hold.scroll_vertical = 0
-	var before := [menu.profile.gold(), menu.profile.special_count("explode")]
-	var found := 0
-	for b in page.find_children("*", "Button", true, false):
-		if str(b.get("accessibility_name")).to_lower().contains("explode") and str(b.get("accessibility_name")).contains("gold"):
-			print("FILM button '%s' %s" % [b.get("accessibility_name"), b.size])
-			if found == 0:
-				b.pressed.emit()
-			found += 1
-	await get_tree().create_timer(2.5).timeout
-	print("FILM bought gold %d to %d, explode %d to %d" % [before[0], menu.profile.gold(), before[1], menu.profile.special_count("explode")])
-	await _snap("shop_bought")
-	await _size(720, 1280)
-	await get_tree().create_timer(2.0).timeout
-	await _snap("shop_short")
+	for tall in [1560, 1280]:
+		await _size(720, tall)
+		for page in ["home", "customise", "shop", "profile", "settings", "career"]:
+			menu._show(page)
+			await get_tree().create_timer(5.0 if tall == 1560 else 2.5).timeout
+			await _snap("%s_%d" % [page, tall])
+		menu._show("profile")
+		await get_tree().create_timer(1.0).timeout
+		for node in menu.premium["profile"].find_children("*", "ScrollContainer", true, false):
+			node.scroll_vertical = 9999
+		await get_tree().create_timer(0.6).timeout
+		await _snap("profilelow_%d" % tall)
