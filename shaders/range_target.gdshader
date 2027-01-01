@@ -25,8 +25,8 @@ void fragment() {
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 	float sheen = pow(1.0 - clamp(dot(normalize(wn), eye), 0.0, 1.0), 2.0);
 	vec3 deep = paint * 0.62;
-	vec3 cream = vec3(0.92, 0.90, 0.86);
-	vec3 c = mix(paint * 1.05 + 0.06, cream, past(bull - 0.05, t, w));
+	vec3 cream = vec3(0.84, 0.82, 0.79);
+	vec3 c = mix(paint * 1.0 + 0.05, cream, past(bull - 0.05, t, w));
 	c = mix(c, deep, past(bull, t, w));
 	c = mix(c, cream * 0.96, past(0.56, t, w));
 	c = mix(c, deep, past(0.64, t, w));
@@ -34,11 +34,11 @@ void fragment() {
 	// The light that runs round the edge.
 	float run = 0.5 + 0.5 * sin(UV.y * 6.28318 * 3.0 - TIME * 2.6);
 	float beam = mix(0.85, 1.0 + run * 0.9, chase);
-	vec3 led = mix(paint, vec3(1.0), 0.42) * beam * 1.5;
+	vec3 led = mix(paint, vec3(1.0), 0.42) * beam * 1.05;
 	c = mix(c, led, past(0.80, t, w) * (1.0 - past(0.90, t, w)));
 	float up = normalize(wn).y;
-	vec3 gold = mix(vec3(0.42, 0.20, 0.03), vec3(1.0, 0.74, 0.28), smoothstep(0.2, 0.95, up)) + vec3(0.9, 0.75, 0.45) * sheen * 0.5;
+	vec3 gold = mix(vec3(0.34, 0.14, 0.02), vec3(0.86, 0.50, 0.11), smoothstep(0.2, 0.95, up)) + vec3(0.8, 0.62, 0.34) * sheen * 0.35;
 	c = mix(c, gold, past(0.90, t, w));
-	c += (paint * 0.8 + 0.5) * flash * (0.55 + 0.45 * sin(t * 26.0 - TIME * 16.0));
+	c += (paint * 0.45 + 0.16) * flash * (0.5 + 0.5 * sin(t * 22.0 - TIME * 14.0));
 	ALBEDO = c;
 }

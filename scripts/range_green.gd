@@ -11,6 +11,8 @@ const FACE := preload("res://assets/fonts/Inter-Black.otf")
 const TARGET := preload("res://shaders/range_target.gdshader")
 const GLOW := preload("res://shaders/range_glow.gdshader")
 const WATER := preload("res://shaders/range_water.gdshader")
+const NEON := preload("res://shaders/range_neon.gdshader")
+const SAND := preload("res://shaders/range_sand.gdshader")
 const NOISE := preload("res://assets/premium/match/noise.png")
 const ART := "res://assets/premium/match/"
 const SPOKES := 60
@@ -18,9 +20,9 @@ const ROWS := 4
 const RISE := 0.50
 const DEEP := 0.80
 
-const EYE_UP := 2.55
-const EYE_BACK := 4.35
-const EYE_FOV := 50.0
+const EYE_UP := 2.40
+const EYE_BACK := 3.70
+const EYE_FOV := 60.0
 
 var course: Dictionary = {}
 var tee := Vector3(0.0, 0.0, -3.2)
@@ -59,6 +61,9 @@ var _mat := Vector3.ZERO
 var _head := Vector3.ZERO
 var _head_hold := false
 var _intro := 0.0
+var _room := 1.6
+var _solid := SurfaceTool.new()
+var _light := SurfaceTool.new()
 var _side := 0.0
 
 
@@ -83,6 +88,8 @@ func height_at(_x: float, z: float) -> float:
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for tool in [_solid, _light]:
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_build_sky()
 	_build_camera()
 	_build_grass()
@@ -99,6 +106,14 @@ func _ready() -> void:
 		_build_pond(pond)
 	for trap in sand_spots:
 		_build_trap(trap)
+	# Everything plain goes up in one piece, and so does all the light.
+	var flat := _plain(Color.WHITE)
+	flat.vertex_color_use_as_albedo = true
+	flat.vertex_color_is_srgb = true
+	_mesh(_solid.commit(), flat)
+	var shine := ShaderMaterial.new()
+	shine.shader = GLOW
+	_mesh(_light.commit(), shine)
 	Pace.watch(self)
 
 
@@ -118,7 +133,9 @@ func note_delivery(pos: Vector3, vel: Vector3, live: bool, mat: Vector3, head_at
 		_head = head_at
 
 
-func focus_rest(at: Vector3) -> void:
+## room is how wide the thing it stopped on is, so all of it is in shot.
+func focus_rest(at: Vector3, room: float = 1.6) -> void:
+	_room = room
 	_head = at
 	_head_hold = true
 
@@ -198,8 +215,7 @@ func _process(delta: float) -> void:
 	for i in _gate_flash.size():
 		if _gate_flash[i] > 0.0:
 			_gate_flash[i] = maxf(0.0, _gate_flash[i] - delta * 1.1)
-			var base: Color = gates[i]["color"]
-			_gate_paints[i].albedo_color = base.lerp(Color.WHITE, 0.35 + _gate_flash[i] * 0.6)
+			_gate_paints[i].set_shader_parameter("flash", _gate_flash[i])
 	_move_lens(delta)
 
 
@@ -209,7 +225,7 @@ func _idle_eye() -> Array:
 	var out := Vector3(-sin(_side), 0.0, cos(_side))
 	var at := Vector3(_mat.x * 0.6, 0.0, _mat.z)
 	var eye := at + out * EYE_BACK + Vector3(0.0, EYE_UP, 0.0)
-	var look := at - out * 15.0 + Vector3(0.0, 0.55, 0.0)
+	var look := at - out * 15.0 + Vector3(0.0, -2.35, 0.0)
 	return [eye, look]
 
 
@@ -223,15 +239,15 @@ func _move_lens(delta: float) -> void:
 	var goal_fov := EYE_FOV
 	var response := 4.6
 	if not chase:
-		goal_pos = Vector3(0.0, 46.0, tee.z + 9.0)
-		goal_look = Vector3(0.0, 0.0, FAR_Z * 0.50)
-		goal_fov = 50.0
+		goal_pos = Vector3(0.0, 62.0, FAR_Z * 0.24)
+		goal_look = Vector3(0.0, 0.0, FAR_Z * 0.485)
+		goal_fov = 64.0
 		response = 4.0
 	elif _head_hold:
 		var h := Layout.lift(_head.z)
-		goal_pos = Vector3(_head.x * 0.92, h + 3.3, _head.z + 5.6)
+		goal_pos = Vector3(_head.x * 0.92, h + 3.3 + _room * 0.55, _head.z + 5.0 + _room)
 		goal_look = Vector3(_head.x, h + 0.1, _head.z - 0.8)
-		goal_fov = 46.0
+		goal_fov = 50.0
 		response = 3.0
 	elif _shot_live:
 		var h := Layout.lift(_shot_pos.z)
@@ -239,7 +255,7 @@ func _move_lens(delta: float) -> void:
 		var quick := clampf(_shot_vel.length() / 16.0, 0.0, 1.0)
 		goal_pos = Vector3(_shot_pos.x * 0.90, h + lerpf(3.2, 2.1, quick), _shot_pos.z + lerpf(5.6, 5.0, quick))
 		goal_look = Vector3(_shot_pos.x, Layout.lift(_shot_pos.z - 9.0) * 0.6 + h * 0.4 + 0.2, _shot_pos.z - 5.0)
-		goal_fov = lerpf(46.0, 54.0, quick)
+		goal_fov = lerpf(50.0, 60.0, quick)
 		response = 5.2
 	if _intro > 0.0:
 		_intro -= delta
@@ -302,8 +318,8 @@ func _build_sky() -> void:
 	# The same last step as the lawn. Some phones keep the lawn's final
 	# picture on screen when the next game skips this step.
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.10
+	env.adjustment_contrast = 1.02
+	env.adjustment_saturation = 1.0
 	env.fog_enabled = false
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -349,26 +365,31 @@ func _build_grass() -> void:
 	_strip(-HALF_WIDTH - 1.0, HALF_WIDTH + 1.0, 0.0, 0.0, green, NEAR_Z + 4.0)
 
 
-## A sheet that follows the climb of the green, from one x to another.
-func _strip(x0: float, x1: float, y0: float, y1: float, paint: Material, from_z: float = 6.0) -> MeshInstance3D:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+## A sheet that follows the climb of the green, from one x to another. A colour
+## joins the one big mesh. A material gets a mesh of its own.
+func _strip(x0: float, x1: float, y0: float, y1: float, paint: Variant, from_z: float = 6.0) -> void:
+	if paint is Material:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_lay_strip(tool, x0, x1, y0, y1, from_z)
+		_mesh(tool.commit(), paint)
+		return
+	_solid.set_color(paint)
+	_lay_strip(_solid, x0, x1, y0, y1, from_z)
+
+
+func _lay_strip(tool: SurfaceTool, x0: float, x1: float, y0: float, y1: float, from_z: float) -> void:
 	var steps := 42
-	var lean := Vector3(-(y1 - y0), x1 - x0, 0.0).normalized()
-	if lean.y < 0.0:
-		lean = -lean
 	for i in steps:
 		var za := lerpf(from_z, FAR_Z, float(i) / steps)
 		var zb := lerpf(from_z, FAR_Z, float(i + 1) / steps)
 		var ha := Layout.lift(za)
 		var hb := Layout.lift(zb)
-		var p := [Vector3(x0, ha + y0, za), Vector3(x1, ha + y1, za), Vector3(x0, hb + y0, zb), Vector3(x1, hb + y1, zb)]
-		var uv := [Vector2(0, -za), Vector2(1, -za), Vector2(0, -zb), Vector2(1, -zb)]
+		var p: Array[Vector3] = [Vector3(x0, ha + y0, za), Vector3(x1, ha + y1, za), Vector3(x0, hb + y0, zb), Vector3(x1, hb + y1, zb)]
 		for k in [0, 2, 1, 1, 2, 3]:
-			tool.set_normal(lean)
-			tool.set_uv(uv[k])
+			tool.set_normal(Vector3.UP)
+			tool.set_uv(Vector2(float(k % 2), 0.0))
 			tool.add_vertex(p[k])
-	return _mesh(tool.commit(), paint)
 
 
 func _mesh(shape: Mesh, paint: Material, at := Vector3.ZERO) -> MeshInstance3D:
@@ -411,8 +432,8 @@ func _build_lines() -> void:
 				tool.add_vertex(p[k])
 		_mesh(tool.commit(), white)
 		for side in [-1.0, 1.0]:
-			var z: float = tee.z - sqrt(maxf(float(out * out) - HALF_WIDTH * HALF_WIDTH, 4.0))
-			_word("%d m" % out, Vector3(side * (HALF_WIDTH + 0.90), Layout.lift(z) + 0.52, z), -side * PI * 0.5, 0.52, Color("#FFD765"))
+			var z := _mark_z(float(out))
+			_word("%d m" % out, Vector3(side * (HALF_WIDTH + 0.96), Layout.lift(z) + 0.42, z), -side * PI * 0.5, 0.62, Color("#FFFFFF"))
 
 
 func _word(line: String, at: Vector3, turn: float, tall: float, tint: Color = Color("#FFE7B0")) -> void:
@@ -440,27 +461,46 @@ func _glow(tint: Color, power: float) -> ShaderMaterial:
 	return paint
 
 
+## Light of this colour, ready for the one big sheet of light.
+static func _lit(tint: Color, power: float) -> Color:
+	var c := tint.srgb_to_linear()
+	return Color(minf(c.r * power, 1.0), minf(c.g * power, 1.0), minf(c.b * power, 1.0))
+
+
+func _shed(shape: ArrayMesh, at: Vector3, tint: Color, power: float) -> void:
+	var tell := shape.surface_get_arrays(0)
+	var spots: PackedVector3Array = tell[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = tell[Mesh.ARRAY_TEX_UV]
+	var order: PackedInt32Array = tell[Mesh.ARRAY_INDEX]
+	_light.set_color(_lit(tint, power))
+	for i in order:
+		_light.set_normal(Vector3.UP)
+		_light.set_uv(uvs[i])
+		_light.add_vertex(spots[i] + at)
+
+
 func _build_banks() -> void:
-	var navy := _plain(Color("#14245E"))
-	var cap := _plain(Color("#E7B457"))
-	var lamp := _plain(Color("#FFE3A0"))
-	var step := _plain(Color("#0C1434"))
-	var spill := _glow(Color("#FFC46A"), 0.42)
+	var navy := Color("#14245E")
+	var cap := Color("#E7B457")
+	var lamp := Color("#FFE3A0")
+	var step := Color("#0C1434")
 	var wall := HALF_WIDTH + 1.0
 	for side in [-1.0, 1.0]:
 		_strip(side * wall, side * wall + side * 0.01, 0.0, 1.0, navy)
 		_strip(side * (wall - 0.03), side * (wall - 0.02), 0.78, 0.88, lamp)
 		_strip(side * (wall - 0.08), side * (wall + 0.16), 1.02, 1.02, cap)
-		_strip(side * (wall - 0.02), side * (wall - 2.6), 0.020, 0.020, spill)
+		_light.set_color(_lit(Color("#FFB45A"), 0.34))
+		_lay_strip(_light, side * (wall - 0.02), side * (wall - 3.2), 0.020, 0.020, 6.0)
 		for r in ROWS:
 			var x := wall + 0.16 + float(r) * DEEP
 			var y := 0.62 + float(r) * RISE
 			_strip(side * x, side * (x + 0.01), y - RISE, y, step)
-			_strip(side * x, side * (x + DEEP), y, y, _plain(Color("#16224F")))
-		var z := -9.0
+			_strip(side * x, side * (x + DEEP), y, y, Color("#16224F"))
+		var z := -7.0
 		while z > FAR_Z + 4.0:
-			_word("BOWL & ROLL", Vector3(side * (wall - 0.04), Layout.lift(z) + 0.42, z), -side * PI * 0.5, 0.42)
-			z -= 13.0
+			if _clear_wall(z):
+				_word("BOWL & ROLL", Vector3(side * (wall - 0.04), Layout.lift(z) + 0.42, z), -side * PI * 0.5, 0.42)
+			z -= 9.5
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var seats: Array = []
@@ -484,32 +524,59 @@ func _build_banks() -> void:
 	_bank.light(Color(0.62, 0.62, 0.84))
 
 
+func _mark_z(out: float) -> float:
+	return tee.z - sqrt(maxf(out * out - HALF_WIDTH * HALF_WIDTH, 4.0))
+
+
+func _clear_wall(z: float) -> bool:
+	for out in [20.0, 40.0, 60.0]:
+		if absf(z - _mark_z(out)) < 3.4:
+			return false
+	return true
+
+
 func _build_far_end() -> void:
 	var base := Layout.lift(FAR_Z)
 	var wall := HALF_WIDTH + 1.0
-	_slab(Vector3(0.0, base + 0.55, FAR_Z), Vector3(wall * 2.0, 1.1, 0.2), _plain(Color("#14245E")))
-	_slab(Vector3(0.0, base + 1.13, FAR_Z), Vector3(wall * 2.0, 0.08, 0.3), _plain(Color("#E7B457")))
-	_slab(Vector3(0.0, base + 0.86, FAR_Z + 0.12), Vector3(wall * 2.0, 0.09, 0.02), _plain(Color("#FFE3A0")))
+	_slab(Vector3(0.0, base + 0.55, FAR_Z), Vector3(wall * 2.0, 1.1, 0.2), Color("#14245E"))
+	_slab(Vector3(0.0, base + 1.13, FAR_Z), Vector3(wall * 2.0, 0.08, 0.3), Color("#E7B457"))
+	_slab(Vector3(0.0, base + 0.86, FAR_Z + 0.12), Vector3(wall * 2.0, 0.09, 0.02), Color("#FFE3A0"))
 	for r in ROWS + 2:
-		_slab(Vector3(0.0, base + 1.0 + float(r) * RISE, FAR_Z - 0.8 - float(r) * DEEP), Vector3(wall * 2.0 + 8.0, RISE, DEEP), _plain(Color("#101A42")))
+		_slab(Vector3(0.0, base + 1.0 + float(r) * RISE, FAR_Z - 0.8 - float(r) * DEEP), Vector3(wall * 2.0 + 8.0, RISE, DEEP), Color("#101A42"))
+	# The sky glows a little over the far stand, as it does over any ground.
+	_light.set_color(_lit(Color("#5A48FF"), 0.55))
+	for i in SPOKES:
+		for k in [-1, i, i + 1]:
+			var a := TAU * float(k) / SPOKES
+			var out := Vector3.ZERO if k < 0 else Vector3(cos(a) * 52.0, sin(a) * 24.0, 0.0)
+			_light.set_normal(Vector3.UP)
+			_light.set_uv(Vector2(0.0 if k < 0 else 1.0, 0.0))
+			_light.add_vertex(Vector3(0.0, base + 6.0, FAR_Z - 12.0) + out)
 	# The big board over the far stand.
 	var up := base + 7.4
 	var at := FAR_Z - 6.6
-	_slab(Vector3(0.0, up, at), Vector3(19.0, 3.6, 0.4), _plain(Color("#E7B457")))
-	_slab(Vector3(0.0, up, at + 0.12), Vector3(18.6, 3.2, 0.4), _plain(Color("#0E1B52")))
+	_slab(Vector3(0.0, up, at), Vector3(19.0, 3.6, 0.4), Color("#E7B457"))
+	_slab(Vector3(0.0, up, at + 0.12), Vector3(18.6, 3.2, 0.4), Color("#0E1B52"))
 	_word("THE RANGE", Vector3(0.0, up + 0.05, at + 0.36), 0.0, 2.1, Color("#FFD765"))
 	for side in [-1.0, 1.0]:
-		_slab(Vector3(side * 7.4, up - 4.0, at - 0.1), Vector3(0.45, 5.0, 0.3), _plain(Color("#0C1434")))
+		_slab(Vector3(side * 7.4, up - 4.0, at - 0.1), Vector3(0.45, 5.0, 0.3), Color("#0C1434"))
 
 
-func _slab(at: Vector3, size: Vector3, paint: Material) -> void:
+func _slab(at: Vector3, size: Vector3, tint: Color) -> void:
 	var block := BoxMesh.new()
 	block.size = size
-	_mesh(block, paint, at)
+	var tell := block.get_mesh_arrays()
+	var spots: PackedVector3Array = tell[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = tell[Mesh.ARRAY_INDEX]
+	_solid.set_color(tint)
+	for i in order:
+		_solid.set_normal(Vector3.UP)
+		_solid.set_uv(Vector2.ZERO)
+		_solid.add_vertex(spots[i] + at)
 
 
 func _build_floodlights() -> void:
-	var steel := _plain(Color("#141F4C"))
+	var steel := Color("#141F4C")
 	var lamp := _plain(Color("#FFFFFF"))
 	var lamps: Array[Vector3] = []
 	var glare: Array[Vector3] = []
@@ -523,6 +590,8 @@ func _build_floodlights() -> void:
 				for j in 2:
 					lamps.append(Vector3(x + (float(i) - 1.5) * 0.82, foot + 11.5 + float(j) * 0.86, z))
 			glare.append(Vector3(x, foot + 11.9, z + 0.3))
+			var pool := Vector3(side * 11.0, 0.0, z + 7.0)
+			_shed(_sheet("circle", 11.0, pool, [[0.0, 0.016, 0.0], [0.5, 0.016, 0.5], [1.0, 0.016, 1.0]]), pool, Color("#FFF0C8"), 0.13)
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.34
 	bulb.height = 0.68
@@ -535,7 +604,13 @@ func _build_floodlights() -> void:
 		for i in 34:
 			var t := float(i) / 33.0
 			strings.append(Vector3(lerpf(-HALF_WIDTH - 5.0, HALF_WIDTH + 5.0, t), Layout.lift(z) + 10.6 - sin(t * PI) * 2.6, z))
-	_many(_card(0.95), strings, _spark(Color(1.0, 0.86, 0.56)))
+	_many(_card(0.95), strings, _spark(Color(1.0, 0.80, 0.46)))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var stars: Array[Vector3] = []
+	for i in 90:
+		stars.append(Vector3(rng.randf_range(-95.0, 95.0), rng.randf_range(26.0, 105.0), -190.0))
+	_many(_card(1.1), stars, _spark(Color(0.70, 0.78, 1.0, 0.55)))
 
 
 func _card(side: float) -> QuadMesh:
@@ -569,7 +644,7 @@ func _many(shape: Mesh, spots: Array[Vector3], paint: Material) -> void:
 func _build_tee() -> void:
 	var ring := _sheet("circle", 0.62, tee, [[0.86, 0.020, 0.86], [1.0, 0.020, 1.0]])
 	_mesh(ring, _plain(Color(0.95, 0.97, 1.0, 0.75), true), tee)
-	_mesh(_sheet("circle", 0.62, tee, [[1.0, 0.018, 0.0], [2.0, 0.018, 1.0]]), _glow(Color("#6FA0FF"), 0.35), tee)
+	_shed(_sheet("circle", 0.62, tee, [[1.0, 0.018, 0.0], [2.0, 0.018, 1.0]]), tee, Color("#6FA0FF"), 0.30)
 
 
 # ---- Targets ----------------------------------------------------------------
@@ -625,10 +700,17 @@ func _build_target(index: int) -> void:
 	paint.set_shader_parameter("bull", Layout.BULL if int(target["gold"]) > 0 else 0.34)
 	paint.set_shader_parameter("chase", 1.0 if absf(float(target["gold"])) >= 400.0 else 0.35)
 	var face := _mesh(_sheet(shape, radius, at, [[0.0, 0.034, 0.0], [0.34, 0.034, 0.34], [0.80, 0.036, 0.80], [0.90, 0.050, 0.90], [0.94, 0.105, 0.94], [0.99, 0.085, 0.985], [1.03, 0.0, 1.0]]), paint)
-	var halo := _mesh(_sheet(shape, radius, at, [[1.0, 0.026, 0.0], [1.35, 0.026, 0.45], [1.9, 0.026, 1.0]]), _glow(tint.lerp(Color.WHITE, 0.15), 0.62))
-	for part in [face, halo]:
-		remove_child(part)
-		holder.add_child(part)
+	remove_child(face)
+	holder.add_child(face)
+	# Warm light turns lemon on green grass, so gold throws a redder one.
+	var throw := Color("#FF7A18") if tint.r > 0.9 and tint.g > 0.5 else tint
+	var halo := _sheet(shape, radius, at, [[1.0, 0.026, 0.0], [1.35, 0.026, 0.45], [1.9, 0.026, 1.0]])
+	if target.has("sweep"):
+		var ring := _mesh(halo, _glow(throw, 0.50))
+		remove_child(ring)
+		holder.add_child(ring)
+	else:
+		_shed(halo, at, throw, 0.55)
 	_nodes.append(holder)
 	_paints.append(paint)
 	_flash.append(0.0)
@@ -645,14 +727,32 @@ func _build_gate(gate: Dictionary) -> void:
 		var a := PI - PI * float(i) / 20.0
 		path.append(Vector3(cos(a) * half, 0.45 + sin(a) * half * 0.86, 0.0))
 	path.append(Vector3(half, 0.0, 0.0))
-	var lit := _plain(tint.lerp(Color.WHITE, 0.35))
-	_mesh(_tube(path, 0.065), lit, at + Vector3(0.0, base, 0.0))
-	_mesh(_tube(path, 0.115), _plain(Color("#1A2B70")), at + Vector3(0.0, base, -0.09))
-	var air := _tube(path, 0.34)
-	var haze := _plain(Color(tint, 0.16), true)
-	haze.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_mesh(air, haze, at + Vector3(0.0, base, 0.02))
-	_mesh(_sheet("circle", half, at, [[0.0, 0.024, 0.15], [1.6, 0.024, 1.0]]), _glow(tint, 0.55), at)
+	var lit := ShaderMaterial.new()
+	lit.shader = NEON
+	lit.set_shader_parameter("tint", tint)
+	var foot := at + Vector3(0.0, base, 0.0)
+	_mesh(_tube(path, 0.085), lit, foot)
+	# The glow in the air is a ribbon each side of the tube, fading out.
+	_light.set_color(_lit(tint, 0.62))
+	for i in path.size() - 1:
+		for side in [-1.0, 1.0]:
+			var p: Array[Vector3] = []
+			for k in [i, i + 1]:
+				var way := (path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)]).normalized()
+				var across := way.cross(Vector3.BACK).normalized()
+				p.append(path[k])
+				p.append(path[k] + across * float(side) * 0.46)
+			for k in [0, 1, 2, 2, 1, 3]:
+				_light.set_normal(Vector3.UP)
+				_light.set_uv(Vector2(float(k % 2), 0.0))
+				_light.add_vertex(foot + p[k] + Vector3(0.0, 0.0, -0.02))
+	# It stands on two navy blocks with a gold band.
+	for side in [-1.0, 1.0]:
+		var block := foot + Vector3(side * half, 0.0, 0.0)
+		_slab(block + Vector3(0.0, 0.13, 0.0), Vector3(0.50, 0.26, 0.50), Color("#1B2F7C"))
+		_slab(block + Vector3(0.0, 0.285, 0.0), Vector3(0.54, 0.05, 0.54), Color("#E7B457"))
+		_slab(block + Vector3(0.0, 0.13, 0.252), Vector3(0.50, 0.26, 0.01), Color("#14245E"))
+	_shed(_sheet("circle", half, at, [[0.0, 0.024, 0.15], [1.6, 0.024, 1.0]]), at, tint, 0.45)
 	_gate_paints.append(lit)
 	_gate_flash.append(0.0)
 
@@ -668,12 +768,14 @@ func _tube(path: Array[Vector3], thick: float) -> ArrayMesh:
 		var ring: Array = []
 		for k in sides + 1:
 			var a := TAU * float(k) / sides
-			ring.append(path[i] + (across * cos(a) + Vector3.BACK * sin(a)) * thick)
+			var lean: Vector3 = across * cos(a) + Vector3.BACK * sin(a)
+			ring.append([path[i] + lean * thick, lean])
 		rings.append(ring)
 	for i in rings.size() - 1:
 		for k in sides:
 			for p in [rings[i][k], rings[i + 1][k], rings[i][k + 1], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]]:
-				tool.add_vertex(p)
+				tool.set_normal(p[1])
+				tool.add_vertex(p[0])
 	return tool.commit()
 
 
@@ -699,17 +801,11 @@ func _oval(spot: Dictionary, scale_by: float, y: float, from: float, to: float) 
 func _build_pond(pond: Dictionary) -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = WATER
-	paint.set_shader_parameter("noise_tex", NOISE)
 	_mesh(_oval(pond, 1.0, 0.030, 0.0, 1.0), paint, pond["pos"])
 
 
 func _build_trap(trap: Dictionary) -> void:
-	var sand := StandardMaterial3D.new()
-	sand.albedo_color = Color("#D9BD7E")
-	sand.albedo_texture = NOISE
-	sand.uv1_triplanar = true
-	sand.uv1_scale = Vector3(0.5, 0.5, 0.5)
-	sand.roughness = 1.0
-	sand.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mesh(_oval(trap, 1.0, 0.028, 0.86, 1.0), _plain(Color("#6E5B34")), trap["pos"])
-	_mesh(_oval(trap, 0.88, 0.030, 0.0, 1.0), _plain(Color("#CDB175")), trap["pos"])
+	var sand := ShaderMaterial.new()
+	sand.shader = SAND
+	sand.set_shader_parameter("noise_tex", NOISE)
+	_mesh(_oval(trap, 1.0, 0.030, 0.0, 1.0), sand, trap["pos"])

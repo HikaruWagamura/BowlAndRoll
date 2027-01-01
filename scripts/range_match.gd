@@ -357,7 +357,8 @@ func _finish_shot(token: int) -> void:
 	tally_range.emit(pay, str(scored["label"]), str(scored["kind"]))
 	_leave_bowl(rest, wet, int(scored["index"]), last)
 	hud.score(points)
-	green.focus_rest(rest)
+	var spot := int(scored["index"])
+	green.focus_rest(rest, 1.2 if spot < 0 else float(green.targets[spot]["radius"]))
 	var big := clampf(absf(float(gold)) / 800.0, 0.0, 1.0)
 	if gold > 0:
 		green.light_up(int(scored["index"]))
@@ -500,6 +501,7 @@ func _on_camera() -> void:
 	green.skip_fly()
 	green.chase = not green.chase
 	green.drop_fast = green.chase
+	ui.show_bowl_controls(green.chase and not disc.shot_in_progress)
 
 
 func _pointer_hits_disc(screen_position: Vector2) -> bool:
@@ -544,6 +546,7 @@ func _sync_aim() -> void:
 	var power: float = gesture.direct_power if pulling else 0.0
 	ui.lock_shot_hud(pulling)
 	hud.pulling = pulling
+	hud.rolling = not live
 	green.aim_side = 0.0
 	if live:
 		if pulling:
@@ -563,7 +566,7 @@ func _sync_aim() -> void:
 		var path: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
 		for i in path.size():
 			path[i].y = Layout.lift(path[i].z)
-		dash.lay(path, 0.70, 11.0 if pulling else 5.2, 0.062, 0.74, 0.030, 11.6 if pulling else 6.0)
+		dash.lay(path, 1.05, 11.0 if pulling else 5.6, 0.062, 0.74, 0.030, 11.6 if pulling else 6.0)
 	else:
 		dash.clear()
 	fan.set_cue(PackedVector2Array(), PackedFloat32Array(), false)
