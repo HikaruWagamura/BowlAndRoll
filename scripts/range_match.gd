@@ -39,7 +39,6 @@ var round_done := false
 var bowls_left := Layout.BOWLS
 var bowls_used := 0
 var points := 0
-var gold_paid := 0
 var card: Array = []
 var settled: Array = []
 var jacks: Array = []
@@ -122,7 +121,6 @@ func _open_round() -> void:
 	bowls_left = Layout.BOWLS
 	bowls_used = 0
 	points = 0
-	gold_paid = 0
 	card.clear()
 	_clear_settled()
 	course = Layout.deal(round_seed)
@@ -365,9 +363,7 @@ func _finish_shot(token: int) -> void:
 	if extra != "" and not extra.begins_with("x"):
 		extra = extra.substr(0, 1).to_upper() + extra.substr(1)
 	card.append({"label": scored["label"], "color": scored.get("color", Color("#55648F")), "points": won, "extra": extra})
-	var pay := clampi(won, 0, Layout.GOLD_CAP - gold_paid)
-	gold_paid += pay
-	tally_range.emit(pay, str(scored["label"]), str(scored["kind"]))
+	tally_range.emit(won, str(scored["label"]), str(scored["kind"]))
 	_leave_bowl(rest, wet, int(scored["index"]), last)
 	hud.score(points)
 	var spot := int(scored["index"])
@@ -437,6 +433,8 @@ func _finish_round() -> void:
 	var profile = _profile()
 	var old: int = int(profile.best_range) if profile != null else 0
 	tally_range_done.emit(points)
+	# The purse pays for the whole round, and only so often in a day.
+	var paid: int = int(profile.round_gold) if profile != null else 0
 	gesture.busy()
 	ui.show_bowl_controls(false)
 	ui.status_label.text = ""
@@ -445,7 +443,7 @@ func _finish_round() -> void:
 	if points > old and points > 0:
 		feel.special("range_big", 0.0)
 		green.cheer(1.0, 3.0)
-	hud.finish(card, points, old, gold_paid)
+	hud.finish(card, points, old, paid)
 
 
 func _clear_settled() -> void:

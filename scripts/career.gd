@@ -25,7 +25,7 @@ const RINK_POOL: PackedStringArray = [
 	"club", "village", "garden", "coastal", "harbour", "county",
 	"alpine", "desert", "orchard", "meadow", "night", "stadium",
 ]
-const MEND_GOLD := 40
+const MEND_GOLD := 10
 const MEND_WEAR := 36
 const PEOPLE: Array[String] = [
 	"😎", "🤓", "🤠", "🥳", "😇", "🧐", "😊", "🙂",
@@ -1018,9 +1018,9 @@ static func _resolve_cup(season: Dictionary, them: String, you_won: bool) -> voi
 		season["club_champ"] = true
 		_add_trophy(season, "Year %d Club Cup" % int(season.get("year", 1)))
 		var champ: Dictionary = season.get("record", _fresh_record())
-		champ["gold"] = int(champ.get("gold", 0)) + 200
+		champ["gold"] = int(champ.get("gold", 0)) + int(ClubEconomy.GOLD_CAREER["champion"])
 		season["record"] = champ
-		_add_gold(season, 200)
+		_add_gold(season, int(ClubEconomy.GOLD_CAREER["champion"]))
 
 
 static func _in_cup(season: Dictionary) -> bool:
@@ -1163,7 +1163,7 @@ static func _move_pyramid(season: Dictionary) -> Dictionary:
 		record["letters"] = int(record.get("letters", 0)) + 1
 	var gold := 0
 	if up:
-		gold += 60
+		gold += int(ClubEconomy.GOLD_CAREER["promoted"])
 	var bulletin := "Another year in %s." % division_title(you_div)
 	if up:
 		bulletin = "Promoted to %s." % division_title(you_div - 1)
@@ -1274,13 +1274,13 @@ static func _note_record(season: Dictionary, you_points: int, them_points: int, 
 	var gold := 8
 	if draw:
 		rec["drawn"] = int(rec.get("drawn", 0)) + 1
-		gold = 8
+		gold = int(ClubEconomy.GOLD_CAREER["draw"])
 	elif won:
 		rec["won"] = int(rec.get("won", 0)) + 1
-		gold = 40 if kind == KIND_CUP else 24
+		gold = int(ClubEconomy.GOLD_CAREER["cup" if kind == KIND_CUP else "win"])
 	else:
 		rec["lost"] = int(rec.get("lost", 0)) + 1
-		gold = 4
+		gold = int(ClubEconomy.GOLD_CAREER["loss"])
 	rec["gold"] = int(rec.get("gold", 0)) + gold
 	season["record"] = rec
 	_add_gold(season, gold)

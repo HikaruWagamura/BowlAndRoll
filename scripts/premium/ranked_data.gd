@@ -182,7 +182,7 @@ static func sample() -> Dictionary:
 		var trail: Array = []
 		for k in 7:
 			trail.append(int(float(r[2]) * float(k) / 6.0 + (k % 3) * 9 * (1 if k < 6 else 0)))
-		week.append({"name": r[0], "rating": r[1], "games": 9, "gain": r[2], "moved": r[3], "bowl": r[4], "place": i + 1, "trail": trail, "prize": [500, 300, 200, 100, 100][i] if i < 5 else 0})
+		week.append({"name": r[0], "rating": r[1], "games": 9, "gain": r[2], "moved": r[3], "bowl": r[4], "place": i + 1, "trail": trail, "prize": [100, 60, 40, 20, 20][i] if i < 5 else 0})
 	var all: Array = []
 	var names := ["Bishop", "Vale", "Crowe", "Kell", "Pryce", "Holt", "Ada Fenwick"]
 	for i in names.size():
@@ -193,4 +193,4 @@ static func sample() -> Dictionary:
 		mate["place"] = friends.size() + 1
 		mate["prize"] = 0
 		friends.append(mate)
-	return {"left": 3 * 86400 + 14 * 3600, "paid": 5, "prizes": [500, 300, 200, 100, 100], "week": week, "all": all, "friends": friends, "you": {"name": "Scott", "all_place": 412, "all_size": 2260}}
+	return {"left": 3 * 86400 + 14 * 3600, "paid": 5, "prizes": [100, 60, 40, 20, 20], "week": week, "all": all, "friends": friends, "you": {"name": "Scott", "all_place": 412, "all_size": 2260}}

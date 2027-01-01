@@ -21,3 +21,9 @@ Ship scripts, scenes, art, and audio with **Actions → Publish OTA update**. Sh
 Do not commit a release keystore or a password. `keystore/flickdisc-release.keystore` was removed because it had been public. History was not rewritten. Store builds sign with the GitHub secrets named in `docs/OTA.md`.
 
 Do not run the publish workflow against live players for a trial. A local `tools/publish_ota.sh` only writes files; it does not upload them.
+
+## Gold
+
+Every payout is a constant at the top of `scripts/economy.gd`. Do not type an amount anywhere else. Weekly league prizes are `PRIZES` in `club/league.mjs` and change only when the club server is deployed. `tools/pay_check.gd` checks them all.
+
+The Range scores points, not gold. `note_range_round` turns the round into gold (one for every 100 points, 10 at most, three paid rounds a day) and leaves what it paid in `profile.round_gold`. Show that number at the end of a round, never the score.

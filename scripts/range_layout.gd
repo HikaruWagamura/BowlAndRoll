@@ -21,8 +21,6 @@ const POST := 0.25
 ## Stop just off a target and you still get a little.
 const CLOSE := 1.5
 const CLOSE_PAY := 25
-## Points are for the record. Gold won in one round stops here.
-const GOLD_CAP := 1000
 
 const BLUE := Color("#1F6BFF")
 const GREEN := Color("#12B866")
