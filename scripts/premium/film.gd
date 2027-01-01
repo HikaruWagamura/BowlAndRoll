@@ -85,7 +85,6 @@ func _film(ident: String) -> void:
 	while lawn.disc.shot_in_progress and guard < 420:
 		await get_tree().process_frame
 		var t1 := Time.get_ticks_usec()
-		lawn.special_fx._process(0.0)
 		slow = maxi(slow, Time.get_ticks_usec() - t1)
 		most = maxi(most, lawn.special_fx._bits.size())
 		await _snap()
@@ -123,7 +122,11 @@ func _stills() -> void:
 			stand = node
 	# Precision, from every sort of jack, hand and bias.
 	var lawn = await _lawn_up([])
-	for row in [[0.2, 23.0, 0, -1.0], [-1.2, 27.0, 0, 1.0], [1.4, 31.0, 1, -1.0], [0.0, 21.5, 2, 1.0], [-0.8, 25.0, 3, -1.0], [0.6, 33.0, 3, 1.0]]:
+	var rows := []
+	for length in [21.5, 25.0, 29.0, 33.0, 36.0]:
+		for bias in 4:
+			rows.append([[-1.5, 0.0, 1.5][(rows.size()) % 3], length, bias, -1.0 if rows.size() % 2 == 0 else 1.0])
+	for row in rows + [[0.2, 23.0, 0, -1.0], [-1.2, 27.0, 0, 1.0], [1.4, 31.0, 1, -1.0], [0.0, 21.5, 2, 1.0], [-0.8, 25.0, 3, -1.0], [0.6, 33.0, 3, 1.0]]:
 		lawn.jack.rest_at(Vector3(row[0], 0.0, lawn.line_z - row[1]))
 		lawn.disc.configure_bowl(row[2], row[3])
 		lawn.SpecialBowls.apply_send(lawn.disc, "precision")
@@ -131,12 +134,6 @@ func _stills() -> void:
 		var got: Dictionary = lawn._precision_delivery(Vector3(0, 0, -1), 0.5)
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0
 		var rest: Vector3 = lawn.disc.predict_rest(Vector3(lawn.place_x, 0, lawn.line_z), got["aim"], got["power"], lawn.disc.bias_ratio)
-		if row[1] > 30.0:
-			print("FILM green %s..%s line=%.2f jack=%s" % [lawn.disc.green_min, lawn.disc.green_max, lawn.line_z, lawn.jack.global_position])
-			for pw in [0.2, 0.25, 0.3, 0.4, 0.6]:
-				var w: Vector3 = lawn.disc.predict_rest(Vector3(lawn.place_x, 0, lawn.line_z), Vector3(0, 0, -1), pw, lawn.disc.bias_ratio)
-				print("FILM   power %.2f runs %.2f wide %.2f" % [pw, lawn.line_z - w.z, w.x])
-			print("FILM   got %s" % [got])
 		print("FILM precision %s lands %.2f m from the jack, %.0f ms" % [row, lawn._distance(rest, lawn.jack.global_position), ms])
 	menu = main.menu
 	if stand != null:
