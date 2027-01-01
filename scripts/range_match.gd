@@ -48,6 +48,7 @@ var _times := 1
 var _bonus := 0
 var _passed: Array = []
 var _clipped: Array = []
+var _went := Vector3.ZERO
 var _was := Vector3.ZERO
 var _wet := false
 var _sandy := false
@@ -267,6 +268,7 @@ func _on_shot_started() -> void:
 	_bonus = 0
 	_passed.clear()
 	_clipped.clear()
+	_went = Vector3.ZERO
 	_wet = false
 	_sandy = false
 	_was = disc.global_position
@@ -295,7 +297,9 @@ func _watch_roll(delta: float) -> void:
 			green.cheer(0.45, 1.0)
 	for post in disc.tree_spots:
 		var at: Vector3 = post["pos"]
-		if not _clipped.has(post) and Vector2(now.x - at.x, now.z - at.z).length() < float(post["radius"]) + disc.radius + 0.06:
+		# It comes off a post between two pictures, so look for the turn.
+		var turned: bool = _went.length() > 0.5 and _went.dot(disc.velocity) < _went.length() * disc.velocity.length() * 0.992
+		if turned and not _clipped.has(post) and Vector2(now.x - at.x, now.z - at.z).length() < 1.1:
 			_clipped.append(post)
 			feel.contact(maxf(disc.velocity.length(), 3.0), false, true)
 			fx.gate_burst(Vector3(at.x, Layout.lift(at.z), at.z), Color("#FFD765"))
@@ -324,6 +328,7 @@ func _watch_roll(delta: float) -> void:
 			_drip = 0.0
 			fx.trail_gold(seen + Vector3(0.0, 0.18, 0.0))
 	_was = now
+	_went = disc.velocity
 
 
 func _on_impacted(speed: float, hit_jack: bool, hit_bank: bool) -> void:
