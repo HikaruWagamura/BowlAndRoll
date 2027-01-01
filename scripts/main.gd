@@ -3,6 +3,7 @@ extends Node
 ## Bowl & Roll. The club menu is home. Crock & Hole and the long green are the two tables.
 
 const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
+const Pace := preload("res://scripts/premium/pace.gd")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
 const RANGE_SCENE := preload("res://scenes/Range.tscn")
@@ -1235,3 +1236,4 @@ func _close_game() -> void:
 		old_camera.current = false
 	current.queue_free()
 	current = null
+	Pace.clear_view(get_tree().root)

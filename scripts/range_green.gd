@@ -245,6 +245,9 @@ func _build_environment() -> void:
 	env.ambient_light_color = Color(0.90, 0.94, 1.0)
 	env.ambient_light_energy = 0.78
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Same last step as the lawn, set to change nothing. Some phones keep the
+	# lawn's final picture on screen when the next game skips this step.
+	env.adjustment_enabled = true
 	env.fog_enabled = false
 	world.environment = env
 	add_child(world)

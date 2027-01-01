@@ -43,6 +43,14 @@ static func watch(owner_arena: Node, on_screen: bool = true) -> void:
 	owner_arena.add_child(made)
 
 
+## Throw away the last game's 3D picture, so it can never show behind the next
+## one. Changing both settings makes the phone build its picture again, and
+## the next game puts them back in apply().
+static func clear_view(view: Window) -> void:
+	view.scaling_3d_scale = 0.5
+	view.msaa_3d = Viewport.MSAA_DISABLED
+
+
 func _ready() -> void:
 	# The menus hold greens of their own in little rooms. Leave those alone.
 	if get_viewport() != get_tree().root:
