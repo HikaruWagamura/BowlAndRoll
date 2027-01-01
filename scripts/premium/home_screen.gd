@@ -2,6 +2,7 @@ extends "res://scripts/premium/screen.gd"
 
 ## The main menu.
 
+const GoButton := preload("res://scripts/premium/go_button.gd")
 const TILE := 86.0
 
 
@@ -59,7 +60,7 @@ func build() -> void:
 	_tile(14, tile_y, "red", "Live game", "First to 7", menu._open_lobby)
 	_tile(200, tile_y, "purple", "Career", _career_line(), menu._show.bind("career"))
 	_tile(14, tile_y + TILE + 10.0, "green", "Solo", "One jack", menu._launch_solo)
-	_tile(200, tile_y + TILE + 10.0, "orange", "Range", "Gold zones", menu._launch_range)
+	_tile(200, tile_y + TILE + 10.0, "orange", "Range", GoButton.short(menu.profile, "range"), menu._launch_range)
 
 
 func _tile(x: float, y: float, colour: String, title: String, sub: String, go: Callable) -> void:

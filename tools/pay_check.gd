@@ -5,6 +5,7 @@ extends SceneTree
 
 const Profile := preload("res://scripts/flickdisc_profile.gd")
 const Money := preload("res://scripts/economy.gd")
+const Art := preload("res://scripts/kit.gd")
 var bad := 0
 
 
@@ -33,6 +34,64 @@ func _paid(p, go: Callable) -> int:
 	return p.gold() - before
 
 
+## Three free goes a day at each game, then five gold.
+func _goes() -> void:
+	var p = _fresh()
+	p.wallet["gold"] = 12
+	for want in [[12, 1], [12, 1], [12, 1], [7, 1], [2, 1], [2, 0]]:
+		_say("range go allowed", int(p.take_go("range")), want[1])
+		_say("gold after it", p.gold(), want[0])
+	_say("crazy goes still free", p.free_goes("crazy"), 3)
+	p.wallet["daily"]["day"] = "yesterday"
+	_say("free range goes the next day", p.free_goes("range"), 3)
+	_say("price the next day", p.go_price("range"), 0)
+	var q = _fresh()
+	for i in 3:
+		q.take_go("crazy")
+	q.record_match(true, 2, 1000)
+	_say("a match does not give goes back", q.free_goes("crazy"), 0)
+	_say("a match costs nothing", int(q.gold() >= Money.STARTER_GOLD), 1)
+
+
+func _looks() -> void:
+	var p = _fresh()
+	for skin in Art.SKINS:
+		var id := str(skin["id"])
+		var free: bool = id in Art.FREE_SKINS
+		_say("%s is %s" % [id, "free" if free else "locked"], int(p.may_wear(id)), int(free))
+		if not free:
+			_say("%s is in the shop" % id, int(not Money.product_of(Art.sold_as(id)).is_empty()), 1)
+	for i in Art.PALETTES.size():
+		if not p.may_colour(i):
+			var product: Dictionary = Money.product_of("bowl_%s" % Art.palette(i)["id"])
+			_say("colour %d is sold as itself" % i, int(product.get("payload", -1)), i)
+	for id in Art.FANCY:
+		_say("%s picture loads" % id, int(load(Art.WRAPS[id]) is Texture2D), 1)
+		_say("%s glow is there if wanted" % id, int(ResourceLoader.exists("res://assets/wraps/fancy/%s_glow.webp" % id)), int(Art.GLOW.has(id)))
+	p.wallet["gold"] = 1000
+	_say("buying tiger works", int(p.buy_product("bowl_tiger") == ""), 1)
+	_say("gold left", p.gold(), 700)
+	_say("tiger is on all four", int(p.slot_skin(3) == "tiger"), 1)
+	_say("tiger is yours", int(p.may_wear("tiger")), 1)
+	p.buy_product("bowl_navy")
+	_say("a colour shows after a wrap", int(p.slot_skin(0) == "both" and p.slot_color(0) == 11), 1)
+	_say("cannot buy twice", int(p.unlock("bowl_tiger") == ""), 0)
+	_say("gold left", p.gold(), 600)
+	# Somebody who had put a design on while they were free.
+	var old = _fresh()
+	old.slot_skins = PackedStringArray(["carbon", "club", "galaxy", "club"])
+	old.slot_colors = PackedInt32Array([1, 4, 1, 1])
+	old._keep_looks()
+	for id in ["carbon", "galaxy"]:
+		_say("keeps %s" % id, int(old.may_wear(id)), 1)
+	_say("keeps gold", int(old.may_colour(4)), 1)
+	_say("does not get camo", int(old.may_wear("camo")), 0)
+	old.slot_skins[1] = "camo"
+	old._keep_looks()
+	_say("only once", int(old.may_wear("camo")), 0)
+	_say("remembered", int(Money.ensure_wallet(old.wallet)["looks_kept"]), 1)
+
+
 func _go() -> void:
 	_say("a new player starts with", Money.default_wallet()["gold"], 25)
 	for row in [["lose to medium", false, 1000, 1], ["beat easy", true, 880, 2], ["beat medium", true, 1000, 3], ["beat hard", true, 1280, 5], ["beat a friend on one phone", true, -1, 2]]:
@@ -57,5 +116,7 @@ func _go() -> void:
 	up.best_tier = 2
 	_say("new rank", up.claim_rank(), 25)
 	_say("same rank again", up.claim_rank(), 0)
+	_goes()
+	_looks()
 	print("PAY bad=%d" % bad)
 	quit(1 if bad > 0 else 0)

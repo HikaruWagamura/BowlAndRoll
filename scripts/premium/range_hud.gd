@@ -7,6 +7,7 @@ signal again
 signal home
 
 const Kit := preload("res://scripts/premium/premium_kit.gd")
+const GoButton := preload("res://scripts/premium/go_button.gd")
 const Layout := preload("res://scripts/range_layout.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 
@@ -277,9 +278,7 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 		var none := "You have won all of today's gold here" if total >= ClubEconomy.RANGE_POINTS else "Score %d or more to win gold" % ClubEconomy.RANGE_POINTS
 		Kit.text(col, none, 0, y, 390, 24, 14, Kit.SOFT, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var low := tall - pad.y - 132.0
-	var go := Kit.button(col, "", 14, low, 362, 60, again.emit, "Play again")
-	Kit.art(go.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
-	Kit.text(go.face, "Play again", 0, -1, 362, 60, 24, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
+	GoButton.put(col, low, "range", again.emit)
 	Kit.big_button(col, "Home", 14, low + 72.0, 362, 52, home.emit, "navy", 18)
 	_end.modulate.a = 0.0
 	var show := _end.create_tween()

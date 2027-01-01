@@ -124,6 +124,14 @@ func _colours(y: float, bottom: float, current: int) -> void:
 			Kit.bowl(hit.face, str(BowlKit.PALETTES[i]["id"]), 7, 6, each - 14.0)
 		else:
 			Kit.art(hit.face, menu.disc_picture("both", i), 4, 4, each - 8.0, each - 8.0)
+		if not menu.profile.may_colour(i, menu.kit_tab != "bowl"):
+			_lock(hit.face, each - 21.0, each - 23.0)
+
+
+func _lock(parent: Control, x: float, y: float) -> void:
+	var dot := Kit.area(parent, x, y, 19, 19)
+	dot.draw.connect(func() -> void: dot.draw_circle(dot.size * 0.5, dot.size.x * 0.5, Color(0.03, 0.06, 0.18, 0.92), true, -1.0, true))
+	Kit.icon(dot, "lock", 4, 4, 11, Kit.GOLD)
 
 
 func _ring(parent: Control, x: float, y: float, r: float) -> void:
@@ -139,10 +147,12 @@ func _finishes(y: float, bottom: float, bowls: bool) -> void:
 	var ids: Array = []
 	for item in BowlKit.SKINS:
 		var ident := str(item["id"])
-		if not BowlKit.is_photo_skin(ident) and not LEFT_OUT.has(ident):
+		if not BowlKit.is_photo_skin(ident) and not LEFT_OUT.has(ident) and (bowls or not BowlKit.FANCY.has(ident)):
 			ids.append(ident)
 	if bowls:
 		ids.insert(1, "split")
+	# Yours first, then the ones still for sale.
+	ids = ids.filter(menu.profile.may_wear) + ids.filter(func(ident: String) -> bool: return not menu.profile.may_wear(ident))
 	var tall := 104.0
 	var rows := ceilf(ids.size() / 3.0)
 	var content := scroll_area(y, bottom, rows * (tall + 8.0) + 12.0)
@@ -165,7 +175,13 @@ func _finishes(y: float, bottom: float, bowls: bool) -> void:
 		if image != null:
 			Kit.art(hit.face, image, 23, 4, 72, 72)
 		var shown := "Two-tone" if ident == "split" else ("Classic" if ident == "both" else str(menu.Ui.plain(str(BowlKit.skin(ident)["name"]))))
-		Kit.text(hit.face, shown, 4, tall - 28.0, 110, 22, 14, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		Kit.text(hit.face, shown, 3, tall - 28.0, 112, 22, 14 if shown.length() < 13 else 12.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		if not profile.may_wear(ident):
+			var price := str(int(menu.ClubEconomy.product_of(BowlKit.sold_as(ident)).get("gold", 0)))
+			var wide := Kit.width_of(price, 12.0, "extra") + 25.0
+			Kit.plate(hit.face, "pill", 113.0 - wide, 4, wide, 20)
+			Kit.coin(hit.face, 117.0 - wide, 7, 13)
+			Kit.text(hit.face, price, 132.0 - wide, 4, wide, 19, 12, Kit.GOLD, "extra")
 
 
 func _pick_finish(ident: String) -> void:
@@ -176,7 +192,22 @@ func _pick_finish(ident: String) -> void:
 	menu._pick_skin(ident)
 
 
+## What painting is, and what it costs, for anyone who has not bought it.
+func _paint_offer(y: float, bottom: float) -> void:
+	var content := scroll_area(y, bottom, 300.0)
+	Kit.plate(content, "card", 14, 6, 362, 270)
+	Kit.art(content, _stamp_picture("smile"), 84, 24, 70, 70)
+	Kit.art(content, _stamp_picture("heart"), 160, 24, 70, 70)
+	Kit.art(content, _stamp_picture("star"), 236, 24, 70, 70)
+	Kit.text(content, "Paint your own", 14, 104, 362, 30, 22, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.wrap(Kit.text(content, "Draw on each side, add stamps, or put a photo on your bowls. Pay once and it is yours to change for good.", 40, 136, 310, 60, 14, Kit.SOFT, "bold")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Kit.big_button(content, "Unlock for %d gold" % menu.ClubEconomy.PAINT_GOLD, 32, 206, 326, 54, menu._offer.bind("bowl_paint", null, menu._paint_kit))
+
+
 func _paint_box(y: float, bottom: float) -> void:
+	if not menu.profile.may_paint():
+		_paint_offer(y, bottom)
+		return
 	var studio = menu.studio
 	var content := scroll_area(y, bottom, 392.0)
 	for i in 2:

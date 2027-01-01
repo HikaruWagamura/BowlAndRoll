@@ -3,6 +3,9 @@ extends "res://scripts/premium/screen.gd"
 ## The club shop. Bowls and rinks are shown as themselves, never as a swatch.
 
 const TABS := [["bowls", "Specials"], ["rinks", "Rinks"], ["cosmetics", "Looks"], ["profiles", "You"]]
+## Looks has too many things for one list.
+const SHELVES := [["fancy", "Fancy bowls"], ["plain", "More bowls"], ["greens", "Greens"]]
+var shelf := "fancy"
 
 
 func attach(owner_menu) -> void:
@@ -48,9 +51,29 @@ func build() -> void:
 			_specials(goods, y)
 		"rinks":
 			_rinks(goods, y)
+		"cosmetics":
+			var picks: Array = []
+			var on := 0
+			for i in SHELVES.size():
+				picks.append(SHELVES[i][1])
+				if SHELVES[i][0] == shelf:
+					on = i
+			choice(col, picks, on, 14, y, 362, 42, func(i: int) -> void:
+				menu._tap()
+				shelf = str(SHELVES[i][0])
+				menu._paint_shop()
+			)
+			_looks(goods.filter(func(product: Dictionary) -> bool: return _shelf_of(product) == shelf), y + 50.0)
 		_:
 			_looks(goods, y)
 	scroll_ready()
+
+
+func _shelf_of(product: Dictionary) -> String:
+	var kind := str(product["kind"])
+	if kind == "kit_paint" or (kind == "kit_skin" and menu.Kit.FANCY.has(product["payload"])):
+		return "fancy"
+	return "plain" if kind in ["kit_skin", "kit_pal"] else "greens"
 
 
 func _purse() -> void:
@@ -208,6 +231,11 @@ func _picture_of(card: Control, product: Dictionary, kind: String) -> void:
 			var image: Texture2D = menu.bowl_picture(kit)
 			if image != null:
 				Kit.art(card, image, 40, 2, 96, 96)
+		"kit_paint":
+			Kit.art(card, Kit.tex("ui/halo.png"), 22, -14, 132, 132).modulate = Color(0.55, 0.72, 1.0, 0.8)
+			var mine: Texture2D = menu.bowl_picture({"bowl_skin": "photo_split", "bowl_color": 10})
+			if mine != null:
+				Kit.art(card, mine, 40, 2, 96, 96)
 		"grass", "carpet":
 			var look: Dictionary = menu.ClubEconomy.grass_of(payload) if kind == "grass" else menu.ClubEconomy.carpet_of(payload)
 			_turf(card, look.get("a", Color.GREEN), look.get("b", Color.DARK_GREEN), kind == "grass")

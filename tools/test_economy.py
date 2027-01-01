@@ -198,7 +198,7 @@ class EconomyTests(unittest.TestCase):
         self.assertIn("pack_%s", ECONOMY)
         self.assertIn("COSMETICS", ECONOMY)
         self.assertIn("PROFILES", ECONOMY)
-        self.assertIn('"gold": 96', ECONOMY)
+        self.assertIn('"gold": 120', ECONOMY)
         self.assertIn("Your rink", MENU)
         self.assertIn("RinkPoster", MENU)
         self.assertIn("hold_mat_view", RINK)

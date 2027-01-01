@@ -27,3 +27,9 @@ Do not run the publish workflow against live players for a trial. A local `tools
 Every payout is a constant at the top of `scripts/economy.gd`. Do not type an amount anywhere else. Weekly league prizes are `PRIZES` in `club/league.mjs` and change only when the club server is deployed. `tools/pay_check.gd` checks them all.
 
 The Range scores points, not gold. `note_range_round` turns the round into gold (one for every 500 points, 2 at most, three paid rounds a day) and leaves what it paid in `profile.round_gold`. Show that number at the end of a round, never the score.
+
+The Range and Crazy Bowls each give `FREE_GOES` a day, then cost `GO_PRICE`. `main._play` takes the go, so a new way into either must come through `_launch_range` or `_launch_crazy`, which ask first. Matches never cost anything.
+
+## Bowl designs
+
+Plain bowls are free; everything else must be owned. Ask `profile.may_wear`, `may_colour` and `may_paint` before putting a design on. To add a fancy bowl: paint it in `tools/bowl_art.py`, then add it to `SKINS`, `WRAPS` and `FANCY` in `scripts/kit.gd` and to `FANCY_SETS` in `scripts/economy.gd`. `tools/pay_check.gd` checks that they match.

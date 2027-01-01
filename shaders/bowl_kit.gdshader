@@ -20,6 +20,11 @@ uniform vec3 face_up = vec3(0.0, 1.0, 0.0);
 // 1 on the menus: flecked colour and the ringed face, as the painted bowls
 // have. Matches leave it at 0.
 uniform float dress = 0.0;
+// 1 for the fancy bowls: the picture is a map of the whole ball, with an even
+// scale from pole to pole. glow_tex is what shines from inside.
+uniform float globe = 0.0;
+uniform sampler2D glow_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float glow = 0.0;
 
 varying vec3 obj_pos;
 varying vec3 obj_n;
@@ -68,6 +73,9 @@ vec2 _face_uv(vec3 radial, vec3 tanv, vec3 bitv, float span) {
 vec2 _wrap_uv(vec3 radial, float along_n, vec3 tanv, vec3 bitv) {
 	float u = atan(dot(radial, bitv), dot(radial, tanv)) / TAU + 0.5;
 	float v = clamp(0.5 - along_n * 0.5, 0.0, 1.0);
+	if (globe > 0.5) {
+		v = atan(length(radial) / max(pole_half, 0.001) * 0.94, along_n) / PI;
+	}
 	return vec2(u, v) * max(graphic_scale, 0.25);
 }
 
@@ -98,6 +106,7 @@ void fragment() {
 	vec2 suv = UV * max(graphic_scale, 0.25);
 	vec4 graphic = texture(graphic_tex, suv);
 	vec3 paint = color_a.rgb;
+	vec3 lit = vec3(0.0);
 
 	if (look == 0) {
 		vec3 colored = mix(color_a.rgb, graphic.rgb * graphic_tint, graphic.a * graphic_mix);
@@ -112,9 +121,21 @@ void fragment() {
 		vec3 fy = dFdy(fleck);
 		float bits = chips(fleck * 9.0, fx * 9.0, fy * 9.0) * 0.9 + chips(fleck * 17.0, fx * 17.0, fy * 17.0) * 0.6;
 		paint = mix(paint * 0.62, mix(paint, vec3(1.0), 0.42), clamp(bits, 0.0, 1.0) * 0.55);
-	}	if (look == 2) {
+	}
+	if (look == 2) {
 		vec2 wuv = _wrap_uv(radial, along_n, tanv, bitv);
-		vec4 wrap = texture(graphic_tex, wuv);
+		// Going round, the map jumps from one edge back to the other. Measure
+		// the step without the jump, or a thin line shows there.
+		float turn = max(graphic_scale, 0.25);
+		vec2 wx = dFdx(wuv);
+		vec2 wy = dFdy(wuv);
+		wx.x -= round(wx.x / turn) * turn;
+		wy.x -= round(wy.x / turn) * turn;
+		vec4 wrap = textureGrad(graphic_tex, wuv, wx, wy);
+		if (glow > 0.0) {
+			float beat = 0.82 + 0.18 * sin(TIME * 1.7 + along_n * 3.0);
+			lit = textureGrad(glow_tex, wuv, wx, wy).rgb * glow * beat;
+		}
 		paint = mix(color_a.rgb, wrap.rgb * graphic_tint, wrap.a * graphic_mix);
 	}
 	if (look >= 3) {
@@ -157,7 +178,7 @@ void fragment() {
 		paint *= 1.0 - max(lip, 0.0) * 0.55;
 		shine = 1.0 + inlay * 1.4;
 	}
-	if (dress > 0.0 && look < 3) {
+	if (dress > 0.0 && look < 3 && globe < 0.5) {
 		float out_r = length(radial) / max(pole_half, 0.001);
 		float ra = max(fwidth(out_r), 0.003);
 		float cap = smoothstep(0.35, 0.45, abs(along_n));
@@ -186,6 +207,7 @@ void fragment() {
 	coat *= mix(1.0, 0.35, dress);
 	bounce = vec3(0.10, 0.24, 0.05) * clamp(0.25 - wn.y, 0.0, 1.0) * paint * (1.0 - dress);
 	ALBEDO = paint;
+	EMISSION = lit;
 	ROUGHNESS = roughness_val;
 	METALLIC = metallic_val;
 	SPECULAR = 0.48;
