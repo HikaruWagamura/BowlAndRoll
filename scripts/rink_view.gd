@@ -175,8 +175,6 @@ func _ready() -> void:
 		arena_set.name = "ArenaSet"
 		_outdoor_dress.add_child(arena_set)
 		arena_set.raise(HALF_WIDTH, DITCH_W, FAR_Z)
-		arena_set.lines(Vector4(HALF_WIDTH - 0.16, 0.0, FAR_Z, 1.0), tee_z())
-		_dress_turf()
 	_build_head()
 
 
@@ -268,7 +266,7 @@ func _build_environment() -> void:
 	env.ambient_light_energy = 0.62
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
+	env.glow_enabled = false
 	env.glow_intensity = 0.06
 	env.glow_strength = 0.22
 	env.glow_bloom = 0.0
@@ -362,17 +360,6 @@ func _build_floods() -> void:
 		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
-var _turf_plain := true
-var _turf_wide := 1.4
-
-
-## The short blades wear whatever the green wears.
-func _dress_turf(wet: float = 0.0) -> void:
-	if arena_set == null:
-		return
-	arena_set.turf(_grass_a.lerp(Color(0.30, 0.68, 0.24), wet), _grass_b.lerp(Color(0.14, 0.51, 0.17), wet), _turf_wide, _turf_plain)
-
-
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
 	if not grass.is_empty():
 		_grass_a = grass.get("a", _grass_a)
@@ -387,9 +374,6 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 			_green_mat.set_shader_parameter("carpet_surface", carpet)
 			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
 			_green_mat.set_shader_parameter("use_grass_tex", not carpet and _lawn_tex != null)
-			_turf_plain = pattern == 0 and not carpet
-			_turf_wide = float(grass.get("width", 0.46)) * 3.0
-			_dress_turf()
 	if light.is_empty():
 		return
 	if arena_indoor:
@@ -487,7 +471,7 @@ func _paint_outdoor_theme(theme: String) -> void:
 	_air = Color(0.82, 0.90, 0.98)
 	_haze = Color(0.76, 0.86, 0.95)
 	if _env != null:
-		_env.fog_density = 0.00048 if LENGTH > 200.0 else (0.0010 if theme == "club" else 0.0022)
+		_env.fog_density = 0.00048 if LENGTH > 200.0 else (0.0004 if theme == "club" else 0.0009)
 		_env.ambient_light_color = _air
 		_env.fog_light_color = _haze
 	_aim_sun(theme == "club")
@@ -833,7 +817,6 @@ func apply_weather(weather) -> void:
 	if _green_mat != null:
 		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.30, 0.68, 0.24), wet))
 		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.14, 0.51, 0.17), wet))
-		_dress_turf(wet)
 	if _rain != null:
 		var heavy := wet >= 0.7
 		if _rain_mesh != null:
@@ -987,7 +970,7 @@ func _process(delta: float) -> void:
 		goal_fov = 42.0
 	elif _shot_live:
 		# Stay behind the mat and watch the bowl run away down the line.
-		goal_pos = Vector3(0.0, 0.90, _mat.z + 2.45)
+		goal_pos = Vector3(0.0, 0.72, _mat.z + 2.35)
 		goal_look = Vector3(_shot_pos.x * 0.35, 0.15, _shot_pos.z)
 		goal_fov = 42.0
 		response = 5.0
@@ -1020,8 +1003,6 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
 	_camera.fov = _cam_fov
-	if arena_set != null:
-		arena_set.track(_shot_pos, _shot_live)
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
 		_camera.look_at(_cam_look, Vector3.UP)
@@ -1031,8 +1012,9 @@ func _process(delta: float) -> void:
 ## step back with it, so it never slides off the bottom of the screen.
 func _stand(pulled: float = 0.0) -> Array:
 	var back := clampf(pulled, 0.0, 2.0)
-	var at := Vector3(0.0, 1.10 + back * 0.22, _mat.z + 3.0 + back * 1.20)
-	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.144)
+	# Low enough to feel how long the green is.
+	var at := Vector3(0.0, 0.84 + back * 0.12, _mat.z + 3.0 + back * 1.15)
+	var look := Vector3(_mat.x * 0.12, 0.12, at.z - (at.y - 0.12) / 0.092)
 	return [at, look]
 
 
@@ -1118,8 +1100,6 @@ func exit_overview() -> void:
 
 
 func reset_view() -> void:
-	if arena_set != null:
-		arena_set.lift_trail()
 	# New end, same light as the first. Do not ease back from the head
 	# shot — that high look made the green read as a dark shadow.
 	_head_hold = false
@@ -1997,6 +1977,7 @@ func _label(text: String, height_m: float) -> Label3D:
 func _grass_material(stripe_a: Color, stripe_b: Color, stripe_width: float, half_width: float, depth_fade: float, cut: bool = false, cut_scale: float = 1.15) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _grass_shader
+	mat.set_shader_parameter("noise_tex", preload("res://assets/premium/match/noise.png"))
 	mat.set_shader_parameter("stripe_a", stripe_a)
 	mat.set_shader_parameter("stripe_b", stripe_b)
 	mat.set_shader_parameter("stripe_width", stripe_width)

@@ -1217,14 +1217,14 @@ func grass_cue(_power: float) -> PackedVector3Array:
 	else:
 		axis = axis.normalized()
 	var bias := 0.0 if delivering_jack else bias_ratio
-	var want := 11.0
+	var want := 12.6
 	var raw := PackedVector3Array()
 	var dist := PackedFloat32Array()
 	raw.append(pos)
 	dist.append(0.0)
 	var travelled := 0.0
 	var step := 0.012
-	for _i in 640:
+	for _i in 740:
 		var prev := pos
 		var moved := _move_planar(pos, vel, radius, bias, not delivering_jack, step, pace, axis, delivering_jack)
 		pos = Vector3(moved[0].x, 0.0, moved[0].z)

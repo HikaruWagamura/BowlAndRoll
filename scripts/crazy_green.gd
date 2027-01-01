@@ -390,6 +390,7 @@ func _quad(pos: Vector3, size: Vector2, mat: Material) -> void:
 func _grass_material(a: Color, b: Color, stripe: float, half: float, fade: float, cut: bool, cut_scale: float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = _grass_shader
+	mat.set_shader_parameter("noise_tex", preload("res://assets/premium/match/noise.png"))
 	mat.set_shader_parameter("stripe_a", a)
 	mat.set_shader_parameter("stripe_b", b)
 	mat.set_shader_parameter("stripe_width", stripe)

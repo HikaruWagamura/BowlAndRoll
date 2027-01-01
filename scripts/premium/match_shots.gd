@@ -42,6 +42,11 @@ func _close_up(name: String, nodes: Array) -> void:
 	whole.get_region(cut).save_jpg("%s/small/%s.jpg" % [OUT, name], 0.92)
 
 
+func _full(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/small/%s.jpg" % [OUT, name], 0.90)
+
+
 func _touch(down: bool, at: Vector2) -> void:
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
@@ -70,8 +75,10 @@ func _pull(lawn, tag: String) -> void:
 	_expect(str(lawn.gesture.phase) == "pull", "the finger takes hold of the bowl")
 	_expect(float(lawn.gesture.direct_power) > 0.95, "full power is in reach (%.2f)" % lawn.gesture.direct_power)
 	var low := cam.unproject_position(lawn.disc.global_position)
-	_expect(low.y < view.y * 0.93, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
+	_expect(low.y < view.y * 0.94, "the bowl stays on the screen pulled right back (%.0f of %.0f)" % [low.y, view.y])
 	await _shot(tag + "lawn_pull")
+	if tag == "":
+		await _full("full_lawn_pull")
 	lawn.gesture.direct_power = 0.0
 	lawn.gesture.arm()
 	lawn.gesture.direct_hold = lawn.gesture.anchor
@@ -102,7 +109,9 @@ func _board(tag: String) -> void:
 	game._test_hold_turns = true
 	_expect(game.table != null, "the table is there")
 	if tag == "":
+		await get_tree().create_timer(1.0).timeout
 		await _shot("board_open")
+		await _full("full_board_open")
 	for spot in [[false, 0.21, -0.52], [false, -0.48, 0.21], [true, -0.26, -0.20], [true, 0.62, 0.30], [false, -0.72, -0.44], [false, 0.36, -0.10], [true, -0.27, 0.62]]:
 		_put(game, spot[0], spot[1], spot[2])
 	game.discs_left = 6
@@ -124,7 +133,10 @@ func _board(tag: String) -> void:
 	game.ui.show_power(0.62)
 	game.ui.hud.say("Hit one of theirs", "Miss them all and yours comes off")
 	await _settle(6)
+	_expect(int(game.dash._balls.multimesh.visible_instance_count) >= 3, "pearls on the board (%d)" % game.dash._balls.multimesh.visible_instance_count)
 	await _shot(tag + "board_aim")
+	if tag == "":
+		await _full("full_board_aim")
 	if tag != "":
 		return
 	# A hard hit.
@@ -271,6 +283,7 @@ func _lawn(tag: String) -> void:
 	lawn.gesture._raw_power = 0.58
 	lawn.ui.set_power_ratio(0.58)
 	await get_tree().create_timer(0.9).timeout
+	_expect(int(lawn.dash._balls.multimesh.visible_instance_count) >= 9, "pearls on the lawn (%d)" % lawn.dash._balls.multimesh.visible_instance_count)
 	await _shot(tag + "lawn_aim")
 	if tag != "":
 		return

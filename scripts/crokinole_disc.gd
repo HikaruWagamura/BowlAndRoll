@@ -21,6 +21,8 @@ var _guide_mesh := ImmediateMesh.new()
 var _guide_instance: MeshInstance3D
 var _end_marker: MeshInstance3D
 var _idle_ring: MeshInstance3D
+## Your finger is on it, so it no longer needs pointing out.
+var held := false
 var _guide_has_surface := false
 var _aim_dots: Array[MeshInstance3D] = []
 var _guide_world := PackedVector3Array()
@@ -38,7 +40,7 @@ func bind_puck(puck: Node3D) -> void:
 	_clear_guide()
 
 func _process(_delta: float) -> void:
-	var show_ring := active_puck != null and not shot_in_progress and not is_aiming
+	var show_ring := active_puck != null and not shot_in_progress and not is_aiming and not held
 	if _idle_ring != null:
 		_idle_ring.visible = show_ring
 		if show_ring:
@@ -213,16 +215,14 @@ func _build_guide() -> void:
 	_end_marker.visible = false
 	_end_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	var ring := TorusMesh.new()
-	ring.inner_radius = Metrics.DISC_RADIUS * 1.02
-	ring.outer_radius = Metrics.DISC_RADIUS * 1.16
-	ring.rings = 32
-	ring.ring_segments = 12
-	var ring_material := StandardMaterial3D.new()
-	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_material.albedo_color = Color(1.0, 0.55, 0.78, 0.22)
-	_idle_ring = Metrics.add_mesh(self, ring, ring_material, Vector3(0.0, 0.012, 0.0))
+	var ring := PlaneMesh.new()
+	ring.size = Vector2.ONE * Metrics.DISC_RADIUS * 6.0
+	var ring_material := ShaderMaterial.new()
+	ring_material.shader = preload("res://shaders/puck_ready.gdshader")
+	ring_material.set_shader_parameter("wide", Metrics.DISC_RADIUS)
+	ring_material.set_shader_parameter("edge", Metrics.SURFACE_RADIUS)
+	ring_material.render_priority = 0
+	_idle_ring = Metrics.add_mesh(self, ring, ring_material, Vector3(0.0, -Metrics.DISC_CENTER_Y + 0.0030, 0.0))
 	_idle_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_idle_ring.visible = false
 	for _i in 12:

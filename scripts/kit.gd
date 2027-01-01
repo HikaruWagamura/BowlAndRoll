@@ -281,6 +281,8 @@ static func graphic_texture(skin_id: String, color_a: Color, color_b: Color, kit
 		_:
 			image = Image.create(8, 8, false, Image.FORMAT_RGBA8)
 			image.fill(Color(1, 1, 1, 0))
+	if not image.has_mipmaps():
+		image.generate_mipmaps()
 	var baked := ImageTexture.create_from_image(image)
 	_graphic_cache[key] = baked
 	return baked
@@ -319,6 +321,8 @@ static func load_user_photo(slot: String) -> Texture2D:
 	if image.is_compressed():
 		image.decompress()
 	image.convert(Image.FORMAT_RGBA8)
+	if not image.has_mipmaps():
+		image.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(image)
 	_graphic_cache[cache_key] = tex
 	return tex
@@ -501,6 +505,8 @@ static func preview(kit: Dictionary, for_disc: bool) -> Texture2D:
 			var light := clampf(0.42 + nz * 0.7 + nx * 0.12 - ny * 0.08, 0.22, 1.2)
 			var alpha := 1.0 if r2 < 0.9 else clampf((1.0 - r2) / 0.1, 0.0, 1.0)
 			img.set_pixel(x, y, Color(col.r * light, col.g * light, col.b * light, alpha))
+	if not img.has_mipmaps():
+		img.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(img)
 	_preview_cache[key] = tex
 	return tex

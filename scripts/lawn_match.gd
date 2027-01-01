@@ -68,11 +68,17 @@ var them_points := 0
 var opponent := "local"
 var live_play := false
 var live_host := true
+var _live_ready := false
+var _live_shots := 0
+var _live_late := 0.0
+var _end_counted := false
 var live_rival := ""
 var live_net
 var shot_clock := 30.0
 var clock_live := false
 const LIVE_CLOCK := 30.0
+## The club counts a walk-off once this many have been sent down.
+const LIVE_COUNTS_FROM := 6
 var live_points := 7
 var live_ends := 0
 var difficulty := 1
@@ -212,7 +218,6 @@ func _ready() -> void:
 	add_child(moments)
 	moments.setup(self)
 	_wire_shot()
-	_wire_live_club()
 	_lock_portrait_on_device()
 	if _wants_bowltest():
 		fast_play = true
@@ -289,6 +294,7 @@ func _process(delta: float) -> void:
 		# They go quiet while the last bowl of an end runs in.
 		feel.hush(disc != null and disc.shot_in_progress and not delivering_jack and throws_left <= 1)
 	_tick_live_clock(delta)
+	_read_live_mail(delta)
 	if weather != null:
 		weather.tick(delta)
 		if ui != null:
@@ -521,6 +527,7 @@ func _boot_weather() -> void:
 		weather = WeatherScript.from_dict(weather_pack)
 	else:
 		weather = WeatherScript.roll(weather_mode)
+	weather.steady = opponent == "live"
 	if disc != null:
 		disc.weather = weather
 	if rink != null:
@@ -539,21 +546,53 @@ func _input(event: InputEvent) -> void:
 		feel.unlock()
 
 
-func _wire_live_club() -> void:
-	if live_net == null or opponent != "live":
+## Play what the other phone sent, one at a time, once this phone is ready for
+## it. A slower phone, or somebody still reading the last end, misses nothing.
+func _read_live_mail(delta: float) -> void:
+	if opponent != "live" or live_net == null or match_complete or disc == null or disc.shot_in_progress:
 		return
-	if live_net.has_signal("club_shot") and not live_net.club_shot.is_connected(_on_club_shot):
-		live_net.club_shot.connect(_on_club_shot)
-	if live_net.has_signal("club_skip") and not live_net.club_skip.is_connected(_on_club_skip):
-		live_net.club_skip.connect(_on_club_skip)
+	var end_over := throws_left <= 0 and not delivering_jack
+	if end_over and not _end_counted:
+		return
+	if live_net.inbox.is_empty():
+		if live_net.gone != "":
+			_end_live_early()
+		return
+	if end_over:
+		# They have gone on to the next end, so this phone goes too.
+		_live_late += delta
+		if _live_late >= 1.2:
+			_live_late = 0.0
+			_on_next_level_requested()
+		return
+	if not _live_ready or not _waiting_live():
+		return
+	_live_ready = false
+	var item: Dictionary = live_net.inbox.pop_front()
+	if not item.has("shot"):
+		_apply_live_skip()
+		return
+	live_net.last_special = item["special"]
+	_rpc_live_shot.callv(item["shot"])
 
 
-func _on_club_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool) -> void:
-	_rpc_live_shot(px, hx, hz, ax, az, power, bias, hand, jack)
-
-
-func _on_club_skip() -> void:
-	_apply_live_skip()
+## Nobody is left to bowl against. Say so, and offer the way out.
+func _end_live_early() -> void:
+	match_complete = true
+	match_reported = true
+	result_next = true
+	clock_live = false
+	_return_token += 1
+	shot_token += 1
+	if gesture != null:
+		gesture.busy()
+	moments.clear()
+	var title := "CONNECTION LOST"
+	var line := "The match can't carry on."
+	if live_net.gone == "them":
+		title = "%s LEFT" % _them_label().to_upper()
+		line = "The win goes to you." if _live_shots >= LIVE_COUNTS_FROM else "Too early to count for either of you."
+	ui.show_live_over(title, line, _score_line())
 
 
 func _wire_shot() -> void:
@@ -611,6 +650,7 @@ func _begin_ready() -> void:
 		disc.set_palette(_side())
 		ui.show_live_wait(_side_name(_side()), _score_line())
 		clock_live = false
+		_live_ready = true
 		return
 	if gesture != null:
 		gesture.arm()
@@ -823,7 +863,7 @@ func _sync_direct(cam: Camera3D, placed: Vector3) -> void:
 		cue.clear()
 		if live and not delivering_jack or pulling:
 			var points: PackedVector3Array = disc.grass_cue(power if pulling else 0.70)
-			dash.lay(points, 0.24, 10.5 if pulling else 5.0, 0.30, 0.034, power if pulling else 0.0)
+			dash.lay(points, 0.70, 7.7 if pulling else 4.1, 0.058, 0.66, 0.026, 8.0 if pulling else 4.8)
 			shown_dash = true
 	elif cue != null and cue_kind != 3:
 		if pulling:
@@ -873,6 +913,9 @@ func _begin_end() -> void:
 	_return_token += 1
 	shot_token += 1
 	moments.clear()
+	_end_counted = false
+	_live_ready = false
+	_live_late = 0.0
 	delivering_jack = true
 	jack_length = 0.0
 	match_complete = false
@@ -2207,6 +2250,7 @@ func _green_ident(body) -> String:
 
 
 func _after_summary(count: Dictionary) -> void:
+	_end_counted = true
 	var caption := "Next end"
 	if match_complete:
 		caption = "See the result" if result_next else "New match"
@@ -2298,6 +2342,9 @@ func _commit_fire(px: float, hold: Vector3, aim: Vector3, power: float, bias: in
 			SpecialBowls.clear(disc)
 	else:
 		SpecialBowls.clear(disc)
+	_live_ready = false
+	if opponent == "live":
+		_live_shots += 1
 	disc.fire_taken(aim, power)
 	if send and not jack and disc.shot_in_progress:
 		_consume_special_if_needed()
@@ -3841,6 +3888,7 @@ func _rainstart() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_size(Vector2i(1080, 2340))
 	weather = WeatherScript.roll("max_rain")
+	weather.steady = opponent == "live"
 	if disc != null:
 		disc.weather = weather
 	if rink != null:
