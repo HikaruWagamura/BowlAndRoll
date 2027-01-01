@@ -22,7 +22,9 @@ func run(owner_main) -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _size(1080, 2340)
 	_dress()
-	await _pages("")
+	await _vet()
+	get_tree().quit()
+	return
 	await _results("")
 	await _match()
 	await _size(1080, 1920)
@@ -56,8 +58,11 @@ func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	image.save_jpg("%s/%s.jpg" % [OUT, name], 0.9)
+	var full := image.duplicate()
+	full.resize(810, int(810.0 * full.get_height() / full.get_width()), Image.INTERPOLATE_LANCZOS)
 	image.resize(540, int(540.0 * image.get_height() / image.get_width()), Image.INTERPOLATE_LANCZOS)
 	image.save_jpg("%s/small/%s.jpg" % [OUT, name], 0.82)
+	print("PIC %s.jpg %s" % [name, Marshalls.raw_to_base64(full.save_jpg_to_buffer(0.86))])
 	print("PREMIUM shot %s %dx%d" % [name, image.get_width(), image.get_height()])
 
 
@@ -273,3 +278,44 @@ func _buttons() -> void:
 		menu.nav.find_children("*", "BaseButton", true, false)[i].pressed.emit()
 		await _settle(2)
 		print("PREMIUM tab -> %s" % menu.screen)
+
+
+func _vet() -> void:
+	for page in ["home", "rank_home", "ranks", "rankings", "career", "career_table", "profile", "settings", "friends", "lobby"]:
+		menu.open_screen(page)
+		await get_tree().create_timer(1.2).timeout
+		await _shot("v_" + page)
+	for cat in ["bowls", "rinks", "cosmetics", "profiles"]:
+		menu.open_screen("shop")
+		menu._set_shop_cat(cat)
+		await get_tree().create_timer(3.0).timeout
+		await _shot("v_shop_" + cat)
+	for tab in ["bowl", "disc"]:
+		menu.kit_tab = tab
+		menu.open_screen("customise")
+		await get_tree().create_timer(2.5).timeout
+		await _shot("v_kit_" + tab)
+	for r in ["lawn", "crokinole"]:
+		menu.rink = r
+		menu.open_screen("setup")
+		await get_tree().create_timer(1.5).timeout
+		await _shot("v_setup_" + r)
+	menu.open_screen("home")
+	menu._open_live_board("", true)
+	await get_tree().create_timer(2.0).timeout
+	await _shot("v_search")
+	menu.live_net.close_table()
+	menu._lock_live_rival(false, "Marlow", {"name": "Marlow", "skill": 1, "color": 3}, false)
+	await get_tree().create_timer(3.5).timeout
+	await _shot("v_versus")
+	menu._cancel_live_search()
+	menu.live_layer.visible = false
+	menu.show_result(_night({}), func() -> void: pass)
+	await get_tree().create_timer(2.0).timeout
+	await _shot("v_result")
+	menu.result_layer.visible = false
+	for setup in [["range", {"rink": "range", "back": "home"}], ["solo", {"rink": "lawn", "solo": true, "back": "home", "opponent": "local", "match_index": 0, "ditch": true, "goal": "solo"}], ["lawn", {"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Marlow", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 7, "weather_mode": "off"}], ["board", {"rink": "crokinole", "back": "home", "level": 0}]]:
+		main._play(setup[1])
+		await get_tree().create_timer(4.0).timeout
+		await _shot("v_play_" + setup[0])
+	print("PREMIUM PASS")
