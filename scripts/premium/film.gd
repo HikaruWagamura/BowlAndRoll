@@ -118,6 +118,12 @@ func _stills() -> void:
 	await get_tree().create_timer(1.5).timeout
 	print("FILM flying after tap %s phase %s" % [game.green.flying(), game.gesture.phase])
 	await _snap("a_skipped")
+	game._on_camera()
+	await get_tree().create_timer(2.0).timeout
+	await _snap("a_over")
+	game._on_camera()
+	await get_tree().create_timer(2.0).timeout
+	await _count("range now")
 	# A real pull with a finger, five different lengths.
 	for px in [60.0, 110.0, 160.0, 220.0, 300.0]:
 		var at: Vector2 = game.green.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))

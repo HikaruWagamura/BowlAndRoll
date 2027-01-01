@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [range]
+        what: [still, range]
         drv: [opengl3_es]
         old: ["0"]
     steps:
