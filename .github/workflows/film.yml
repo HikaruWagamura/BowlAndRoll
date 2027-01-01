@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   film:
-    name: film-${{ matrix.what }}
+    name: film-${{ matrix.what }}-${{ matrix.drv }}-${{ matrix.old }}
     runs-on: ubuntu-latest
     container: barichello/godot-ci:4.5.1
     timeout-minutes: 30
@@ -14,6 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         what: [still]
+        drv: [opengl3, opengl3_es]
+        old: ["0", "1"]
     steps:
       - uses: actions/checkout@v4
       - run: apt-get update -qq && apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 >/dev/null
@@ -24,8 +26,8 @@ jobs:
           grep -nE "SCRIPT ERROR|Parse Error|ERROR:|SHADER" import.log | head -40 || true
           sed -i 's#^window/size/mode=.*##' project.godot
           FPS="--fixed-fps 30"; [ "${{ matrix.what }}" = still ] && FPS=""
-          timeout 1300 xvfb-run -a -s "-screen 0 720x1560x24" godot --path . $FPS --resolution 720x1560 --audio-driver Dummy --rendering-driver opengl3 -- --film=${{ matrix.what }} > run.log 2>&1 || true
+          export OLDWAY=${{ matrix.old }}; timeout 1300 xvfb-run -a -s "-screen 0 720x1560x24" godot --path . $FPS --resolution 720x1560 --audio-driver Dummy --rendering-driver ${{ matrix.drv }} -- --film=${{ matrix.what }} > run.log 2>&1 || true
           grep -vE "^\s*$|Mesa|libEGL" run.log | head -120
           cd /tmp/film || exit 1
-          if [ "${{ matrix.what }}" = still ]; then for f in *; do echo; echo "PIC $f $(base64 -w0 $f)"; done
+          if [ "${{ matrix.what }}" = still ]; then for f in *; do echo; echo "PIC ${{ matrix.drv }}_${{ matrix.old }}_$f $(base64 -w0 $f)"; done
           else ffmpeg -loglevel error -y -framerate 30 -i f%04d.jpg -c:v libx264 -crf 19 -preset medium -pix_fmt yuv420p ${{ matrix.what }}.mp4; echo; echo "PIC ${{ matrix.what }}.mp4 $(base64 -w0 ${{ matrix.what }}.mp4)"; fi

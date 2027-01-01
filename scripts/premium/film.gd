@@ -114,15 +114,28 @@ func _film(ident: String) -> void:
 
 
 func _stills() -> void:
-	for tall in [1560, 1280]:
-		await _size(720, tall)
-		for page in ["home", "customise", "shop", "profile", "settings", "career"]:
-			menu._show(page)
-			await get_tree().create_timer(5.0 if tall == 1560 else 2.5).timeout
-			await _snap("%s_%d" % [page, tall])
-		menu._show("profile")
-		await get_tree().create_timer(1.0).timeout
-		for node in menu.premium["profile"].find_children("*", "ScrollContainer", true, false):
-			node.scroll_vertical = 9999
-		await get_tree().create_timer(0.6).timeout
-		await _snap("profilelow_%d" % tall)
+	var old := OS.get_environment("OLDWAY") == "1"
+	for games in [["crokinole", "range", "crazy"]]:
+		for game in games:
+			main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 7, "weather_mode": "off"})
+			await get_tree().create_timer(2.0).timeout
+			await _snap("%s_0lawn" % game)
+			main._leave()
+			if old:
+				get_tree().root.scaling_3d_scale = 1.0
+				get_tree().root.msaa_3d = Viewport.MSAA_2X
+			await get_tree().create_timer(1.0).timeout
+			await _snap("%s_1home" % game)
+			main._play({"rink": game, "back": "home", "level": 0})
+			if old:
+				for w in main.current.find_children("*", "WorldEnvironment", true, false):
+					w.environment.adjustment_enabled = false
+			await get_tree().create_timer(3.0).timeout
+			var cam := get_viewport().get_camera_3d()
+			print("FILM %s cam=%s kids=%d scale=%.2f msaa=%d %s" % [game, cam.get_path() if cam != null else "none", main.get_child_count(), get_tree().root.scaling_3d_scale, get_tree().root.msaa_3d, RenderingServer.get_video_adapter_api_version()])
+			await _snap("%s_2game" % game)
+			if game == "range":
+				await get_tree().create_timer(2.0).timeout
+				await _snap("range_3")
+			main._leave()
+			await get_tree().create_timer(0.6).timeout
