@@ -105,7 +105,7 @@ static func against_par(diff: int) -> String:
 	return "%d %s par" % [absi(diff), "under" if diff < 0 else "over"]
 
 
-func sheet(course: Array, card: Array) -> void:
+func sheet(course: Array, card: Array, paid: int = -1) -> void:
 	clear_sheet()
 	if is_instance_valid(_pop):
 		_pop.queue_free()
@@ -152,6 +152,13 @@ func sheet(course: Array, card: Array) -> void:
 			Kit.text(col, str(int(card[i])), 300, at, 58, row_h, 27, tint, "black", HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			Kit.text(col, "Next" if i == card.size() else "", 290, at, 78, row_h, 15, Kit.GOLD, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	if paid >= 0:
+		var won := "%d gold won" % paid if paid > 0 else "You have won all of today's gold here"
+		var size := 17.0 if paid > 0 else 14.0
+		var long := Kit.width_of(won, size) + (28.0 if paid > 0 else 0.0)
+		if paid > 0:
+			Kit.coin(col, 195.0 - long * 0.5, y + box + 13.0, 22)
+		Kit.text(col, won, 195.0 - long * 0.5 + (28.0 if paid > 0 else 0.0), y + box + 12.0, long + 6.0, 24, size, Kit.GOLD if paid > 0 else Kit.SOFT)
 	var caption := "Play again" if done else "Next hole"
 	var go := Kit.button(col, "", 14, low, 362, 60, func() -> void: (again if done else onward).emit(), caption)
 	Kit.art(go.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")

@@ -3,8 +3,27 @@ extends RefCounted
 
 ## Gold, diamonds, catalogue. Elo never reads this file.
 
-const GOLD_PLAY := 25
-const GOLD_WIN := 40
+## Everything the game pays, in one place. The whole shop is about 12,000
+## gold, and five matches a day earn about 50. Weekly league prizes are paid
+## by the club server: PRIZES in club/league.mjs.
+const GOLD_PLAY := 3
+## On top of GOLD_PLAY, for beating Easy, Medium and Hard.
+const GOLD_WIN := [2, 5, 8]
+## A live win, plus one for each rank you hold above Vice.
+const GOLD_LIVE_WIN := 8
+const GOLD_DAY_PLAY := 5
+const GOLD_DAY_WIN := 5
+const GOLD_DAY_THREE := 10
+const GOLD_RANK := 50
+const GOLD_ASK := 10
+const GOLD_CAREER := {"cup": 8, "win": 5, "draw": 2, "loss": 1, "champion": 40, "promoted": 15}
+## The Range pays one gold for every hundred points, and never more than this.
+const RANGE_POINTS := 100
+const RANGE_MOST := 10
+const GOLD_CRAZY := 2
+const CRAZY_MOST := 8
+## Rounds of each that pay in a day. You can play on for fun.
+const PAID_ROUNDS := 3
 const STARTER_GOLD := 180
 const STARTER_DIAMONDS := 12
 const STARTER_SPECIAL := 2
@@ -658,14 +677,50 @@ static func today_key() -> String:
 	return "%04d-%02d-%02d" % [int(t.year), int(t.month), int(t.day)]
 
 
-static func note_play(wallet: Dictionary, won: bool) -> Dictionary:
-	grant_gold(wallet, GOLD_PLAY, "match")
-	if won:
-		grant_gold(wallet, GOLD_WIN, "win")
+## What a win adds. rank is how many ranks you stand above Vice.
+static func win_gold(them_rating: int, live: bool, rank: int) -> int:
+	if live:
+		return GOLD_LIVE_WIN + clampi(rank, 0, 7)
+	if them_rating >= 1280:
+		return int(GOLD_WIN[2])
+	if them_rating >= 1000:
+		return int(GOLD_WIN[1])
+	return int(GOLD_WIN[0])
+
+
+static func range_gold(points: int) -> int:
+	return clampi(int(points / float(RANGE_POINTS)), 0, RANGE_MOST)
+
+
+static func crazy_gold(strokes: int, par: int) -> int:
+	return clampi(GOLD_CRAZY + maxi(0, par - strokes), 0, CRAZY_MOST)
+
+
+static func _today(wallet: Dictionary) -> Dictionary:
 	var daily: Dictionary = wallet.get("daily", {})
 	var day := today_key()
 	if str(daily.get("day", "")) != day:
 		daily = {"day": day, "play": 0, "win": 0, "claimed": []}
+	return daily
+
+
+## Pays for a practice round, a few times a day. Gives back the gold paid.
+static func pay_round(wallet: Dictionary, game: String, gold: int) -> int:
+	var daily := _today(wallet)
+	var done := int(daily.get(game, 0))
+	if gold <= 0 or done >= PAID_ROUNDS:
+		return 0
+	daily[game] = done + 1
+	wallet["daily"] = daily
+	grant_gold(wallet, gold, game)
+	return gold
+
+
+static func note_play(wallet: Dictionary, won: bool, bonus: int = 0) -> Dictionary:
+	grant_gold(wallet, GOLD_PLAY, "match")
+	if won:
+		grant_gold(wallet, bonus, "win")
+	var daily := _today(wallet)
 	daily["play"] = int(daily.get("play", 0)) + 1
 	if won:
 		daily["win"] = int(daily.get("win", 0)) + 1
@@ -679,13 +734,13 @@ static func claim_dailies(wallet: Dictionary) -> Dictionary:
 		return wallet
 	var claimed: Array = daily.get("claimed", [])
 	if int(daily.get("play", 0)) >= 1 and "play" not in claimed:
-		grant_gold(wallet, 20, "daily play")
+		grant_gold(wallet, GOLD_DAY_PLAY, "daily play")
 		claimed.append("play")
 	if int(daily.get("win", 0)) >= 1 and "win" not in claimed:
-		grant_gold(wallet, 30, "daily win")
+		grant_gold(wallet, GOLD_DAY_WIN, "daily win")
 		claimed.append("win")
 	if int(daily.get("play", 0)) >= 3 and "three" not in claimed:
-		grant_gold(wallet, 50, "daily three")
+		grant_gold(wallet, GOLD_DAY_THREE, "daily three")
 		grant_diamonds(wallet, 1, "daily three")
 		claimed.append("three")
 	daily["claimed"] = claimed

@@ -4,7 +4,7 @@ extends RefCounted
 ## pays, win or lose. The ask is fixed by the year and week, so leaving the
 ## game and coming back does not change it.
 
-const GOLD := 60
+const GOLD := 10
 const LIST := [
 	{"id": "toucher", "title": "Get one toucher tonight"},
 	{"id": "close", "title": "Rest a bowl inside half a metre"},

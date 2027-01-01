@@ -5,7 +5,7 @@
 import { FLOOR, START, clampInt, delta, rollMonth, viewStanding } from "./rating.mjs";
 
 export const GROUP_SIZE = 20;
-export const PRIZES = [500, 300, 200, 100, 100];
+export const PRIZES = [100, 60, 40, 20, 20];
 export const TRAIL = 10;
 // Club AI games are played on one phone, so nobody else can confirm them.
 // They still count, but only this far and this often. A phone that was

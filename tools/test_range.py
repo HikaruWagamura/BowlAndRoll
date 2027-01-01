@@ -118,11 +118,11 @@ class RangeTests(unittest.TestCase):
         self.assertIn("leave_requested.emit", MATCH)
         self.assertIn("signal again", HUD)
 
-    def test_gold_goes_to_the_same_purse_and_has_a_ceiling(self) -> None:
-        self.assertIn('grant_gold(purse(), gold, "range")', PROFILE)
+    def test_points_score_and_the_purse_pays_by_its_own_rules(self) -> None:
+        self.assertIn('pay_round(purse(), "range", ClubEconomy.range_gold(total))', PROFILE)
         self.assertIn("signal tally_range(", MATCH)
-        self.assertIn("Layout.GOLD_CAP - gold_paid", MATCH)
-        self.assertLessEqual(const(LAYOUT, "GOLD_CAP"), 1000)
+        self.assertIn("profile.round_gold", MATCH)
+        self.assertNotIn("grant_gold", MATCH)
         self.assertNotIn("club_rating", MATCH)
 
 
