@@ -74,6 +74,7 @@ var _been: Array = []
 var _live := false
 var _armed := false
 var _clock := 0.0
+var _struck := -1.0
 var _drip := 0.0
 var _charge := 1.0
 var _start_gap := 1.0
@@ -226,6 +227,10 @@ func knock(speed: float, hit_bank: bool) -> void:
 	var at := _centre()
 	match ident:
 		"speed":
+			# Two bowls struck together are one smash.
+			if _clock - _struck < 0.09:
+				return
+			_struck = _clock
 			var way: Vector3 = disc.velocity
 			way.y = 0.0
 			way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
