@@ -88,6 +88,8 @@ var ground_show: Callable = Callable()
 var even_reach := 0.0
 var water_spots: Array = []
 var tree_spots: Array = []
+## Crazy Bowls. Kerbs, sails and water answer here instead of a plain edge.
+var course_solver: Callable = Callable()
 var sand_spots: Array = []
 var bowl_bias := 0.95
 var bowl_finish := 0.0
@@ -745,6 +747,14 @@ func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, u
 		pos.y = float(ground_show.call(pos.x, pos.z))
 	else:
 		pos.y = 0.0
+	var knock := 0.0
+	if course_solver.is_valid():
+		var met: Array = course_solver.call(pos, vel, body_radius, delta)
+		pos = met[0]
+		vel = met[1]
+		knock = met[2]
+		if met[3]:
+			return [pos, vel * 0.4 + Vector3(0.0, -0.8, 0.0), before.length(), true]
 	var wet := _in_water(pos)
 	if wet:
 		return [Vector3(pos.x, pos.y, pos.z), vel * 0.4 + Vector3(0.0, -0.8, 0.0), before.length(), true]
@@ -778,7 +788,7 @@ func _move_planar(pos: Vector3, vel: Vector3, body_radius: float, bias: float, u
 	var max_x := green_max.x - body_radius
 	var min_z := green_min.y + body_radius
 	var max_z := green_max.y - body_radius
-	var wall := 0.0
+	var wall := knock
 	if pos.x < min_x:
 		pos.x = min_x
 		wall = maxf(wall, absf(before.x))
