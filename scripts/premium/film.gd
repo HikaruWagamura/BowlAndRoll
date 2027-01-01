@@ -15,7 +15,9 @@ func run(owner_main) -> void:
 	await _size(720, 1560)
 	_dress()
 	DirAccess.make_dir_recursive_absolute("/tmp/film")
-	if _what == "still":
+	if _what == "range":
+		await _range_film()
+	elif _what == "still":
 		await _stills()
 	else:
 		await _film(_what)
@@ -113,29 +115,111 @@ func _film(ident: String) -> void:
 		await _roll(1.0)
 
 
+func _range_up():
+	main._play({"rink": "range", "back": "home"})
+	await get_tree().process_frame
+	return main.current
+
+
+## The aim and the pull that stop it here.
+func _solve(game, want: Vector3) -> Dictionary:
+	var d = game.disc
+	var from := Vector3(game.place_x, 0.0, game.line_z)
+	var along: float = from.z - want.z
+	var line := want.x
+	var p := clampf(along / 80.0, 0.05, 1.0)
+	for i in 24:
+		var aim := Vector3(line - from.x, 0.0, -along).normalized()
+		var rest: Vector3 = d.predict_rest(from, aim, p, d.bias_ratio)
+		if Vector2(rest.x - want.x, rest.z - want.z).length() < 0.05:
+			break
+		line -= (rest.x - want.x) * 0.9
+		p = clampf(p + (along - (from.z - rest.z)) / 80.0 * 0.9, 0.02, 1.0)
+	return {"aim": Vector3(line - from.x, 0.0, -along).normalized(), "power": p}
+
+
+func _pull(game, aim: Vector3, power: float) -> void:
+	game.gesture.phase = "pull"
+	game.gesture._raw_aim = aim
+	game.gesture._raw_power = power
+	game.gesture.direct_aim = aim
+	game.gesture.direct_power = power
+	game.gesture.direct_hold = Vector3(game.place_x, 0.0, game.line_z) - aim * 0.45 * power
+	game.gesture._raw_hold = game.gesture.direct_hold
+
+
+func _send(game, aim: Vector3, power: float) -> void:
+	game.gesture.direct_hold = Vector3(game.place_x, 0.0, game.line_z)
+	game.gesture.phase = "busy"
+	game.gesture.direct_aim = aim
+	game._on_shot_fired(power, 0.0)
+
+
+func _find(game, name: String, skip := 0) -> Dictionary:
+	for t in game.green.targets:
+		if t["name"] == name:
+			if skip == 0:
+				return t
+			skip -= 1
+	return {}
+
+
 func _stills() -> void:
-	var old := OS.get_environment("OLDWAY") == "1"
-	for games in [["crokinole", "range", "crazy"]]:
-		for game in games:
-			main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 7, "weather_mode": "off"})
-			await get_tree().create_timer(2.0).timeout
-			await _snap("%s_0lawn" % game)
-			main._leave()
-			if old:
-				get_tree().root.scaling_3d_scale = 1.0
-				get_tree().root.msaa_3d = Viewport.MSAA_2X
-			await get_tree().create_timer(1.0).timeout
-			await _snap("%s_1home" % game)
-			main._play({"rink": game, "back": "home", "level": 0})
-			if old:
-				for w in main.current.find_children("*", "WorldEnvironment", true, false):
-					w.environment.adjustment_enabled = false
+	var game = await _range_up()
+	game.round_seed = 5
+	for i in 4:
+		await get_tree().create_timer(0.62).timeout
+		await _snap("a_intro%d" % i)
+	while game.green.flying():
+		await get_tree().process_frame
+	await get_tree().create_timer(1.2).timeout
+	await _snap("b_ready")
+	var rs := RenderingServer
+	print("FILM draws %d prims %d" % [rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), rs.get_rendering_info(rs.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	game._on_camera()
+	await get_tree().create_timer(1.8).timeout
+	await _snap("c_over")
+	game._on_camera()
+	await get_tree().create_timer(1.8).timeout
+	var goes := ["Green ring", "gate", "Diamond", "water", "Grand gold"]
+	for n in 5:
+		var want := Vector3.ZERO
+		if goes[n] == "gate":
+			var g: Dictionary = game.green.gates[0]
+			want = g["pos"] * 1.35
+			want.x = float(g["pos"].x) * 1.35
+		elif goes[n] == "water":
+			want = game.green.water_spots[0]["pos"]
+		else:
+			want = _find(game, goes[n])["pos"]
+		var s := _solve(game, want)
+		_pull(game, s["aim"], s["power"])
+		await get_tree().create_timer(0.8).timeout
+		_pull(game, s["aim"], s["power"])
+		await get_tree().process_frame
+		await _snap("d%d_pull" % n)
+		_send(game, s["aim"], s["power"])
+		var t0 := Time.get_ticks_msec()
+		var k := 0
+		while game.disc.shot_in_progress:
+			await get_tree().create_timer(0.9).timeout
+			if k < 9 and (n == 1 or k % 2 == 0):
+				await _snap("d%d_roll%d" % [n, k])
+			k += 1
+		print("FILM %s want %.1f,%.1f rest %.1f,%.1f secs %.1f p %.2f card %s" % [goes[n], want.x, want.z, game.disc.global_position.x, game.disc.global_position.z, (Time.get_ticks_msec() - t0) / 1000.0, s["power"], str(game.card)])
+		await _snap("e%d_end0" % n)
+		await get_tree().create_timer(0.5).timeout
+		await _snap("e%d_end1" % n)
+		if n == 4:
+			await get_tree().create_timer(3.2).timeout
+			await _snap("f_finish")
+		else:
 			await get_tree().create_timer(3.0).timeout
-			var cam := get_viewport().get_camera_3d()
-			print("FILM %s cam=%s kids=%d scale=%.2f msaa=%d %s" % [game, cam.get_path() if cam != null else "none", main.get_child_count(), get_tree().root.scaling_3d_scale, get_tree().root.msaa_3d, RenderingServer.get_video_adapter_api_version()])
-			await _snap("%s_2game" % game)
-			if game == "range":
-				await get_tree().create_timer(2.0).timeout
-				await _snap("range_3")
-			main._leave()
-			await get_tree().create_timer(0.6).timeout
+	var prof = game._profile()
+	print("FILM best %s paid %d points %d" % [str(prof.best_range), game.gold_paid, game.points])
+	await _size(720, 1280)
+	await get_tree().create_timer(0.5).timeout
+	await _snap("g_finish_short")
+	game._on_next()
+	await get_tree().create_timer(1.6).timeout
+	await _snap("g_ready_short")
