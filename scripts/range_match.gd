@@ -349,7 +349,7 @@ func _finish_shot(token: int) -> void:
 	if _bonus > 0:
 		notes.append("gold jack" if _bonus == Layout.JACK_PAY else "%d gold jacks" % int(_bonus / Layout.JACK_PAY))
 	var extra := ", ".join(notes)
-	if extra != "":
+	if extra != "" and not extra.begins_with("x"):
 		extra = extra.substr(0, 1).to_upper() + extra.substr(1)
 	card.append({"label": scored["label"], "color": scored.get("color", Color("#55648F")), "points": won, "extra": extra})
 	var pay := clampi(won, 0, Layout.GOLD_CAP - gold_paid)
