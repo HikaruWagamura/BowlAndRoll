@@ -21,15 +21,16 @@ tension: () => mk(3.2, (t) => { let s = 0; for (let k = 0; k < 4; k++) for (cons
 rankup: () => mk(2.6, (t) => { let s = 0; [[293.7, 0], [440, 0.13], [587.3, 0.26], [740, 0.52], [880, 0.52], [1174.7, 0.52], [146.8, 0.52]].forEach(([f, d]) => { const u = t - d; if (u > 0) { const e = Math.min(1, u / 0.012) * Math.exp(-u * (d > 0.4 ? 1.7 : 4)); for (let h = 1; h < 6; h++) s += Math.sin(TAU * f * h * u) * 0.12 / (h * h * 0.8 + 0.2) * e; } }); return s * Math.min(1, (2.6 - t) / 0.2); })
 };
 const ting = (f, sec) => mk(sec, (t) => (Math.sin(TAU * f * t) * 0.62 + Math.sin(TAU * f * 1.498 * t) * 0.16) * Math.min(1, t / 0.004) * Math.exp(-t * 14), O);
-// A steady green under a running bowl. The tail is folded into the head so
-// the loop has no seam.
+// A soft hush under a running bowl: no flutter, no ticks and no hiss, because
+// a phone speaker drops the low end and plays only what is left on top. The
+// tail is folded into the head so the loop has no seam.
 const loop = () => {
-  const sec = 4, fold = 0.5; let b = 0, lo = 0, lo2 = 0;
-  const raw = mk(sec + fold, (t) => {
-    const n = nz(); lo += 0.085 * (n - lo); lo2 += 0.012 * (n - lo2); b += 0.4 * (n - b);
-    const wob = 0.8 + 0.2 * Math.sin(TAU * 5 * t);
-    return (lo * 0.75 + lo2 * 2.2) * wob;
-  });
+  const sec = 6, fold = 1, warm = SR; let a = 0, b = 0, c = 0, slow = 0;
+  const pole = (hz) => 1 - Math.exp(-TAU * hz / SR);
+  const top = pole(620), low = pole(150), drift = pole(0.5);
+  const step = () => { const n = nz(); a += top * (n - a); b += top * (a - b); c += low * (b - c); slow += drift * (nz() - slow); return (b - c * 0.55) * (1 + Math.max(-0.12, Math.min(0.12, slow * 14))); };
+  for (let i = 0; i < warm; i++) step();
+  const raw = mk(sec + fold, step);
   const n = SR * sec, f = SR * fold, out = raw.slice(0, n);
   for (let i = 0; i < f; i++) { const k = i / f; out[i] = raw[i] * Math.sqrt(k) + raw[n + i] * Math.sqrt(1 - k); }
   return out;

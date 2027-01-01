@@ -1917,7 +1917,8 @@ func _build_pavilion() -> void:
 	for x in [-7.2, -3.6, 0.0, 3.6, 7.2]:
 		_box(_pavilion, Vector3(x, 1.7, 2.15), Vector3(0.18, 3.2, 0.18), post, Vector3.ZERO, false)
 	var sign := _label("THE  COMMON", 0.42)
-	sign.position = Vector3(0.0, 2.85, 2.05)
+	# In front of the middle post, which used to stand across the O.
+	sign.position = Vector3(0.0, 2.85, 2.30)
 	_pavilion.add_child(sign)
 
 
