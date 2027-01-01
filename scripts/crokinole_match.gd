@@ -150,6 +150,9 @@ func _setup_view() -> void:
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# The board's light is in its picture, so nothing here may bend it.
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# Same last step as the lawn, set to change nothing. Some phones keep the
+	# lawn's final picture on screen when the next game skips this step.
+	environment.adjustment_enabled = true
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
