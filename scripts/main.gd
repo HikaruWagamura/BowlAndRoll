@@ -61,6 +61,12 @@ func _apply_host() -> void:
 	if OS.get_cmdline_user_args().has("--clubshot"):
 		_clubshot()
 		return
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--film="):
+			var b: Node = load("res://scripts/premium/film.gd").new()
+			add_child(b)
+			b.run(self)
+			return
 	if OS.get_cmdline_user_args().has("--menutest"):
 		_menutest()
 		return
