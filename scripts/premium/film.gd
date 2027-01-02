@@ -137,6 +137,7 @@ func _stills() -> void:
 	var lawn = await _lawn_up(TWO)
 	lawn.live_points = 5
 	lawn.opponent = "local"
+	lawn.ui.show_match("TO 5")
 	lawn.ui.weather_compass.set_weather({"wind": 13.0, "compass": 200.0})
 	lawn.ui.weather_mph.text = "13"
 	lawn._begin_ready()
@@ -265,6 +266,21 @@ func _film(_ident: String) -> void:
 		old = cam.global_position
 		await _snap()
 	print("FILM worst push %.2f at %d" % [worst, at])
+	for round in 2:
+		for index in 4:
+			t0 = Time.get_ticks_usec()
+			lawn.disc.configure_bowl(index, -1.0)
+			print("FILM dress %d round %d: %d us" % [index, round, Time.get_ticks_usec() - t0])
+	t0 = Time.get_ticks_usec()
+	var extra = preload("res://scripts/bowl.gd").new()
+	extra.setup_disc(0, -1.0, 0)
+	lawn.add_child(extra)
+	print("FILM new bowl %d us" % (Time.get_ticks_usec() - t0))
+	extra.queue_free()
+	t0 = Time.get_ticks_usec()
+	lawn._begin_ready()
+	print("FILM begin ready %d us" % (Time.get_ticks_usec() - t0))
+	lawn._ai_token += 1
 	t0 = Time.get_ticks_usec()
 	lawn.disc.set_palette(0)
 	var t1 := Time.get_ticks_usec()
