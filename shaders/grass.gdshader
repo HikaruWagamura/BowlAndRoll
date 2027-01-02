@@ -90,7 +90,7 @@ void fragment() {
 		// A weave is a quiet thing. Full strength checks swam up the rink, so
 		// they sit back and melt away before they get finer than the screen.
 		float fine = max(fwidth(world_position.x), fwidth(world_position.z)) / max(stripe_width, 0.08);
-		float keep = (1.0 - smoothstep(0.12, 0.5, fine)) * (pattern_mode == 4 ? 0.30 : 1.0);
+		float keep = (1.0 - smoothstep(0.12, 0.5, fine)) * (pattern_mode == 4 ? 0.22 : (pattern_mode == 5 ? 0.14 : 1.0));
 		stripe = mix(0.5, stripe, keep);
 	}
 	vec3 color = mix(stripe_b, stripe_a, stripe);

@@ -75,7 +75,7 @@ const GRASS := [
 ]
 
 const CARPETS := [
-	{"id": "carpet_blue", "name": "Light blue carpet", "a": Color(0.55, 0.74, 0.92), "b": Color(0.38, 0.56, 0.78), "pattern": 4, "width": 0.18, "pile": 0.70, "pace": 1.10, "gold": 0, "diamonds": 0, "blurb": "Club indoor. Medium pile."},
+	{"id": "carpet_blue", "name": "Light blue carpet", "a": Color(0.36, 0.62, 0.92), "b": Color(0.26, 0.50, 0.82), "pattern": 4, "width": 0.18, "pile": 0.70, "pace": 1.10, "gold": 0, "diamonds": 0, "blurb": "Club indoor. Medium pile."},
 	{"id": "carpet_navy", "name": "Navy indoor", "a": Color(0.22, 0.34, 0.58), "b": Color(0.14, 0.22, 0.40), "pattern": 4, "width": 0.16, "pile": 0.85, "pace": 1.04, "gold": 280, "diamonds": 70, "blurb": "Darker weave. Fuller pile."},
 	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90, "pile": 0.45, "pace": 1.22, "gold": 320, "diamonds": 80, "blurb": "Thin ice check. Fast floor."},
 	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40, "pile": 0.90, "pace": 1.00, "gold": 380, "diamonds": 96, "blurb": "Gold lane on navy. Thick pile."},
