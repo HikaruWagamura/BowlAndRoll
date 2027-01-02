@@ -19,7 +19,7 @@ func build() -> void:
 	var y := low
 	var quick := Kit.button(col, "gold", 14, y, 362, 76, menu._quick_live, "Quick game")
 	Kit.text(quick.face, "Quick game", 22, 9, 250, 34, 27, Kit.GOLD_INK)
-	Kit.text(quick.face, "First to 7, against a real player", 22, 42, 270, 22, 14, Color("#5A3A06"), "extra")
+	Kit.text(quick.face, "First to 5, against a real player", 22, 42, 270, 22, 14, Color("#5A3A06"), "extra")
 	Kit.icon(quick.face, "play", 312, 20, 34, Kit.GOLD_INK)
 	y += 90.0
 	strip(col, y, 62, "Set your own match", _summary(), func() -> void:

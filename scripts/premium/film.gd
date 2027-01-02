@@ -108,90 +108,82 @@ func _slide(at: Vector2) -> void:
 	get_viewport().push_input(e)
 
 
-func _skip_end(lawn) -> void:
-	for i in 30:
-		if lawn.match_complete or lawn._end_counted:
-			return
-		lawn._apply_live_skip()
-		await get_tree().process_frame
+func _close_end(lawn, spots: Array, you: int, them: int, complete := false) -> void:
+	_set_head(lawn, spots)
+	lawn.disc.visible = false
+	lawn.opponent = "local"
+	lawn.throws_left = 0
+	lawn.match_complete = false
+	lawn.you_points = you
+	lawn.them_points = them
+	var count: Dictionary = lawn._count_end()
+	if count["side"] == 0:
+		lawn.you_points += count["shots"]
+	elif count["side"] == 1:
+		lawn.them_points += count["shots"]
+	lawn.match_complete = lawn._is_match_over()
+	lawn.result_next = lawn.match_complete
+	lawn.ui.show_end_summary(lawn.end_number, "x", count["shots"], count["closest"], lawn._score_line(), lawn.match_complete)
+	lawn._open_end_reveal()
+	lawn._after_summary(count)
+
+
+const TWO := [[0, Vector3(0.9, 0, 0.7)], [0, Vector3(-1.0, 0, 0.9)], [1, Vector3(-1.5, 0, 0.3)], [1, Vector3(0.8, 0, 2.6)], [0, Vector3(-0.9, 0, 3.0)], [1, Vector3(0.2, 0, 3.6)], [0, Vector3(-0.6, 0, -1.9)]]
+const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector3(-0.9, 0, -0.3)], [1, Vector3(0.8, 0, 1.0)], [0, Vector3(-0.9, 0, 3.0)]]
 
 
 func _stills() -> void:
-	# A thrown bowl, sent straight at a bowl and then at the jack.
-	for what in ["bowl", "jack"]:
-		var lawn = await _lawn_up([[1, Vector3(0.9, 0, 0.8)], [0, Vector3(-1.1, 0, 0.9)]])
-		var mark = lawn.settled[0] if what == "bowl" else lawn.jack
-		var was: Vector3 = mark.global_position
-		lawn.opponent = "local"
-		lawn.delivering_jack = false
-		lawn.disc.obstacles = lawn._table()
-		lawn.disc.fire_taken(Vector3(0, 0, -1), 0.5)
-		await get_tree().physics_frame
-		lawn.disc.global_position = was + Vector3(0.05, 0.0, 3.0)
-		lawn.disc.velocity = Vector3(0, 0, -4.0)
-		lawn.disc.shot_bias = 0.0
-		var nearest := 99.0
-		var t := 0.0
-		while lawn.disc.shot_in_progress and t < 12.0:
-			await get_tree().physics_frame
-			t += get_physics_process_delta_time()
-			nearest = minf(nearest, lawn.disc.global_position.distance_to(mark.global_position))
-		await get_tree().create_timer(0.3).timeout
-		print("FILM knock %s: moved %.2f m, nearest centres %.2f, knocks %d, touched jack %s" % [what, was.distance_to(mark.global_position), nearest, lawn._bowl_knocks, lawn.disc.touched_jack])
-		await _snap("knock_" + what)
-		# Magnet keeps a toucher.
-		if what == "jack":
-			for b in lawn.settled:
-				b.is_toucher = true
-			lawn._pull_magnet(lawn.jack.global_position)
-			print("FILM magnet touchers kept: %s" % str(lawn.settled.map(func(b): return b.is_toucher)))
-		main._leave()
-		await get_tree().create_timer(0.5).timeout
-	# One end, level, in the three ways it can be played.
-	for setup in [{"match_index": 0}, {"match_index": 1, "live": true, "live_host": true, "live_ends": 1, "live_points": 7}, {"match_index": 1}]:
-		var play := {"rink": "lawn", "opponent": "ai", "rival": "Sable", "difficulty": 1, "ditch": true, "back": "home", "weather_mode": "off"}
-		play.merge(setup, true)
-		main._play(play)
-		await get_tree().create_timer(1.5).timeout
-		var lawn = main.current
-		var told := []
-		lawn.match_decided.connect(func(won: bool) -> void: told.append(won))
-		var wanted: int = lawn._ends_target()
-		lawn.end_number = wanted
-		await _skip_end(lawn)
-		await get_tree().create_timer(1.0).timeout
-		print("FILM tie %s: end %d of %d, over %s, button %s, decided %s" % [str(setup), lawn.end_number, wanted, lawn.match_complete, lawn.ui.next_button.text, str(told)])
-		await _snap("tie_%d" % wanted + ("_live" if setup.has("live") else ""))
-		lawn._on_next_level_requested()
-		await get_tree().create_timer(1.0).timeout
-		lawn.you_points = 1
-		await _skip_end(lawn)
-		await get_tree().create_timer(0.5).timeout
-		print("FILM after: end %d, over %s, button %s, decided %s" % [lawn.end_number, lawn.match_complete, lawn.ui.next_button.text, str(told)])
-		main._leave()
-		await get_tree().create_timer(0.8).timeout
-	# The softest pulls.
-	var game = await _lawn_up([[1, Vector3(0.9, 0, 0.8)]])
-	game.opponent = "local"
-	game._begin_ready()
-	await get_tree().create_timer(0.5).timeout
-	for power in [0.075, 0.085]:
-		var at: Vector2 = game.rink.view_camera().unproject_position(game.disc.global_position + Vector3(0, 0.16, 0))
-		_touch(true, at)
+	var lawn = await _lawn_up(TWO)
+	lawn.live_points = 5
+	lawn.opponent = "local"
+	lawn.ui.show_weather({"wind": 13.0, "compass": 200.0, "label": ""})
+	lawn._begin_ready()
+	lawn.ui.show_bowl_controls(true)
+	await get_tree().create_timer(1.6).timeout
+	await _snap("a_ready")
+	lawn.gesture.phase = "pull"
+	lawn.gesture._raw_aim = Vector3(0.05, 0, -1).normalized()
+	for part in [[0.35, "b_pull35"], [0.9, "b_pull90"]]:
+		lawn.ui.set_power_ratio(part[0])
 		await get_tree().process_frame
-		var px: float = pow(power, 1.0 / 0.92) * maxf(minf(game.gesture._reach_px, game.gesture.direct_pull_px), 48.0)
-		_touch(false, at + Vector2(0, px))
-		await get_tree().process_frame
-		print("FILM pull wanted %.3f got %.3f phase %s rolling %s" % [power, game.gesture.direct_power, game.gesture.phase, game.disc.shot_in_progress])
-		await get_tree().create_timer(0.4).timeout
+		lawn.ui.set_power_ratio(part[0])
+		await _snap(part[1])
+	lawn.gesture.phase = "idle"
+	lawn._enter_overview()
+	await get_tree().create_timer(1.8).timeout
+	await _snap("c_over")
+	lawn._leave_overview()
+	lawn.moments.last_bowl("Ivy holds 2, get inside", "It is all on this one")
+	await get_tree().create_timer(0.8).timeout
+	await _snap("d_last")
+	_close_end(lawn, TWO, 1, 1)
+	for i in 9:
+		await get_tree().create_timer(0.5).timeout
+		await _snap("e_end%d" % i)
+	_close_end(lawn, LOST, 1, 1)
+	for i in 5:
+		await get_tree().create_timer(0.9).timeout
+		await _snap("f_lost%d" % i)
+	_close_end(lawn, TWO, 3, 2)
+	for i in 8:
+		await get_tree().create_timer(0.9).timeout
+		await _snap("g_win%d" % i)
+	_close_end(lawn, LOST, 3, 3)
+	await get_tree().create_timer(8.0).timeout
+	await _snap("h_beaten")
+	lawn.live_rival = "Ivy"
+	lawn._live_shots = 9
+	lawn.ui.show_live_over("IVY LEFT", "The win goes to you.", lawn._score_line())
+	lawn.end_show.notice("Ivy left", "The win goes to you.")
+	await get_tree().create_timer(0.8).timeout
+	await _snap("i_left")
+	await _size(720, 1280)
+	_close_end(lawn, TWO, 3, 2)
+	await get_tree().create_timer(8.0).timeout
+	await _snap("j_short")
 	main._leave()
-	await get_tree().create_timer(0.5).timeout
-	var me = main.menu.profile
-	print("FILM title before %s, buy says: %s" % [me.owns_item("title_strategist"), me.buy_product("title_strategist")])
-	me.grant_honour("stolen")
-	print("FILM title after %s, owned %s" % [me.owns_item("title_strategist"), str(me.purse()["owned"])])
-	main.menu._buy_product("title_strategist")
-	print("FILM wearing %s" % me.purse()["title"])
+	await get_tree().create_timer(0.8).timeout
+	await _snap("k_home")
 
 
 ## Everything the bowl rolls through on the way, and where it stops.
@@ -241,46 +233,50 @@ func _through(game, name: String, gate: int) -> Dictionary:
 
 
 func _film(_ident: String) -> void:
-	main._play({"rink": "range", "back": "home"})
-	var game = main.current
-	game.round_seed = 5
-	game._open_round()
-	game.green.fly_in(3.0)
-	game.ui.show_bowl_controls(false)
-	game.round_done = false
-	await _roll(3.1)
-	game.ui.show_bowl_controls(true)
-	await _roll(0.6)
-	for step in [["Green star", -1], ["Diamond", 0], ["Grand gold", 1], ]:
-		if step[0] == "Grand gold":
-			for row in game.jacks:
-				row[0].queue_free()
-			game.jacks.clear()
-			game.disc.obstacles = []
-		var s: Dictionary = _through(game, step[0], step[1])
-		if s.is_empty():
-			s = _through(game, step[0], 0)
-		if s.is_empty():
-			s = _through(game, step[0], -1)
-		game.disc.paint_special("gold" if game.bowls_left == 1 else "")
-		game.gesture.arm()
-		for i in 26:
-			var e := smoothstep(0.0, 1.0, float(i) / 22.0)
-			_tug(game, Vector3(0, 0, -1).lerp(s["aim"], e).normalized(), maxf(0.08, float(s["power"]) * e))
-			await get_tree().process_frame
-			await _snap()
-		_send(game, s["aim"], s["power"])
+	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Ivy", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 5, "weather_mode": "off"})
+	await _settle(8)
+	var lawn = main.current
+	_set_head(lawn, TWO.slice(0, 5))
+	lawn.delivering_jack = false
+	lawn.disc.delivering_jack = false
+	lawn.throws_left = 3
+	lawn.throw_index = 5
+	lawn._begin_ready()
+	# Watch the camera through a whole change of player.
+	var cam: Camera3D = lawn.rink.view_camera()
+	var old: Vector3 = cam.global_position
+	var was := Vector3.ZERO
+	var worst := 0.0
+	var at := 0
+	var t0 := 0
+	for i in 420:
+		t0 = Time.get_ticks_usec()
 		await get_tree().process_frame
-		while game.disc.shot_in_progress:
-			await get_tree().process_frame
-			await _snap()
-		if step[0] == "Diamond":
-			game.bowls_used = 4
-			game.bowls_left = 1
-			game.card.append({"label": "Runner", "color": Color("#FF8A1E"), "points": 400, "extra": ""})
-			game.card.append({"label": "Purple hex", "color": Color("#8A3DFF"), "points": 600, "extra": "Bullseye"})
-			game.points += 1000
-		await _roll(3.0 if step[0] != "Grand gold" else 6.0)
+		var v := (cam.global_position - old) * 30.0
+		var push := (v - was).length()
+		if i > 3 and push > worst:
+			worst = push
+			at = i
+		if i > 3 and push > 6.0:
+			print("FILM push %.1f m/s at frame %d, speed %.1f, live %s hold %s aim %s" % [push, i, v.length(), lawn.disc.shot_in_progress, lawn.rink._head_hold, lawn.rink._aiming])
+		was = v
+		old = cam.global_position
+		await _snap()
+	print("FILM worst push %.2f at %d" % [worst, at])
+	t0 = Time.get_ticks_usec()
+	lawn.disc.set_palette(0)
+	var t1 := Time.get_ticks_usec()
+	lawn._place_rack()
+	var t2 := Time.get_ticks_usec()
+	lawn.ui.show_bias(1, 0)
+	var t3 := Time.get_ticks_usec()
+	lawn.disc.configure_bowl(1, -1.0)
+	var t4 := Time.get_ticks_usec()
+	print("FILM cost repaint %d rack %d chips %d configure %d us" % [t1 - t0, t2 - t1, t3 - t2, t4 - t3])
+	_close_end(lawn, TWO, 1, 1)
+	await _roll(6.2)
+	_close_end(lawn, TWO, 3, 2)
+	await _roll(10.0)
 
 
 func _count(tag: String) -> void:

@@ -66,12 +66,12 @@ func wear(photo: Texture2D) -> void:
 func _draw() -> void:
 	if size.x < 8.0:
 		return
-	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
+	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("key"), 20.0 * PremiumKit.S)
 	var mid := size.x * 0.5
 	if ident == "special":
-		var star := PremiumKit.tex("ui/i_star.png")
+		var star := PremiumKit.tex("ui/i_star3.webp")
 		if star != null:
-			draw_texture_rect(star, Rect2(Vector2(mid - 15.0, 11.0), Vector2(30.0, 30.0)), false, Color("#FFD767"))
+			draw_texture_rect(star, Rect2(Vector2(mid - 20.0, 5.0), Vector2(40.0, 40.0)), false)
 	elif portrait != null:
 		draw_texture_rect(portrait, Rect2(Vector2(mid - 21.0, 4.0), Vector2(42.0, 42.0)), false)
 	var label := str(TAGS.get(ident, ident)).to_lower().capitalize()

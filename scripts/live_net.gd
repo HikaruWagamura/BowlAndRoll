@@ -405,7 +405,7 @@ func _greet() -> void:
 	elif mode == "join":
 		_send({"type": "join", "code": code, "name": player_name})
 	else:
-		_send({"type": "search", "name": player_name})
+		_send({"type": "search", "name": player_name, "points": 5})
 
 
 func _hello_msg() -> Dictionary:
