@@ -10,6 +10,8 @@ uniform float half_width = 2.9;
 uniform float glow = 0.0;
 uniform float gloss = 0.3;
 uniform float lift = 1.0;
+// How strong the lights are where it is laid, set by the rink.
+uniform float room = 0.42;
 uniform float wet = 0.0;
 uniform vec3 trim : source_color = vec3(0.05, 0.09, 0.26);
 uniform vec3 piping : source_color = vec3(0.90, 0.68, 0.28);
@@ -58,7 +60,7 @@ void fragment() {
 	}
 	color = mix(color, line_colour, painted(p, px) * 0.85);
 	color *= 1.0 - wet * 0.22;
-	ALBEDO = color;
+	ALBEDO = color * room;
 	if (glow > 0.0) {
 		EMISSION = color * shine * glow;
 		ROUGHNESS = 0.42;

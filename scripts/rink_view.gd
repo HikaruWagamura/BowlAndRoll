@@ -99,6 +99,7 @@ var _grass_b := Color(0.16, 0.60, 0.16)
 var _floods: Array[SpotLight3D] = []
 var _outdoor_dress: Node3D
 var _indoor_hall: Node3D
+var _indoor_lid: Node3D
 var _cloud_bits: Array = []
 var arena_indoor := false
 var arena_pace := 1.0
@@ -412,6 +413,8 @@ func apply_arena(arena: Dictionary) -> void:
 		_outdoor_dress.visible = not arena_indoor
 	if _indoor_hall != null:
 		_indoor_hall.visible = arena_indoor
+	if _green_mat != null:
+		_green_mat.set_shader_parameter("room", 0.56 if arena_indoor else 0.42)
 	for cloud in _cloud_bits:
 		if cloud != null:
 			cloud.visible = not arena_indoor
@@ -1022,6 +1025,9 @@ func _process(delta: float) -> void:
 	_cam_pos.y = maxf(_cam_pos.y, 0.42)
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
+	# Looking down from over the hall, the roof comes off.
+	if _indoor_lid != null:
+		_indoor_lid.visible = _cam_pos.y < 6.3
 	_camera.fov = _cam_fov
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
@@ -1682,6 +1688,8 @@ func _build_indoor_hall() -> void:
 	_indoor_hall.name = "IndoorHall"
 	_indoor_hall.visible = false
 	add_child(_indoor_hall)
+	_indoor_lid = Node3D.new()
+	_indoor_hall.add_child(_indoor_lid)
 	_indoor_wall = _lit(Color(0.88, 0.90, 0.94), 0.72)
 	_indoor_trim = _lit(Color(0.16, 0.28, 0.46), 0.48)
 	_indoor_roof = _lit(Color(0.12, 0.16, 0.22), 0.9)
@@ -1701,7 +1709,7 @@ func _build_indoor_hall() -> void:
 	_box(_indoor_hall, Vector3(-hw, 3.5, mid), Vector3(0.38, 7.0, span), wall)
 	_box(_indoor_hall, Vector3(0.0, 3.5, near_z), Vector3(hw * 2.0, 7.0, 0.42), wall)
 	_box(_indoor_hall, Vector3(0.0, 3.5, far_z), Vector3(hw * 2.0, 7.0, 0.42), wall)
-	_box(_indoor_hall, Vector3(0.0, 7.05, mid), Vector3(hw * 2.0 + 0.8, 0.28, span + 1.0), roof)
+	_box(_indoor_lid, Vector3(0.0, 7.05, mid), Vector3(hw * 2.0 + 0.8, 0.28, span + 1.0), roof)
 	for side in [-1.0, 1.0]:
 		for i in 7:
 			var z := -8.0 - float(i) * 7.2
@@ -1709,7 +1717,7 @@ func _build_indoor_hall() -> void:
 			_box(_indoor_hall, Vector3(side * (HALF_WIDTH + 1.85), 1.28, z), Vector3(0.9, 0.18, 5.4), trim)
 	for i in 5:
 		var z := -10.0 - float(i) * 11.0
-		_box(_indoor_hall, Vector3(0.0, 6.55, z), Vector3(4.6, 0.12, 0.42), glow, Vector3.ZERO, false)
+		_box(_indoor_lid, Vector3(0.0, 6.55, z), Vector3(4.6, 0.12, 0.42), glow, Vector3.ZERO, false)
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(0.0, 6.2, z)
 		lamp.light_color = Color(0.94, 0.96, 1.0)
