@@ -150,10 +150,9 @@ func _stills() -> void:
 		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(0.25, 0, -0.5)], [1, Vector3(-0.9, 0, -0.3)]])
 		lawn._begin_ready()
 		await get_tree().create_timer(1.0).timeout
+		lawn.ui.visible = false
+		await _settle(2)
 		await _snap("s%02d_%s" % [n, row["id"]])
-		lawn._enter_overview()
-		await get_tree().create_timer(1.6).timeout
-		await _snap("o%02d_%s" % [n, row["id"]])
 		n += 1
 
 
@@ -204,65 +203,31 @@ func _through(game, name: String, gate: int) -> Dictionary:
 
 
 func _film(_ident: String) -> void:
-	main._play({"rink": "lawn", "live": true, "live_host": true, "opponent": "ai", "rival": "Ivy", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "live_points": 5, "weather_mode": "off"})
-	await _settle(8)
-	var lawn = main.current
-	_set_head(lawn, TWO.slice(0, 5))
-	lawn.delivering_jack = false
-	lawn.disc.delivering_jack = false
-	lawn.throws_left = 3
-	lawn.throw_index = 5
-	lawn._begin_ready()
-	# Watch the camera through a whole change of player.
-	var cam: Camera3D = lawn.rink.view_camera()
-	var old: Vector3 = cam.global_position
-	var was := Vector3.ZERO
-	var worst := 0.0
-	var at := 0
-	var t0 := 0
-	for i in 420:
-		t0 = Time.get_ticks_usec()
-		await get_tree().process_frame
-		var v := (cam.global_position - old) * 30.0
-		var push := (v - was).length()
-		if i > 3 and push > worst:
-			worst = push
-			at = i
-		if i > 3 and push > 6.0:
-			print("FILM push %.1f m/s at frame %d, speed %.1f, live %s hold %s aim %s" % [push, i, v.length(), lawn.disc.shot_in_progress, lawn.rink._head_hold, lawn.rink._aiming])
-		was = v
-		old = cam.global_position
-		await _snap()
-	print("FILM worst push %.2f at %d" % [worst, at])
-	for round in 2:
-		for index in 4:
-			t0 = Time.get_ticks_usec()
-			lawn.disc.configure_bowl(index, -1.0)
-			print("FILM dress %d round %d: %d us" % [index, round, Time.get_ticks_usec() - t0])
-	t0 = Time.get_ticks_usec()
-	var extra = preload("res://scripts/bowl.gd").new()
-	extra.setup_disc(0, -1.0, 0)
-	lawn.add_child(extra)
-	print("FILM new bowl %d us" % (Time.get_ticks_usec() - t0))
-	extra.queue_free()
-	t0 = Time.get_ticks_usec()
-	lawn._begin_ready()
-	print("FILM begin ready %d us" % (Time.get_ticks_usec() - t0))
-	lawn._ai_token += 1
-	t0 = Time.get_ticks_usec()
-	lawn.disc.set_palette(0)
-	var t1 := Time.get_ticks_usec()
-	lawn._place_rack()
-	var t2 := Time.get_ticks_usec()
-	lawn.ui.show_bias(1, 0)
-	var t3 := Time.get_ticks_usec()
-	lawn.disc.configure_bowl(1, -1.0)
-	var t4 := Time.get_ticks_usec()
-	print("FILM cost repaint %d rack %d chips %d configure %d us" % [t1 - t0, t2 - t1, t3 - t2, t4 - t3])
-	_close_end(lawn, TWO, 1, 1)
-	await _roll(6.2)
-	_close_end(lawn, TWO, 3, 2)
-	await _roll(10.0)
+	var list = load("res://scripts/premium/surfaces.gd")
+	for one in [["royal_check", "club"], ["highland", "royal_in"], ["marble", "royal_in"], ["neon", "royal_in"], ["molten", "royal_in"]]:
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": one[1], "weather_mode": "off"})
+		await _settle(8)
+		var lawn = main.current
+		lawn.rink.apply_look(list.row_of(one[0]), {})
+		_set_head(lawn, [[1, Vector3(0.9, 0, 0.3)], [0, Vector3(-0.8, 0, -0.5)]])
+		lawn.delivering_jack = false
+		lawn.disc.delivering_jack = false
+		lawn._begin_ready()
+		for w in 30:
+			await get_tree().process_frame
+		lawn.ui.visible = false
+		var best := [99.0, Vector3(0, 0, -1), 0.5]
+		var from := Vector3(lawn.place_x, 0.0, lawn.line_z)
+		for a in range(-14, 15):
+			for w in range(6, 20):
+				var aim := Vector3(float(a) * 0.02, 0, -1).normalized()
+				var rest: Vector3 = lawn.disc.predict_rest(from, aim, w * 0.05, lawn.disc.bias_ratio)
+				var off: float = rest.distance_to(Vector3(0.1, 0, lawn.rink._head.z + 0.5))
+				if off < best[0]:
+					best = [off, aim, w * 0.05]
+		print("FILM say %s off %.2f power %.2f" % [one[0], best[0], best[2]])
+		_send(lawn, best[1], best[2])
+		await _roll(7.0)
 
 
 func _count(tag: String) -> void:
