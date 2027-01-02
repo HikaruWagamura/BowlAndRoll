@@ -676,7 +676,7 @@ function joinTable(ws, code, name) {
   announceStart(table, key);
 }
 
-function openSearch(ws, name) {
+function openSearch(ws, name, points) {
   const who = cleanName(name) || playerOf(ws)?.name || "Flicker";
   const waiting = openQueue.shift();
   if (waiting?.ws?.readyState === 1) {
@@ -685,7 +685,8 @@ function openSearch(ws, name) {
       host: { ws: waiting.ws, name: waiting.name },
       guest: { ws, name: who },
       touched: now(),
-      options: waiting.options || {},
+      // Older games only know the race to 7, so both have to ask for 5.
+      options: cleanOptions({ ditch: true, points: waiting.race === 5 && Number(points) === 5 ? 5 : 7 }),
     };
     noteRecords(table);
     tables.set(code, table);
@@ -696,7 +697,7 @@ function openSearch(ws, name) {
     announceStart(table, code);
     return;
   }
-  openQueue.push({ ws, name: who, since: now(), options: {} });
+  openQueue.push({ ws, name: who, since: now(), race: Number(points) || 7 });
   send(ws, { type: "searching" });
 }
 
@@ -1196,7 +1197,7 @@ export function createClub(options = {}) {
       } else if (type === "join") {
         joinTable(ws, msg.code, msg.name);
       } else if (type === "search") {
-        openSearch(ws, msg.name);
+        openSearch(ws, msg.name, msg.points);
       } else if (type === "post_card") {
         postCard(ws, msg.card);
       } else if (type === "board") {

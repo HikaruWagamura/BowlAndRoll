@@ -25,6 +25,8 @@ signal leave_requested
 signal camera_requested
 signal cue_cycle_requested
 signal overview_requested
+## While the end is being counted the board waits for the shots to land on it.
+var held_score := Vector2i(-1, -1)
 signal special_picked(ident: String)
 signal emoji_sent(ident: String)
 
@@ -649,7 +651,7 @@ func show_solo_result(won: bool, end_name: String, miss: float, in_ditch: bool) 
 		summary_detail.text = "Theirs is closer.\nYou finished %.2f m off." % miss
 	status_label.text = "END WON" if won else "HAVE ANOTHER GO"
 	score_label.text = "ONE BOWL  •  BE THE SHOT"
-	next_button.text = "NEXT END" if won else "TRY AGAIN"
+	next_button.text = "Next end" if won else "Try again"
 	next_button.visible = true
 	reset_button.visible = true
 	show_bowl_controls(false)
@@ -757,7 +759,7 @@ func show_end_summary(end_number: int, side_name: String, shots: int, closest: f
 		nearest = "CLOSEST  %.2f m" % closest
 	summary_detail.text = "%s\nDRAG TO LOOK AROUND" % nearest
 	throws_label.text = score_line
-	next_button.text = "NEW MATCH" if match_over else "NEXT END"
+	next_button.text = "New match" if match_over else "Next end"
 	next_button.visible = true
 	reset_button.visible = true
 	show_bowl_controls(false)
@@ -771,7 +773,7 @@ func show_live_over(title: String, line: String, score_line: String) -> void:
 	summary_shots.text = title
 	summary_detail.text = line
 	throws_label.text = score_line
-	next_button.text = "BACK TO THE CLUB"
+	next_button.text = "Back to the club"
 	next_button.visible = true
 	reset_button.visible = false
 	show_bowl_controls(false)
@@ -1544,6 +1546,9 @@ func show_board(you_name: String, you_score: int, them_name: String, them_score:
 	if board_them != null:
 		board_them.text = _clip_name(them_name)
 	if board_score != null:
+		if held_score.x >= 0:
+			you_score = held_score.x
+			them_score = held_score.y
 		board_score.text = "%d – %d" % [you_score, them_score]
 		if skin != null:
 			skin.score()

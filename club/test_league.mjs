@@ -296,3 +296,35 @@ test("a friend table keeps the host's rules and seats only two", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a ranked match is first to 5 once both phones know it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bowl-race-"));
+  const club = createClub({ otaDir: dir });
+  const port = await listen(club);
+  const socks = [];
+  try {
+    for (const name of ["Dot", "Eve", "Fay", "Gus"]) {
+      const sock = openSocket(port);
+      socks.push(sock);
+      await sock.ready;
+      sock.send({ type: "hello", name, device: `dev-${name}` });
+      await sock.next("hello_ok");
+    }
+    const [dot, eve, fay, gus] = socks;
+    dot.send({ type: "search", name: "Dot", points: 5 });
+    await dot.next("searching");
+    eve.send({ type: "search", name: "Eve", points: 5 });
+    assert.equal((await eve.next("matched")).options.points, 5);
+    assert.equal((await dot.next("matched")).options.points, 5);
+    fay.send({ type: "search", name: "Fay" });
+    await fay.next("searching");
+    gus.send({ type: "search", name: "Gus", points: 5 });
+    assert.equal((await gus.next("matched")).options.points, 7);
+  } finally {
+    for (const sock of socks) {
+      sock.ws.close();
+    }
+    await stop(club);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

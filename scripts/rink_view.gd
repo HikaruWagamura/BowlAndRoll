@@ -40,6 +40,7 @@ var overview := false
 var reveal := false
 var _overview_look := Vector3(0.0, 0.0, -22.0)
 var _overview_pan := Vector2.ZERO
+var _overview_high := 24.5
 var _reveal_span := 8.0
 var _reveal_near := 6.5
 ## Above zero the camera comes right down over the jack for the tape.
@@ -57,6 +58,9 @@ var _head_gap := 0.0
 var _cam_pos := Vector3(0.0, 0.62, -1.95)
 var _cam_look := Vector3(0.0, 0.15, -20.0)
 var _cam_fov := 42.0
+var _cam_vel := Vector3.ZERO
+var _look_vel := Vector3.ZERO
+var _spring_vel := Vector3.ZERO
 var _cam_ready := false
 var _rebound_frame: Node3D
 var _ditch_frame: Node3D
@@ -905,8 +909,9 @@ func _process(delta: float) -> void:
 			goal_fov = 46.0
 			response = 3.2
 		else:
-			goal_pos = look + Vector3(0.0, 24.5, 16.8)
-			goal_look = look + Vector3(0.0, 0.04, 0.0)
+			# Nearly straight down, as close as it can get with the head in shot.
+			goal_pos = look + Vector3(0.0, _overview_high, _overview_high * 0.30)
+			goal_look = look
 			goal_fov = 48.0
 			response = 3.4
 	elif _head_hold:
@@ -979,7 +984,8 @@ func _process(delta: float) -> void:
 		goal_pos = stand[0]
 		goal_look = stand[1]
 		goal_fov = 42.0
-		response = 8.0
+		# An easy walk back from the head, then firm once you are there.
+		response = 4.6
 	goal_pos.y = maxf(goal_pos.y, 0.42)
 	goal_look.y = maxf(goal_look.y, 0.12)
 	var x_limit := HALF_WIDTH * 0.92 if LENGTH > 200.0 else HALF_WIDTH - 0.35
@@ -993,11 +999,17 @@ func _process(delta: float) -> void:
 	if not _cam_ready:
 		_cam_pos = goal_pos
 		_cam_look = goal_look
+		_cam_vel = Vector3.ZERO
+		_look_vel = Vector3.ZERO
 		_cam_fov = goal_fov
 		_cam_ready = true
 	var blend := 1.0 - exp(-response * delta)
-	_cam_pos = _cam_pos.lerp(goal_pos, blend)
-	_cam_look = _cam_look.lerp(goal_look, blend)
+	# A spring keeps its speed when the view changes, so one shot flows into
+	# the next. Twice the response follows a moving bowl at the same distance.
+	_cam_pos = _spring(_cam_pos, goal_pos, _cam_vel, response * 2.0, delta)
+	_cam_vel = _spring_vel
+	_cam_look = _spring(_cam_look, goal_look, _look_vel, response * 2.0, delta)
+	_look_vel = _spring_vel
 	_cam_fov = lerpf(_cam_fov, goal_fov, blend)
 	_cam_pos.y = maxf(_cam_pos.y, 0.42)
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
@@ -1006,6 +1018,15 @@ func _process(delta: float) -> void:
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
 		_camera.look_at(_cam_look, Vector3.UP)
+
+
+## One step of a spring that never overshoots from rest. Exact at any frame rate.
+func _spring(now: Vector3, goal: Vector3, vel: Vector3, firm: float, delta: float) -> Vector3:
+	var gap := now - goal
+	var push := (vel + gap * firm) * delta
+	var fall := exp(-firm * delta)
+	_spring_vel = (vel - push * firm) * fall
+	return goal + (gap + push) * fall
 
 
 ## Where you stand. pulled is how far the bowl has been drawn back, and you
@@ -1033,6 +1054,8 @@ func hold_mat_view() -> void:
 	var stand := _stand()
 	_cam_pos = stand[0]
 	_cam_look = stand[1]
+	_cam_vel = Vector3.ZERO
+	_look_vel = Vector3.ZERO
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:
@@ -1063,12 +1086,14 @@ func release_head() -> void:
 	_head_gap = 0.0
 
 
-func enter_overview(head_at: Vector3) -> void:
+## span is how wide the head lies, in metres.
+func enter_overview(head_at: Vector3, span: float = 12.0) -> void:
 	overview = true
 	reveal = false
 	_head_hold = false
 	_overview_look = Vector3(head_at.x, 0.0, head_at.z)
 	_overview_pan = Vector2.ZERO
+	_overview_high = clampf(span / 0.40, 9.0, 26.0)
 
 
 func enter_reveal(center: Vector3, span: float, near_pad: float = 6.5) -> void:
@@ -1114,6 +1139,8 @@ func reset_view() -> void:
 	var stand := _stand()
 	_cam_pos = stand[0]
 	_cam_look = stand[1]
+	_cam_vel = Vector3.ZERO
+	_look_vel = Vector3.ZERO
 	_cam_fov = 42.0
 	_cam_ready = true
 	if _camera == null:

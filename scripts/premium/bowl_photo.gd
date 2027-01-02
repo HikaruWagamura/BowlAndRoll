@@ -8,7 +8,7 @@ signal taken(key: String)
 
 const BowlScript := preload("res://scripts/bowl.gd")
 const GameKit := preload("res://scripts/kit.gd")
-const SIDE := 224
+const SIDE := 320
 
 static var _album := {}
 var _wanted: Array = []

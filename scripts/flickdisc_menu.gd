@@ -1101,7 +1101,7 @@ func _build_home() -> void:
 	page.add_child(home_play)
 
 	home_cards = [
-		_home_card(page, "Live game", "First to 7 against a real player", "live", Color("#D2263A"), Color("#2A55E8")),
+		_home_card(page, "Live game", "First to 5 against a real player", "live", Color("#D2263A"), Color("#2A55E8")),
 		_home_card(page, "Solo ends", "One bowl · the jack", "solo", Color("#2C62E0"), Color("#1A2F8A")),
 		_home_card(page, "Range", "Five bowls · gold zones", "range", Color("#12905F"), Color("#0A4F4A")),
 		_home_card(page, "Career", "League · cup · weather", "career", Color("#7A45CE"), Color("#3A2183")),
@@ -1270,7 +1270,7 @@ func _build_lobby() -> void:
 	lobby_quick_score = _label("Quick game", 32, INK, display_font)
 	lobby_quick_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lobby_quick.add_child(lobby_quick_score)
-	lobby_quick_body = _label("First to 7  ·  30s a shot  ·  real player", 14, Color("#5A3A06"), bold_font)
+	lobby_quick_body = _label("First to 5  ·  30s a shot  ·  real player", 14, Color("#5A3A06"), bold_font)
 	lobby_quick.add_child(lobby_quick_body)
 	lobby_quick_go = Ui.Icon.new("play", INK)
 	lobby_quick.add_child(lobby_quick_go)
@@ -2833,12 +2833,16 @@ func _sync_lobby() -> void:
 	_redraw_soon()
 
 
+## A live ranked match is the first to this many.
+const RANKED_POINTS := 5
+
+
 func _quick_live() -> void:
 	live_options = {
 		"guide": 0,
 		"ditch": true,
 		"race": 2,
-		"points": 7,
+		"points": RANKED_POINTS,
 		"ends": 0,
 	}
 	_launch_live()
@@ -3196,6 +3200,9 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		return
 	live_hosting = hosting
 	live_found_live = true
+	# Both phones have to stop at the same score. Somebody on an older game
+	# still plays to 7, so the club says which it is.
+	live_options["points"] = int(live_net.table_options.get("points", 7))
 	_lock_live_rival(true, shown, {}, true)
 
 

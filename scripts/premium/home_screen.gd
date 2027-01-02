@@ -57,7 +57,7 @@ func build() -> void:
 	Kit.icon(strip.face, "right", 330, 19, 22, Color("#FFD866"))
 
 	var tile_y := strip_y + 71.0
-	_tile(14, tile_y, "red", "Live game", "First to 7", menu._open_lobby)
+	_tile(14, tile_y, "red", "Live game", "First to 5", menu._open_lobby)
 	_tile(200, tile_y, "purple", "Career", _career_line(), menu._show.bind("career"))
 	_tile(14, tile_y + TILE + 10.0, "green", "Solo", "One jack", menu._launch_solo)
 	_tile(200, tile_y + TILE + 10.0, "orange", "Range", GoButton.short(menu.profile, "range"), menu._launch_range)

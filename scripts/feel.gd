@@ -170,11 +170,11 @@ func release(power_ratio: float) -> void:
 	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
-func special(kind: String, db: float = 0.0) -> void:
+func special(kind: String, db: float = 0.0, pitch: float = 0.0) -> void:
 	unlock()
 	if not _streams.has("special_" + kind):
 		_streams["special_" + kind] = load(SPECIAL % kind)
-	_play("special_" + kind, randf_range(0.98, 1.03), db)
+	_play("special_" + kind, pitch if pitch > 0.0 else randf_range(0.98, 1.03), db)
 
 
 ## Wood sounds for the round board.

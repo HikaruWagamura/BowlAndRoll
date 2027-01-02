@@ -58,7 +58,7 @@ func wear(photo: Texture2D) -> void:
 
 
 func _draw() -> void:
-	BendMark.plate(self, size - Vector2(0, 3), false, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
+	BendMark.plate(self, size - Vector2(0, 3), false, PremiumKit.box("key"), 20.0 * PremiumKit.S)
 	var side := 1.0 if forehand else -1.0
 	var mid := size.x * 0.5
 	var foot := size.y - 42.0

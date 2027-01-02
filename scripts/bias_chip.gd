@@ -39,7 +39,7 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
+	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("key"), 20.0 * PremiumKit.S)
 	BendMark.draw(self, Vector2(46.0, 48.0), Vector2(46.0, 10.0), float(BULGE[index % BULGE.size()]), 3.4, Color("#FFE08A") if selected else Color(0.86, 0.93, 1.0), 3.6)
 	if portrait != null:
 		draw_texture_rect(portrait, Rect2(Vector2(1.0, 5.0), Vector2(45.0, 45.0)), false)

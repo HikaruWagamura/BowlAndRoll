@@ -37,17 +37,9 @@ static func draw(on: CanvasItem, from: Vector2, to: Vector2, bulge: float, thick
 	on.draw_circle(to - Vector2(jack, jack) * 0.16, jack * 0.78, Color.WHITE, true, -1.0, true)
 
 
-## A raised navy plate, with a gold edge when it is the one you are using.
+## A raised key, lit when it is the one you are using.
 static func plate(on: CanvasItem, size: Vector2, chosen: bool, box: StyleBox, spill: float) -> void:
 	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2(0.5, 0.5))
 	var edge := Vector2(spill, spill) * 2.0
-	on.draw_style_box(box, Rect2(-edge, size * 2.0 + edge * 2.0))
+	on.draw_style_box(preload("res://scripts/premium/premium_kit.gd").box("key_on") if chosen else box, Rect2(-edge, size * 2.0 + edge * 2.0))
 	on.draw_set_transform(Vector2.ZERO)
-	if chosen:
-		var ring := StyleBoxFlat.new()
-		ring.draw_center = false
-		ring.border_color = Color("#FFD767")
-		ring.set_border_width_all(3)
-		ring.set_corner_radius_all(20)
-		ring.anti_aliasing_size = 1.0
-		on.draw_style_box(ring, Rect2(Vector2(-1, -1), size + Vector2(2, 2)))

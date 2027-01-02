@@ -569,7 +569,7 @@ func slip_from(old: Vector3, secs: float, wait: float = 0.0) -> void:
 	set_physics_process(true)
 	present(0.0)
 	if _score_ring != null:
-		_score_ring.position = Vector3(slip.x, 0.05, slip.z)
+		_score_ring.position = Vector3(slip.x, 0.03, slip.z)
 
 
 func _physics_process(delta: float) -> void:
@@ -581,7 +581,7 @@ func _physics_process(delta: float) -> void:
 	slip = _slip_gap * (1.0 - t * t * (3.0 - 2.0 * t)) if t < 1.0 else Vector3.ZERO
 	present(0.0)
 	if _score_ring != null:
-		_score_ring.position = Vector3(slip.x, 0.05, slip.z)
+		_score_ring.position = Vector3(slip.x, 0.03, slip.z)
 
 
 func set_hand(hand: float) -> void:
@@ -590,24 +590,25 @@ func set_hand(hand: float) -> void:
 	_pip.rotation = Vector3(0.0, hand_yaw(hand), 0.0)
 
 
-func set_scoring(on: bool) -> void:
+## Light it up as a counting bowl. Gold is yours, ice blue is theirs.
+func set_scoring(on: bool, tint: Color = Color("#FFC24A")) -> void:
 	scoring = on
-	if _score_ring != null:
-		_score_ring.visible = on
-		if not on:
-			_score_ring.scale = Vector3.ONE
-	set_process(on and not is_jack)
-
-
-func _process(_delta: float) -> void:
-	if _score_ring == null or not scoring:
+	if _score_ring == null:
 		return
-	var wave := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-	_score_ring.scale = Vector3.ONE * (1.0 + 0.10 * wave)
-	var mat := _score_ring.material_override as StandardMaterial3D
-	if mat != null:
-		mat.emission_energy_multiplier = 0.55 + 1.35 * wave
-		mat.albedo_color.a = 0.40 + 0.35 * wave
+	_score_ring.visible = on
+	if on:
+		(_score_ring.material_override as ShaderMaterial).set_shader_parameter("tint", tint)
+
+
+## A burst of light as it is counted.
+func flare() -> void:
+	if _score_ring == null:
+		return
+	var paint := _score_ring.material_override as ShaderMaterial
+	var run := create_tween().set_parallel(true)
+	run.tween_method(func(v: float) -> void: paint.set_shader_parameter("power", v), 3.2, 1.0, 0.7).set_ease(Tween.EASE_OUT)
+	_score_ring.scale = Vector3.ONE * 0.5
+	run.tween_property(_score_ring, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_disc(index: int, hand: float) -> void:
@@ -626,15 +627,12 @@ func _build_disc(index: int, hand: float) -> void:
 	_bowl_sit = sit_from_holder(_pip)
 	set_hand(hand)
 	_score_ring = MeshInstance3D.new()
-	_score_ring.mesh = _annulus(0.258, 0.272, 64)
-	_score_ring.position = Vector3(0.0, 0.05, 0.0)
-	var ring_mat := _flat(Color(1.0, 0.86, 0.52))
-	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.albedo_color.a = 0.90
-	ring_mat.emission_enabled = true
-	ring_mat.emission = Color(1.0, 0.86, 0.22)
-	ring_mat.emission_energy_multiplier = 1.1
-	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pool := PlaneMesh.new()
+	pool.size = Vector2(1.44, 1.44)
+	_score_ring.mesh = pool
+	_score_ring.position = Vector3(0.0, 0.03, 0.0)
+	var ring_mat := ShaderMaterial.new()
+	ring_mat.shader = preload("res://shaders/bowl_glow.gdshader")
 	_score_ring.material_override = ring_mat
 	_score_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_score_ring.visible = false

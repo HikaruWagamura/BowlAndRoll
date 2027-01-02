@@ -4,6 +4,7 @@ extends Node
 ## not. ui_manager still owns every node and all the words.
 
 const Kit := preload("res://scripts/premium/premium_kit.gd")
+const TubeScript := preload("res://scripts/premium/power_tube.gd")
 const AWAY := Vector2(-2000.0, -2000.0)
 
 var ui
@@ -12,6 +13,7 @@ var _say: Label
 var _more: Label
 var _mph: Label
 var _seen := ""
+var _counted := false
 
 
 static func _bare(button: Control) -> void:
@@ -33,7 +35,7 @@ func _back(node: Control, plate: String) -> Control:
 func wear(owner_ui) -> void:
 	ui = owner_ui
 	for button in [ui.menu_button, ui.reset_button, ui.sound_button, ui.camera_button, ui.overview_button]:
-		_back(button, "navy")
+		_back(button, "key")
 		button.add_theme_font_override("font", Kit.EXTRA)
 		button.add_theme_color_override("font_color", Kit.WHITE)
 	_back(ui.next_button, "gold")
@@ -41,7 +43,7 @@ func wear(owner_ui) -> void:
 	ui.next_button.add_theme_font_size_override("font_size", 24)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		ui.next_button.add_theme_color_override(state, Kit.GOLD_INK)
-	_back(ui.board, "card")
+	_back(ui.board, "hero")
 	_back(ui.summary, "goldcard")
 	for label in [ui.board_you, ui.board_them]:
 		label.add_theme_font_override("font", Kit.EXTRA)
@@ -60,17 +62,13 @@ func wear(owner_ui) -> void:
 		if child is Panel:
 			_back(child, "goldcard")
 			break
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.02, 0.04, 0.12, 0.82)
-	track.border_color = Color(1, 1, 1, 0.42)
-	track.set_border_width_all(2)
-	track.set_corner_radius_all(16)
-	ui.power_track.add_theme_stylebox_override("panel", track)
-	var glass := _back(ui.weather_box, "card")
+	var tube := TubeScript.new()
+	tube.wear(ui)
+	var glass := _back(ui.weather_box, "key")
 	glass.name = "Glass"
 	_mph = Kit.text(ui.weather_box, "", 0, 38, 50, 18, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_card = Kit.area(ui, 14, 700, 236, 62)
-	Kit.plate(_card, "card", 0, 0, 236, 62)
+	Kit.plate(_card, "hero", 0, 0, 236, 62)
 	_say = Kit.text(_card, "", 14, 9, 210, 25, 17)
 	_more = Kit.text(_card, "", 14, 33, 210, 20, 13.5, Kit.SOFT, "bold")
 	_card.visible = false
@@ -80,21 +78,20 @@ func wear(owner_ui) -> void:
 	_head_mark()
 
 
-## The head from above.
+## The view from overhead.
 func _head_mark() -> void:
-	var mark := Control.new()
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	mark.draw.connect(func() -> void:
-		var c := mark.size * 0.5 - Vector2(0, 1)
-		var r := minf(mark.size.x, mark.size.y) * 0.30
-		mark.draw_arc(c, r, 0.0, TAU, 40, Color.WHITE, r * 0.17, true)
-		mark.draw_circle(c, r * 0.24, Color.WHITE)
-		mark.draw_circle(c + Vector2(r * 0.55, -r * 0.30), r * 0.23, Color("#2CB6F5"))
-		mark.draw_circle(c + Vector2(-r * 0.45, r * 0.45), r * 0.23, Color("#FF5A5F"))
-	)
-	mark.resized.connect(mark.queue_redraw)
-	ui.overview_button.add_child(mark)
+	var lens := TextureRect.new()
+	lens.texture = Kit.tex("ui/i_lens.webp")
+	lens.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lens.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lens.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.overview_button.add_child(lens)
+	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lens.offset_left = 8.0
+	lens.offset_right = -8.0
+	lens.offset_top = 5.0
+	lens.offset_bottom = -9.0
 
 
 func _pause_mark() -> void:
@@ -161,7 +158,7 @@ func stock_shelf(profile) -> void:
 	if profile == null or ui._range_hud:
 		return
 	if _shelf_button == null:
-		_shelf_button = Kit.button(ui, "navy", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
+		_shelf_button = Kit.button(ui, "key", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
 		_shelf_face = Kit.art(_shelf_button.face, null, 6, 4, 36, 36)
 		Kit.text(_shelf_button.face, "Bowls", 0, 39, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_shelf_face.texture = _face_of(int(profile.bowl_slot))
@@ -323,6 +320,11 @@ func _process(delta: float) -> void:
 		return
 	if _fresh:
 		_hang_photos()
+	# The pull bar has nothing to say while an end is being counted.
+	var counting: bool = ui.summary.visible and not ui._range_hud
+	if counting or _counted:
+		ui.power_track.modulate.a = move_toward(ui.power_track.modulate.a, 0.0 if counting else 1.0, delta * 5.0)
+		_counted = counting or ui.power_track.modulate.a < 1.0
 	# Clear the ground under your thumb while you draw the bowl back.
 	_card.modulate.a = move_toward(_card.modulate.a, 0.0 if pulling else 1.0, delta * 7.0)
 	if _shelf_button != null:
