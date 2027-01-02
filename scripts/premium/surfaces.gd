@@ -24,6 +24,9 @@ const ROWS := [
 	{"id": "galaxy", "name": "Galaxy", "metres": 6.0, "glow": 0.8},
 	{"id": "molten", "name": "Molten", "metres": 4.6, "glow": 0.9},
 	{"id": "ocean", "name": "Deep Ocean", "metres": 4.6, "glow": 0.4},
+	{"id": "leopard", "name": "Leopard Print", "metres": 3.6, "border": 0.5, "trim": Color(0.06, 0.03, 0.02)},
+	{"id": "bumblebee", "name": "Bumblebee", "metres": 3.6, "border": 0.5, "trim": Color(0.04, 0.03, 0.02)},
+	{"id": "supernova", "name": "Supernova", "metres": 8.0, "glow": 0.9},
 ]
 
 

@@ -30,7 +30,7 @@ def svg(body,defs='',wrap=True):
     pg.screenshot(path='t.png',omit_background=True); a=np.asarray(Image.open('t.png').convert('RGBA'),float)/255; return a[...,:3],a[...,3]
 def save(name,rgb,al):
     a=np.dstack([np.clip(rgb,0,1),np.clip(al if np.ndim(al) else np.full((N,N),al),.05,1)])
-    a=a.reshape(OUT,2,OUT,2,4).mean((1,3)); Image.fromarray((a*255+.5).astype('uint8')).save(f'out/{name}.webp',quality=90,method=5,exact=True); print(name,os.path.getsize(f'out/{name}.webp')//1024,'KB',flush=True)
+    big=name=='supernova'; a=a if big else a.reshape(OUT,2,OUT,2,4).mean((1,3)); Image.fromarray((a*255+.5).astype('uint8')).save(f'out/{name}.webp',quality=78 if big else 90,method=5,exact=True); print(name,os.path.getsize(f'out/{name}.webp')//1024,'KB',flush=True)
 # ---- grass
 def turf(seed,lean=1.):
     a=np.random.default_rng(seed).standard_normal((N,N)); b=np.random.default_rng(seed+1).standard_normal((N,N))
@@ -203,7 +203,51 @@ def molten():
 def ocean():
     def ca(n,s): d,_,_=cells(n,s,2,.03); return ss(.040,0,d[1]-d[0])**2.2
     k=np.clip(ca(60,241)*.8+ca(110,251)*.5,0,1); deep=mix(hx('#03305E'),hx('#0A7FA8'),ss(-1.8,1.8,fbm(480,5,261))); col=deep+np.array([.35,.85,.90])*(k*.75)[...,None]; d,_,r=cells(900,271); sel=fbm(200,3,275)>.6; bub=(ss(.0085,.007,d[0])-ss(.007,.005,d[0])*.75)*sel; col=mix(col,np.ones(3),np.clip(bub,0,1)*.7); return col,np.clip(.25+k*.75,0,1)
-ALL=[royal_check,diamond_cut,mown_tartan,daisy_meadow,blossom,frosted,damask,highland,persian,deco,casino,arcade,walnut,marble,ice,mosaic,neon,galaxy,molten,ocean]
+def fur(seed,lx=1.5,ly=13):
+    g=nrm(nd.gaussian_filter(np.random.default_rng(seed).standard_normal((N,N)),(ly,lx),mode='wrap')); h=nrm(nd.gaussian_filter(np.random.default_rng(seed+1).standard_normal((N,N)),(ly*2.2,lx*2.6),mode='wrap')); return nrm(g+.7*h)
+def ruffle(a,seed,wide,fine):  # push the picture about so that no edge is drawn with a ruler
+    yy,xx=np.mgrid[0:N,0:N]; dy=fbm(90,3,seed)*wide+fur(seed+20)*fine; dx=fbm(90,3,seed+10)*wide
+    return nd.map_coordinates(a,[yy+dy,xx+dx],order=1,mode='grid-wrap')
+def leopard():
+    p,r=scatter(62,301,.112); dark='';mid=''
+    for x,y in p:
+        R=r.uniform(36,47); sq=r.uniform(.68,.95); rot=r.uniform(0,360); t=f'transform="translate({x*1000:.0f} {y*1000:.0f}) rotate({rot:.0f}) scale(1 {sq:.2f})"'
+        mid+=f'<circle {t} r="{R}" fill="#fff"/>'; k=r.integers(3,5); a0=0
+        for q in range(k):
+            sp=360/k*r.uniform(.30,.72); a1=math.radians(a0);a2=math.radians(a0+sp); dark+=f'<path {t} d="M{math.cos(a1)*R:.1f} {math.sin(a1)*R:.1f}A{R} {R} 0 0 1 {math.cos(a2)*R:.1f} {math.sin(a2)*R:.1f}" fill="none" stroke="#fff" stroke-width="{r.uniform(17,31):.1f}" stroke-linecap="round"/>'; a0+=360/k
+    q2=np.array(p); n=0
+    for _ in range(4000):
+        q=r.random(2); d=np.abs(q2-q); d=np.minimum(d,1-d); m=np.hypot(d[:,0],d[:,1]).min()
+        if m>.072: dark+=f'<ellipse transform="translate({q[0]*1000:.0f} {q[1]*1000:.0f}) rotate({r.uniform(0,180):.0f})" rx="{r.uniform(8,15):.0f}" ry="{r.uniform(6,10):.0f}" fill="#fff"/>'; q2=np.vstack([q2,q]); n+=1
+    _,d=svg(dark);_,m=svg(mid); d=ss(.35,.65,blur(ruffle(d,310,9,2.2),1.2)); m=ss(.2,.8,blur(ruffle(m,310,9,2.2),5)); f=fur(330)
+    col=mix(hx('#D98A22'),hx('#F6BE58'),ss(-1.6,1.6,fbm(420,3,340))); col=mix(col,np.ones((N,N,3))*hx('#A8560F'),m*.85); col=col*(1+.13*f[...,None]); blk=hx('#1C0E06')*(1+.55*np.clip(f,-1.2,2.5)[...,None]); return mix(col,blk,d),.10
+def bumblebee():
+    w=np.sin(T*2*Y+.10*np.sin(T*2*X)); f=fur(351,1.6,17); e=w+.10*f+.05*fbm(120,3,352); t=ss(-.07,.07,e)
+    # honeycomb pressed into the yellow: 12 cells across, 14 rows
+    nx,ny=12,14; sx,sy=1/nx,2/ny
+    def near(ox,oy):
+        a=(X/sx+ox)%1-.5;b=(Y/sy+oy)%1-.5; return a*sx,b*sy
+    a1=near(0,0);a2=near(.5,.5); k=sx/sy*math.sqrt(3); hexd=lambda a:np.maximum(np.abs(a[0]),np.abs(a[0])*.5+np.abs(a[1])*k*.866)
+    d=np.minimum(hexd(a1),hexd(a2))/(sx*.5); wall=ss(.84,.92,d); hs=np.clip((blur(wall,3)-np.roll(blur(wall,3),(-5,-5),(0,1)))*.9,-.3,.3)
+    y=mix(hx('#F09A00'),hx('#FFD21C'),ss(-.1,.9,w+.15*fbm(200,3,353))); y=mix(y,hx('#FFE98A')*np.ones((N,N,3)),wall*.55); y=y*(1-.10*(1-wall)*ss(.3,0,d))[...,None]+hs[...,None]*.5; y=y*(1+.10*f[...,None])
+    b=hx('#15100C')*(1+.75*np.clip(f,-1.1,2.6)[...,None])+hx('#5A3A05')*(ss(-.45,0,w)*np.clip(f,0,2.5)*.20)[...,None]
+    tip=ss(.9,2.2,f)*np.exp(-(e/.22)**2); col=mix(b,y,t); return mix(col,hx('#FFD84A')*np.ones((N,N,3)),tip*.55*(1-t)),.10
+def supernova():
+    col=np.ones((N,N,3))*hx('#06061A'); gl=np.zeros((N,N)); a,b2=fbm(420,6,401),fbm(340,6,411)
+    col=col+hx('#3A1470')*(np.clip(a+.6,0,3)*.30)[...,None]+hx('#0B3E86')*(np.clip(b2+.3,0,3)*.26)[...,None]
+    def burst(cx,cy,size,seed,core,c1,c2,c3):
+        nonlocal col
+        dx=(X-cx+.5)%1-.5;dy=(Y-cy+.5)%1-.5; r0=np.hypot(dx,dy)/size; th=np.arctan2(dy,dx); n1,n2=fbm(190,6,seed),fbm(90,5,seed+20)
+        r=r0*(1+.13*n1+.05*n2); fade=ss(1.5,.9,r0)
+        R=np.random.default_rng(seed); ray=np.zeros(4096)
+        ray=nrm(nd.gaussian_filter1d(R.standard_normal(4096),5,mode='wrap'))+.8*nrm(nd.gaussian_filter1d(R.standard_normal(4096),20,mode='wrap')); rv=np.interp((th/T+.5+.006*n2)%1*4096,np.arange(4096),ray)
+        fil=np.clip(.80+.36*rv+.28*n2,.12,2.2)
+        shell=np.exp(-((r-.78)/.11)**2)*fil; inner=np.exp(-((r-.50)/.17)**2)*np.clip(.7+.42*rv+.25*n1,.1,2); hot=np.exp(-(r/.26)**2)*1.1; wisp=np.exp(-((r-1.02)/.07)**2)*np.clip(.3+.5*rv,0,2)
+        for amt,cc,k in((wisp,c3,.55),(shell,c2,1.5),(inner,c1,1.25),(hot,core,1.7)): col=col+hx(cc)*(amt*fade*k)[...,None]
+        st=np.exp(-(r0/.05)**2)*1.5; sp=(np.exp(-(dy/size/.010)**2)*np.exp(-np.abs(dx)/size/.30)+np.exp(-(dx/size/.010)**2)*np.exp(-np.abs(dy)/size/.30)); u,v=(dx+dy)/2**.5,(dx-dy)/2**.5; sp=sp+.5*(np.exp(-(u/size/.008)**2)*np.exp(-np.abs(v)/size/.16)+np.exp(-(v/size/.008)**2)*np.exp(-np.abs(u)/size/.16)); col=col+(st+sp*.9)[...,None]*np.array([1,.96,.88])
+    burst(0,0,.34,421,'#FFE9A0','#FF9A12','#FF2A0C','#E0109A'); burst(.5,.5,.27,461,'#E8FBFF','#28D8FF','#3A5CFF','#A02CFF')
+    r=np.random.default_rng(481); st=np.zeros((N,N)); ys,xs=r.integers(0,N,(2,6000)); st[ys,xs]=r.random(6000)**3; st=blur(st,1.0)*8; col=1-np.exp(-np.clip(col,0,None)*1.55); col=col+np.clip(st,0,1)[...,None]; return col,np.clip(.25+col.max(-1)*.7,0,1)
+ALL=[royal_check,diamond_cut,mown_tartan,daisy_meadow,blossom,frosted,damask,highland,persian,deco,casino,arcade,walnut,marble,ice,mosaic,neon,galaxy,molten,ocean,leopard,bumblebee,supernova]
 want=sys.argv[1:]
 with sync_playwright() as p:
     br=p.chromium.launch(); pg=br.new_page(viewport={'width':N,'height':N})
@@ -211,7 +255,7 @@ with sync_playwright() as p:
         if want and f.__name__ not in want: continue
         save(f.__name__,*f())
     br.close()
-s=Image.new('RGB',(5*360,4*360))
+s=Image.new('RGB',(5*360,5*360))
 for i,f in enumerate(ALL):
     q=f'out/{f.__name__}.webp'
     if os.path.exists(q): s.paste(Image.open(q).convert('RGB').resize((354,354),Image.LANCZOS),(i%5*360,i//5*360))
