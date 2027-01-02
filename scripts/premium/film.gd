@@ -170,7 +170,7 @@ func _stills() -> void:
 	_set_head(main.current, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
 	main.current._begin_ready()
 	await get_tree().create_timer(1.0).timeout
-	print("FILM say rain %.2f pace %.2f" % [main.current.weather.rain, main.current._home_pace()])
+	print("FILM say weather %s indoor %s pace %.2f" % [str(main.current.weather), main.current.rink.arena_indoor, main.current._home_pace()])
 	await _snap("k_persian")
 	main._leave()
 	await get_tree().create_timer(1.0).timeout
