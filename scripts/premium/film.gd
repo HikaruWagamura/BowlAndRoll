@@ -142,6 +142,9 @@ func _stills() -> void:
 	var list = load("res://scripts/premium/surfaces.gd")
 	var n := 0
 	for row in list.ROWS:
+		if n < 20:
+			n += 1
+			continue
 		var place: String = "club" if n < 6 else "royal_in"
 		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": place, "weather_mode": "off"})
 		await _settle(8)
@@ -150,6 +153,12 @@ func _stills() -> void:
 		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(0.25, 0, -0.5)], [1, Vector3(-0.9, 0, -0.3)]])
 		lawn._begin_ready()
 		await get_tree().create_timer(1.0).timeout
+		await _snap("u%02d_%s" % [n, row["id"]])
+		lawn._enter_overview()
+		await get_tree().create_timer(1.8).timeout
+		await _snap("o%02d_%s" % [n, row["id"]])
+		lawn._leave_overview()
+		await get_tree().create_timer(2.5).timeout
 		lawn.ui.visible = false
 		await _settle(2)
 		await _snap("s%02d_%s" % [n, row["id"]])
