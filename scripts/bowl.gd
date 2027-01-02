@@ -869,7 +869,19 @@ static func _unpose_of(mesh: Mesh) -> Basis:
 	return Basis.IDENTITY
 
 
+static var _measured := {}
+
+
+## The size of a mesh stood upright. It goes through every point in the model,
+## so each one is only ever measured once.
 static func _unposed_aabb(mesh: Mesh, unpose: Basis) -> AABB:
+	var key := mesh.get_instance_id()
+	if not _measured.has(key):
+		_measured[key] = _measure_unposed(mesh, unpose)
+	return _measured[key]
+
+
+static func _measure_unposed(mesh: Mesh, unpose: Basis) -> AABB:
 	if mesh == null:
 		return AABB()
 	if mesh.get_surface_count() < 1:

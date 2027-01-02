@@ -34,7 +34,7 @@ func wear(owner_lawn) -> void:
 	# The old card only keeps the words now.
 	ui.summary.modulate.a = 0.0
 	# Have it all in hand before the first end, so nothing loads mid-show.
-	for art in ["rays", "wave", "laurel", "stud_on", "stud_off"]:
+	for art in ["rays", "wave", "laurel", "stud_on", "stud_blue", "stud_off"]:
 		Kit.tex("ui/%s.webp" % art)
 	for plate in ["hero", "hero_steel", "key", "key_on"]:
 		Kit.box(plate)
@@ -158,7 +158,9 @@ func _process(_delta: float) -> void:
 		if not is_instance_valid(row[0]) or not is_instance_valid(row[1]) or row[2]:
 			continue
 		var at: Vector3 = row[1].global_position + Vector3(0.0, 0.52, 0.0)
-		row[0].position = cam.unproject_position(at) - row[0].size * 0.5
+		if row.size() > 3:
+			at = row[1].global_position
+		row[0].position = cam.unproject_position(at) - row[0].size * 0.5 - Vector2(0.0, row[3] if row.size() > 3 else 0.0)
 
 
 # ---- The end ----------------------------------------------------------------
@@ -243,7 +245,7 @@ func _hold(score: Vector2i) -> void:
 
 func _tag(body, number: int, mine: bool) -> void:
 	var tag := Kit.area(self, 0, 0, 46, 46)
-	Kit.art(tag, Kit.tex("ui/stud_on.webp"), 0, 0, 46, 46).modulate = Color.WHITE if mine else Color("#7FC4FF")
+	Kit.art(tag, Kit.tex("ui/stud_on.webp" if mine else "ui/stud_blue.webp"), 0, 0, 46, 46)
 	var words := Kit.text(tag, str(number), 0, -1, 46, 46, 24, Kit.GOLD_INK if mine else Color("#031238"), "black", HORIZONTAL_ALIGNMENT_CENTER)
 	words.remove_theme_color_override("font_shadow_color")
 	_tags.append([tag, body, false])
@@ -256,11 +258,21 @@ func distances(bodies: Array) -> void:
 	hide_distances()
 	for row in bodies:
 		var mine: bool = row[2]
-		var tag := Kit.area(self, 0, 0, 62, 28)
-		tag.add_to_group("head_tags")
-		Kit.plate(tag, "key_on" if mine else "key", 0, 0, 62, 28)
-		Kit.text(tag, "%.2f m" % float(row[1]), 0, -2, 62, 28, 13.5, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
-		_tags.append([tag, row[0], false])
+		var tag := Kit.area(self, 0, 0, 58, 25)
+		var plate := Panel.new()
+		plate.mouse_filter = MOUSE_FILTER_IGNORE
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("#14296F")
+		box.border_color = YOURS if mine else Color("#8CCBFF")
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(17)
+		box.shadow_color = Color(0, 0.01, 0.08, 0.5)
+		box.shadow_size = 5
+		box.shadow_offset = Vector2(0, 2)
+		plate.add_theme_stylebox_override("panel", box)
+		Kit.put(tag, plate, 0, 0, 58, 25)
+		Kit.text(tag, "%.2f m" % float(row[1]), 0, 0, 58, 25, 13.5, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+		_tags.append([tag, row[0], false, 30.0 * Kit.S])
 		_pop(tag, 0.5, 0.3)
 	_process(0.0)
 
@@ -396,9 +408,7 @@ func _tally(what: Dictionary, token: int) -> void:
 				var x := 16.0 + i * size if side == 0 else 346.0 - (i + 1) * size
 				Kit.art(card, Kit.tex("ui/stud_off.webp"), x, 96, size, size)
 				if i < now:
-					var gem := Kit.art(card, Kit.tex("ui/stud_on.webp"), x, 96, size, size)
-					if side == 1:
-						gem.modulate = Color("#8CCBFF")
+					var gem := Kit.art(card, Kit.tex("ui/stud_on.webp" if side == 0 else "ui/stud_blue.webp"), x, 96, size, size)
 					if i >= was:
 						gem.visible = false
 						lit.append(gem)
