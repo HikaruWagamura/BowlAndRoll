@@ -870,6 +870,7 @@ static func _unpose_of(mesh: Mesh) -> Basis:
 
 
 static var _measured := {}
+static var _lowest := {}
 
 
 ## The size of a mesh stood upright. It goes through every point in the model,
@@ -1024,12 +1025,14 @@ static func _seat_running_surface(mi: MeshInstance3D, target_span: float) -> voi
 	mi.set_meta("pole_half", pole_half)
 	var sit_radius := 0.5 * running * scale
 	if mi.mesh.get_surface_count() > 0:
-		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		var lowest := 0.0
-		for v in verts:
-			var y: float = (mi.basis * v).y + mi.position.y
-			if y < lowest:
-				lowest = y
+		var key := "%d|%.3f" % [mi.mesh.get_instance_id(), target_span]
+		if not _lowest.has(key):
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var low := 0.0
+			for v in verts:
+				low = minf(low, (mi.basis * v).y + mi.position.y)
+			_lowest[key] = low
+		var lowest: float = _lowest[key]
 		if lowest < -0.01:
 			sit_radius = -lowest
 	mi.set_meta("running_radius", sit_radius)
