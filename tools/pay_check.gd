@@ -113,6 +113,20 @@ func _floors(p) -> void:
 	p.wallet["gold"] = 3200
 
 
+## Carpet runs a little quicker than grass, whatever is laid.
+func _indoors() -> void:
+	for row in Money.ARENAS:
+		if not bool(row["indoor"]):
+			continue
+		for carpet in Money.CARPETS:
+			var bag := {"arena": row["id"], "carpet": carpet["id"]}
+			if Money.pace_of(bag) < 1.06:
+				_say("%s on %s is slow" % [carpet["id"], row["id"]], 0, 1)
+		_say("%s with a floor is quick" % row["id"], int(Money.pace_of({"arena": row["id"], "surface": "ice"}) >= 1.06), 1)
+		for part in ["bay", "end"]:
+			_say("%s %s is painted" % [row["id"], part], int(load("res://assets/premium/halls/%s_%s.webp" % [row["id"], part]) is Texture2D), 1)
+
+
 func _go() -> void:
 	_say("a new player starts with", Money.default_wallet()["gold"], 25)
 	for row in [["lose to medium", false, 1000, 1], ["beat easy", true, 880, 2], ["beat medium", true, 1000, 3], ["beat hard", true, 1280, 5], ["beat a friend on one phone", true, -1, 2]]:
@@ -139,5 +153,6 @@ func _go() -> void:
 	_say("same rank again", up.claim_rank(), 0)
 	_goes()
 	_looks()
+	_indoors()
 	print("PAY bad=%d" % bad)
 	quit(1 if bad > 0 else 0)

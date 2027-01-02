@@ -4,8 +4,9 @@ extends "res://scripts/premium/screen.gd"
 
 const TABS := [["bowls", "Specials"], ["rinks", "Rinks"], ["cosmetics", "Looks"], ["profiles", "You"]]
 ## Looks has too many things for one list.
-const SHELVES := [["fancy", "Bowls"], ["plain", "Colours"], ["floors", "Floors"], ["greens", "Greens"]]
+const SHELVES := [["fancy", "Bowls"], ["plain", "Colours"], ["floors", "Floors"], ["grass", "Grass"], ["carpet", "Carpet"]]
 var shelf := "fancy"
+var inside := false
 
 
 func attach(owner_menu) -> void:
@@ -50,7 +51,13 @@ func build() -> void:
 		"bowls":
 			_specials(goods, y)
 		"rinks":
-			_rinks(goods, y)
+			choice(col, ["Outdoor", "Indoor halls"], int(inside), 14, y, 362, 42, func(i: int) -> void:
+				menu._tap()
+				inside = i == 1
+				menu._paint_shop()
+			)
+			_rinks(goods.filter(func(product: Dictionary) -> bool:
+				return bool(menu.ClubEconomy.arena_of(str(product["payload"]))["indoor"]) == inside), y + 50.0)
 		"cosmetics":
 			var picks: Array = []
 			var on := 0
@@ -75,7 +82,9 @@ func _shelf_of(product: Dictionary) -> String:
 		return "fancy"
 	if kind == "surface":
 		return "floors"
-	return "plain" if kind in ["kit_skin", "kit_pal"] else "greens"
+	if kind == "carpet":
+		return "carpet"
+	return "plain" if kind in ["kit_skin", "kit_pal"] else "grass"
 
 
 func _purse() -> void:

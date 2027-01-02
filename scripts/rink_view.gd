@@ -93,6 +93,7 @@ var _rain_mat: StandardMaterial3D
 var _rain_mesh: BoxMesh
 var _rain_floor: GPUParticlesCollisionBox3D
 var _green_mat: ShaderMaterial
+var _outfield_mat: ShaderMaterial
 var _world: WorldEnvironment
 var _grass_a := Color(0.40, 0.82, 0.20)
 var _grass_b := Color(0.16, 0.60, 0.16)
@@ -422,7 +423,18 @@ func apply_arena(arena: Dictionary) -> void:
 		_hide_theme_props()
 		_paint_indoor_air(theme)
 		return
+	_lay_outfield()
 	_paint_outdoor_theme(theme)
+
+
+## Round the rink: lawn outside, the hall's own dark carpet inside.
+func _lay_outfield(tint: Color = Color.BLACK) -> void:
+	if _outfield_mat == null:
+		return
+	_outfield_mat.set_shader_parameter("carpet_surface", arena_indoor)
+	_outfield_mat.set_shader_parameter("grass_tex", CARPET_PILE if arena_indoor else _lawn_tex)
+	_outfield_mat.set_shader_parameter("stripe_a", tint.lightened(0.10) if arena_indoor else Color(0.34, 0.78, 0.22))
+	_outfield_mat.set_shader_parameter("stripe_b", tint.lightened(0.05) if arena_indoor else Color(0.20, 0.58, 0.16))
 
 
 ## Each hall brings its own walls, crowd and lamps. No sky, wind or rain.
@@ -431,6 +443,7 @@ func _paint_indoor_air(theme: String) -> void:
 		_build_indoor_hall()
 	var look: Dictionary = _indoor_hall.dress(theme)
 	var lamp: Color = look["lamp"]
+	_lay_outfield(look["board"])
 	if _sky_mat != null:
 		_sky_mat.sky_top_color = look["air"]
 		_sky_mat.sky_horizon_color = look["air"]
@@ -1125,7 +1138,7 @@ func reset_view() -> void:
 
 
 func _build_grounds() -> void:
-	var outfield := _grass_material(
+	_outfield_mat = _grass_material(
 		Color(0.34, 0.78, 0.22),
 		Color(0.20, 0.58, 0.16),
 		1.35,
@@ -1134,6 +1147,7 @@ func _build_grounds() -> void:
 		true,
 		1.6
 	)
+	var outfield := _outfield_mat
 	# The ditch has to stay open. One big plane used to cover the trench, so a
 	# bowl that fell in disappeared under the grass.
 	var outer := HALF_WIDTH + DITCH_W
