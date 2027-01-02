@@ -5,6 +5,8 @@ extends Node
 
 const RinkScript := preload("res://scripts/rink_view.gd")
 
+## The light to photograph it in.
+var time := "day"
 var _vp: SubViewport
 var _rink: RinkView
 var _half := -1.0
@@ -115,7 +117,7 @@ func _dress(arena: Dictionary) -> void:
 		"carpet": "carpet_blue",
 		"light": "day",
 	}
-	_rink.apply_look(ClubEconomy.surface_of(bag), ClubEconomy.light_of("day"))
+	_rink.apply_look(ClubEconomy.surface_of(bag), ClubEconomy.light_of(time))
 	_rink.apply_arena(arena)
 	_rink._env.adjustment_saturation = 1.32
 	_rink._env.adjustment_contrast = 1.16
