@@ -127,6 +127,8 @@ var _head_said := false
 var _last_score_announced := ""
 var distance_play := false
 var solo_play := false
+## Something from the shop on trial, by kind.
+var try_on := {}
 var solo_index := 0
 var solo_won := false
 var solo_tries := 0
@@ -357,7 +359,7 @@ func _boot_look() -> void:
 	var bag: Dictionary = profile.purse() if profile != null and profile.has_method("purse") else ClubEconomy.default_wallet()
 	var live_lock := live_play and opponent == "live"
 	var ident := "club" if live_lock else _match_arena_id(bag)
-	bag = bag.duplicate()
+	bag = _with_try(bag)
 	bag["arena"] = ident
 	var arena: Dictionary = ClubEconomy.arena_of(ident)
 	if rink != null:
@@ -390,9 +392,20 @@ func _home_pace() -> float:
 	var live_lock := live_play and opponent == "live"
 	if live_lock:
 		return ClubEconomy.pace_of(ClubEconomy.default_wallet())
-	bag = bag.duplicate()
+	bag = _with_try(bag)
 	bag["arena"] = _match_arena_id(bag)
 	return ClubEconomy.pace_of(bag)
+
+
+## Your things, with whatever you are trying in the shop laid over them.
+func _with_try(bag: Dictionary) -> Dictionary:
+	bag = bag.duplicate()
+	for kind in try_on:
+		if kind in ["surface", "carpet", "grass"]:
+			ClubEconomy.lay(bag, kind, str(try_on[kind]))
+		elif kind == "light":
+			bag["light"] = str(try_on[kind])
+	return bag
 
 
 ## A different one of your own bowls, picked during the match. Bowls you have

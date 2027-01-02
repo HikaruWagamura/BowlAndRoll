@@ -1,12 +1,39 @@
 extends "res://scripts/premium/screen.gd"
 
-## The club shop. Bowls and rinks are shown as themselves, never as a swatch.
+## The club showroom. The front shows a few things from every shelf, a shelf
+## shows everything on it, and anything can be seen full size and tried.
 
-const TABS := [["bowls", "Specials"], ["rinks", "Rinks"], ["cosmetics", "Looks"], ["profiles", "You"]]
-## Looks has too many things for one list.
-const SHELVES := [["fancy", "Bowls"], ["plain", "Colours"], ["floors", "Floors"], ["grass", "Grass"], ["carpet", "Carpet"]]
-var shelf := "fancy"
-var inside := false
+const PHOTO := preload("res://shaders/shop_photo.gdshader")
+const SHELVES := [
+	{"id": "fancy", "name": "Showpiece bowls", "line": "Painted, glowing, one of a kind"},
+	{"id": "halls", "name": "Indoor halls", "line": "Quick carpet, no wind, no rain"},
+	{"id": "floors", "name": "Painted floors", "line": "Goes down on any rink you own"},
+	{"id": "rinks", "name": "Outdoor rinks", "line": "From the pier to the Alps"},
+	{"id": "lights", "name": "Skies and floodlights", "line": "Changes every outdoor rink"},
+	{"id": "specials", "name": "Special bowls", "line": "One a side, each end"},
+	{"id": "carpets", "name": "Carpets", "line": "For your indoor halls"},
+	{"id": "lawns", "name": "Lawns", "line": "For your outdoor rinks"},
+	{"id": "colours", "name": "Classic bowls", "line": "Plain colours and club patterns"},
+	{"id": "you", "name": "Frames, titles and more", "line": "Shown on your page"},
+]
+## The names the rest of the game uses for parts of the shop.
+const DOORS := {"bowls": "specials", "rinks": "rinks", "cosmetics": "fancy", "profiles": "you"}
+const GRADES := {
+	"legendary": [Color("#FFB52E"), "LEGENDARY"],
+	"epic": [Color("#B874FF"), "EPIC"],
+	"rare": [Color("#45B0FF"), "RARE"],
+	"common": [Color("#6F86B8"), "CLASSIC"],
+}
+const TRY_ON := ["arena", "surface", "carpet", "grass", "light", "kit_skin", "kit_pal"]
+
+var shelf := ""
+## The thing being looked at full size, or nothing.
+var seen := {}
+var _hero: Control
+var _hero_at := 0
+var _tick: Timer
+var _trying := false
+var _cheer := false
 
 
 func attach(owner_menu) -> void:
@@ -15,76 +42,39 @@ func attach(owner_menu) -> void:
 		if visible:
 			menu._redraw_soon()
 	)
-	menu.rink_poster.frame_ready.connect(func(_ident: String) -> void:
-		if visible and menu.shop_cat == "rinks":
-			menu._redraw_soon()
-	)
+	visibility_changed.connect(_came_or_went)
+	_tick = Timer.new()
+	_tick.wait_time = 5.0
+	_tick.timeout.connect(_next_hero)
+
+
+## The front door, unless you are back from trying something.
+func _came_or_went() -> void:
+	if visible:
+		_trying = false
+	elif not _trying:
+		seen = {}
+		shelf = ""
+		menu.shop_cat = ""
 
 
 func build() -> void:
-	backdrop("scenes/hall.webp", -60.0, 500.0).modulate = Color(0.62, 0.62, 0.72)
-	Kit.fade(self, 0, 60, W, 380.0 * W / 390.0, Color(Kit.NIGHT, 0.1), Kit.NIGHT)
-	var under := ColorRect.new()
-	under.color = Kit.NIGHT
-	under.mouse_filter = MOUSE_FILTER_IGNORE
-	Kit.put(self, under, 0, 60.0 + 379.0 * W / 390.0, W, H)
+	if menu.shop_cat != "":
+		shelf = str(DOORS.get(menu.shop_cat, menu.shop_cat))
+		menu.shop_cat = ""
+		seen = {}
+	menu.nav.visible = seen.is_empty()
+	if not seen.is_empty():
+		_preview()
+		return
+	Kit.fade(self, 0, 0, W, 420.0, Color("#1C3488"), Kit.NIGHT)
+	Kit.art(self, Kit.tex("ui/rays.webp"), W * 0.5 - 300.0, T - 180.0, 600, 600).modulate = Color(0.6, 0.75, 1.0, 0.20)
 	column()
-	head("Shop", "Win gold, spend it here", menu._show.bind("home"))
-	_purse()
-	var y := T + 76.0
-	var names: Array = []
-	var at := 0
-	for i in TABS.size():
-		names.append(TABS[i][1])
-		if TABS[i][0] == menu.shop_cat:
-			at = i
-	choice(col, names, at, 14, y, 362, 46, func(i: int) -> void:
-		menu._tap()
-		menu._set_shop_cat(str(TABS[i][0]))
-	)
-	y += 54.0
-	var goods: Array = []
-	for product in menu.ClubEconomy.products():
-		if str(product.get("cat", "")) == menu.shop_cat and str(product.get("kind", "")) != "iap":
-			goods.append(product)
-	match menu.shop_cat:
-		"bowls":
-			_specials(goods, y)
-		"rinks":
-			choice(col, ["Outdoor", "Indoor halls"], int(inside), 14, y, 362, 42, func(i: int) -> void:
-				menu._tap()
-				inside = i == 1
-				menu._paint_shop()
-			)
-			_rinks(goods.filter(func(product: Dictionary) -> bool:
-				return bool(menu.ClubEconomy.arena_of(str(product["payload"]))["indoor"]) == inside), y + 50.0)
-		"cosmetics":
-			var picks: Array = []
-			var on := 0
-			for i in SHELVES.size():
-				picks.append(SHELVES[i][1])
-				if SHELVES[i][0] == shelf:
-					on = i
-			choice(col, picks, on, 14, y, 362, 42, func(i: int) -> void:
-				menu._tap()
-				shelf = str(SHELVES[i][0])
-				menu._paint_shop()
-			)
-			_looks(goods.filter(func(product: Dictionary) -> bool: return _shelf_of(product) == shelf), y + 50.0)
-		_:
-			_looks(goods, y)
+	if shelf == "":
+		_front()
+	else:
+		_shelf()
 	scroll_ready()
-
-
-func _shelf_of(product: Dictionary) -> String:
-	var kind := str(product["kind"])
-	if kind == "kit_paint" or (kind == "kit_skin" and menu.Kit.FANCY.has(product["payload"])):
-		return "fancy"
-	if kind == "surface":
-		return "floors"
-	if kind == "carpet":
-		return "carpet"
-	return "plain" if kind in ["kit_skin", "kit_pal"] else "grass"
 
 
 func _purse() -> void:
@@ -99,6 +89,492 @@ func _purse() -> void:
 	Kit.text(pill, gold, 33, 0, a + 4.0, 38, 15, Kit.GOLD, "extra")
 	Kit.gem(pill, 42.0 + a, 9, 20)
 	Kit.text(pill, gems, 66.0 + a, 0, b + 4.0, 38, 15, Color("#BDE9FF"), "extra")
+
+
+# ------------------------------------------------------------ what is for sale
+
+func _shelf_of(product: Dictionary) -> String:
+	match str(product["kind"]):
+		"kit_skin":
+			return "fancy" if menu.Kit.FANCY.has(product["payload"]) else "colours"
+		"kit_paint":
+			return "fancy"
+		"kit_pal":
+			return "colours"
+		"arena":
+			return "halls" if bool(Economy.arena_of(str(product["payload"]))["indoor"]) else "rinks"
+		"surface":
+			return "floors"
+		"carpet":
+			return "carpets"
+		"grass":
+			return "lawns"
+		"light":
+			return "lights"
+		"pack", "pack3":
+			return "specials"
+		"iap":
+			return ""
+	return "you"
+
+
+func _goods(ident: String) -> Array:
+	return Economy.products().filter(func(product: Dictionary) -> bool: return _shelf_of(product) == ident)
+
+
+static func grade_of(product: Dictionary) -> String:
+	var gold := int(product.get("gold", 0))
+	return "legendary" if gold >= 1200 else ("epic" if gold >= 750 else ("rare" if gold >= 300 else "common"))
+
+
+func _mine(product: Dictionary) -> bool:
+	return menu.profile.owns_item(str(product["id"])) or str(product["id"]) == "arena_club"
+
+
+func _day() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+## A few from a shelf, different ones each day, and not what you have.
+func _some(goods: Array, many: int) -> Array:
+	var left := goods.filter(func(product: Dictionary) -> bool: return int(product["gold"]) > 0 and not _mine(product))
+	if left.size() < many:
+		left = goods
+	var out: Array = []
+	for i in mini(many, left.size()):
+		out.append(left[(_day() * many + i) % left.size()])
+	return out
+
+
+# ------------------------------------------------------------------- pictures
+
+func _photo_of(product: Dictionary) -> Texture2D:
+	var what := str(product["payload"])
+	var path := ""
+	match str(product["kind"]):
+		"arena":
+			path = "rinks/%s.webp" % what
+		"light":
+			path = "rinks/light_%s.webp" % what
+		"surface", "carpet", "grass":
+			path = "ground/%s_%s.webp" % [product["kind"], what]
+		"pack", "pack3":
+			path = "ui/spec_%s.webp" % what
+	return Kit.tex(path) if path != "" else null
+
+
+func _bowl_kit(product: Dictionary) -> Dictionary:
+	var what := str(product["payload"])
+	match str(product["kind"]):
+		"kit_skin":
+			return {"bowl_skin": what, "bowl_color": menu.profile.bowl_color}
+		"kit_pal":
+			return {"bowl_skin": "both", "bowl_color": int(what)}
+		"kit_paint":
+			return {"bowl_skin": "photo_split", "bowl_color": 10}
+		"pack", "pack3":
+			return {"special": what}
+	return {}
+
+
+## The picture itself, in one draw: round corners, dark foot, coloured edge.
+func _plate(parent: Node, image: Texture2D, tint: Color, x: float, y: float, w: float, h: float, round_by: float = 20.0, foot: float = 0.92, edge: float = 2.0) -> ColorRect:
+	var made := ColorRect.new()
+	made.mouse_filter = MOUSE_FILTER_IGNORE
+	var paint := ShaderMaterial.new()
+	paint.shader = PHOTO
+	if image != null:
+		paint.set_shader_parameter("photo", image)
+		paint.set_shader_parameter("has_photo", true)
+		paint.set_shader_parameter("photo_size", image.get_size())
+	paint.set_shader_parameter("box", Vector2(w, h) * Kit.S)
+	paint.set_shader_parameter("radius", round_by * Kit.S)
+	paint.set_shader_parameter("edge_wide", edge * Kit.S)
+	paint.set_shader_parameter("edge", tint)
+	paint.set_shader_parameter("inner", tint.lerp(Color("#22387E"), 0.45))
+	paint.set_shader_parameter("outer", Color("#070D28"))
+	paint.set_shader_parameter("foot", foot)
+	made.material = paint
+	Kit.put(parent, made, x, y, w, h)
+	return made
+
+
+func _tag(parent: Node, grade: String, x: float, y: float) -> void:
+	var tint: Color = GRADES[grade][0]
+	var line: String = GRADES[grade][1]
+	var w := Kit.width_of(line, 10.5, "extra") + 16.0
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = tint
+	skin.set_corner_radius_all(int(9 * Kit.S))
+	var chip := Panel.new()
+	chip.mouse_filter = MOUSE_FILTER_IGNORE
+	chip.add_theme_stylebox_override("panel", skin)
+	Kit.put(parent, chip, x, y, w, 18)
+	var label := Kit.text(chip, line, 0, 0, w, 18, 10.5, Color("#0A1030"), "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	label.remove_theme_color_override("font_shadow_color")
+
+
+## What it costs, or that you have it.
+func _cost(parent: Node, product: Dictionary, right: float, y: float, size: float = 15.0) -> void:
+	var tall := size + 13.0
+	if _mine(product):
+		var used: bool = menu._product_equipped(product)
+		var word := "In use" if used else "Yours"
+		var wide := Kit.width_of(word, size - 1.0, "extra") + 22.0
+		Kit.plate(parent, "green" if used else "well", right - wide, y, wide, tall)
+		Kit.text(parent, word, right - wide, y, wide, tall - 1.0, size - 1.0, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var words := Kit.thousands(int(product["gold"]))
+	var w := Kit.width_of(words, size) + size + 24.0
+	Kit.plate(parent, "well", right - w, y, w, tall)
+	Kit.coin(parent, right - w + 7.0, y + 6.0, size + 1.0)
+	Kit.text(parent, words, right - w + size + 13.0, y, w, tall - 1.0, size, Kit.GOLD)
+
+
+## One thing for sale, as itself. Touch it to see it full size.
+func _tile(parent: Node, product: Dictionary, x: float, y: float, w: float, h: float) -> void:
+	var grade := grade_of(product)
+	var tint: Color = GRADES[grade][0]
+	var name := str(product["name"]).trim_suffix(" set")
+	var hit := Kit.button(parent, "", x, y, w, h, _look_at.bind(product), name)
+	var wide := w > 260.0
+	var kit := _bowl_kit(product)
+	_plate(hit.face, _photo_of(product), tint if not menu._product_equipped(product) else Color("#3BE08A"), 0, 0, w, h)
+	if not kit.is_empty():
+		var side := minf(h * 0.84, w * 0.74)
+		var left := (w - side) * 0.5
+		var top := h * 0.40 - side * 0.5
+		Kit.art(hit.face, Kit.tex("ui/shadow.png"), left + side * 0.05, top + side * 0.80, side * 0.9, side * 0.24, "fill").modulate.a = 0.8
+		var image: Texture2D = menu.bowl_picture(kit)
+		if image != null:
+			Kit.art(hit.face, image, left, top, side, side)
+	if grade == "legendary" or grade == "epic":
+		_tag(hit.face, grade, 10, 10)
+	var size := 20.0 if wide else 14.5
+	var label := Kit.text(hit.face, name, 12, h - (38.0 if wide else 50.0), w - (130.0 if wide else 20.0), 26, size)
+	label.clip_text = true
+	_cost(hit.face, product, w - 10.0, h - (40.0 if wide else 34.0), 16.0 if wide else 13.0)
+
+
+func _look_at(product: Dictionary) -> void:
+	menu._tap()
+	if str(product["kind"]) in ["pack", "pack3"]:
+		shelf = "specials"
+	else:
+		if shelf == "":
+			shelf = _shelf_of(product)
+		seen = product
+	rebuild()
+
+
+# ------------------------------------------------------------------ the front
+
+func _front() -> void:
+	Kit.text(col, "The Club Shop", 16, T + 12.0, 230, 28, 24)
+	Kit.text(col, "Try anything before you buy", 16, T + 38.0, 230, 20, 13, Kit.SOFT, "bold")
+	_purse()
+	var block := 50.0 + 172.0 + 10.0 + 128.0 + 22.0
+	var content := scroll_area(T + 68.0, nav_room(), 8.0 + 282.0 + 18.0 + SHELVES.size() * block + 20.0)
+	_hero = Kit.area(content, 14, 8, 362, 270)
+	_hero_fill()
+	if _tick.get_parent() == null:
+		menu.add_child(_tick)
+	_tick.start()
+	var y := 300.0
+	for row in SHELVES:
+		var ident := str(row["id"])
+		var goods := _goods(ident)
+		Kit.text(content, str(row["name"]), 16, y, 260, 26, 20)
+		Kit.text(content, str(row["line"]), 16, y + 23.0, 260, 18, 12.5, Kit.SOFT, "bold")
+		var all := "All %d" % goods.size()
+		var w := Kit.width_of(all, 14.0, "extra") + 44.0
+		var hit := Kit.button(content, "navy", 376.0 - w, y + 3.0, w, 34, _open.bind(ident), "See all %s" % row["name"])
+		Kit.text(hit.face, all, 14, -1, w, 34, 14, Kit.WHITE, "extra")
+		Kit.icon(hit.face, "right", w - 26.0, 9, 15)
+		y += 50.0
+		var some := _some(goods, 3)
+		if some.size() > 2:
+			_tile(content, some[0], 14, y, 362, 172)
+			_tile(content, some[1], 14, y + 182.0, 176, 128)
+			_tile(content, some[2], 200, y + 182.0, 176, 128)
+		y += 172.0 + 10.0 + 128.0 + 22.0
+
+
+func _open(ident: String) -> void:
+	menu._tap()
+	shelf = ident
+	_scroll_at = 0
+	_content = null
+	rebuild()
+
+
+## The best of each kind, a new set every day.
+func _stars() -> Array:
+	var out: Array = []
+	for ident in ["halls", "fancy", "floors", "rinks"]:
+		var best := _goods(ident).filter(func(product: Dictionary) -> bool: return int(product["gold"]) >= (500 if ident == "rinks" else 750))
+		var some := _some(best, 1)
+		if not some.is_empty():
+			out.append(some[0])
+	return out
+
+
+func _next_hero() -> void:
+	if not visible or shelf != "" or not seen.is_empty() or _hero == null or not is_instance_valid(_hero):
+		_tick.stop()
+		return
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	_hero_at += 1
+	_hero_fill(true)
+
+
+func _hero_fill(soft: bool = false) -> void:
+	var stars := _stars()
+	if stars.is_empty():
+		return
+	var old := _hero.get_children()
+	var product: Dictionary = stars[_hero_at % stars.size()]
+	var tint: Color = GRADES[grade_of(product)][0]
+	var hit := Kit.button(_hero, "", 0, 0, 362, 258, _look_at.bind(product), "Today: %s" % product["name"])
+	_plate(hit.face, _photo_of(product), tint, 0, 0, 362, 258, 24.0, 0.96, 2.5)
+	var kit := _bowl_kit(product)
+	if not kit.is_empty():
+		Kit.art(hit.face, Kit.tex("ui/rays.webp"), 31, -46, 300, 300).modulate = Color(tint, 0.34)
+		Kit.art(hit.face, Kit.tex("ui/shadow.png"), 96, 166, 170, 40, "fill")
+		var image: Texture2D = menu.bowl_picture(kit)
+		if image != null:
+			Kit.art(hit.face, image, 80, -2, 202, 202)
+	_tag(hit.face, grade_of(product), 14, 14)
+	Kit.text(hit.face, "TODAY'S PICK", 16, 176, 200, 16, 11.5, Kit.GOLD_SOFT, "extra")
+	Kit.text(hit.face, str(product["name"]).trim_suffix(" set"), 16, 190, 250, 32, 25)
+	Kit.text(hit.face, str(product["blurb"]).trim_prefix("A set of four. "), 16, 220, 236, 20, 12.5, Kit.SOFT, "bold").clip_text = true
+	_cost(hit.face, product, 348, 206, 18)
+	for i in stars.size():
+		var dot := Panel.new()
+		dot.mouse_filter = MOUSE_FILTER_IGNORE
+		var skin := StyleBoxFlat.new()
+		skin.bg_color = Color.WHITE if i == _hero_at % stars.size() else Color(1, 1, 1, 0.28)
+		skin.set_corner_radius_all(int(4 * Kit.S))
+		dot.add_theme_stylebox_override("panel", skin)
+		Kit.put(hit.face, dot, 181.0 - stars.size() * 8.0 + i * 16.0, 245, 12, 5)
+	if soft:
+		hit.modulate.a = 0.0
+		var fade := create_tween()
+		fade.tween_property(hit, "modulate:a", 1.0, 0.45)
+		fade.tween_callback(func() -> void:
+			for node in old:
+				if is_instance_valid(node):
+					node.queue_free()
+		)
+	else:
+		for node in old:
+			node.queue_free()
+
+
+# ------------------------------------------------------------------- a shelf
+
+func _shelf() -> void:
+	var row: Dictionary = SHELVES[0]
+	for each in SHELVES:
+		if each["id"] == shelf:
+			row = each
+	var y := T + 14.0
+	Kit.icon_button(col, "back", "Back to the shop", 14, y, 46, _step_back)
+	var title := Kit.text(col, str(row["name"]), 71, y - 1.0, 176, 28, 20)
+	title.clip_text = true
+	Kit.text(col, str(row["line"]), 71, y + 25.0, 176, 20, 12, Kit.SOFT, "bold").clip_text = true
+	_purse()
+	var goods := _goods(shelf)
+	var top := T + 74.0
+	if shelf == "specials":
+		_specials(goods, top)
+	elif shelf == "you":
+		_looks(goods, top)
+	elif shelf in ["halls", "rinks", "lights"]:
+		var content := scroll_area(top, nav_room(), goods.size() * 212.0 + 24.0)
+		for i in goods.size():
+			_tile(content, goods[i], 14, 6.0 + i * 212.0, 362, 200)
+	else:
+		var content := scroll_area(top, nav_room(), ceilf(goods.size() / 2.0) * 184.0 + 24.0)
+		for i in goods.size():
+			_tile(content, goods[i], 14.0 + 186.0 * (i % 2), 6.0 + 184.0 * floorf(i / 2.0), 176, 174)
+
+
+func _step_back() -> void:
+	menu._tap()
+	if not seen.is_empty():
+		seen = {}
+	else:
+		shelf = ""
+	rebuild()
+
+
+# ----------------------------------------------------------------- full size
+
+func _facts(product: Dictionary) -> Array:
+	var what := str(product["payload"])
+	match str(product["kind"]):
+		"arena":
+			var row: Dictionary = Economy.arena_of(what)
+			var out := ["%d m wide" % int(round(Economy.half_of(row) * 2.0)), _pace_word(float(row["pace"]))]
+			out.append("No wind or rain" if bool(row["indoor"]) else "Packed stands")
+			return out
+		"surface":
+			return ["Any rink, in or out", "Yours for good"]
+		"carpet":
+			var row: Dictionary = Economy.carpet_of(what)
+			var pile := float(row.get("pile", 0.7))
+			return ["Every indoor hall", "%s pile" % ("Deep" if pile >= 1.15 else ("Thick" if pile >= 0.85 else ("Thin" if pile <= 0.5 else "Medium"))), _pace_word(float(row["pace"]))]
+		"grass":
+			return ["Every outdoor rink", "Yours for good"]
+		"light":
+			return ["Every outdoor rink", "Works in live matches"]
+		"kit_skin", "kit_pal":
+			return ["Set of four", "Turn it with a finger"]
+		"kit_paint":
+			return ["Draw, or use a photo", "Yours for good"]
+	return []
+
+
+func _pace_word(pace: float) -> String:
+	var part := int(round((pace - 1.0) * 100.0))
+	return "%d%% quicker" % part if part > 0 else ("%d%% slower" % -part if part < 0 else "Plays true")
+
+
+func _preview() -> void:
+	var grade := grade_of(seen)
+	var tint: Color = GRADES[grade][0]
+	var kit := _bowl_kit(seen)
+	var name := str(seen["name"]).trim_suffix(" set")
+	var gold := int(seen["gold"])
+	var gems := int(seen["diamonds"])
+	var mine := _mine(seen)
+	var deep := 208.0 + B
+	var tall := H - deep - 118.0
+	var photo := _plate(self, _photo_of(seen), tint, 0, 0, W, tall + 60.0, 0.0, 1.0, 0.0)
+	photo.material.set_shader_parameter("foot_from", 0.62)
+	photo.material.set_shader_parameter("focus", 0.45)
+	Kit.fade(self, 0, tall + 20.0, W, 41.0, Color(Kit.NIGHT, 0), Kit.NIGHT)
+	Kit.fade(self, 0, 0, W, T + 110.0, Color(0.02, 0.04, 0.12, 0.75), Color(0.02, 0.04, 0.12, 0))
+	if not kit.is_empty():
+		var side := minf(290.0, tall * 0.66)
+		var rays := Kit.art(self, Kit.tex("ui/rays.webp"), W * 0.5 - 260.0, tall * 0.52 - 260.0, 520, 520)
+		rays.modulate = Color(tint, 0.34)
+		rays.pivot_offset = rays.size * 0.5
+		rays.create_tween().set_loops().tween_property(rays, "rotation", TAU, 60.0).from(0.0)
+		stand_bowl(tall * 0.52 + side * 0.5, side, kit)
+	column()
+	Kit.icon_button(col, "back", "Back", 14, T + 14.0, 46, _step_back)
+	_purse()
+	var goods := _goods(_shelf_of(seen))
+	var at := 0
+	for i in goods.size():
+		if goods[i]["id"] == seen["id"]:
+			at = i
+	for way in [-1, 1]:
+		var hit := Kit.button(col, "navy", 10.0 if way < 0 else 340.0, tall * 0.52 - 20.0, 40, 40, func() -> void:
+			menu._tap()
+			seen = goods[posmod(at + way, goods.size())]
+			rebuild()
+		, "The one before" if way < 0 else "The next one")
+		Kit.icon(hit.face, "back" if way < 0 else "right", 12, 11, 17)
+	var y := tall - 6.0
+	_tag(col, grade, 18, y)
+	Kit.text(col, "%d of %d" % [at + 1, goods.size()], 272, y, 100, 18, 12, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	Kit.text(col, name, 17, y + 20.0, 356, 38, 30)
+	Kit.text(col, str(seen["blurb"]).trim_prefix("A set of four. "), 18, y + 58.0, 354, 20, 14, Kit.SOFT, "bold").clip_text = true
+	var x := 18.0
+	for fact in _facts(seen):
+		var w := Kit.width_of(fact, 12.0, "extra") + 20.0
+		Kit.plate(col, "well", x, y + 84.0, w, 26)
+		Kit.text(col, fact, x, y + 84.0, w, 25, 12, Color("#D6E4FF"), "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		x += w + 7.0
+	y = H - deep + 6.0
+	var can_try := str(seen["kind"]) in TRY_ON
+	if mine:
+		if menu._product_equipped(seen):
+			Kit.plate(col, "green", 14, y, 362, 54)
+			Kit.text(col, "You are using this", 14, y, 362, 53, 19, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			Kit.big_button(col, "Use it", 14, y, 362, 54, menu._buy_product.bind(str(seen["id"]), "gold"), "sky")
+	elif gold > 0:
+		var short: int = gold - menu.profile.gold()
+		var hit := Kit.button(col, "gold", 14, y, 362, 54, _buy.bind("gold"), "Buy for %d gold" % gold)
+		if short > 0:
+			hit.face.modulate = Color(0.72, 0.72, 0.78)
+		var words := Kit.thousands(gold)
+		var wide := Kit.width_of("Buy  " + words, 21.0) + 30.0
+		var left := (362.0 - wide) * 0.5
+		var buy := Kit.text(hit.face, "Buy", left, -1, 60, 53, 21, Kit.GOLD_INK)
+		buy.remove_theme_color_override("font_shadow_color")
+		var b := left + Kit.width_of("Buy  ", 21.0)
+		Kit.coin(hit.face, b, 15, 24)
+		Kit.text(hit.face, words, b + 30.0, -1, 120, 53, 21, Kit.GOLD_INK).remove_theme_color_override("font_shadow_color")
+	y += 64.0
+	if can_try and not mine:
+		var half := 177.0 if gems > 0 else 362.0
+		Kit.big_button(col, "Try it free", 14, y, half, 48, _try, "sky", 17)
+	if gems > 0 and not mine:
+		var hit := Kit.button(col, "navy", 199.0 if can_try else 14.0, y, 177.0 if can_try else 362.0, 48, _buy.bind("diamonds"), "Buy for %d diamonds" % gems)
+		var words := "%d" % gems
+		var room := 177.0 if can_try else 362.0
+		var left := (room - Kit.width_of(words, 17.0) - 28.0) * 0.5
+		Kit.gem(hit.face, left, 14, 20)
+		Kit.text(hit.face, words, left + 27.0, -1, 80, 48, 17, Color("#D6EEFF"))
+	y += 60.0
+	if not mine and gold > 0:
+		var have: int = menu.profile.gold()
+		Kit.bar(col, 14, y + 20.0, 362, 14, float(have) / float(gold), "bar_gold")
+		var line := "You have enough" if have >= gold else "%s more gold to go. Live wins pay the most." % Kit.thousands(gold - have)
+		Kit.text(col, line, 14, y - 2.0, 362, 18, 12.5, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+	if _cheer:
+		_cheer = false
+		_sparkle(tall * 0.5)
+
+
+func _buy(pay: String) -> void:
+	var before := _mine(seen)
+	menu._buy_product(str(seen["id"]), pay)
+	if not before and _mine(seen):
+		_cheer = true
+		rebuild()
+
+
+## Gold sparks off whatever you have just bought.
+func _sparkle(y: float) -> void:
+	for i in 26:
+		var spark := Kit.art(self, Kit.tex("match/spark.webp"), W * 0.5 - 22.0, y - 22.0, 44, 44)
+		var turn := TAU * float(i) / 26.0
+		var far := randf_range(110.0, 240.0)
+		spark.modulate = Color("#FFD76A").lerp(Color.WHITE, randf() * 0.6)
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		spark.material = add
+		var move := spark.create_tween().set_parallel(true)
+		move.tween_property(spark, "position", spark.position + Vector2(cos(turn), sin(turn)) * far * Kit.S, 0.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+		move.tween_property(spark, "modulate:a", 0.0, 0.9).set_ease(Tween.EASE_IN)
+		move.chain().tween_callback(spark.queue_free)
+
+
+## A game with it on, for nothing. No gold is won and nothing is written down.
+func _try() -> void:
+	menu._tap()
+	_trying = true
+	var kind := str(seen["kind"])
+	var what := str(seen["payload"])
+	var home := str(menu.profile.purse().get("arena", "club"))
+	var inside := bool(Economy.arena_of(home)["indoor"])
+	if kind == "arena":
+		home = what
+	elif kind == "carpet" and not inside:
+		home = "indoor"
+	elif kind in ["grass", "light"] and inside:
+		home = "harbour"
+	menu.play_requested.emit({
+		"rink": "lawn", "opponent": "ai", "rival": "Marlow", "difficulty": 0, "ditch": true,
+		"match_index": 1, "weather_mode": "off", "arena": home, "back": "shop", "try": {kind: what},
+	})
 
 
 func _specials(goods: Array, y: float) -> void:
@@ -187,31 +663,6 @@ func _use(card: Control, product: Dictionary, x: float, y: float, w: float) -> v
 	Kit.text(hit.face, "Use", 0, -1, w, 34, 16, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _rinks(goods: Array, y: float) -> void:
-	var tall := 204.0
-	var content := scroll_area(y, nav_room(), goods.size() * (tall + 14.0) + 24.0)
-	for i in goods.size():
-		var product: Dictionary = goods[i]
-		var ident := str(product["payload"])
-		var top := 8.0 + i * (tall + 14.0)
-		var card := Kit.area(content, 14, top, 362, tall)
-		var used: bool = menu._product_equipped(product)
-		if used:
-			Kit.plate(card, "ring_gold", 0, 0, 362, tall)
-		Kit.plate(card, "card", 0, 0, 362, tall)
-		menu.rink_poster.request(ident)
-		var frame := Kit.picture(card, menu.rink_poster.texture_of(ident), 4, 4, 354, tall - 10.0, 18)
-		Kit.fade(frame, 0, 76, 354, tall - 86.0, Color(0.02, 0.04, 0.12, 0), Color(0.02, 0.04, 0.12, 0.95))
-		Kit.text(card, str(product["name"]), 18, tall - 78.0, 216, 30, 22)
-		var row: Dictionary = menu.ClubEconomy.arena_of(ident)
-		var note := Kit.wrap(Kit.text(card, str(row["blurb"]), 18, tall - 49.0, 210, 38, 12.5, Kit.SOFT, "bold"))
-		note.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		if menu.profile.owns_item(str(product["id"])) or ident == "club":
-			_use(card, product, 242, tall - 54.0, 104)
-		else:
-			_price(card, product, 242, tall - 76.0, 104)
-
-
 func _looks(goods: Array, y: float) -> void:
 	var tall := 190.0
 	var rows := ceilf(goods.size() / 2.0)
@@ -236,28 +687,6 @@ func _looks(goods: Array, y: float) -> void:
 func _picture_of(card: Control, product: Dictionary, kind: String) -> void:
 	var payload := str(product.get("payload", ""))
 	match kind:
-		"kit_skin", "kit_pal":
-			Kit.art(card, Kit.tex("ui/halo.png"), 22, -14, 132, 132).modulate = Color(0.55, 0.72, 1.0, 0.8)
-			var kit := {"bowl_skin": payload, "bowl_color": menu.profile.bowl_color} if kind == "kit_skin" else {"bowl_skin": "both", "bowl_color": int(payload)}
-			var image: Texture2D = menu.bowl_picture(kit)
-			if image != null and kind == "kit_skin":
-				# Photographs have room round the bowl. The painted ones do not.
-				Kit.art(card, image, 30, -7, 116, 116)
-			elif image != null:
-				Kit.art(card, image, 40, 2, 96, 96)
-		"kit_paint":
-			Kit.art(card, Kit.tex("ui/halo.png"), 22, -14, 132, 132).modulate = Color(0.55, 0.72, 1.0, 0.8)
-			var mine: Texture2D = menu.bowl_picture({"bowl_skin": "photo_split", "bowl_color": 10})
-			if mine != null:
-				Kit.art(card, mine, 30, -7, 116, 116)
-		"grass", "carpet":
-			var look: Dictionary = menu.ClubEconomy.grass_of(payload) if kind == "grass" else menu.ClubEconomy.carpet_of(payload)
-			_turf(card, look.get("a", Color.GREEN), look.get("b", Color.DARK_GREEN), kind == "grass")
-		"surface":
-			# A photograph of a bowl on the floor itself.
-			Kit.picture(card, Kit.tex("surfaces/shop/%s.webp" % payload), 6, 6, 164, 88, 17)
-		"light":
-			_sky(card, float(menu.ClubEconomy.light_of(payload).get("sky", 0.0)))
 		"exchange":
 			for n in 3:
 				Kit.gem(card, 40.0 + 28.0 * n, 34.0 - 14.0 * float(n == 1), 42)
@@ -269,27 +698,3 @@ func _picture_of(card: Control, product: Dictionary, kind: String) -> void:
 				Kit.crest(card, Ranked.TIERS[absi(payload.hash()) % Ranked.TIERS.size()], 46, 6, 84)
 			else:
 				Kit.art(card, Kit.tex("scenes/crown.webp"), 46, 14, 84, 72)
-
-
-## A strip of the real thing, mown in stripes and running away from you.
-func _turf(card: Control, a: Color, b: Color, grass: bool) -> void:
-	var frame := Kit.picture(card, null, 6, 6, 164, 88, 17, b)
-	var node := Kit.area(frame, 0, 0, 164, 88)
-	node.draw.connect(func() -> void:
-		var s := node.size
-		for i in 7:
-			var near_a := -0.55 + 0.30 * i
-			var far_a := 0.23 + 0.077 * i
-			node.draw_colored_polygon(PackedVector2Array([Vector2(far_a, 0) * s, Vector2(far_a + 0.077, 0) * s, Vector2(near_a + 0.30, 1) * s, Vector2(near_a, 1) * s]), a if i % 2 == 0 else b)
-	)
-	var nap := Kit.art(frame, Kit.tex("match/turf.webp"), 0, 0, 164, 88, "cover")
-	nap.modulate = Color(1, 1, 1, 0.20 if grass else 0.09)
-	Kit.bowl(frame, "chalk", 92, 24, 44)
-	Kit.art(frame, Kit.bowl_tex(your_bowl()), 40, 30, 50, 50)
-
-
-func _sky(card: Control, night: float) -> void:
-	var frame := Kit.picture(card, null, 6, 6, 164, 88, 17)
-	Kit.fade(frame, 0, 0, 164, 88, Color("#3E8BE8").lerp(Color("#0A1238"), night), Color("#CDE6FF").lerp(Color("#4A3A78"), night))
-	Kit.art(frame, Kit.tex("match/clubhouse.webp"), 0, 14, 164, 82)
-	Kit.icon(frame, "sun" if night < 0.5 else "star", 122, 8, 26, Color("#FFE27A"))

@@ -177,7 +177,9 @@ func _play(setup: Dictionary) -> void:
 	last_night = {}
 	return_screen = str(setup.get("back", "home"))
 	pending_challenge = str(setup.get("challenge", ""))
-	profile.note_round()
+	var trial: Dictionary = setup.get("try", {})
+	if trial.is_empty():
+		profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
 	if rink_name == "range" or rink_name == "crazy":
 		# The menu has already asked, if this one costs gold.
@@ -198,6 +200,7 @@ func _play(setup: Dictionary) -> void:
 		current.set_meta("flickdisc_kit", profile.kit())
 	elif rink_name == "lawn":
 		current.match_index = int(setup.get("match_index", 1))
+		current.try_on = trial
 		current.opponent = str(setup.get("opponent", "local"))
 		current.difficulty = int(setup.get("difficulty", 1))
 		if current.get("ai_touch") != null:
@@ -232,13 +235,20 @@ func _play(setup: Dictionary) -> void:
 			current.live_net = menu.live_net
 	get_tree().root.set_meta("flickdisc_profile", profile)
 	get_tree().root.set_meta("flickdisc_haptics", profile.haptics)
-	get_tree().root.set_meta("flickdisc_kit", profile.kit())
+	var worn: Dictionary = profile.kit()
+	if trial.has("kit_skin"):
+		worn["bowl_skin"] = str(trial["kit_skin"])
+	elif trial.has("kit_pal"):
+		worn["bowl_skin"] = "both"
+		worn["bowl_color"] = int(trial["kit_pal"])
+	get_tree().root.set_meta("flickdisc_kit", worn)
 	Feel.push_mix(get_tree(), profile)
 	menu.set_open(false)
 	add_child(current)
 	if current.has_signal("goal_cleared"):
 		current.goal_cleared.connect(_on_goal)
-	if current.has_signal("match_decided"):
+	# Trying something out is free, so it pays nothing and is not recorded.
+	if current.has_signal("match_decided") and trial.is_empty():
 		current.match_decided.connect(_on_match)
 	if current.has_signal("tally_drive"):
 		current.tally_drive.connect(_on_drive)
