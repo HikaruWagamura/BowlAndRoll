@@ -1101,7 +1101,7 @@ func _build_home() -> void:
 	page.add_child(home_play)
 
 	home_cards = [
-		_home_card(page, "Live game", "First to 7 against a real player", "live", Color("#D2263A"), Color("#2A55E8")),
+		_home_card(page, "Live game", "First to 5 against a real player", "live", Color("#D2263A"), Color("#2A55E8")),
 		_home_card(page, "Solo ends", "One bowl · the jack", "solo", Color("#2C62E0"), Color("#1A2F8A")),
 		_home_card(page, "Range", "Five bowls · gold zones", "range", Color("#12905F"), Color("#0A4F4A")),
 		_home_card(page, "Career", "League · cup · weather", "career", Color("#7A45CE"), Color("#3A2183")),
@@ -1270,7 +1270,7 @@ func _build_lobby() -> void:
 	lobby_quick_score = _label("Quick game", 32, INK, display_font)
 	lobby_quick_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lobby_quick.add_child(lobby_quick_score)
-	lobby_quick_body = _label("First to 7  ·  30s a shot  ·  real player", 14, Color("#5A3A06"), bold_font)
+	lobby_quick_body = _label("First to 5  ·  30s a shot  ·  real player", 14, Color("#5A3A06"), bold_font)
 	lobby_quick.add_child(lobby_quick_body)
 	lobby_quick_go = Ui.Icon.new("play", INK)
 	lobby_quick.add_child(lobby_quick_go)
@@ -2096,7 +2096,7 @@ func _build_profile() -> void:
 	profile_title = _label("Club mate", 14, CREAM, bold_font)
 	profile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_title)
-	profile_purse = _label("Gold 180  ·  Diamonds 0", 13, GOLD, bold_font)
+	profile_purse = _label("Gold 25  ·  Diamonds 0", 13, GOLD, bold_font)
 	profile_purse.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(profile_purse)
 	profile_specials = _label("Specials  2 each", 12, MUTED, body_font)
@@ -2230,7 +2230,7 @@ func _build_customise() -> void:
 	for item in Kit.SKINS:
 		if Kit.is_photo_skin(str(item["id"])):
 			continue
-		if str(item["id"]) == "club" or str(item["id"]) == "split":
+		if str(item["id"]) == "club" or str(item["id"]) == "split" or Kit.FANCY.has(item["id"]):
 			continue
 		kit_skin_row.add_child(_theme_orb(str(item["id"]), str(item["name"])))
 	kit_colours = CenterContainer.new()
@@ -2833,12 +2833,16 @@ func _sync_lobby() -> void:
 	_redraw_soon()
 
 
+## A live ranked match is the first to this many.
+const RANKED_POINTS := 5
+
+
 func _quick_live() -> void:
 	live_options = {
 		"guide": 0,
 		"ditch": true,
 		"race": 2,
-		"points": 7,
+		"points": RANKED_POINTS,
 		"ends": 0,
 	}
 	_launch_live()
@@ -3005,7 +3009,7 @@ func _layout_setup(view: Vector2, pad: Vector2) -> void:
 	_set_box(rink_next, Vector2(wide - x - 48.0, name_y + 18.0), Vector2(48.0, 48.0))
 
 
-func _open_choices(options: PackedStringArray, current: int, pick: Callable) -> void:
+func _open_choices(options: PackedStringArray, current: int, pick: Callable, title: String = "Are you sure?", more: Dictionary = {}) -> void:
 	choice_pick = pick
 	for child in choice_box.get_children():
 		child.queue_free()
@@ -3014,7 +3018,9 @@ func _open_choices(options: PackedStringArray, current: int, pick: Callable) -> 
 		if i == current:
 			_paint_button(option, Ui.LIT, Ui.LIT_RIM, CREAM, 16, 18)
 		choice_box.add_child(option)
-	covers["ask"].open("ask", {"words": Array(options), "current": current, "title": "Are you sure?"})
+	var asked := {"words": Array(options), "current": current, "title": title}
+	asked.merge(more)
+	covers["ask"].open("ask", asked)
 	choice_layer.visible = true
 
 
@@ -3053,8 +3059,30 @@ func _launch_solo() -> void:
 	})
 
 
-func _launch_range() -> void:
+## Three goes a day are free. After that, ask before taking any gold.
+func _with_go(game: String, go: Callable) -> void:
 	_tap()
+	var price: int = profile.go_price(game)
+	if price == 0:
+		go.call()
+		return
+	if profile.gold() < price:
+		_open_choices(PackedStringArray(["Play a match", "Not now"]), 0, func(index: int) -> void:
+			if index == 0:
+				_open_play()
+		, "Out of goes", {"note": "Another go is %d gold and you have %d. Win more in a match, or come back tomorrow." % [price, profile.gold()]})
+		return
+	_open_choices(PackedStringArray(["Play for %d gold" % price, "Not now"]), 0, func(index: int) -> void:
+		if index == 0:
+			go.call()
+	, "Another go?", {"note": "You have used today's %d free goes. Three more come back tomorrow. Matches are always free." % ClubEconomy.FREE_GOES})
+
+
+func _launch_range() -> void:
+	_with_go("range", _play_range)
+
+
+func _play_range() -> void:
 	_emit_play({
 		"rink": "range",
 		"back": "home",
@@ -3074,8 +3102,7 @@ func _launch_drive() -> void:
 
 
 func _launch_crazy() -> void:
-	_tap()
-	_emit_play({"rink": "crazy", "back": "home"})
+	_with_go("crazy", _emit_play.bind({"rink": "crazy", "back": "home"}))
 
 
 func _launch_live() -> void:
@@ -3155,6 +3182,9 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		live_hosting = hosting
 		live_found_live = true
 		live_found_name = shown
+		# The host sets the rules. Both phones have to play the same match.
+		if not hosting and not live_net.table_options.is_empty():
+			live_options = live_net.table_options.duplicate()
 		if live_body != null:
 			live_body.text = "%s stepped up. Opening the green.\n%s" % [shown, _live_rules_line()]
 		_paint_friend_hold()
@@ -3170,6 +3200,9 @@ func _on_live_found(hosting: bool, peer_name: String) -> void:
 		return
 	live_hosting = hosting
 	live_found_live = true
+	# Both phones have to stop at the same score. Somebody on an older game
+	# still plays to 7, so the club says which it is.
+	live_options["points"] = int(live_net.table_options.get("points", 7))
 	_lock_live_rival(true, shown, {}, true)
 
 
@@ -4075,6 +4108,7 @@ func _challenge_friend(who: String) -> void:
 	_ensure_live_net()
 	_ask_for_notifications()
 	_open_friend_hold(who)
+	live_net.host_options = live_options.duplicate()
 	live_net.invite_player(who, live_options)
 
 
@@ -4091,6 +4125,7 @@ func _begin_friend_wait(kind: String, table: String, rival_hint: String) -> void
 	var me: String = str(profile.player_name) if profile != null else "Flicker"
 	var device: String = str(profile.device_id()) if profile != null else ""
 	if kind == "host":
+		live_net.host_options = live_options.duplicate()
 		live_net.start_host(me, table, device)
 	else:
 		live_net.start_join(me, table, device)
@@ -4304,6 +4339,9 @@ func _on_invite_failed(reason: String, player: String) -> void:
 		_toast("%s is not in the club right now." % who)
 	elif reason == "self":
 		_toast("That's your own name.")
+	elif reason == "full":
+		_cancel_live_search()
+		_toast("That table already has two players.")
 	else:
 		_toast("Could not invite %s." % who)
 
@@ -4663,12 +4701,44 @@ func _on_push_open(event: String, table: String, from_name: String, summary: Str
 	_begin_friend_wait("join", table, from_name)
 
 
+## Offers something the player has not bought, and carries on once it is theirs.
+func _offer(ident: String, picture: Texture2D, then: Callable) -> void:
+	var product: Dictionary = ClubEconomy.product_of(ident)
+	if product.is_empty():
+		return
+	_tap()
+	var what := str(product["name"]).trim_suffix(" set")
+	var gold := int(product["gold"])
+	if profile.gold() < gold:
+		_open_choices(PackedStringArray(["See the shop", "Not now"]), 0, func(index: int) -> void:
+			if index == 0:
+				_set_shop_cat("cosmetics")
+				_show("shop")
+		, what, {"note": "%s It costs %d gold, and you have %d." % [product["blurb"], gold, profile.gold()], "picture": picture})
+		return
+	_open_choices(PackedStringArray(["Buy for %d gold" % gold, "Not now"]), 0, func(index: int) -> void:
+		if index != 0:
+			return
+		var err: String = profile.unlock(ident)
+		if err != "":
+			_toast(err)
+			return
+		_toast("%s is yours." % what)
+		then.call()
+	, what, {"note": "%s You have %d gold." % [product["blurb"], profile.gold()], "picture": picture})
+
+
 func _pick_swatch(index: int) -> void:
+	var on_disc := kit_tab != "bowl"
+	if not profile.may_colour(index, on_disc):
+		var shown := disc_picture("both", index) if on_disc else bowl_picture({"bowl_skin": "both", "bowl_color": index})
+		_offer("bowl_%s" % Kit.palette(index)["id"], shown, _pick_swatch.bind(index))
+		return
 	if kit_tab == "bowl":
 		profile.bowl_color = index
-		# The club bowl is red and only red. A colour pick means a solid bowl,
-		# or the choice never reached the green.
-		if str(profile.bowl_skin) == "club":
+		# The club bowl is red and only red, and a wrap hides the colour. A
+		# colour pick means a solid bowl, or the choice never reached the green.
+		if Kit.hides_colour(str(profile.bowl_skin)):
 			profile.bowl_skin = "both"
 		profile.set_slot(profile.bowl_slot, profile.bowl_skin, index)
 	else:
@@ -4681,6 +4751,10 @@ func _pick_swatch(index: int) -> void:
 
 
 func _pick_skin(skin_id: String) -> void:
+	if not profile.may_wear(skin_id):
+		var shown := bowl_picture({"bowl_skin": skin_id, "bowl_color": profile.bowl_color}) if kit_tab == "bowl" else disc_picture(skin_id, profile.disc_index)
+		_offer(Kit.sold_as(skin_id), shown, _pick_skin.bind(skin_id))
+		return
 	if kit_tab == "bowl":
 		if studio != null and studio.has_method("apply_theme"):
 			studio.apply_theme(skin_id)
@@ -4720,6 +4794,9 @@ func _build_photo_picker() -> void:
 
 
 func _pick_photo(slot: String) -> void:
+	if slot != "face" and not profile.may_paint():
+		_offer("bowl_paint", null, _pick_photo.bind(slot))
+		return
 	_tap()
 	photo_slot = slot
 	kit_tab = "bowl"
@@ -5454,7 +5531,7 @@ func _product_card(product: Dictionary) -> Control:
 			dia_btn.pressed.connect(_buy_product.bind(ident, "diamonds"))
 			pay.add_child(dia_btn)
 		if gold <= 0 and diamonds <= 0:
-			var note := _button("Info", 14)
+			var note := _button("How to earn" if kind == "title" else "Info", 14)
 			note.custom_minimum_size = Vector2(0, 44)
 			note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_paint_button(note, Ui.GLASS_LIFT, Ui.HAIR, CREAM, 15, 8)
@@ -5531,7 +5608,7 @@ func _product_equipped(product: Dictionary) -> bool:
 		"kit_skin":
 			return str(profile.bowl_skin) == payload
 		"kit_pal":
-			return payload.is_valid_int() and int(profile.bowl_color) == int(payload)
+			return payload.is_valid_int() and int(profile.bowl_color) == int(payload) and not Kit.hides_colour(str(profile.bowl_skin))
 	return false
 
 
@@ -5607,6 +5684,11 @@ func _buy_product(ident: String, pay: String = "gold") -> void:
 		return
 	if kind == "iap":
 		_toast("Apple and Google diamond packs wait for the store build.")
+		return
+	if kind == "kit_paint" and profile.may_paint():
+		kit_tab = "bowl"
+		kit_pane = 2
+		_show("customise")
 		return
 	if ClubEconomy.owns(profile.purse(), ident) and kind not in ["pack", "pack3", "exchange"]:
 		profile.equip_look(kind, str(product.get("payload", "")))

@@ -267,6 +267,7 @@ func load_profile() -> void:
 		if typeof(money) == TYPE_DICTIONARY:
 			wallet = money
 	wallet = ClubEconomy.ensure_wallet(wallet)
+	_keep_looks()
 	check_tally_honours()
 
 
@@ -625,6 +626,7 @@ func has_honour(ident: String) -> bool:
 
 func purse() -> Dictionary:
 	wallet = ClubEconomy.ensure_wallet(wallet)
+	_own_titles()
 	return wallet
 
 
@@ -653,6 +655,69 @@ func take_special(ident: String) -> bool:
 	return true
 
 
+## Designs used to be free to try. Whatever a player was wearing when that
+## stopped is theirs for good. Runs once.
+func _keep_looks() -> void:
+	if bool(wallet.get("looks_kept", false)):
+		return
+	var skins := [bowl_skin, disc_skin]
+	var colours := [bowl_color]
+	if disc_index != Kit.DISC_BLUE:
+		colours.append(disc_index)
+	for i in slot_skins.size():
+		skins.append(slot_skins[i])
+		colours.append(slot_colors[i])
+	for skin_id in skins:
+		if not may_wear(str(skin_id)):
+			ClubEconomy.add_owned(wallet, Kit.sold_as(str(skin_id)))
+	for index in colours:
+		if not may_colour(int(index)):
+			ClubEconomy.add_owned(wallet, "bowl_%s" % Kit.palette(int(index))["id"])
+	for i in Kit.SLOT_COUNT:
+		if FileAccess.file_exists(Kit.face_path("a", i)) or FileAccess.file_exists(Kit.face_path("b", i)):
+			ClubEconomy.add_owned(wallet, "bowl_paint")
+	wallet["looks_kept"] = true
+
+
+func may_wear(skin_id: String) -> bool:
+	return Kit.FREE_SKINS.has(skin_id) or ClubEconomy.owns(wallet, Kit.sold_as(skin_id))
+
+
+func may_colour(index: int, for_disc: bool = false) -> bool:
+	if Kit.FREE_COLOURS.has(index) or (for_disc and index == Kit.DISC_BLUE):
+		return true
+	return ClubEconomy.owns(wallet, "bowl_%s" % Kit.palette(index)["id"])
+
+
+func may_paint() -> bool:
+	return ClubEconomy.owns(wallet, "bowl_paint")
+
+
+## Buys it without putting it on. Says why not, or "" when it is yours.
+func unlock(ident: String, pay: String = "gold") -> String:
+	var product: Dictionary = ClubEconomy.product_of(ident)
+	var err := ClubEconomy.can_buy(purse(), product, pay)
+	if err == "":
+		wallet = ClubEconomy.apply_buy(purse(), product, pay)
+		save_profile()
+	return err
+
+
+func free_goes(game: String) -> int:
+	return ClubEconomy.free_goes(purse(), game)
+
+
+func go_price(game: String) -> int:
+	return ClubEconomy.go_price(purse(), game)
+
+
+func take_go(game: String) -> bool:
+	if not ClubEconomy.take_go(purse(), game):
+		return false
+	save_profile()
+	return true
+
+
 func owns_item(ident: String) -> bool:
 	return ClubEconomy.owns(purse(), ident)
 
@@ -664,24 +729,24 @@ func buy_product(ident: String, pay: String = "gold") -> String:
 		return err
 	wallet = ClubEconomy.apply_buy(purse(), product, pay)
 	var kind := str(product.get("kind", ""))
-	var payload := str(product.get("payload", ""))
-	if kind == "kit_skin" and payload != "":
-		bowl_skin = payload
-		for i in slot_skins.size():
-			slot_skins[i] = payload
-	elif kind == "kit_pal" and payload.is_valid_int():
-		bowl_color = int(payload)
-		for i in slot_colors.size():
-			slot_colors[i] = bowl_color
+	if kind == "kit_skin" or kind == "kit_pal":
+		_wear(kind, str(product.get("payload", "")))
 	save_profile()
 	return ""
 
 
 func equip_look(kind: String, ident: String) -> void:
-	var bag := purse()
-	if kind != "kit_skin" and kind != "kit_pal":
+	if kind == "kit_skin" or kind == "kit_pal":
+		_wear(kind, ident)
+	else:
+		var bag := purse()
 		bag[kind] = ident
 		wallet = bag
+	save_profile()
+
+
+## Puts a design or a colour on all four bowls.
+func _wear(kind: String, ident: String) -> void:
 	if kind == "kit_skin" and ident != "":
 		bowl_skin = ident
 		for i in slot_skins.size():
@@ -690,7 +755,11 @@ func equip_look(kind: String, ident: String) -> void:
 		bowl_color = int(ident)
 		for i in slot_colors.size():
 			slot_colors[i] = bowl_color
-	save_profile()
+			# Some designs hide the colour. Show them what they picked.
+			if Kit.hides_colour(slot_skins[i]):
+				slot_skins[i] = "both"
+		if Kit.hides_colour(bowl_skin):
+			bowl_skin = "both"
 
 
 func grant_honour(ident: String) -> bool:
@@ -699,8 +768,16 @@ func grant_honour(ident: String) -> bool:
 	honours.append(ident)
 	xp += 12
 	_push_result("%s  ·  honour" % Honours.title_of(ident))
+	purse()
 	save_profile()
 	return true
+
+
+## A title is yours once you hold the medal it goes with.
+func _own_titles() -> void:
+	for row in ClubEconomy.TITLES:
+		if str(row["earn"]) != "" and has_honour(str(row["earn"])):
+			wallet = ClubEconomy.add_owned(wallet, "title_%s" % row["id"])
 
 
 func check_tally_honours() -> void:

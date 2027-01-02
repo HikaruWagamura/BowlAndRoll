@@ -621,7 +621,7 @@ function cleanOptions(raw) {
   };
 }
 
-function hostTable(ws, code, name) {
+function hostTable(ws, code, name, options) {
   const key = String(code || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{4,8}$/.test(key)) {
     send(ws, { type: "error", error: "bad_code" });
@@ -635,6 +635,9 @@ function hostTable(ws, code, name) {
   }
   table.touched = now();
   table.host = { ws, name: who };
+  if (options && typeof options === "object") {
+    table.options = cleanOptions(options);
+  }
   push.noteSeat(nameKey(who), key);
   send(ws, { type: "hosted", code: key, name: who });
   if (table.guest) {
@@ -655,6 +658,13 @@ function joinTable(ws, code, name) {
     send(ws, { type: "error", error: "no_table" });
     return;
   }
+  // Two to a table. The same player may sit back down after a dropped line.
+  const seated = table.guest;
+  const back = seated && nameKey(seated.name) === nameKey(who) && playerOf(ws);
+  if (seated && seated.ws !== ws && seated.ws?.readyState === 1 && !back) {
+    send(ws, { type: "error", error: "table_full" });
+    return;
+  }
   table.touched = now();
   table.guest = { ws, name: who };
   noteRecords(table);
@@ -666,7 +676,7 @@ function joinTable(ws, code, name) {
   announceStart(table, key);
 }
 
-function openSearch(ws, name) {
+function openSearch(ws, name, points) {
   const who = cleanName(name) || playerOf(ws)?.name || "Flicker";
   const waiting = openQueue.shift();
   if (waiting?.ws?.readyState === 1) {
@@ -675,7 +685,8 @@ function openSearch(ws, name) {
       host: { ws: waiting.ws, name: waiting.name },
       guest: { ws, name: who },
       touched: now(),
-      options: waiting.options || {},
+      // Older games only know the race to 7, so both have to ask for 5.
+      options: cleanOptions({ ditch: true, points: waiting.race === 5 && Number(points) === 5 ? 5 : 7 }),
     };
     noteRecords(table);
     tables.set(code, table);
@@ -686,7 +697,7 @@ function openSearch(ws, name) {
     announceStart(table, code);
     return;
   }
-  openQueue.push({ ws, name: who, since: now(), options: {} });
+  openQueue.push({ ws, name: who, since: now(), race: Number(points) || 7 });
   send(ws, { type: "searching" });
 }
 
@@ -1182,11 +1193,11 @@ export function createClub(options = {}) {
         }
         send(ws, { type: "match_noted" });
       } else if (type === "host") {
-        hostTable(ws, msg.code, msg.name);
+        hostTable(ws, msg.code, msg.name, msg.options);
       } else if (type === "join") {
         joinTable(ws, msg.code, msg.name);
       } else if (type === "search") {
-        openSearch(ws, msg.name);
+        openSearch(ws, msg.name, msg.points);
       } else if (type === "post_card") {
         postCard(ws, msg.card);
       } else if (type === "board") {

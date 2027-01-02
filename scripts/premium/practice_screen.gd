@@ -2,6 +2,7 @@ extends "res://scripts/premium/screen.gd"
 
 ## Somewhere to get better, with three shots worth calling.
 
+const GoButton := preload("res://scripts/premium/go_button.gd")
 const SHOTS := [
 	["hole", "Hole shot", "Flick one into the 20", 25],
 	["fifteen", "Ring fifteen", "Land a disc in the 15 or better", 15],
@@ -17,7 +18,7 @@ func build() -> void:
 	head("Practice", "Nothing on the line but the shot", menu._show.bind("career"))
 	var c := scroll_area(T + 74.0, B, 794.0)
 	var y := 10.0
-	_way(c, 14, y, "tile_orange", "Range", "Five bowls, gold zones", "tiles/t_range.webp", menu._launch_range)
+	_way(c, 14, y, "tile_orange", "Range", "Five bowls.  %s" % GoButton.short(menu.profile, "range"), "tiles/t_range.webp", menu._launch_range)
 	_way(c, 200, y, "tile_green", "Solo ends", "One bowl to win it", "tiles/t_solo.webp", menu._launch_solo)
 	y += 126.0
 	_way(c, 14, y, "tile_red", "Draw shot", "Place the jack, then bowl", "tiles/t_live.webp", menu._practice.bind("jack"))
@@ -26,7 +27,7 @@ func build() -> void:
 	var guard := strip(c, y, 64, "Peg guard", "Their discs are sitting on the pegs", menu._practice.bind("guard"))
 	guard.visible = true
 	y += 74.0
-	strip(c, y, 64, "Crazy Bowls", "Three holes of crazy golf, with a bowl", menu._launch_crazy)
+	strip(c, y, 64, "Crazy Bowls", "Three holes of crazy golf.  %s" % GoButton.short(menu.profile, "crazy"), menu._launch_crazy)
 	y += 84.0
 	Kit.text(c, "Called shots", 18, y, 240, 30, 21)
 	Kit.text(c, "Play one, make it, keep the points", 18, y + 27.0, 340, 20, 13, Kit.SOFT, "bold")

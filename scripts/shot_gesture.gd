@@ -298,7 +298,8 @@ func _direct_input(event: InputEvent) -> void:
 			return
 		_release_frame = frame
 		_apply_direct(event.position)
-		if direct_power >= 0.07:
+		# The bowl refuses anything softer than this, so the pull must too.
+		if direct_power >= 0.08:
 			phase = "busy"
 			fired.emit(direct_power, 0.0)
 		else:

@@ -1,8 +1,8 @@
 class_name FlickKit
 extends RefCounted
 
-## Player kit. Palettes and skins are unlocked so we can try them on
-## bowls and discs. Paid locks come later.
+## Player kit. What a player may put on is decided by profile.may_wear and
+## profile.may_colour: the plain ones are free, the rest are sold in the shop.
 
 const SHADER := preload("res://shaders/bowl_kit.gdshader")
 const DISC_SHADER := preload("res://shaders/disc_kit.gdshader")
@@ -59,6 +59,32 @@ const SKINS := [
 	{"id": "metal", "name": "METAL", "look": LOOK_GRAPHIC},
 	{"id": "flame", "name": "FLAME", "look": LOOK_GRAPHIC},
 	{"id": "galaxy", "name": "GALAXY", "look": LOOK_GRAPHIC},
+	{"id": "blossom", "name": "CHERRY BLOSSOM", "look": LOOK_GRAPHIC},
+	{"id": "leopard", "name": "LEOPARD", "look": LOOK_GRAPHIC},
+	{"id": "zebra", "name": "ZEBRA", "look": LOOK_GRAPHIC},
+	{"id": "tiger", "name": "TIGER", "look": LOOK_GRAPHIC},
+	{"id": "honeycomb", "name": "HONEYCOMB", "look": LOOK_GRAPHIC},
+	{"id": "watermelon", "name": "WATERMELON", "look": LOOK_GRAPHIC},
+	{"id": "candy", "name": "CANDY SWIRL", "look": LOOK_GRAPHIC},
+	{"id": "harlequin", "name": "HARLEQUIN", "look": LOOK_GRAPHIC},
+	{"id": "koi", "name": "KOI", "look": LOOK_GRAPHIC},
+	{"id": "glass", "name": "STAINED GLASS", "look": LOOK_GRAPHIC},
+	{"id": "circuit", "name": "CIRCUIT", "look": LOOK_GRAPHIC},
+	{"id": "neon", "name": "NEON GRID", "look": LOOK_GRAPHIC},
+	{"id": "deepsea", "name": "DEEP SEA", "look": LOOK_GRAPHIC},
+	{"id": "aurora", "name": "NORTHERN LIGHTS", "look": LOOK_GRAPHIC},
+	{"id": "damascus", "name": "DAMASCUS", "look": LOOK_GRAPHIC},
+	{"id": "filigree", "name": "GOLD FILIGREE", "look": LOOK_GRAPHIC},
+	{"id": "kintsugi", "name": "GOLDEN CRACKS", "look": LOOK_GRAPHIC},
+	{"id": "opal", "name": "OPAL", "look": LOOK_GRAPHIC},
+	{"id": "peacock", "name": "PEACOCK", "look": LOOK_GRAPHIC},
+	{"id": "storm", "name": "LIGHTNING", "look": LOOK_GRAPHIC},
+	{"id": "molten", "name": "MOLTEN", "look": LOOK_GRAPHIC},
+	{"id": "dragon", "name": "DRAGON SCALE", "look": LOOK_GRAPHIC},
+	{"id": "diamond", "name": "DIAMOND", "look": LOOK_GRAPHIC},
+	{"id": "phoenix", "name": "PHOENIX", "look": LOOK_GRAPHIC},
+	{"id": "solar", "name": "SOLAR FLARE", "look": LOOK_GRAPHIC},
+	{"id": "starfall", "name": "SHOOTING STARS", "look": LOOK_GRAPHIC},
 	{"id": "photo_left", "name": "LEFT FACE", "look": LOOK_PHOTO_LEFT},
 	{"id": "photo_right", "name": "RIGHT FACE", "look": LOOK_PHOTO_RIGHT},
 	{"id": "photo_both", "name": "BOTH FACES", "look": LOOK_PHOTO_SPLIT},
@@ -78,7 +104,42 @@ const WRAPS := {
 	"carbon": "res://assets/wraps/carbon.png",
 	"marble": "res://assets/wraps/marble.png",
 	"metal": "res://assets/wraps/metal.png",
+	"blossom": "res://assets/wraps/fancy/blossom.webp",
+	"leopard": "res://assets/wraps/fancy/leopard.webp",
+	"zebra": "res://assets/wraps/fancy/zebra.webp",
+	"tiger": "res://assets/wraps/fancy/tiger.webp",
+	"honeycomb": "res://assets/wraps/fancy/honeycomb.webp",
+	"watermelon": "res://assets/wraps/fancy/watermelon.webp",
+	"candy": "res://assets/wraps/fancy/candy.webp",
+	"harlequin": "res://assets/wraps/fancy/harlequin.webp",
+	"koi": "res://assets/wraps/fancy/koi.webp",
+	"glass": "res://assets/wraps/fancy/glass.webp",
+	"circuit": "res://assets/wraps/fancy/circuit.webp",
+	"neon": "res://assets/wraps/fancy/neon.webp",
+	"deepsea": "res://assets/wraps/fancy/deepsea.webp",
+	"aurora": "res://assets/wraps/fancy/aurora.webp",
+	"damascus": "res://assets/wraps/fancy/damascus.webp",
+	"filigree": "res://assets/wraps/fancy/filigree.webp",
+	"kintsugi": "res://assets/wraps/fancy/kintsugi.webp",
+	"opal": "res://assets/wraps/fancy/opal.webp",
+	"peacock": "res://assets/wraps/fancy/peacock.webp",
+	"storm": "res://assets/wraps/fancy/storm.webp",
+	"molten": "res://assets/wraps/fancy/molten.webp",
+	"dragon": "res://assets/wraps/fancy/dragon.webp",
+	"diamond": "res://assets/wraps/fancy/diamond.webp",
+	"phoenix": "res://assets/wraps/fancy/phoenix.webp",
+	"solar": "res://assets/wraps/fancy/solar.webp",
+	"starfall": "res://assets/wraps/fancy/starfall.webp",
 }
+
+## The fancy bowls, painted by tools/bowl_art.py. Their pictures go round the
+## bowl like a map round a globe. Bowls only, never discs.
+const FANCY := ["blossom", "leopard", "zebra", "tiger", "honeycomb", "watermelon", "candy", "harlequin", "koi", "glass", "circuit", "neon", "deepsea", "aurora", "damascus", "filigree", "kintsugi", "opal", "peacock", "storm", "molten", "dragon", "diamond", "phoenix", "solar", "starfall"]
+## The ones lit from inside, and how brightly. Each has a NAME_glow picture.
+const GLOW := {"honeycomb": 0.5, "glass": 0.45, "circuit": 1.1, "neon": 0.9, "deepsea": 1.0, "aurora": 0.9, "opal": 0.5, "peacock": 0.7, "storm": 1.3, "molten": 1.5, "dragon": 1.0, "diamond": 0.6, "phoenix": 0.8, "solar": 0.8, "starfall": 1.1}
+## Nobody has to buy these.
+const FREE_SKINS := ["club", "split", "both"]
+const FREE_COLOURS := [0, 1]
 
 static var _graphic_cache := {}
 static var _preview_cache := {}
@@ -100,8 +161,17 @@ static func is_photo_skin(skin_id: String) -> bool:
 	return skin_id in PHOTO_SKINS
 
 
+## The shop's name for a skin. Every painted or photo bowl is the one thing.
+static func sold_as(skin_id: String) -> String:
+	return "bowl_paint" if is_photo_skin(skin_id) else "bowl_%s" % skin_id
+
+
+static func hides_colour(skin_id: String) -> bool:
+	return skin_id == "club" or skin_id == "galaxy" or WRAPS.has(skin_id)
+
+
 static func is_theme_skin(skin_id: String) -> bool:
-	return skin_id in THEME_SKINS
+	return skin_id in THEME_SKINS or skin_id in FANCY
 
 
 static func uses_custom_bowl(kit: Dictionary) -> bool:
@@ -194,6 +264,11 @@ static func _paint_mesh(mi: MeshInstance3D, kit: Dictionary, for_disc: bool) -> 
 	mat.set_shader_parameter("graphic_tex_b", graphic_b if graphic_b != null else graphic)
 	mat.set_shader_parameter("graphic_mix", 1.0)
 	mat.set_shader_parameter("graphic_scale", _wrap_scale(skin_id))
+	if not for_disc and FANCY.has(skin_id):
+		mat.set_shader_parameter("globe", 1.0)
+		if GLOW.has(skin_id):
+			mat.set_shader_parameter("glow_tex", load("res://assets/wraps/fancy/%s_glow.webp" % skin_id))
+			mat.set_shader_parameter("glow", float(GLOW[skin_id]))
 	if not for_disc:
 		mat.set_shader_parameter("roughness_val", _wrap_roughness(skin_id))
 		mat.set_shader_parameter("metallic_val", _wrap_metal(skin_id))
@@ -267,7 +342,9 @@ static func graphic_texture(skin_id: String, color_a: Color, color_b: Color, kit
 			return _graphic_cache[wrap_key]
 		var wrap: Texture2D = load(str(WRAPS[skin_id]))
 		if wrap != null:
-			_graphic_cache[wrap_key] = wrap
+			# The fancy ones are big. The bowls wearing them keep them in memory.
+			if not FANCY.has(skin_id):
+				_graphic_cache[wrap_key] = wrap
 			return wrap
 	var key := "%s_%s_%s" % [skin_id, color_a.to_html(false), color_b.to_html(false)]
 	if _graphic_cache.has(key):
@@ -392,6 +469,10 @@ static func _wrap_roughness(skin_id: String) -> float:
 			return 0.26
 		"marble":
 			return 0.20
+		"damascus", "filigree":
+			return 0.28
+		"glass", "kintsugi", "opal", "diamond", "candy", "harlequin":
+			return 0.16
 		_:
 			return 0.42
 
@@ -402,6 +483,10 @@ static func _wrap_metal(skin_id: String) -> float:
 			return 0.62
 		"metal":
 			return 0.78
+		"damascus":
+			return 0.60
+		"filigree":
+			return 0.35
 		_:
 			return 0.04
 

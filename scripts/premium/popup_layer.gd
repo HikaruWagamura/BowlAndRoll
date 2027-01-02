@@ -65,7 +65,15 @@ func _invite() -> void:
 
 func _ask() -> void:
 	var words: Array = options.get("words", [])
-	var sheet := dim_sheet(64.0 + words.size() * 66.0 + 8.0, str(options.get("title", "Are you sure?")), _shut)
+	var note := str(options.get("note", ""))
+	var picture: Texture2D = options.get("picture", null)
+	var top := 58.0 + (150.0 if picture != null else 0.0) + (52.0 if note != "" else 0.0)
+	var sheet := dim_sheet(top + words.size() * 66.0 + 14.0, str(options.get("title", "Are you sure?")), _shut)
+	if picture != null:
+		Kit.art(sheet, Kit.tex("ui/halo.png"), 85, 8, 220, 220).modulate = Color(0.55, 0.72, 1.0, 0.9)
+		Kit.art(sheet, picture, 122, 50, 146, 146)
+	if note != "":
+		Kit.wrap(Kit.text(sheet, note, 28, top - 58.0, 334, 48, 14, Kit.SOFT, "bold")).vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	for i in words.size():
 		var plate_name := "gold" if i == int(options.get("current", 0)) else "navy"
-		Kit.big_button(sheet, str(words[i]), 24, 58.0 + 66.0 * i, 342, 54, menu._pick_choice.bind(i), plate_name, 18)
+		Kit.big_button(sheet, str(words[i]), 24, top + 66.0 * i, 342, 54, menu._pick_choice.bind(i), plate_name, 18)

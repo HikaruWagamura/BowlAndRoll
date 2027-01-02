@@ -2,6 +2,10 @@ extends Node
 
 ## Worldwide club at bowl-roll-club.fly.dev. Names, invites, codes, and shot relay.
 
+## The rules this phone is hosting with, and the ones the table was set up with.
+var host_options := {}
+var table_options := {}
+
 signal found_peer(hosting: bool, peer_name: String)
 signal search_pulse(code: String)
 signal club_shot(px: float, hx: float, hz: float, ax: float, az: float, power: float, bias: int, hand: float, jack: bool)
@@ -394,11 +398,14 @@ func _flush_pending() -> void:
 
 func _greet() -> void:
 	if mode == "host":
-		_send({"type": "host", "code": code, "name": player_name})
+		var held := {"type": "host", "code": code, "name": player_name}
+		if not host_options.is_empty():
+			held["options"] = host_options
+		_send(held)
 	elif mode == "join":
 		_send({"type": "join", "code": code, "name": player_name})
 	else:
-		_send({"type": "search", "name": player_name})
+		_send({"type": "search", "name": player_name, "points": 5})
 
 
 func _hello_msg() -> Dictionary:
@@ -473,6 +480,9 @@ func _read_packet() -> void:
 		invite_failed.emit(str(msg.get("error", "offline")), str(msg.get("name", "")))
 	elif kind == "error":
 		var err := str(msg.get("error", ""))
+		if err == "table_full" and mode == "join" and searching:
+			invite_failed.emit("full", "")
+			return
 		if err == "no_table" and mode == "join" and searching:
 			return
 		if err == "offline":
@@ -490,6 +500,7 @@ func _on_matched(msg: Dictionary) -> void:
 	peer_wins = int(msg.get("peer_wins", 0))
 	peer_losses = int(msg.get("peer_losses", 0))
 	hosting = role == "host"
+	table_options = _as_dict(msg.get("options", {}))
 	matched = true
 	inbox.clear()
 	gone = ""

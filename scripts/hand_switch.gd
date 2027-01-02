@@ -19,8 +19,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_caption = Label.new()
 	_caption.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_caption.offset_top = -24.0
-	_caption.offset_bottom = -5.0
+	_caption.offset_top = -29.0
+	_caption.offset_bottom = -10.0
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.add_theme_font_override("font", PremiumKit.EXTRA)
 	_caption.add_theme_font_size_override("font_size", 15)
@@ -58,10 +58,10 @@ func wear(photo: Texture2D) -> void:
 
 
 func _draw() -> void:
-	BendMark.plate(self, size - Vector2(0, 3), false, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
+	BendMark.plate(self, size - Vector2(0, 3), false, PremiumKit.box("key"), 20.0 * PremiumKit.S)
 	var side := 1.0 if forehand else -1.0
 	var mid := size.x * 0.5
-	var foot := size.y - 42.0
+	var foot := size.y - 46.0
 	# Out on the hand you chose, then back in to the jack.
 	BendMark.draw(self, Vector2(mid - side * 8.0, foot), Vector2(mid - side * 8.0, 12.0), side * 15.0, 4.6, Color("#FFE08A"), 5.0)
 	if portrait != null:

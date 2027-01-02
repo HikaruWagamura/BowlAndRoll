@@ -39,10 +39,10 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("navy"), 20.0 * PremiumKit.S)
-	BendMark.draw(self, Vector2(46.0, 48.0), Vector2(46.0, 10.0), float(BULGE[index % BULGE.size()]), 3.4, Color("#FFE08A") if selected else Color(0.86, 0.93, 1.0), 3.6)
+	BendMark.plate(self, size - Vector2(0, 3), selected, PremiumKit.box("key"), 20.0 * PremiumKit.S)
+	BendMark.draw(self, Vector2(46.0, 46.0), Vector2(46.0, 10.0), float(BULGE[index % BULGE.size()]), 3.4, Color("#FFE08A") if selected else Color(0.86, 0.93, 1.0), 3.6)
 	if portrait != null:
-		draw_texture_rect(portrait, Rect2(Vector2(1.0, 5.0), Vector2(45.0, 45.0)), false)
+		draw_texture_rect(portrait, Rect2(Vector2(1.0, 2.0), Vector2(44.0, 44.0)), false)
 	var label: String = NAMES[index % NAMES.size()]
 	var wide := PremiumKit.EXTRA.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_string(PremiumKit.EXTRA, Vector2((size.x - wide) * 0.5, size.y - 9.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#FFE08A") if selected else Color.WHITE)
+	draw_string(PremiumKit.EXTRA, Vector2((size.x - wide) * 0.5, size.y - 13.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#FFE08A") if selected else Color.WHITE)

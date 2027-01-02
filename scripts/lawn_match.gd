@@ -19,6 +19,7 @@ const ClubEconomy := preload("res://scripts/economy.gd")
 const SpecialBowls := preload("res://scripts/specials.gd")
 const SpecialFx := preload("res://scripts/premium/special_fx.gd")
 const MatchMoments := preload("res://scripts/premium/match_moments.gd")
+const EndShow := preload("res://scripts/premium/end_show.gd")
 
 var disc
 var ui
@@ -54,6 +55,8 @@ var best_end := 0
 ## Set by main when the result screen will follow the match.
 var result_next := false
 var moments
+var end_show
+var _end_told: Array = []
 var shot_token := 0
 var delivering_jack := true
 var hand_sign := -1.0
@@ -190,6 +193,7 @@ func _ready() -> void:
 	disc = DiscScript.new()
 	disc.name = "PlayerDisc"
 	add_child(disc)
+	disc.stock_wardrobe()
 
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
@@ -224,6 +228,10 @@ func _ready() -> void:
 	moments.name = "Moments"
 	add_child(moments)
 	moments.setup(self)
+	if not distance_play and not solo_play:
+		end_show = EndShow.new()
+		end_show.wear(self)
+		end_show.landed.connect(_on_end_landed)
 	_wire_shot()
 	_lock_portrait_on_device()
 	if _wants_bowltest():
@@ -536,7 +544,10 @@ func _pull_magnet(rest_pos: Vector3) -> void:
 		var slide := minf(SpecialBowls.MAGNET_PULL * (1.0 - dist / SpecialBowls.MAGNET_RADIUS), SpecialBowls.MAGNET_MAX)
 		var next: Vector3 = Vector3(body.global_position.x, 0.0, body.global_position.z) + delta.normalized() * slide
 		var was: Vector3 = body.global_position
+		# A slide towards the jack never costs a bowl its toucher.
+		var kissed: bool = body.is_toucher
 		body.rest_at(Vector3(next.x, 0.0, next.z))
+		body.is_toucher = kissed
 		body.slip_from(was, 0.70, 0.42)
 		body.reset_physics_interpolation()
 
@@ -624,6 +635,8 @@ func _end_live_early() -> void:
 		title = "%s LEFT" % _them_label().to_upper()
 		line = "The win goes to you." if _live_shots >= LIVE_COUNTS_FROM else "Too early to count for either of you."
 	ui.show_live_over(title, line, _score_line())
+	if end_show != null:
+		end_show.notice(title.capitalize(), line)
 
 
 func _wire_shot() -> void:
@@ -944,6 +957,8 @@ func _begin_end() -> void:
 	_return_token += 1
 	shot_token += 1
 	moments.clear()
+	if end_show != null:
+		end_show.clear()
 	_end_counted = false
 	_live_ready = false
 	_live_late = 0.0
@@ -1137,7 +1152,7 @@ func _match_label() -> String:
 func _is_match_over() -> bool:
 	if live_play:
 		if live_ends > 0:
-			return end_number >= live_ends
+			return end_number >= live_ends and you_points != them_points
 		var live_lead := maxi(you_points, them_points)
 		return live_lead >= maxi(live_points, 1) and you_points != them_points
 	var fmt: Dictionary = MATCHES[match_index]
@@ -1146,7 +1161,8 @@ func _is_match_over() -> bool:
 	if points_target > 0:
 		var lead := maxi(you_points, them_points)
 		return lead >= points_target and you_points != them_points
-	return end_number >= ends_target
+	# Level after the last end: play one more, and keep going until someone leads.
+	return end_number >= ends_target and you_points != them_points
 
 
 func _clear_settled() -> void:
@@ -1260,7 +1276,7 @@ func _enter_overview() -> void:
 	var at := Vector3(0.0, 0.0, rink.tee_z())
 	if jack != null and jack.visible:
 		at = jack.global_position
-	rink.enter_overview(at)
+	rink.enter_overview(at, _head_width(at))
 	ui.show_overview_mode(true)
 	if ui.summary == null or not ui.summary.visible:
 		_paint_closest()
@@ -1270,7 +1286,28 @@ func _enter_overview() -> void:
 		gesture.busy()
 	if ui.summary == null or not ui.summary.visible:
 		ui.status_label.text = "OVERVIEW  •  DRAG TO LOOK AROUND"
-		ui.score_label.text = "CLOSEST BOWL IS RINGED IN GOLD"
+		ui.score_label.text = "HOW FAR THE NEAREST BOWLS ARE"
+		_show_distances()
+
+
+func _show_distances() -> void:
+	if end_show == null or jack == null or not jack.visible:
+		return
+	var rows: Array = []
+	for body in settled:
+		if is_instance_valid(body) and _bowl_is_live(body):
+			rows.append([body, _distance(body.global_position, jack.global_position), int(body.side) == _you_side()])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+	end_show.distances(rows.slice(0, 4))
+
+
+## How much green the overhead view has to take in.
+func _head_width(at: Vector3) -> float:
+	var out := 2.4
+	for body in settled:
+		if is_instance_valid(body) and _bowl_is_live(body):
+			out = maxf(out, minf(maxf(absf(body.global_position.x - at.x), absf(body.global_position.z - at.z) * 0.55), 5.0))
+	return out * 2.0 + 0.8
 
 
 func _leave_overview() -> void:
@@ -1278,6 +1315,8 @@ func _leave_overview() -> void:
 		_open_end_reveal()
 		return
 	rink.exit_overview()
+	if end_show != null:
+		end_show.hide_distances()
 	ui.show_overview_mode(false)
 	_clear_closest()
 	if not disc.shot_in_progress and not match_complete:
@@ -1760,7 +1799,7 @@ func _paint_closest() -> void:
 			best_d = dist
 			best = body
 	if best != null and best.has_method("set_scoring"):
-		best.set_scoring(true)
+		best.set_scoring(true, EndShow.YOURS if int(best.side) == _you_side() else EndShow.THEIRS)
 	if best == null:
 		rink.lead_with(0)
 	else:
@@ -2012,7 +2051,8 @@ func _finish_shot(token: int) -> void:
 			await get_tree().create_timer(1.2).timeout
 			if token != shot_token or not is_inside_tree():
 				return
-		_call_score_voice(shots, holder)
+		if end_show == null:
+			_call_score_voice(shots, holder)
 
 
 func _finish_jack(rest_pos: Vector3) -> void:
@@ -2297,13 +2337,19 @@ func _green_ident(body) -> String:
 func _after_summary(count: Dictionary) -> void:
 	_end_counted = true
 	var caption := "Next end"
+	if not match_complete and _ends_target() > 0 and end_number >= _ends_target():
+		caption = "Play one more end"
+		ui.next_button.text = "One more end"
 	if match_complete:
 		caption = "See the result" if result_next else "New match"
 		if result_next:
-			ui.next_button.text = "SEE RESULT"
+			ui.next_button.text = "See the result"
 			ui.reset_button.visible = false
+	if end_show == null:
+		return
 	if not MatchMoments.too_close(count) or rink == null or not jack.visible:
 		moments.clear()
+		_play_end(count)
 		return
 	var mine := _your_points()
 	var theirs := _their_points()
@@ -2319,7 +2365,54 @@ func _after_summary(count: Dictionary) -> void:
 	ui.reset_button.visible = false
 	var near: Array = count["nearest"]
 	rink.enter_measure(jack.global_position, maxf(float(near[0]), float(near[1])))
-	moments.measure(count, _you_side(), _them_label(), after, caption, _on_next_level_requested)
+	end_show.hold(_before_end(count))
+	moments.measure(count, _you_side(), _them_label(), after, "Carry on", _after_tape.bind(count))
+
+
+## The tape has settled it. Now count the end.
+func _after_tape(count: Dictionary) -> void:
+	feel.tap()
+	moments.clear()
+	ui.summary.visible = true
+	ui.next_button.visible = true
+	_open_end_reveal()
+	_play_end(count)
+
+
+## The score, yours first, as it was before this end was added.
+func _before_end(count: Dictionary) -> Vector2i:
+	var was := Vector2i(_your_points(), _their_points())
+	var shots := int(count["shots"])
+	if int(count["side"]) == _you_side():
+		was.x -= shots
+	elif int(count["side"]) >= 0:
+		was.y -= shots
+	return was
+
+
+func _play_end(count: Dictionary) -> void:
+	var counting: Array = []
+	for body in settled:
+		if body.scoring:
+			counting.append(body)
+	var spot: Vector3 = jack.global_position
+	counting.sort_custom(func(a, b) -> bool: return _distance(a.global_position, spot) < _distance(b.global_position, spot))
+	var holder := int(count["side"])
+	_end_told = [int(count["shots"]), holder]
+	end_show.play({
+		"end": end_number, "ends": _ends_target(), "target": _points_needed(),
+		"shots": mini(int(count["shots"]), counting.size()),
+		"side": -1 if int(count["shots"]) <= 0 else (0 if holder == _you_side() else 1),
+		"bowls": counting, "closest": float(count["closest"]),
+		"before": _before_end(count), "after": Vector2i(_your_points(), _their_points()),
+		"over": match_complete, "won": _live_you_won(),
+	})
+
+
+func _on_end_landed() -> void:
+	if _end_told.size() == 2:
+		_call_score_voice(_end_told[0], _end_told[1])
+		_end_told = []
 
 
 func _paint_scoreboard() -> void:
@@ -2508,7 +2601,8 @@ func _apply_live_skip() -> void:
 	_note_end_honours(shots, holder, false)
 	if feel != null:
 		feel.settled(0.2 if shots > 0 else 9.0)
-	_call_score_voice(shots, holder)
+	if end_show == null:
+		_call_score_voice(shots, holder)
 	var holder_name := "TIED" if shots <= 0 else _side_name(holder)
 	ui.show_end_summary(end_number, holder_name, shots, float(count.get("closest", -1.0)), _score_line(), match_complete)
 	_open_end_reveal()
@@ -4747,6 +4841,12 @@ func _bowltest() -> void:
 	match_index = 0
 	end_number = 1
 	var one_end: bool = _is_match_over()
+	you_points = 2
+	them_points = 2
+	one_end = one_end and not _is_match_over()
+	end_number = 2
+	you_points = 3
+	one_end = one_end and _is_match_over()
 	you_points = saved_you
 	them_points = saved_them
 	end_number = saved_end

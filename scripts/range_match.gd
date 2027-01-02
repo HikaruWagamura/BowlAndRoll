@@ -67,7 +67,7 @@ func _ready() -> void:
 	add_child(fx)
 	hud = HudScript.new()
 	hud.wear(ui)
-	hud.again.connect(_on_next)
+	hud.again.connect(_on_again)
 	hud.home.connect(func() -> void: ui.leave_requested.emit())
 	disc.shot_started.connect(_on_shot_started)
 	disc.shot_stopped.connect(_on_shot_stopped)
@@ -473,8 +473,21 @@ func _bowl_name() -> String:
 	return str(BowlScript.bowl_type(bias_index)["name"])
 
 
+## Starting again throws this round away, so it takes another go.
 func _on_reset() -> void:
-	_on_next()
+	if bowls_used == 0 and not round_done:
+		return
+	var profile = _profile()
+	if profile != null and profile.go_price("range") > 0:
+		ui.status_label.text = "No free goes left. Finish this round first."
+		return
+	_on_again()
+
+
+func _on_again() -> void:
+	var profile = _profile()
+	if profile == null or profile.take_go("range"):
+		_on_next()
 
 
 func _on_next() -> void:

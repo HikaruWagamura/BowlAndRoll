@@ -118,7 +118,7 @@ test("prizes need company, go to the winners once, and wait to be claimed", () =
   assert.equal(prizePlaces(20), 5);
   assert.equal(rollLeague(names, NEXT), true);
   assert.equal(rollLeague(names, NEXT), false);
-  assert.deepEqual(names.get("ada").prize, { week: "2026-12-28", place: 1, gold: 100 });
+  assert.deepEqual(names.get("ada").prize, { week: "2026-12-28", place: 1, gold: 50 });
   assert.equal(names.get("bea").prize, undefined);
   assert.equal(names.get("ada").week_gain, 0);
   assert.equal(names.get("ada").rating, 1016);
@@ -255,4 +255,76 @@ test("a new name keeps the rating", async () => {
     assert.equal(hello.standing.rating, 1016);
     assert.equal(hello.standing.week_place, 1);
   });
+});
+
+test("a friend table keeps the host's rules and seats only two", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bowl-seat-"));
+  const club = createClub({ otaDir: dir });
+  const port = await listen(club);
+  const socks = [];
+  try {
+    for (const name of ["Ada", "Bram", "Cleo"]) {
+      const sock = openSocket(port);
+      socks.push(sock);
+      await sock.ready;
+      sock.send({ type: "hello", name, device: `dev-${name}` });
+      await sock.next("hello_ok");
+    }
+    const [ada, bram, cleo] = socks;
+    ada.send({ type: "host", code: "RINK7", name: "Ada", options: { ends: 4, points: 0, race: 1, ditch: false } });
+    await ada.next("hosted");
+    bram.send({ type: "join", code: "RINK7", name: "Bram" });
+    const seated = await bram.next("matched");
+    assert.equal(seated.options.ends, 4);
+    assert.equal(seated.options.ditch, false);
+    assert.equal((await ada.next("matched")).peer, "Bram");
+
+    cleo.send({ type: "join", code: "RINK7", name: "Cleo" });
+    assert.equal((await cleo.next("error")).error, "table_full");
+    ada.send({ type: "relay", payload: { kind: "skip" } });
+    assert.equal((await bram.next("relay")).payload.kind, "skip");
+
+    bram.send({ type: "leave" });
+    await ada.next("peer_left");
+    cleo.send({ type: "join", code: "RINK7", name: "Cleo" });
+    assert.equal((await cleo.next("matched")).options.ends, 4);
+  } finally {
+    for (const sock of socks) {
+      sock.ws.close();
+    }
+    await stop(club);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a ranked match is first to 5 once both phones know it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bowl-race-"));
+  const club = createClub({ otaDir: dir });
+  const port = await listen(club);
+  const socks = [];
+  try {
+    for (const name of ["Dot", "Eve", "Fay", "Gus"]) {
+      const sock = openSocket(port);
+      socks.push(sock);
+      await sock.ready;
+      sock.send({ type: "hello", name, device: `dev-${name}` });
+      await sock.next("hello_ok");
+    }
+    const [dot, eve, fay, gus] = socks;
+    dot.send({ type: "search", name: "Dot", points: 5 });
+    await dot.next("searching");
+    eve.send({ type: "search", name: "Eve", points: 5 });
+    assert.equal((await eve.next("matched")).options.points, 5);
+    assert.equal((await dot.next("matched")).options.points, 5);
+    fay.send({ type: "search", name: "Fay" });
+    await fay.next("searching");
+    gus.send({ type: "search", name: "Gus", points: 5 });
+    assert.equal((await gus.next("matched")).options.points, 7);
+  } finally {
+    for (const sock of socks) {
+      sock.ws.close();
+    }
+    await stop(club);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
