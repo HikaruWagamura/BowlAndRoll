@@ -73,24 +73,24 @@ func _draw() -> void:
 		var wide := w - 12.0
 		var tip := heat(ratio)
 		_pill(Rect2(left, h - 6.0 - tall, wide, tall), Color(tip, 0.0), Color.TRANSPARENT, 0, Color(tip, 0.34), 9)
-		# Round at both ends, cut from one strip so the colour never bands.
+		# Round at both ends, laid in rows so every colour shows.
 		var r := minf(wide * 0.5, tall * 0.5)
-		var shape := PackedVector2Array()
-		var paint := PackedColorArray()
 		var foot := h - 6.0
-		var rows := 40
-		for side in 2:
-			for k in rows + 1:
-				var t := float(k) / rows if side == 0 else 1.0 - float(k) / rows
-				var y := foot - tall * t
-				var end := minf(y - (foot - tall), foot - y)
-				var half := wide * 0.5
-				if end < r:
-					half = wide * 0.5 - r + sqrt(maxf(r * r - (r - end) * (r - end), 0.0))
-				shape.append(Vector2(w * 0.5 + (-half if side == 0 else half), y))
-				paint.append(heat(ratio * t))
-		if tall > 3.0:
-			draw_polygon(shape, paint)
+		var rows := 36
+		var was := Vector2.ZERO
+		for k in rows + 1:
+			var t := float(k) / rows
+			var y := foot - tall * t
+			var end := minf(y - (foot - tall), foot - y)
+			var half := wide * 0.5
+			if end < r:
+				half = wide * 0.5 - r + sqrt(maxf(r * r - (r - end) * (r - end), 0.0))
+			half = maxf(half, 0.4)
+			if k > 0:
+				var low := heat(ratio * (t - 1.0 / rows))
+				var top := heat(ratio * t)
+				draw_primitive(PackedVector2Array([Vector2(w * 0.5 - was.x, was.y), Vector2(w * 0.5 + was.x, was.y), Vector2(w * 0.5 + half, y), Vector2(w * 0.5 - half, y)]), PackedColorArray([low, low, top, top]), PackedVector2Array())
+			was = Vector2(half, y)
 		if tall > 14.0:
 			draw_line(Vector2(left + wide * 0.28, foot - tall + 7.0), Vector2(left + wide * 0.28, foot - 7.0), Color(1, 1, 1, 0.34), wide * 0.16, true)
 		draw_circle(Vector2(w * 0.5, foot - tall + r * 0.9), wide * 0.34, Color(1, 1, 1, 0.85), true, -1.0, true)

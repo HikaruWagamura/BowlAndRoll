@@ -170,6 +170,11 @@ func release(power_ratio: float) -> void:
 	_vibrate(int(round(lerpf(12.0, 24.0, power_ratio))))
 
 
+func ready_special(kind: String) -> void:
+	if not _streams.has("special_" + kind):
+		_streams["special_" + kind] = load(SPECIAL % kind)
+
+
 func special(kind: String, db: float = 0.0, pitch: float = 0.0) -> void:
 	unlock()
 	if not _streams.has("special_" + kind):

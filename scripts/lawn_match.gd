@@ -193,6 +193,7 @@ func _ready() -> void:
 	disc = DiscScript.new()
 	disc.name = "PlayerDisc"
 	add_child(disc)
+	disc.stock_wardrobe()
 
 	disc.aim_changed.connect(_on_disc_aim_changed)
 	disc.bias_changed.connect(_on_disc_bias_changed)
@@ -1285,7 +1286,19 @@ func _enter_overview() -> void:
 		gesture.busy()
 	if ui.summary == null or not ui.summary.visible:
 		ui.status_label.text = "OVERVIEW  •  DRAG TO LOOK AROUND"
-		ui.score_label.text = "CLOSEST BOWL IS RINGED IN GOLD"
+		ui.score_label.text = "HOW FAR THE NEAREST BOWLS ARE"
+		_show_distances()
+
+
+func _show_distances() -> void:
+	if end_show == null or jack == null or not jack.visible:
+		return
+	var rows: Array = []
+	for body in settled:
+		if is_instance_valid(body) and _bowl_is_live(body):
+			rows.append([body, _distance(body.global_position, jack.global_position), int(body.side) == _you_side()])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+	end_show.distances(rows.slice(0, 4))
 
 
 ## How much green the overhead view has to take in.
@@ -1302,6 +1315,8 @@ func _leave_overview() -> void:
 		_open_end_reveal()
 		return
 	rink.exit_overview()
+	if end_show != null:
+		end_show.hide_distances()
 	ui.show_overview_mode(false)
 	_clear_closest()
 	if not disc.shot_in_progress and not match_complete:

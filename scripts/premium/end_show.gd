@@ -33,6 +33,16 @@ func wear(owner_lawn) -> void:
 	ui.next_button.z_index = 28
 	# The old card only keeps the words now.
 	ui.summary.modulate.a = 0.0
+	# Have it all in hand before the first end, so nothing loads mid-show.
+	for art in ["rays", "wave", "laurel", "stud_on", "stud_off"]:
+		Kit.tex("ui/%s.webp" % art)
+	for plate in ["hero", "hero_steel", "key", "key_on"]:
+		Kit.box(plate)
+	if lawn.feel != null:
+		for sound in ["end_count", "end_yours", "end_theirs", "end_stud", "match_won", "match_lost"]:
+			lawn.feel.ready_special(sound)
+	for side in 2:
+		skin.photo_of(side, 0)
 	skin._camera().taken.connect(func(_key: String) -> void: _hang())
 
 
@@ -104,11 +114,13 @@ func _pop(node: Control, from: float, secs: float, late: float = 0.0) -> Tween:
 	return run
 
 
-func _glow(parent: Node, art: String, mid: Vector2, side: float, tint: Color) -> TextureRect:
+## On the dark it adds light. Over the green it is laid on, or gold goes lemon.
+func _glow(parent: Node, art: String, mid: Vector2, side: float, tint: Color, add_light: bool = false) -> TextureRect:
 	var node := Kit.art(parent, Kit.tex("ui/%s.webp" % art), mid.x - side * 0.5, mid.y - side * 0.5, side, side, "fill")
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	node.material = add
+	if add_light:
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		node.material = add
 	node.modulate = tint
 	node.pivot_offset = node.size * 0.5
 	return node
@@ -239,6 +251,29 @@ func _tag(body, number: int, mine: bool) -> void:
 	_pop(tag, 2.2, 0.34)
 
 
+## From overhead: how far each of the nearest bowls is from the jack.
+func distances(bodies: Array) -> void:
+	hide_distances()
+	for row in bodies:
+		var mine: bool = row[2]
+		var tag := Kit.area(self, 0, 0, 62, 28)
+		tag.add_to_group("head_tags")
+		Kit.plate(tag, "key_on" if mine else "key", 0, 0, 62, 28)
+		Kit.text(tag, "%.2f m" % float(row[1]), 0, -2, 62, 28, 13.5, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+		_tags.append([tag, row[0], false])
+		_pop(tag, 0.5, 0.3)
+	_process(0.0)
+
+
+func hide_distances() -> void:
+	if playing:
+		return
+	for row in _tags:
+		if is_instance_valid(row[0]):
+			row[0].queue_free()
+	_tags.clear()
+
+
 ## The numbers over the bowls run together into the title.
 func _gather(mid: Vector2) -> void:
 	for row in _tags:
@@ -339,7 +374,7 @@ func _tally(what: Dictionary, token: int) -> void:
 	Kit.text(card, lawn._you_label(), 74, 36, 76, 24, 15, Kit.WHITE, "black")
 	Kit.text(card, lawn._them_label(), 212, 36, 76, 24, 15, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_RIGHT)
 	Kit.foil(Kit.text(card, "%d" % after.x, 104, 32, 66, 60, 46, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_RIGHT))
-	Kit.text(card, "\u2013", 171, 30, 20, 60, 28, Color("#8FA6E4"), "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(card, "\u2013", 171, 33, 20, 60, 28, Color("#8FA6E4"), "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(Kit.text(card, "%d" % after.y, 192, 32, 66, 60, 46), "steel")
 	var near := float(what["closest"])
 	var far := "Closest bowl %.2f m, drag to look around" % near if near >= 0.0 else "No bowl on the green"
@@ -395,7 +430,7 @@ func _raise_button() -> void:
 func _finish(what: Dictionary, token: int) -> void:
 	var won := bool(what["won"])
 	var after: Vector2i = what["after"]
-	var veil := Kit.fade(self, 0, 0, _wide(), _tall(), Color(0.015, 0.035, 0.13, 0.93), Color(0.02, 0.05, 0.17, 0.90))
+	var veil := Kit.fade(self, 0, 0, _wide(), _tall(), Color(0.012, 0.03, 0.12, 0.985), Color(0.02, 0.05, 0.17, 0.93))
 	veil.modulate.a = 0.0
 	veil.create_tween().tween_property(veil, "modulate:a", 1.0, 0.45)
 	if won and lawn.rink != null:
@@ -411,7 +446,7 @@ func _finish(what: Dictionary, token: int) -> void:
 	var ring := clampf(low - 400.0, 230.0, 330.0)
 	var mid := Vector2(195.0, clampf((low - 236.0) * 0.5 + 20.0, ring * 0.5 + 26.0, 320.0))
 	var tint := YOURS if won else Color("#7E9BE6")
-	_rays = _glow(page, "rays", mid, 760 if won else 560, Color(tint, 0.70 if won else 0.26))
+	_rays = _glow(page, "rays", mid, 760 if won else 560, Color(tint, 0.70 if won else 0.26), true)
 	_rays.scale = Vector2(0.15, 0.15)
 	_rays.create_tween().tween_property(_rays, "scale", Vector2.ONE, 0.9).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	_wave(page, mid, 720, Color(tint, 0.95 if won else 0.4), 0.8)
@@ -441,7 +476,7 @@ func _finish(what: Dictionary, token: int) -> void:
 	Kit.text(card, lawn._you_label(), 4, 70, 72, 20, 13, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.text(card, lawn._them_label(), 268, 70, 72, 20, 13, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var left := Kit.text(card, "0", 72, 8, 82, 78, 62, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_RIGHT)
-	Kit.text(card, "\u2013", 158, 4, 26, 78, 34, Color("#8FA6E4"), "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(card, "\u2013", 158, 8, 26, 78, 34, Color("#8FA6E4"), "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var right := Kit.text(card, "0", 188, 8, 82, 78, 62)
 	Kit.foil(left, "gold" if won else "steel")
 	Kit.foil(right, "steel" if won else "gold")
@@ -509,14 +544,11 @@ func _spray(parent: Node, mid: Vector2, count: int, speed: float, secs: float) -
 	var fit := 30.0 / maxf(made.texture.get_width(), 1.0)
 	made.scale_amount_min = fit * 0.5
 	made.scale_amount_max = fit * 1.5
-	made.color = Color("#FFD36A")
+	made.color = Color("#FFDD84")
 	var fade := Gradient.new()
 	fade.set_color(0, Color.WHITE)
-	fade.set_color(1, Color(1, 0.6, 0.2, 0.0))
+	fade.set_color(1, Color(1, 0.75, 0.4, 0.0))
 	made.color_ramp = fade
-	var add := CanvasItemMaterial.new()
-	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	made.material = add
 	parent.add_child(made)
 	made.emitting = true
 

@@ -985,7 +985,7 @@ func _process(delta: float) -> void:
 		goal_look = stand[1]
 		goal_fov = 42.0
 		# An easy walk back from the head, then firm once you are there.
-		response = 4.6
+		response = 3.0
 	goal_pos.y = maxf(goal_pos.y, 0.42)
 	goal_look.y = maxf(goal_look.y, 0.12)
 	var x_limit := HALF_WIDTH * 0.92 if LENGTH > 200.0 else HALF_WIDTH - 0.35
