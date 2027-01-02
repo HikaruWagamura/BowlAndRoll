@@ -34,4 +34,4 @@ jobs:
         shell: bash
         run: |
           apt-get install -y -qq imagemagick >/dev/null
-          cd /tmp/crazy && for f in *.jpg; do convert "$f" -resize 400x -quality 80 s.jpg; echo; echo "PIC $f $(base64 -w0 s.jpg)"; done
+          cd /tmp/crazy && for f in *.jpg; do convert "$f" -resize 400x -quality 76 /tmp/s.jpg; echo; printf "PIC %s " "$f"; base64 -w0 /tmp/s.jpg; echo; done
