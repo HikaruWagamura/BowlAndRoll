@@ -99,7 +99,7 @@ func _floors(p) -> void:
 		var id := str(row["id"])
 		_say("%s is in the shop" % id, int(Money.product_of("surface_%s" % id).get("gold", 0)), int(row["gold"]))
 		_say("%s picture loads" % id, int(load("res://assets/premium/surfaces/%s.webp" % id) is Texture2D), 1)
-		_say("%s shop photo loads" % id, int(load("res://assets/premium/surfaces/shop/%s.webp" % id) is Texture2D), 1)
+		_say("%s shop photo loads" % id, int(load("res://assets/premium/ground/surface_%s.webp" % id) is Texture2D), 1)
 	_say("buying molten works", int(p.buy_product("surface_molten") == ""), 1)
 	_say("gold after molten", p.gold(), 1400)
 	_say("molten is down", int(Money.surface_of(p.purse())["id"] == "molten"), 1)
@@ -125,6 +125,22 @@ func _indoors() -> void:
 		_say("%s with a floor is quick" % row["id"], int(Money.pace_of({"arena": row["id"], "surface": "ice"}) >= 1.06), 1)
 		for part in ["bay", "end"]:
 			_say("%s %s is painted" % [row["id"], part], int(load("res://assets/premium/halls/%s_%s.webp" % [row["id"], part]) is Texture2D), 1)
+
+
+## Everything with a photograph in the shop has one.
+func _photos() -> void:
+	for product in Money.products():
+		var kind := str(product["kind"])
+		var path := ""
+		if kind in ["surface", "carpet", "grass"]:
+			path = "ground/%s_%s" % [kind, product["payload"]]
+		elif kind == "arena":
+			path = "rinks/%s" % product["payload"]
+		elif kind == "light":
+			path = "rinks/light_%s" % product["payload"]
+		if path != "" and not ResourceLoader.exists("res://assets/premium/%s.webp" % path):
+			_say("%s has a photo" % product["id"], 0, 1)
+	_say("the shop is photographed", 1, 1)
 
 
 func _go() -> void:
@@ -154,5 +170,6 @@ func _go() -> void:
 	_goes()
 	_looks()
 	_indoors()
+	_photos()
 	print("PAY bad=%d" % bad)
 	quit(1 if bad > 0 else 0)

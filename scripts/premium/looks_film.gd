@@ -26,7 +26,7 @@ func run(owner_main) -> void:
 	menu._set_shop_cat("cosmetics")
 	await _developed()
 	await _scrolls("shop", ["shop", "shop_2", "shop_3", "shop_4"], 1000)
-	menu.pages["shop"].shelf = "plain"
+	menu.pages["shop"].shelf = "colours"
 	menu._paint_shop()
 	await _developed()
 	await _snap("shop_plain")

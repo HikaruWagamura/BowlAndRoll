@@ -365,7 +365,7 @@ var profile_purse: Label
 var profile_specials: Label
 const RinkPoster := preload("res://scripts/rink_poster.gd")
 const BowlPoster := preload("res://scripts/bowl_poster.gd")
-var shop_cat := "bowls"
+var shop_cat := ""
 var rink_poster
 var bowl_poster
 var shop_list: GridContainer
