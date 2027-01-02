@@ -164,6 +164,27 @@ func _stills() -> void:
 			lawn._enter_overview()
 			await get_tree().create_timer(1.8).timeout
 			await _snap("o_indoor")
+	menu.profile.wallet["surface"] = "persian"
+	main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": "royal_in", "weather_mode": "rain"})
+	await _settle(8)
+	_set_head(main.current, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
+	main.current._begin_ready()
+	await get_tree().create_timer(1.0).timeout
+	print("FILM say rain %.2f pace %.2f" % [main.current.weather.rain, main.current._home_pace()])
+	await _snap("k_persian")
+	main._leave()
+	await get_tree().create_timer(1.0).timeout
+	menu._show("shop")
+	menu._set_shop_cat("rinks")
+	menu.premium["shop"].inside = true
+	menu._paint_shop()
+	await get_tree().create_timer(3.0).timeout
+	await _snap("s_halls")
+	menu._set_shop_cat("cosmetics")
+	menu.premium["shop"].shelf = "carpet"
+	menu._paint_shop()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("s_carpet")
 	await _size(720, 1560)
 	var poster = load("res://scripts/rink_poster.gd").new()
 	get_tree().root.add_child(poster)
