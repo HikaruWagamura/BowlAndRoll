@@ -139,60 +139,31 @@ const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector
 
 
 func _stills() -> void:
-	var wear := {"indoor": "carpet_blue", "royal_in": "carpet_navy", "gym": "carpet_green", "expo": "carpet_red", "night_in": "carpet_charcoal", "glass": "carpet_teal", "deco": "carpet_gold"}
-	for place in wear:
+	var todo: Array = []
+	for row in load("res://scripts/economy.gd").ARENAS:
+		if not row["indoor"]:
+			todo.append([row["id"], "day"])
+	for time in ["overcast", "sunset", "evening", "night", "flood"]:
+		todo.append(["harbour", time])
+		todo.append(["club", time])
+	for one in todo:
 		menu.profile.wallet["surface"] = ""
-		menu.profile.wallet["carpet"] = wear[place]
-		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": place, "weather_mode": "rain"})
+		menu.profile.wallet["light"] = one[1]
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": one[0], "weather_mode": "off"})
 		await _settle(8)
 		var lawn = main.current
 		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(0.25, 0, -0.5)], [1, Vector3(-0.9, 0, -0.3)]])
 		lawn._begin_ready()
-		await get_tree().create_timer(1.0).timeout
-		await _snap("h_%s" % place)
-		lawn.rink.pose_lock = true
-		lawn.ui.visible = false
-		var lens: Camera3D = lawn.rink.view_camera()
-		lens.look_at_from_position(Vector3(0.6, 1.1, -36.0), Vector3(0, 1.9, -60.0), Vector3.UP)
-		await _settle(3)
-		await _snap("i_%s" % place)
-		lens.look_at_from_position(Vector3(4.5, 1.8, -20.0), Vector3(-9.0, 2.6, -42.0), Vector3.UP)
-		await _settle(3)
-		await _snap("j_%s" % place)
-		if place == "indoor":
-			lawn.rink.pose_lock = false
-			lawn._enter_overview()
-			await get_tree().create_timer(1.8).timeout
-			await _snap("o_indoor")
-	menu.profile.wallet["surface"] = "persian"
-	main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": "royal_in", "weather_mode": "rain"})
-	await _settle(8)
-	_set_head(main.current, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
-	main.current._begin_ready()
-	await get_tree().create_timer(1.0).timeout
-	print("FILM say weather %s indoor %s pace %.2f" % [str(main.current.weather), main.current.rink.arena_indoor, main.current._home_pace()])
-	await _snap("k_persian")
-	main._leave()
-	await get_tree().create_timer(1.0).timeout
-	menu._show("shop")
-	menu._set_shop_cat("rinks")
-	menu.premium["shop"].inside = true
-	menu._paint_shop()
-	await get_tree().create_timer(3.0).timeout
-	await _snap("s_halls")
-	menu._set_shop_cat("cosmetics")
-	menu.premium["shop"].shelf = "carpet"
-	menu._paint_shop()
-	await get_tree().create_timer(1.0).timeout
-	await _snap("s_carpet")
-	await _size(720, 1560)
+		await get_tree().create_timer(0.9).timeout
+		await _snap("r_%s_%s" % one)
 	var poster = load("res://scripts/rink_poster.gd").new()
 	get_tree().root.add_child(poster)
 	await _settle(2)
-	for place in wear:
-		await poster._shoot(place)
-		if poster.frames.has(place):
-			poster.frames[place].get_image().save_jpg("/tmp/film/p_%s.jpg" % place, 0.95)
+	for one in todo:
+		poster.time = one[1]
+		await poster._shoot(one[0])
+		if poster.frames.has(one[0]):
+			poster.frames[one[0]].get_image().save_jpg("/tmp/film/p_%s_%s.jpg" % one, 0.95)
 
 
 ## Everything the bowl rolls through on the way, and where it stops.
