@@ -139,6 +139,26 @@ const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector
 
 
 func _stills() -> void:
+	menu.profile.wallet["gold"] = 1500
+	menu.profile.buy_product("surface_casino")
+	menu._show("shop")
+	await get_tree().create_timer(1.0).timeout
+	menu._set_shop_cat("cosmetics")
+	menu.premium["shop"].shelf = "floors"
+	menu._paint_shop()
+	await get_tree().create_timer(2.0).timeout
+	await _snap("shop_floors")
+	menu.premium["shop"].shelf = "greens"
+	menu._paint_shop()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("shop_greens")
+	menu._set_shop_cat("rinks")
+	await get_tree().create_timer(4.0).timeout
+	await _snap("shop_rinks")
+	main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": "club", "weather_mode": "off"})
+	await _settle(8)
+	await get_tree().create_timer(1.0).timeout
+	await _snap("bought_casino_outdoors")
 	var list = load("res://scripts/premium/surfaces.gd")
 	var n := 0
 	for row in list.ROWS:
