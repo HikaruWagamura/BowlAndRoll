@@ -138,35 +138,76 @@ const TWO := [[0, Vector3(0.9, 0, 0.7)], [0, Vector3(-1.0, 0, 0.9)], [1, Vector3
 const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector3(-0.9, 0, -0.3)], [1, Vector3(0.8, 0, 1.0)], [0, Vector3(-0.9, 0, 3.0)]]
 
 
+func _look(ident: String) -> void:
+	var shop = menu.premium["shop"]
+	shop.seen = menu.ClubEconomy.product_of(ident)
+	shop.rebuild()
+	await get_tree().create_timer(1.2).timeout
+
+
 func _stills() -> void:
-	var E = load("res://scripts/economy.gd")
-	var todo: Array = []
-	for row in load("res://scripts/premium/surfaces.gd").ROWS:
-		var out: bool = str(row["id"]) in ["royal_check", "diamond_cut", "mown_tartan", "daisy_meadow", "blossom", "frosted"]
-		todo.append(["surface", row["id"], "garden" if out else {"neon": "night_in", "arcade": "night_in", "galaxy": "expo", "supernova": "expo", "molten": "expo", "ocean": "glass", "deco": "deco", "walnut": "indoor", "ice": "gym"}.get(row["id"], "royal_in")])
-	for row in E.CARPETS:
-		todo.append(["carpet", row["id"], "indoor"])
-	for row in E.GRASS:
-		todo.append(["grass", row["id"], "county"])
-	menu.profile.slot_skins = PackedStringArray(["filigree", "filigree", "filigree", "filigree"])
-	menu.profile.bowl_skin = "filigree"
-	for one in todo:
-		menu.profile.wallet["surface"] = ""
-		menu.profile.wallet["light"] = "day"
-		menu.profile.wallet[one[0]] = one[1]
-		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": one[2], "weather_mode": "off"})
-		await _settle(6)
-		var lawn = main.current
-		_set_head(lawn, [[0, Vector3(0.34, 0, 0.30)], [1, Vector3(-0.42, 0, -0.10)], [0, Vector3(-0.16, 0, 0.62)]])
-		await get_tree().create_timer(0.35).timeout
-		lawn.ui.visible = false
-		lawn.rink.pose_lock = true
-		var head: Vector3 = lawn.rink._head
-		var lens: Camera3D = lawn.rink.view_camera()
-		lens.fov = 44.0
-		lens.look_at_from_position(head + Vector3(0.55, 0.95, 2.9), head + Vector3(0.0, 0.12, -0.6), Vector3.UP)
-		await _settle(3)
-		await _snap("g_%s_%s" % [one[0], one[1]])
+	var shop = menu.premium["shop"]
+	menu.profile.wallet["gold"] = 1240
+	menu.profile.wallet["diamonds"] = 64
+	menu._show("shop")
+	await get_tree().create_timer(5.5).timeout
+	await _snap("a_front0")
+	for k in 4:
+		var hold = shop._content.get_parent()
+		hold.scroll_vertical = int((k + 1) * 900)
+		await get_tree().create_timer(0.6).timeout
+		await _snap("a_front%d" % (k + 1))
+	shop._next_hero()
+	await get_tree().create_timer(1.0).timeout
+	shop._content.get_parent().scroll_vertical = 0
+	await get_tree().create_timer(0.5).timeout
+	await _snap("a_hero2")
+	for each in shop.SHELVES:
+		shop._open(each["id"])
+		await get_tree().create_timer(4.0 if each["id"] in ["fancy", "colours"] else 1.0).timeout
+		await _snap("b_%s" % each["id"])
+	for ident in ["arena_expo", "surface_leopard", "bowl_dragon", "light_sunset", "carpet_carpet_gold", "arena_pine_night", "bowl_gold"]:
+		await _look(ident)
+		await _snap("c_%s" % ident)
+	await _look("surface_leopard")
+	shop._buy("gold")
+	await get_tree().create_timer(0.3).timeout
+	await _snap("d_bought")
+	await get_tree().create_timer(1.2).timeout
+	await _snap("d_bought2")
+	var was: int = menu.profile.gold()
+	await _look("bowl_dragon")
+	shop._try()
+	await get_tree().create_timer(3.0).timeout
+	var lawn = main.current
+	_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
+	lawn._begin_ready()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("e_try_dragon")
+	main._leave()
+	await get_tree().create_timer(1.5).timeout
+	await _snap("e_back")
+	print("FILM say gold %d then %d, skin %s" % [was, menu.profile.gold(), menu.profile.bowl_skin])
+	await _look("light_night")
+	shop._try()
+	await get_tree().create_timer(3.0).timeout
+	_set_head(main.current, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)]])
+	main.current._begin_ready()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("e_try_night")
+	_close_end(main.current, TWO, 3, 2, true)
+	await get_tree().create_timer(9.0).timeout
+	await _snap("e_over")
+	main._leave()
+	await get_tree().create_timer(1.0).timeout
+	menu._show("home")
+	await get_tree().create_timer(0.5).timeout
+	menu._show("shop")
+	await get_tree().create_timer(1.0).timeout
+	await _snap("f_again")
+	await _size(720, 1280)
+	await _look("arena_expo")
+	await _snap("g_short")
 
 
 ## Everything the bowl rolls through on the way, and where it stops.
