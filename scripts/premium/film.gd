@@ -139,31 +139,34 @@ const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector
 
 
 func _stills() -> void:
+	var E = load("res://scripts/economy.gd")
 	var todo: Array = []
-	for row in load("res://scripts/economy.gd").ARENAS:
-		if not row["indoor"]:
-			todo.append([row["id"], "day"])
-	for time in ["overcast", "sunset", "evening", "night", "flood"]:
-		todo.append(["harbour", time])
-		todo.append(["club", time])
+	for row in load("res://scripts/premium/surfaces.gd").ROWS:
+		var out: bool = str(row["id"]) in ["royal_check", "diamond_cut", "mown_tartan", "daisy_meadow", "blossom", "frosted"]
+		todo.append(["surface", row["id"], "garden" if out else {"neon": "night_in", "arcade": "night_in", "galaxy": "expo", "supernova": "expo", "molten": "expo", "ocean": "glass", "deco": "deco", "walnut": "indoor", "ice": "gym"}.get(row["id"], "royal_in")])
+	for row in E.CARPETS:
+		todo.append(["carpet", row["id"], "indoor"])
+	for row in E.GRASS:
+		todo.append(["grass", row["id"], "county"])
+	menu.profile.slot_skins = PackedStringArray(["filigree", "filigree", "filigree", "filigree"])
+	menu.profile.bowl_skin = "filigree"
 	for one in todo:
 		menu.profile.wallet["surface"] = ""
-		menu.profile.wallet["light"] = one[1]
-		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": one[0], "weather_mode": "off"})
-		await _settle(8)
+		menu.profile.wallet["light"] = "day"
+		menu.profile.wallet[one[0]] = one[1]
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": one[2], "weather_mode": "off"})
+		await _settle(6)
 		var lawn = main.current
-		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(0.25, 0, -0.5)], [1, Vector3(-0.9, 0, -0.3)]])
-		lawn._begin_ready()
-		await get_tree().create_timer(0.9).timeout
-		await _snap("r_%s_%s" % one)
-	var poster = load("res://scripts/rink_poster.gd").new()
-	get_tree().root.add_child(poster)
-	await _settle(2)
-	for one in todo:
-		poster.time = one[1]
-		await poster._shoot(one[0])
-		if poster.frames.has(one[0]):
-			poster.frames[one[0]].get_image().save_jpg("/tmp/film/p_%s_%s.jpg" % one, 0.95)
+		_set_head(lawn, [[0, Vector3(0.34, 0, 0.30)], [1, Vector3(-0.42, 0, -0.10)], [0, Vector3(-0.16, 0, 0.62)]])
+		await get_tree().create_timer(0.35).timeout
+		lawn.ui.visible = false
+		lawn.rink.pose_lock = true
+		var head: Vector3 = lawn.rink._head
+		var lens: Camera3D = lawn.rink.view_camera()
+		lens.fov = 44.0
+		lens.look_at_from_position(head + Vector3(0.55, 0.95, 2.9), head + Vector3(0.0, 0.12, -0.6), Vector3.UP)
+		await _settle(3)
+		await _snap("g_%s_%s" % [one[0], one[1]])
 
 
 ## Everything the bowl rolls through on the way, and where it stops.
