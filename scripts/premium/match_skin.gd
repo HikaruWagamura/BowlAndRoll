@@ -66,7 +66,7 @@ func wear(owner_ui) -> void:
 	tube.wear(ui)
 	var glass := _back(ui.weather_box, "key")
 	glass.name = "Glass"
-	_mph = Kit.text(ui.weather_box, "", 0, 38, 50, 18, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+	_mph = Kit.text(ui.weather_box, "", 0, 37, 52, 18, 12, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_card = Kit.area(ui, 14, 700, 236, 62)
 	Kit.plate(_card, "hero", 0, 0, 236, 62)
 	_say = Kit.text(_card, "", 14, 9, 210, 25, 17)
@@ -160,7 +160,7 @@ func stock_shelf(profile) -> void:
 	if _shelf_button == null:
 		_shelf_button = Kit.button(ui, "key", 12, 140, 48, 62, _toggle_shelf, "Change your bowl")
 		_shelf_face = Kit.art(_shelf_button.face, null, 6, 4, 36, 36)
-		Kit.text(_shelf_button.face, "Bowls", 0, 39, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
+		Kit.text(_shelf_button.face, "Bowls", 0, 37, 48, 18, 11.5, Kit.WHITE, "extra", HORIZONTAL_ALIGNMENT_CENTER)
 	_shelf_face.texture = _face_of(int(profile.bowl_slot))
 	_place_shelf()
 	ui.show_bias(ui._bias_shown)

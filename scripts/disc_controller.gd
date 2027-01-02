@@ -1390,6 +1390,32 @@ func _mount_pack_jack() -> void:
 	_jack_spin.add_child(ball)
 
 
+var _wardrobe := {}
+
+
+func _is_kept(node: Node) -> bool:
+	for index in _wardrobe:
+		if _wardrobe[index]["weight"] == node:
+			return true
+	return false
+
+
+## Build all four before the first bowl, so no turn has to wait for one.
+func stock_wardrobe() -> void:
+	var now := _bowl_index
+	for index in 4:
+		_redress_bowl(index)
+	_redress_bowl(maxi(now, 0))
+
+
+func _exit_tree() -> void:
+	for index in _wardrobe:
+		var kept: Node3D = _wardrobe[index]["weight"]
+		if is_instance_valid(kept) and kept.get_parent() == null:
+			kept.free()
+	_wardrobe.clear()
+
+
 func _redress_bowl(index: int) -> void:
 	if _spin == null:
 		return
@@ -1398,8 +1424,17 @@ func _redress_bowl(index: int) -> void:
 	_bowl_index = index
 	for child in _spin.get_children():
 		_spin.remove_child(child)
-		child.free()
-	var dressed: Dictionary = BowlScript.dress_stone(_spin, palette_index, hand_sign, false, index)
+		if not _is_kept(child):
+			child.free()
+	# Each of the four is built once and kept. Building one in the middle of a
+	# match held up the picture every time the turn changed.
+	if not _wardrobe.has(index):
+		_wardrobe[index] = BowlScript.dress_stone(_spin, palette_index, hand_sign, false, index)
+	var dressed: Dictionary = _wardrobe[index]
+	var kept: Node3D = dressed["weight"]
+	if kept.get_parent() == null:
+		_spin.add_child(kept)
+	kept.name = "ClubBowl"
 	_rim_mat = dressed["rim"]
 	_body_mat = dressed["body"]
 	_cap_mat = dressed["cap"]
