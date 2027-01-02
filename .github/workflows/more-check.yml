@@ -4,7 +4,7 @@ on:
   push:
     branches: [claude/play-more-check]
 permissions:
-  contents: read
+  contents: write
 jobs:
   run:
     name: ${{ matrix.what }}
@@ -33,5 +33,8 @@ jobs:
       - if: always()
         shell: bash
         run: |
-          apt-get install -y -qq imagemagick >/dev/null
-          cd /tmp/crazy && for f in *.jpg; do convert "$f" -resize 400x -quality 76 /tmp/s.jpg; echo; printf "PIC %s " "$f"; base64 -w0 /tmp/s.jpg; echo; done
+          apt-get install -y -qq imagemagick git >/dev/null
+          mkdir /tmp/out && cd /tmp/crazy && for f in *.jpg; do convert "$f" -resize 480x -quality 80 "/tmp/out/$f"; done
+          cd /tmp/out && git init -q && git config user.name "Claude" && git config user.email "noreply@anthropic.com"
+          git checkout -q -b pics && git add -A && git commit -qm "Scratch pictures, safe to delete"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "pics:claude/play-more-pics-${{ matrix.what }}"
