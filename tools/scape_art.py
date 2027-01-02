@@ -212,7 +212,7 @@ def sky(k):
     if k in('evening','night','flood'):
         n=dict(evening=90,night=520,flood=260)[k]
         for _ in range(n): x,y=r.uniform(0,W),r.uniform(0,700 if k!='evening' else 300); o+=C(x,y,r.choice([1.2,1.6,2.2,3]),'#fff',f'opacity="{r.uniform(.3,1)*(1-y/900):.2f}"')
-    if k=='night': o+=glow(1830,230,330,330,'#CFE0FF',.5)+C(1830,230,62,'#F4F7FF')+C(1812,216,13,'#D3DCF0')+C(1850,246,9,'#D3DCF0')+C(1838,206,6,'#D3DCF0')+P('M0 560Q700 360 1500 420T2640 180V300Q1700 500 1100 520T0 700Z','#8FA8FF',e='opacity=".10" filter="url(#b18)"')
+    if k=='night': o+='<g transform="translate(-205 130)">'+glow(1830,230,330,330,'#CFE0FF',.5)+C(1830,230,58,'#F4F7FF')+C(1812,216,13,'#D3DCF0')+C(1850,246,9,'#D3DCF0')+C(1838,206,6,'#D3DCF0')+'</g>'+P('M0 560Q700 360 1500 420T2640 180V300Q1700 500 1100 520T0 700Z','#8FA8FF',e='opacity=".10" filter="url(#b18)"')
     if k=='flood': o+=glow(1320,880,1700,520,'#7FA8FF',.45)
     return o
 def tower(): # a floodlight mast: 360 x 1040

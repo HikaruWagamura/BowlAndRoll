@@ -261,7 +261,7 @@ func _card(size: Vector2, at: Vector3, depth: int, clear: bool) -> MeshInstance3
 
 
 func _hang_view() -> void:
-	_sky = _card(Vector2(162.0, 54.0), Vector3(0.0, 23.0, far_z - 30.0), -20, false)
+	_sky = _card(Vector2(104.0, 46.0), Vector3(0.0, 19.0, far_z - 30.0), -20, false)
 	_scape = _card(Vector2(50.0, 16.7), Vector3(0.0, 9.35, far_z - 9.0), -12, true)
 	for x in [-1.0, 1.0]:
 		for spot in [Vector2(half + 3.0, far_z - 5.6), Vector2(half + ditch + 6.6, far_z * 0.5)]:
@@ -295,7 +295,8 @@ func light(theme: String, time: String = "") -> Dictionary:
 	else:
 		var kind := "night" if theme in DARK_ONLY else str(look["scape"])
 		_scape.material_override.albedo_texture = load(SCAPES + "%s_%s.webp" % [theme, kind])
-	_bulbs.visible = bool(look.get("bulbs", false))
+	# The painted views have lamps of their own.
+	_bulbs.visible = club and (as_was or bool(look.get("bulbs", false)))
 	for mast in _masts:
 		mast.visible = bool(look.get("masts", false))
 	wet(0.0)
