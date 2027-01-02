@@ -238,14 +238,15 @@ func _pins() -> void:
 	_told("it takes a free go", p.free_goes("pins") == 2)
 	await _wait(70)
 	await _snap("pins")
-	for end in 2:
+	for end in 5:
 		game.gesture.direct_hold = Vector3(0.0, 0.2, 0.0)
-		game.gesture.direct_aim = Vector3(0.05, 0.0, -1.0).normalized()
+		game.gesture.direct_aim = Vector3([0.0, 0.03, -0.03, 0.06, -0.06][end], 0.0, -1.0).normalized()
 		game._on_fired(0.9, 0.0)
 		var guard := 0
 		while game.card.size() == end and guard < 600:
 			guard += 1
 			await _wait(1)
+		print("CRAZY pins end %d: %s, bowl at %.2f %.2f" % [end + 1, game.card.back(), game.ball.position.x, game.ball.position.z])
 		await _wait(8)
 		await _snap("pins_shot_%d" % end)
 		await _wait(70)
