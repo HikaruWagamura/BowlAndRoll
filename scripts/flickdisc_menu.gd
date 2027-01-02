@@ -5596,9 +5596,11 @@ func _product_equipped(product: Dictionary) -> bool:
 		"arena":
 			return str(bag.get("arena", "club")) == payload
 		"grass":
-			return str(bag.get("grass", "championship")) == payload
+			return str(bag.get("grass", "championship")) == payload and str(bag.get("surface", "")) == ""
 		"carpet":
-			return str(bag.get("carpet", "carpet_blue")) == payload
+			return str(bag.get("carpet", "carpet_blue")) == payload and str(bag.get("surface", "")) == ""
+		"surface":
+			return str(bag.get("surface", "")) == payload
 		"light":
 			return str(bag.get("light", "day")) == payload
 		"frame":

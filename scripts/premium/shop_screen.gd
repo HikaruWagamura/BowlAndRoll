@@ -4,7 +4,7 @@ extends "res://scripts/premium/screen.gd"
 
 const TABS := [["bowls", "Specials"], ["rinks", "Rinks"], ["cosmetics", "Looks"], ["profiles", "You"]]
 ## Looks has too many things for one list.
-const SHELVES := [["fancy", "Fancy bowls"], ["plain", "More bowls"], ["greens", "Greens"]]
+const SHELVES := [["fancy", "Bowls"], ["plain", "Colours"], ["floors", "Floors"], ["greens", "Greens"]]
 var shelf := "fancy"
 
 
@@ -73,6 +73,8 @@ func _shelf_of(product: Dictionary) -> String:
 	var kind := str(product["kind"])
 	if kind == "kit_paint" or (kind == "kit_skin" and menu.Kit.FANCY.has(product["payload"])):
 		return "fancy"
+	if kind == "surface":
+		return "floors"
 	return "plain" if kind in ["kit_skin", "kit_pal"] else "greens"
 
 
@@ -242,6 +244,9 @@ func _picture_of(card: Control, product: Dictionary, kind: String) -> void:
 		"grass", "carpet":
 			var look: Dictionary = menu.ClubEconomy.grass_of(payload) if kind == "grass" else menu.ClubEconomy.carpet_of(payload)
 			_turf(card, look.get("a", Color.GREEN), look.get("b", Color.DARK_GREEN), kind == "grass")
+		"surface":
+			# A photograph of a bowl on the floor itself.
+			Kit.picture(card, Kit.tex("surfaces/shop/%s.webp" % payload), 6, 6, 164, 88, 17)
 		"light":
 			_sky(card, float(menu.ClubEconomy.light_of(payload).get("sky", 0.0)))
 		"exchange":

@@ -740,7 +740,10 @@ func equip_look(kind: String, ident: String) -> void:
 		_wear(kind, ident)
 	else:
 		var bag := purse()
-		bag[kind] = ident
+		if kind in ["grass", "carpet", "surface"]:
+			ClubEconomy.lay(bag, kind, ident)
+		else:
+			bag[kind] = ident
 		wallet = bag
 	save_profile()
 
