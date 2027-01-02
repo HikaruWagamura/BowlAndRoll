@@ -412,7 +412,7 @@ func apply_arena(arena: Dictionary) -> void:
 	if _indoor_hall != null:
 		_indoor_hall.visible = arena_indoor
 	if _green_mat != null:
-		_green_mat.set_shader_parameter("room", 0.56 if arena_indoor else 0.42)
+		_green_mat.set_shader_parameter("room", 0.45 if arena_indoor else 0.42)
 	for cloud in _cloud_bits:
 		if cloud != null:
 			cloud.visible = not arena_indoor
