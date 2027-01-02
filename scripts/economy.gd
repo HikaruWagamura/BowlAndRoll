@@ -80,7 +80,7 @@ const CARPETS := [
 	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90, "pile": 0.45, "pace": 1.22, "gold": 320, "diamonds": 80, "blurb": "Thin ice check. Fast floor."},
 	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40, "pile": 0.90, "pace": 1.00, "gold": 380, "diamonds": 96, "blurb": "Gold lane on navy. Thick pile."},
 	{"id": "carpet_felt", "name": "Fast felt", "a": Color(0.48, 0.70, 0.88), "b": Color(0.34, 0.52, 0.72), "pattern": 5, "width": 0.22, "pile": 0.35, "pace": 1.28, "gold": 400, "diamonds": 104, "blurb": "Thin felt. Quicker than grass."},
-	{"id": "carpet_plush", "name": "Plush pile", "a": Color(0.50, 0.68, 0.90), "b": Color(0.32, 0.46, 0.70), "pattern": 4, "width": 0.20, "pile": 1.45, "pace": 0.86, "gold": 420, "diamonds": 110, "blurb": "Deep pile. Slower indoor."},
+	{"id": "carpet_plush", "name": "Plush pile", "a": Color(0.50, 0.68, 0.90), "b": Color(0.32, 0.46, 0.70), "pattern": 4, "width": 0.20, "pile": 1.45, "pace": 1.00, "gold": 420, "diamonds": 110, "blurb": "Deep pile. The gentlest indoor."},
 	{"id": "carpet_stripe", "name": "Lane stripe", "a": Color(0.58, 0.76, 0.94), "b": Color(0.36, 0.50, 0.74), "pattern": 0, "width": 0.32, "pile": 0.60, "pace": 1.14, "gold": 300, "diamonds": 76, "blurb": "Lane lines on a medium carpet."},
 	{"id": "carpet_check", "name": "Indoor check", "a": Color(0.42, 0.62, 0.86), "b": Color(0.26, 0.40, 0.64), "pattern": 1, "width": 0.84, "pile": 0.55, "pace": 1.16, "gold": 300, "diamonds": 76, "blurb": "Checker hall. Light pile."},
 	{"id": "carpet_herring", "name": "Herringbone", "a": Color(0.46, 0.58, 0.78), "b": Color(0.28, 0.36, 0.54), "pattern": 7, "width": 0.28, "pile": 0.75, "pace": 1.08, "gold": 350, "diamonds": 84, "blurb": "Herringbone weave."},
@@ -109,11 +109,13 @@ const ARENAS := [
 	{"id": "meadow", "name": "Wide meadow", "blurb": "Timber clubhouse. A wide bowl has room before the ditch.", "indoor": false, "pace": 1.01, "theme": "meadow", "half": 10.0, "gold": 400, "diamonds": 100},
 	{"id": "common", "name": "The Common", "blurb": "Open pavilion. Really wide, so wide bowls stay on.", "indoor": false, "pace": 1.0, "theme": "common", "half": 16.0, "gold": 550, "diamonds": 150},
 	{"id": "showground", "name": "Showground", "blurb": "Marquee and stands. The ditch is a long way off.", "indoor": false, "pace": 1.02, "theme": "showground", "half": 18.0, "gold": 600, "diamonds": 162},
-	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light hall. Carpet speed. No wind or rain.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 675, "diamonds": 186},
-	{"id": "royal_in", "name": "Royal indoor", "blurb": "Navy and gold hall. No weather.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 975, "diamonds": 300},
-	{"id": "gym", "name": "Club gym", "blurb": "Bright indoor court. Faster base. No weather.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 750, "diamonds": 207},
-	{"id": "expo", "name": "Exhibition hall", "blurb": "Dark indoor arena. No weather.", "indoor": true, "pace": 1.10, "theme": "expo", "gold": 825, "diamonds": 225},
-	{"id": "night_in", "name": "Night indoor", "blurb": "Mood-lit carpet hall. No weather.", "indoor": true, "pace": 1.06, "theme": "night_in", "gold": 780, "diamonds": 216},
+	{"id": "indoor", "name": "Club hall", "blurb": "Timber beams and tall windows. Quick carpet.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 675, "diamonds": 186},
+	{"id": "royal_in", "name": "Royal hall", "blurb": "Red velvet, gold columns, a painted roof.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 975, "diamonds": 300},
+	{"id": "gym", "name": "Club gym", "blurb": "A bright sports hall. The quickest of them.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 750, "diamonds": 207},
+	{"id": "expo", "name": "Championship arena", "blurb": "Big screens and spotlights. Finals night.", "indoor": true, "pace": 1.10, "theme": "expo", "gold": 825, "diamonds": 225},
+	{"id": "night_in", "name": "Neon lounge", "blurb": "Brick, neon and a city skyline.", "indoor": true, "pace": 1.06, "theme": "night_in", "gold": 780, "diamonds": 216},
+	{"id": "glass", "name": "The Glasshouse", "blurb": "Palms under glass and blue sky.", "indoor": true, "pace": 1.08, "theme": "glass", "gold": 900, "diamonds": 225},
+	{"id": "deco", "name": "Deco ballroom", "blurb": "Emerald and gold, with sunbursts overhead.", "indoor": true, "pace": 1.10, "theme": "deco", "gold": 975, "diamonds": 244},
 ]
 
 const LIGHTS := [
@@ -580,7 +582,8 @@ static func pace_of(wallet: Dictionary) -> float:
 	var pace := float(arena.get("pace", 1.0))
 	if bool(arena.get("indoor", false)) and Surfaces.row_of(str(wallet.get("surface", ""))).is_empty():
 		pace *= float(carpet_of(str(wallet.get("carpet", "carpet_blue"))).get("pace", 1.0))
-	return clampf(pace, 0.78, 1.42)
+	# Carpet always runs a little quicker than grass.
+	return clampf(pace, 1.06 if bool(arena.get("indoor", false)) else 0.78, 1.42)
 
 
 static func title_of(ident: String) -> Dictionary:

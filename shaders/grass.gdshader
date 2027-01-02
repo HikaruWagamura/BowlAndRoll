@@ -113,7 +113,11 @@ void fragment() {
 		color *= tone * mix(0.74, 1.26, cut);
 	}
 	if (carpet) {
-		color *= 0.74;
+		// Woven loops close up. Further off the lengths it was laid in show,
+		// each brushed a shade differently from the next.
+		float loops = use_grass_tex ? texture(grass_tex, world_position.xz / 0.62).g : 0.5;
+		float length_of = mod(floor(world_position.x / 1.83 + 0.5), 2.0);
+		color *= 0.46 * mix(0.52, 1.48, loops) * mix(0.965, 1.035, length_of) * (0.94 + patch * 0.12);
 	}
 	float paint = painted(world_position.xz, max(fwidth(world_position.xz), vec2(0.002)));
 	if (paint > 0.0) {
@@ -123,7 +127,7 @@ void fragment() {
 	}
 	ALBEDO = color;
 	float pile_n = clamp(pile / 1.6, 0.12, 1.0);
-	ROUGHNESS = carpet ? mix(0.28, 0.78, pile_n) : 0.78;
-	SPECULAR = carpet ? mix(0.55, 0.12, pile_n) : 0.12;
-	METALLIC = carpet ? 0.06 : 0.0;
+	ROUGHNESS = carpet ? 0.92 : 0.78;
+	SPECULAR = carpet ? mix(0.16, 0.06, pile_n) : 0.12;
+	METALLIC = 0.0;
 }

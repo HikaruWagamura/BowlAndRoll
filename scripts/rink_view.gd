@@ -98,8 +98,8 @@ var _grass_a := Color(0.40, 0.82, 0.20)
 var _grass_b := Color(0.16, 0.60, 0.16)
 var _floods: Array[SpotLight3D] = []
 var _outdoor_dress: Node3D
-var _indoor_hall: Node3D
-var _indoor_lid: Node3D
+## Built the first time somebody plays indoors.
+var _indoor_hall
 var _cloud_bits: Array = []
 var arena_indoor := false
 var arena_pace := 1.0
@@ -109,13 +109,6 @@ var _club_trim: StandardMaterial3D
 var _club_roof: StandardMaterial3D
 var _club_door: StandardMaterial3D
 var _club_sign: Label3D
-var _indoor_wall: StandardMaterial3D
-var _indoor_trim: StandardMaterial3D
-var _indoor_roof: StandardMaterial3D
-var _indoor_seat: StandardMaterial3D
-var _indoor_glow: StandardMaterial3D
-var _indoor_sign: Label3D
-var _indoor_lamps: Array[OmniLight3D] = []
 var _hill_mats: Array[StandardMaterial3D] = []
 var _rail_cap: StandardMaterial3D
 var _theme_sea: Node3D
@@ -151,7 +144,10 @@ func kick(amount: float) -> void:
 
 
 func cheer(level: float, seconds: float = 1.8) -> void:
-	if arena_set != null and not arena_indoor:
+	if arena_indoor:
+		if _indoor_hall != null:
+			_indoor_hall.react(level, seconds)
+	elif arena_set != null:
 		arena_set.react(level, seconds)
 
 
@@ -173,7 +169,6 @@ func _ready() -> void:
 	_build_clubhouse()
 	_build_pavilion()
 	_build_marquee()
-	_build_indoor_hall()
 	_build_theme_bits()
 	if _packed():
 		arena_set = ArenaScene.new()
@@ -365,6 +360,7 @@ func _build_floods() -> void:
 		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
+const CARPET_PILE := preload("res://assets/premium/match/pile.webp")
 const Surfaces := preload("res://scripts/premium/surfaces.gd")
 
 
@@ -385,7 +381,8 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 			_green_mat.set_shader_parameter("pattern_mode", pattern)
 			_green_mat.set_shader_parameter("carpet_surface", carpet)
 			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
-			_green_mat.set_shader_parameter("use_grass_tex", not carpet and _lawn_tex != null)
+			_green_mat.set_shader_parameter("use_grass_tex", _lawn_tex != null)
+			_green_mat.set_shader_parameter("grass_tex", CARPET_PILE if carpet else _lawn_tex)
 	if light.is_empty():
 		return
 	if arena_indoor:
@@ -428,57 +425,33 @@ func apply_arena(arena: Dictionary) -> void:
 	_paint_outdoor_theme(theme)
 
 
+## Each hall brings its own walls, crowd and lamps. No sky, wind or rain.
 func _paint_indoor_air(theme: String) -> void:
+	if _indoor_hall == null:
+		_build_indoor_hall()
+	var look: Dictionary = _indoor_hall.dress(theme)
+	var lamp: Color = look["lamp"]
 	if _sky_mat != null:
-		_sky_mat.sky_top_color = Color(0.10, 0.12, 0.18)
-		_sky_mat.sky_horizon_color = Color(0.22, 0.26, 0.34)
+		_sky_mat.sky_top_color = look["air"]
+		_sky_mat.sky_horizon_color = look["air"]
+		_sky_mat.ground_horizon_color = look["air"]
+		_sky_mat.ground_bottom_color = look["air"]
 	if _sun != null:
-		_sun.light_energy = 0.18
-		_sun.light_color = Color(0.82, 0.86, 0.94)
+		# The roof lamps, all in one: nearly straight down.
+		_sun.light_energy = look["power"]
+		_sun.light_color = lamp
+		_sun.shadow_opacity = 0.42
+		_sun.look_at_from_position(Vector3.ZERO, Vector3(0.16, -1.2, -0.22), Vector3.UP)
 	if _fill != null:
-		_fill.light_energy = 0.55
+		_fill.light_energy = 0.34
+		_fill.light_color = lamp.lerp(Color(0.8, 0.86, 1.0), 0.5)
 	if _env != null:
-		_env.fog_density = 0.0012
-		_env.fog_light_color = Color(0.55, 0.62, 0.72)
-		_env.ambient_light_color = Color(0.70, 0.76, 0.86)
-		_env.adjustment_brightness = 1.02
-		_env.adjustment_saturation = 0.92
+		_env.fog_density = 0.0
+		_env.ambient_light_color = Color(0.86, 0.89, 0.96).lerp(lamp, 0.3)
+		_env.adjustment_brightness = 1.0
+		_env.adjustment_saturation = 1.06
 	_set_floods(0.0)
-	_set_glow(theme == "night_in")
-	var lamp_energy := 2.6
-	var sign := "INDOOR  CARPET"
-	match theme:
-		"royal_in":
-			_paint_indoor_hall(Color(0.16, 0.18, 0.32), Color(0.78, 0.62, 0.22), Color(0.08, 0.10, 0.16), Color(0.14, 0.16, 0.28), Color(1.0, 0.86, 0.45))
-			lamp_energy = 3.1
-			sign = "ROYAL  INDOOR"
-		"gym":
-			_paint_indoor_hall(Color(0.92, 0.90, 0.84), Color(0.18, 0.48, 0.28), Color(0.78, 0.76, 0.70), Color(0.22, 0.28, 0.22), Color(0.95, 0.96, 0.90))
-			if _sky_mat != null:
-				_sky_mat.sky_top_color = Color(0.22, 0.26, 0.32)
-			lamp_energy = 3.4
-			sign = "CLUB  GYM"
-		"expo":
-			_paint_indoor_hall(Color(0.18, 0.18, 0.20), Color(0.86, 0.86, 0.88), Color(0.08, 0.08, 0.10), Color(0.12, 0.12, 0.14), Color(0.92, 0.94, 1.0))
-			lamp_energy = 2.2
-			sign = "EXHIBITION"
-		"night_in":
-			_paint_indoor_hall(Color(0.10, 0.12, 0.18), Color(0.28, 0.46, 0.72), Color(0.06, 0.08, 0.12), Color(0.10, 0.12, 0.20), Color(0.55, 0.72, 1.0))
-			if _sun != null:
-				_sun.light_energy = 0.08
-			lamp_energy = 1.8
-			sign = "NIGHT  HALL"
-		_:
-			_paint_indoor_hall(Color(0.88, 0.90, 0.94), Color(0.16, 0.28, 0.46), Color(0.12, 0.16, 0.22), Color(0.18, 0.22, 0.32), Color(0.95, 0.96, 1.0))
-	for lamp in _indoor_lamps:
-		lamp.light_energy = lamp_energy
-		for child in lamp.get_children():
-			if child is SpotLight3D:
-				child.light_energy = lamp_energy
-			elif child is MeshInstance3D and bool(child.get_meta("beam", false)):
-				child.visible = lamp_energy > 0.4
-	if _indoor_sign != null:
-		_indoor_sign.text = sign
+	_set_glow(look.get("glow", false))
 
 
 func _paint_outdoor_theme(theme: String) -> void:
@@ -732,19 +705,6 @@ func _paint_clubhouse(wall: Color, trim: Color, roof: Color, door: Color, sign: 
 	if _club_sign != null:
 		_club_sign.text = sign
 
-
-func _paint_indoor_hall(wall: Color, trim: Color, roof: Color, seat: Color, glow: Color) -> void:
-	if _indoor_wall != null:
-		_indoor_wall.albedo_color = wall
-	if _indoor_trim != null:
-		_indoor_trim.albedo_color = trim
-	if _indoor_roof != null:
-		_indoor_roof.albedo_color = roof
-	if _indoor_seat != null:
-		_indoor_seat.albedo_color = seat
-	if _indoor_glow != null:
-		_indoor_glow.albedo_color = glow
-		_indoor_glow.emission = glow
 
 
 func _paint_trim(base: Color, grain: Color, cap: Color) -> void:
@@ -1025,9 +985,6 @@ func _process(delta: float) -> void:
 	_cam_pos.y = maxf(_cam_pos.y, 0.42)
 	_shove = _shove.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * delta))
 	_camera.position = _cam_pos + Vector3(_shove.x, _shove.y, 0.0)
-	# Looking down from over the hall, the roof comes off.
-	if _indoor_lid != null:
-		_indoor_lid.visible = _cam_pos.y < 6.3
 	_camera.fov = _cam_fov
 	var toward := _cam_look - _cam_pos
 	if toward.length() > 0.5 and absf(toward.normalized().dot(Vector3.UP)) < 0.96:
@@ -1683,62 +1640,14 @@ func _hill(pos: Vector3, radius: float, color: Color) -> void:
 	_hills.append(_sphere(dress, pos, radius, mat, 12, false))
 
 
+const HallScene := preload("res://scripts/premium/hall_scene.gd")
+
+
 func _build_indoor_hall() -> void:
-	_indoor_hall = Node3D.new()
+	_indoor_hall = HallScene.new()
 	_indoor_hall.name = "IndoorHall"
-	_indoor_hall.visible = false
 	add_child(_indoor_hall)
-	_indoor_lid = Node3D.new()
-	_indoor_hall.add_child(_indoor_lid)
-	_indoor_wall = _lit(Color(0.88, 0.90, 0.94), 0.72)
-	_indoor_trim = _lit(Color(0.16, 0.28, 0.46), 0.48)
-	_indoor_roof = _lit(Color(0.12, 0.16, 0.22), 0.9)
-	_indoor_seat = _lit(Color(0.18, 0.22, 0.32), 0.6)
-	_indoor_glow = _lit(Color(0.95, 0.96, 1.0), 0.28, 0.0, Color(0.85, 0.90, 1.0), 0.8)
-	var wall := _indoor_wall
-	var trim := _indoor_trim
-	var roof := _indoor_roof
-	var seat := _indoor_seat
-	var glow := _indoor_glow
-	var hw := HALF_WIDTH + 4.4
-	var near_z := 3.2
-	var far_z := FAR_Z - 3.4
-	var span := absf(far_z - near_z)
-	var mid := (near_z + far_z) * 0.5
-	_box(_indoor_hall, Vector3(hw, 3.5, mid), Vector3(0.38, 7.0, span), wall)
-	_box(_indoor_hall, Vector3(-hw, 3.5, mid), Vector3(0.38, 7.0, span), wall)
-	_box(_indoor_hall, Vector3(0.0, 3.5, near_z), Vector3(hw * 2.0, 7.0, 0.42), wall)
-	_box(_indoor_hall, Vector3(0.0, 3.5, far_z), Vector3(hw * 2.0, 7.0, 0.42), wall)
-	_box(_indoor_lid, Vector3(0.0, 7.05, mid), Vector3(hw * 2.0 + 0.8, 0.28, span + 1.0), roof)
-	for side in [-1.0, 1.0]:
-		for i in 7:
-			var z := -8.0 - float(i) * 7.2
-			_box(_indoor_hall, Vector3(side * (HALF_WIDTH + 1.55), 0.62, z), Vector3(1.5, 1.24, 5.4), seat)
-			_box(_indoor_hall, Vector3(side * (HALF_WIDTH + 1.85), 1.28, z), Vector3(0.9, 0.18, 5.4), trim)
-	for i in 5:
-		var z := -10.0 - float(i) * 11.0
-		_box(_indoor_lid, Vector3(0.0, 6.55, z), Vector3(4.6, 0.12, 0.42), glow, Vector3.ZERO, false)
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0.0, 6.2, z)
-		lamp.light_color = Color(0.94, 0.96, 1.0)
-		lamp.light_energy = 2.6
-		lamp.omni_range = 16.0
-		lamp.shadow_enabled = false
-		_indoor_hall.add_child(lamp)
-		_indoor_lamps.append(lamp)
-		var down := SpotLight3D.new()
-		down.light_color = Color(1.0, 0.96, 0.88)
-		down.light_energy = 0.0
-		down.spot_range = 8.5
-		down.spot_angle = 46.0
-		down.spot_attenuation = 0.4
-		down.shadow_enabled = false
-		down.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-		lamp.add_child(down)
-		_beam_on(down, 1.15, 0.62, 4.4, 0.16)
-	_indoor_sign = _label("INDOOR  CARPET", 0.42)
-	_indoor_sign.position = Vector3(0.0, 5.4, near_z + 0.28)
-	_indoor_hall.add_child(_indoor_sign)
+	_indoor_hall.raise(HALF_WIDTH, DITCH_W, FAR_Z)
 
 
 func _build_theme_bits() -> void:
