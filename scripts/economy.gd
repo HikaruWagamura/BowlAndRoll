@@ -6,6 +6,7 @@ extends RefCounted
 ## Everything the game pays, in one place. Gold is meant to be a grind: the
 ## whole shop is about 28,000 gold, and five matches a day earn under 20.
 ## Weekly league prizes are paid by the club server: PRIZES in club/league.mjs.
+const Surfaces := preload("res://scripts/premium/surfaces.gd")
 const GOLD_PLAY := 1
 ## On top of GOLD_PLAY, for beating Easy, Medium and Hard.
 const GOLD_WIN := [1, 2, 4]
@@ -30,8 +31,8 @@ const PAID_ROUNDS := 3
 const FREE_GOES := 3
 const GO_PRICE := 5
 ## Painting your own bowl, or putting a photo on it.
-const PAINT_GOLD := 300
-const PAINT_DIAMONDS := 75
+const PAINT_GOLD := 600
+const PAINT_DIAMONDS := 150
 const STARTER_GOLD := 25
 const STARTER_DIAMONDS := 12
 const STARTER_SPECIAL := 2
@@ -75,44 +76,44 @@ const GRASS := [
 
 const CARPETS := [
 	{"id": "carpet_blue", "name": "Light blue carpet", "a": Color(0.55, 0.74, 0.92), "b": Color(0.38, 0.56, 0.78), "pattern": 4, "width": 0.18, "pile": 0.70, "pace": 1.10, "gold": 0, "diamonds": 0, "blurb": "Club indoor. Medium pile."},
-	{"id": "carpet_navy", "name": "Navy indoor", "a": Color(0.22, 0.34, 0.58), "b": Color(0.14, 0.22, 0.40), "pattern": 4, "width": 0.16, "pile": 0.85, "pace": 1.04, "gold": 140, "diamonds": 35, "blurb": "Darker weave. Fuller pile."},
-	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90, "pile": 0.45, "pace": 1.22, "gold": 160, "diamonds": 40, "blurb": "Thin ice check. Fast floor."},
-	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40, "pile": 0.90, "pace": 1.00, "gold": 190, "diamonds": 48, "blurb": "Gold lane on navy. Thick pile."},
-	{"id": "carpet_felt", "name": "Fast felt", "a": Color(0.48, 0.70, 0.88), "b": Color(0.34, 0.52, 0.72), "pattern": 5, "width": 0.22, "pile": 0.35, "pace": 1.28, "gold": 200, "diamonds": 52, "blurb": "Thin felt. Quicker than grass."},
-	{"id": "carpet_plush", "name": "Plush pile", "a": Color(0.50, 0.68, 0.90), "b": Color(0.32, 0.46, 0.70), "pattern": 4, "width": 0.20, "pile": 1.45, "pace": 0.86, "gold": 210, "diamonds": 55, "blurb": "Deep pile. Slower indoor."},
-	{"id": "carpet_stripe", "name": "Lane stripe", "a": Color(0.58, 0.76, 0.94), "b": Color(0.36, 0.50, 0.74), "pattern": 0, "width": 0.32, "pile": 0.60, "pace": 1.14, "gold": 150, "diamonds": 38, "blurb": "Lane lines on a medium carpet."},
-	{"id": "carpet_check", "name": "Indoor check", "a": Color(0.42, 0.62, 0.86), "b": Color(0.26, 0.40, 0.64), "pattern": 1, "width": 0.84, "pile": 0.55, "pace": 1.16, "gold": 150, "diamonds": 38, "blurb": "Checker hall. Light pile."},
-	{"id": "carpet_herring", "name": "Herringbone", "a": Color(0.46, 0.58, 0.78), "b": Color(0.28, 0.36, 0.54), "pattern": 7, "width": 0.28, "pile": 0.75, "pace": 1.08, "gold": 175, "diamonds": 42, "blurb": "Herringbone weave."},
-	{"id": "carpet_diamond", "name": "Diamond weave", "a": Color(0.38, 0.46, 0.72), "b": Color(0.62, 0.54, 0.28), "pattern": 6, "width": 0.70, "pile": 0.80, "pace": 1.06, "gold": 190, "diamonds": 45, "blurb": "Exhibition lozenge."},
-	{"id": "carpet_rib", "name": "Ribbed felt", "a": Color(0.60, 0.78, 0.92), "b": Color(0.40, 0.56, 0.74), "pattern": 8, "width": 0.14, "pile": 0.50, "pace": 1.20, "gold": 175, "diamonds": 42, "blurb": "Fine ribs. Fast run."},
-	{"id": "carpet_green", "name": "Baize green", "a": Color(0.18, 0.52, 0.32), "b": Color(0.10, 0.32, 0.20), "pattern": 5, "width": 0.24, "pile": 0.65, "pace": 1.12, "gold": 160, "diamonds": 40, "blurb": "Snooker baize, indoor."},
-	{"id": "carpet_red", "name": "Tournament red", "a": Color(0.72, 0.22, 0.24), "b": Color(0.42, 0.12, 0.16), "pattern": 4, "width": 0.18, "pile": 0.72, "pace": 1.10, "gold": 200, "diamonds": 50, "blurb": "Match red indoor."},
-	{"id": "carpet_charcoal", "name": "Night charcoal", "a": Color(0.22, 0.24, 0.28), "b": Color(0.12, 0.14, 0.18), "pattern": 7, "width": 0.22, "pile": 0.88, "pace": 1.02, "gold": 190, "diamonds": 48, "blurb": "Dark hall, fuller pile."},
-	{"id": "carpet_gold", "name": "Exhibition gold", "a": Color(0.82, 0.68, 0.28), "b": Color(0.48, 0.36, 0.14), "pattern": 6, "width": 0.56, "pile": 0.78, "pace": 1.08, "gold": 225, "diamonds": 60, "blurb": "Show-court gold."},
-	{"id": "carpet_teal", "name": "Coastal teal", "a": Color(0.18, 0.58, 0.62), "b": Color(0.10, 0.36, 0.42), "pattern": 8, "width": 0.16, "pile": 0.58, "pace": 1.16, "gold": 175, "diamonds": 42, "blurb": "Teal rib. Quick indoor."},
+	{"id": "carpet_navy", "name": "Navy indoor", "a": Color(0.22, 0.34, 0.58), "b": Color(0.14, 0.22, 0.40), "pattern": 4, "width": 0.16, "pile": 0.85, "pace": 1.04, "gold": 280, "diamonds": 70, "blurb": "Darker weave. Fuller pile."},
+	{"id": "carpet_ice", "name": "Ice hall", "a": Color(0.72, 0.84, 0.94), "b": Color(0.50, 0.64, 0.80), "pattern": 1, "width": 0.90, "pile": 0.45, "pace": 1.22, "gold": 320, "diamonds": 80, "blurb": "Thin ice check. Fast floor."},
+	{"id": "carpet_royal", "name": "Royal indoor", "a": Color(0.28, 0.28, 0.62), "b": Color(0.72, 0.62, 0.22), "pattern": 0, "width": 0.40, "pile": 0.90, "pace": 1.00, "gold": 380, "diamonds": 96, "blurb": "Gold lane on navy. Thick pile."},
+	{"id": "carpet_felt", "name": "Fast felt", "a": Color(0.48, 0.70, 0.88), "b": Color(0.34, 0.52, 0.72), "pattern": 5, "width": 0.22, "pile": 0.35, "pace": 1.28, "gold": 400, "diamonds": 104, "blurb": "Thin felt. Quicker than grass."},
+	{"id": "carpet_plush", "name": "Plush pile", "a": Color(0.50, 0.68, 0.90), "b": Color(0.32, 0.46, 0.70), "pattern": 4, "width": 0.20, "pile": 1.45, "pace": 0.86, "gold": 420, "diamonds": 110, "blurb": "Deep pile. Slower indoor."},
+	{"id": "carpet_stripe", "name": "Lane stripe", "a": Color(0.58, 0.76, 0.94), "b": Color(0.36, 0.50, 0.74), "pattern": 0, "width": 0.32, "pile": 0.60, "pace": 1.14, "gold": 300, "diamonds": 76, "blurb": "Lane lines on a medium carpet."},
+	{"id": "carpet_check", "name": "Indoor check", "a": Color(0.42, 0.62, 0.86), "b": Color(0.26, 0.40, 0.64), "pattern": 1, "width": 0.84, "pile": 0.55, "pace": 1.16, "gold": 300, "diamonds": 76, "blurb": "Checker hall. Light pile."},
+	{"id": "carpet_herring", "name": "Herringbone", "a": Color(0.46, 0.58, 0.78), "b": Color(0.28, 0.36, 0.54), "pattern": 7, "width": 0.28, "pile": 0.75, "pace": 1.08, "gold": 350, "diamonds": 84, "blurb": "Herringbone weave."},
+	{"id": "carpet_diamond", "name": "Diamond weave", "a": Color(0.38, 0.46, 0.72), "b": Color(0.62, 0.54, 0.28), "pattern": 6, "width": 0.70, "pile": 0.80, "pace": 1.06, "gold": 380, "diamonds": 90, "blurb": "Exhibition lozenge."},
+	{"id": "carpet_rib", "name": "Ribbed felt", "a": Color(0.60, 0.78, 0.92), "b": Color(0.40, 0.56, 0.74), "pattern": 8, "width": 0.14, "pile": 0.50, "pace": 1.20, "gold": 350, "diamonds": 84, "blurb": "Fine ribs. Fast run."},
+	{"id": "carpet_green", "name": "Baize green", "a": Color(0.18, 0.52, 0.32), "b": Color(0.10, 0.32, 0.20), "pattern": 5, "width": 0.24, "pile": 0.65, "pace": 1.12, "gold": 320, "diamonds": 80, "blurb": "Snooker baize, indoor."},
+	{"id": "carpet_red", "name": "Tournament red", "a": Color(0.72, 0.22, 0.24), "b": Color(0.42, 0.12, 0.16), "pattern": 4, "width": 0.18, "pile": 0.72, "pace": 1.10, "gold": 400, "diamonds": 100, "blurb": "Match red indoor."},
+	{"id": "carpet_charcoal", "name": "Night charcoal", "a": Color(0.22, 0.24, 0.28), "b": Color(0.12, 0.14, 0.18), "pattern": 7, "width": 0.22, "pile": 0.88, "pace": 1.02, "gold": 380, "diamonds": 96, "blurb": "Dark hall, fuller pile."},
+	{"id": "carpet_gold", "name": "Exhibition gold", "a": Color(0.82, 0.68, 0.28), "b": Color(0.48, 0.36, 0.14), "pattern": 6, "width": 0.56, "pile": 0.78, "pace": 1.08, "gold": 450, "diamonds": 120, "blurb": "Show-court gold."},
+	{"id": "carpet_teal", "name": "Coastal teal", "a": Color(0.18, 0.58, 0.62), "b": Color(0.10, 0.36, 0.42), "pattern": 8, "width": 0.16, "pile": 0.58, "pace": 1.16, "gold": 350, "diamonds": 84, "blurb": "Teal rib. Quick indoor."},
 ]
 
 const ARENAS := [
 	{"id": "club", "name": "Club green", "blurb": "Trees, clubhouse, outdoor green.", "indoor": false, "pace": 1.0, "theme": "club", "gold": 0, "diamonds": 0},
-	{"id": "coastal", "name": "Coastal green", "blurb": "Sea backdrop, sand trim, brighter sky.", "indoor": false, "pace": 1.03, "theme": "coast", "gold": 175, "diamonds": 44},
-	{"id": "garden", "name": "Garden club", "blurb": "Hedges, flowers, a soft summer sky.", "indoor": false, "pace": 0.98, "theme": "garden", "gold": 150, "diamonds": 38},
-	{"id": "stadium", "name": "Championship stadium", "blurb": "Stands, banners, flood-ready.", "indoor": false, "pace": 1.0, "theme": "stadium", "gold": 250, "diamonds": 69},
-	{"id": "night", "name": "Night floodlit", "blurb": "Evening sky and lamps. Outdoor green.", "indoor": false, "pace": 1.0, "theme": "night", "gold": 275, "diamonds": 75},
-	{"id": "alpine", "name": "Alpine green", "blurb": "Cool hills and pine. Outdoor.", "indoor": false, "pace": 0.97, "theme": "alpine", "gold": 200, "diamonds": 50},
-	{"id": "desert", "name": "Desert rink", "blurb": "Warm sky, sand banks, dry air.", "indoor": false, "pace": 1.05, "theme": "desert", "gold": 200, "diamonds": 50},
-	{"id": "harbour", "name": "Harbour green", "blurb": "Slate clubhouse on the water.", "indoor": false, "pace": 1.02, "theme": "harbour", "gold": 190, "diamonds": 48},
-	{"id": "county", "name": "County ground", "blurb": "Cream brick, formal trim.", "indoor": false, "pace": 1.0, "theme": "county", "gold": 210, "diamonds": 52},
-	{"id": "village", "name": "Village green", "blurb": "Warm brick clubhouse, red roof.", "indoor": false, "pace": 0.99, "theme": "village", "gold": 160, "diamonds": 40},
-	{"id": "pine_night", "name": "Pine floodlit", "blurb": "Night pines and beams from the lamps. Damp grass, slower run.", "indoor": false, "pace": 0.92, "theme": "pine_night", "gold": 300, "diamonds": 88},
-	{"id": "orchard", "name": "Orchard green", "blurb": "Blossom trees and a spring bank. Wide enough for a wide bowl.", "indoor": false, "pace": 1.04, "theme": "orchard", "half": 10.0, "gold": 190, "diamonds": 48},
-	{"id": "meadow", "name": "Wide meadow", "blurb": "Timber clubhouse. A wide bowl has room before the ditch.", "indoor": false, "pace": 1.01, "theme": "meadow", "half": 10.0, "gold": 200, "diamonds": 50},
-	{"id": "common", "name": "The Common", "blurb": "Open pavilion. Really wide, so wide bowls stay on.", "indoor": false, "pace": 1.0, "theme": "common", "half": 16.0, "gold": 275, "diamonds": 75},
-	{"id": "showground", "name": "Showground", "blurb": "Marquee and stands. The ditch is a long way off.", "indoor": false, "pace": 1.02, "theme": "showground", "half": 18.0, "gold": 300, "diamonds": 81},
-	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light hall. Carpet speed. No wind or rain.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 225, "diamonds": 62},
-	{"id": "royal_in", "name": "Royal indoor", "blurb": "Navy and gold hall. No weather.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 325, "diamonds": 100},
-	{"id": "gym", "name": "Club gym", "blurb": "Bright indoor court. Faster base. No weather.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 250, "diamonds": 69},
-	{"id": "expo", "name": "Exhibition hall", "blurb": "Dark indoor arena. No weather.", "indoor": true, "pace": 1.10, "theme": "expo", "gold": 275, "diamonds": 75},
-	{"id": "night_in", "name": "Night indoor", "blurb": "Mood-lit carpet hall. No weather.", "indoor": true, "pace": 1.06, "theme": "night_in", "gold": 260, "diamonds": 72},
+	{"id": "coastal", "name": "Coastal green", "blurb": "Sea backdrop, sand trim, brighter sky.", "indoor": false, "pace": 1.03, "theme": "coast", "gold": 350, "diamonds": 88},
+	{"id": "garden", "name": "Garden club", "blurb": "Hedges, flowers, a soft summer sky.", "indoor": false, "pace": 0.98, "theme": "garden", "gold": 300, "diamonds": 76},
+	{"id": "stadium", "name": "Championship stadium", "blurb": "Stands, banners, flood-ready.", "indoor": false, "pace": 1.0, "theme": "stadium", "gold": 500, "diamonds": 138},
+	{"id": "night", "name": "Night floodlit", "blurb": "Evening sky and lamps. Outdoor green.", "indoor": false, "pace": 1.0, "theme": "night", "gold": 825, "diamonds": 225},
+	{"id": "alpine", "name": "Alpine green", "blurb": "Cool hills and pine. Outdoor.", "indoor": false, "pace": 0.97, "theme": "alpine", "gold": 400, "diamonds": 100},
+	{"id": "desert", "name": "Desert rink", "blurb": "Warm sky, sand banks, dry air.", "indoor": false, "pace": 1.05, "theme": "desert", "gold": 400, "diamonds": 100},
+	{"id": "harbour", "name": "Harbour green", "blurb": "Slate clubhouse on the water.", "indoor": false, "pace": 1.02, "theme": "harbour", "gold": 380, "diamonds": 96},
+	{"id": "county", "name": "County ground", "blurb": "Cream brick, formal trim.", "indoor": false, "pace": 1.0, "theme": "county", "gold": 420, "diamonds": 104},
+	{"id": "village", "name": "Village green", "blurb": "Warm brick clubhouse, red roof.", "indoor": false, "pace": 0.99, "theme": "village", "gold": 320, "diamonds": 80},
+	{"id": "pine_night", "name": "Pine floodlit", "blurb": "Night pines and beams from the lamps. Damp grass, slower run.", "indoor": false, "pace": 0.92, "theme": "pine_night", "gold": 900, "diamonds": 264},
+	{"id": "orchard", "name": "Orchard green", "blurb": "Blossom trees and a spring bank. Wide enough for a wide bowl.", "indoor": false, "pace": 1.04, "theme": "orchard", "half": 10.0, "gold": 380, "diamonds": 96},
+	{"id": "meadow", "name": "Wide meadow", "blurb": "Timber clubhouse. A wide bowl has room before the ditch.", "indoor": false, "pace": 1.01, "theme": "meadow", "half": 10.0, "gold": 400, "diamonds": 100},
+	{"id": "common", "name": "The Common", "blurb": "Open pavilion. Really wide, so wide bowls stay on.", "indoor": false, "pace": 1.0, "theme": "common", "half": 16.0, "gold": 550, "diamonds": 150},
+	{"id": "showground", "name": "Showground", "blurb": "Marquee and stands. The ditch is a long way off.", "indoor": false, "pace": 1.02, "theme": "showground", "half": 18.0, "gold": 600, "diamonds": 162},
+	{"id": "indoor", "name": "Indoor carpet", "blurb": "Light hall. Carpet speed. No wind or rain.", "indoor": true, "pace": 1.08, "theme": "indoor", "gold": 675, "diamonds": 186},
+	{"id": "royal_in", "name": "Royal indoor", "blurb": "Navy and gold hall. No weather.", "indoor": true, "pace": 1.12, "theme": "royal_in", "gold": 975, "diamonds": 300},
+	{"id": "gym", "name": "Club gym", "blurb": "Bright indoor court. Faster base. No weather.", "indoor": true, "pace": 1.18, "theme": "gym", "gold": 750, "diamonds": 207},
+	{"id": "expo", "name": "Exhibition hall", "blurb": "Dark indoor arena. No weather.", "indoor": true, "pace": 1.10, "theme": "expo", "gold": 825, "diamonds": 225},
+	{"id": "night_in", "name": "Night indoor", "blurb": "Mood-lit carpet hall. No weather.", "indoor": true, "pace": 1.06, "theme": "night_in", "gold": 780, "diamonds": 216},
 ]
 
 const LIGHTS := [
@@ -147,65 +148,65 @@ const FRAMES := [
 
 ## The fancy bowls. Looks only: they roll like any other.
 const FANCY_SETS := [
-	{"id": "blossom", "name": "Cherry Blossom", "blurb": "White blossom on deep pink.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "blossom"},
-	{"id": "leopard", "name": "Leopard", "blurb": "Gold with dark rosettes.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "leopard"},
-	{"id": "zebra", "name": "Zebra", "blurb": "Black and white stripes.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "zebra"},
-	{"id": "tiger", "name": "Tiger", "blurb": "Orange with black stripes.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "tiger"},
-	{"id": "honeycomb", "name": "Honeycomb", "blurb": "Cells of amber honey.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "honeycomb"},
-	{"id": "watermelon", "name": "Watermelon", "blurb": "Green rind, red inside.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "watermelon"},
-	{"id": "candy", "name": "Candy Swirl", "blurb": "Red and white twist.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "candy"},
-	{"id": "harlequin", "name": "Harlequin", "blurb": "Jewel diamonds edged in gold.", "gold": 300, "diamonds": 75, "rarity": "rare", "kind": "kit_skin", "payload": "harlequin"},
-	{"id": "koi", "name": "Koi", "blurb": "Teal and gold fish scales.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "koi"},
-	{"id": "glass", "name": "Stained Glass", "blurb": "Coloured panes that light up.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "glass"},
-	{"id": "circuit", "name": "Circuit", "blurb": "Glowing tracks on a green board.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "circuit"},
-	{"id": "neon", "name": "Neon Grid", "blurb": "Lit lines, pink to blue.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "neon"},
-	{"id": "deepsea", "name": "Deep Sea", "blurb": "Glowing jellyfish in dark water.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "deepsea"},
-	{"id": "aurora", "name": "Northern Lights", "blurb": "Green light over a night sky.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "aurora"},
-	{"id": "damascus", "name": "Damascus", "blurb": "Folded steel with a flowing grain.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "damascus"},
-	{"id": "filigree", "name": "Gold Filigree", "blurb": "Fine gold work on midnight blue.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "filigree"},
-	{"id": "kintsugi", "name": "Golden Cracks", "blurb": "Black glaze mended with gold.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "kintsugi"},
-	{"id": "opal", "name": "Opal", "blurb": "Milky stone with fire inside.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "opal"},
-	{"id": "peacock", "name": "Peacock", "blurb": "Feathers with shining eyes.", "gold": 450, "diamonds": 110, "rarity": "epic", "kind": "kit_skin", "payload": "peacock"},
-	{"id": "storm", "name": "Lightning", "blurb": "Live lightning in a dark cloud.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "storm"},
-	{"id": "molten", "name": "Molten", "blurb": "Black rock split by lava.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "molten"},
-	{"id": "dragon", "name": "Dragon Scale", "blurb": "Red scales with embers beneath.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "dragon"},
-	{"id": "diamond", "name": "Diamond", "blurb": "Cut facets that sparkle.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "diamond"},
-	{"id": "phoenix", "name": "Phoenix", "blurb": "Feathers of fire.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "phoenix"},
-	{"id": "solar", "name": "Solar Flare", "blurb": "The face of the sun.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "solar"},
-	{"id": "starfall", "name": "Shooting Stars", "blurb": "Falling stars through a nebula.", "gold": 700, "diamonds": 175, "rarity": "legendary", "kind": "kit_skin", "payload": "starfall"},
+	{"id": "blossom", "name": "Cherry Blossom", "blurb": "White blossom on deep pink.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "blossom"},
+	{"id": "leopard", "name": "Leopard", "blurb": "Gold with dark rosettes.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "leopard"},
+	{"id": "zebra", "name": "Zebra", "blurb": "Black and white stripes.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "zebra"},
+	{"id": "tiger", "name": "Tiger", "blurb": "Orange with black stripes.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "tiger"},
+	{"id": "honeycomb", "name": "Honeycomb", "blurb": "Cells of amber honey.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "honeycomb"},
+	{"id": "watermelon", "name": "Watermelon", "blurb": "Green rind, red inside.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "watermelon"},
+	{"id": "candy", "name": "Candy Swirl", "blurb": "Red and white twist.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "candy"},
+	{"id": "harlequin", "name": "Harlequin", "blurb": "Jewel diamonds edged in gold.", "gold": 600, "diamonds": 150, "rarity": "rare", "kind": "kit_skin", "payload": "harlequin"},
+	{"id": "koi", "name": "Koi", "blurb": "Teal and gold fish scales.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "koi"},
+	{"id": "glass", "name": "Stained Glass", "blurb": "Coloured panes that light up.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "glass"},
+	{"id": "circuit", "name": "Circuit", "blurb": "Glowing tracks on a green board.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "circuit"},
+	{"id": "neon", "name": "Neon Grid", "blurb": "Lit lines, pink to blue.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "neon"},
+	{"id": "deepsea", "name": "Deep Sea", "blurb": "Glowing jellyfish in dark water.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "deepsea"},
+	{"id": "aurora", "name": "Northern Lights", "blurb": "Green light over a night sky.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "aurora"},
+	{"id": "damascus", "name": "Damascus", "blurb": "Folded steel with a flowing grain.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "damascus"},
+	{"id": "filigree", "name": "Gold Filigree", "blurb": "Fine gold work on midnight blue.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "filigree"},
+	{"id": "kintsugi", "name": "Golden Cracks", "blurb": "Black glaze mended with gold.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "kintsugi"},
+	{"id": "opal", "name": "Opal", "blurb": "Milky stone with fire inside.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "opal"},
+	{"id": "peacock", "name": "Peacock", "blurb": "Feathers with shining eyes.", "gold": 900, "diamonds": 220, "rarity": "epic", "kind": "kit_skin", "payload": "peacock"},
+	{"id": "storm", "name": "Lightning", "blurb": "Live lightning in a dark cloud.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "storm"},
+	{"id": "molten", "name": "Molten", "blurb": "Black rock split by lava.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "molten"},
+	{"id": "dragon", "name": "Dragon Scale", "blurb": "Red scales with embers beneath.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "dragon"},
+	{"id": "diamond", "name": "Diamond", "blurb": "Cut facets that sparkle.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "diamond"},
+	{"id": "phoenix", "name": "Phoenix", "blurb": "Feathers of fire.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "phoenix"},
+	{"id": "solar", "name": "Solar Flare", "blurb": "The face of the sun.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "solar"},
+	{"id": "starfall", "name": "Shooting Stars", "blurb": "Falling stars through a nebula.", "gold": 1400, "diamonds": 350, "rarity": "legendary", "kind": "kit_skin", "payload": "starfall"},
 ]
 
 const BOWL_SETS := [
-	{"id": "camo", "name": "Woodland", "blurb": "Club camo. Same outdoor physics.", "gold": 140, "diamonds": 35, "rarity": "common", "kind": "kit_skin", "payload": "camo"},
-	{"id": "arctic", "name": "Arctic", "blurb": "Ice graphic. Same outdoor physics.", "gold": 150, "diamonds": 38, "rarity": "common", "kind": "kit_skin", "payload": "arctic"},
-	{"id": "desert", "name": "Desert", "blurb": "Sand graphic. Same outdoor physics.", "gold": 160, "diamonds": 40, "rarity": "common", "kind": "kit_skin", "payload": "desert"},
-	{"id": "digital", "name": "Digital", "blurb": "Block camo. Same outdoor physics.", "gold": 160, "diamonds": 40, "rarity": "common", "kind": "kit_skin", "payload": "digital"},
-	{"id": "urban", "name": "Urban", "blurb": "City camo. Same outdoor physics.", "gold": 150, "diamonds": 38, "rarity": "common", "kind": "kit_skin", "payload": "urban"},
-	{"id": "carbon", "name": "Carbon", "blurb": "Dark carbon face. Same outdoor physics.", "gold": 150, "diamonds": 38, "rarity": "common", "kind": "kit_skin", "payload": "carbon"},
-	{"id": "marble", "name": "Marble", "blurb": "Stone face. Same outdoor physics.", "gold": 150, "diamonds": 38, "rarity": "common", "kind": "kit_skin", "payload": "marble"},
-	{"id": "metal", "name": "Metal", "blurb": "Brushed metal. Same outdoor physics.", "gold": 175, "diamonds": 44, "rarity": "common", "kind": "kit_skin", "payload": "metal"},
-	{"id": "flame", "name": "Flame", "blurb": "Hot wrap. Same outdoor physics.", "gold": 200, "diamonds": 50, "rarity": "rare", "kind": "kit_skin", "payload": "flame"},
-	{"id": "galaxy", "name": "Galaxy", "blurb": "Night sky wrap. Same outdoor physics.", "gold": 225, "diamonds": 62, "rarity": "rare", "kind": "kit_skin", "payload": "galaxy"},
-	{"id": "crimson", "name": "Crimson", "blurb": "Deep red club colour.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "2"},
-	{"id": "tangerine", "name": "Tangerine", "blurb": "Match orange.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "3"},
-	{"id": "gold", "name": "Gold", "blurb": "Championship gold.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "4"},
-	{"id": "lime", "name": "Lime", "blurb": "Bright lime.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "5"},
-	{"id": "forest", "name": "Forest", "blurb": "Deep green.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "6"},
-	{"id": "mint", "name": "Mint", "blurb": "Fresh mint.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "7"},
-	{"id": "ice", "name": "Ice", "blurb": "Precision blue.", "gold": 110, "diamonds": 28, "rarity": "common", "kind": "kit_pal", "payload": "8"},
-	{"id": "teal", "name": "Teal", "blurb": "Harbour teal.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "9"},
-	{"id": "royal", "name": "Royal", "blurb": "Deep blue club colours.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "10"},
-	{"id": "navy", "name": "Navy", "blurb": "Night navy.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "11"},
-	{"id": "violet", "name": "Violet", "blurb": "Phantom purple.", "gold": 110, "diamonds": 28, "rarity": "common", "kind": "kit_pal", "payload": "12"},
-	{"id": "magenta", "name": "Magenta", "blurb": "Club magenta.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "13"},
-	{"id": "rose", "name": "Rose", "blurb": "Soft rose.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "14"},
-	{"id": "coral", "name": "Coral", "blurb": "Warm coral.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "15"},
-	{"id": "copper", "name": "Copper", "blurb": "Burnished copper.", "gold": 110, "diamonds": 28, "rarity": "common", "kind": "kit_pal", "payload": "16"},
-	{"id": "chalk", "name": "Chalk", "blurb": "Match white.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "17"},
-	{"id": "cream", "name": "Cream", "blurb": "Warm cream.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "18"},
-	{"id": "slate", "name": "Slate", "blurb": "Cool slate.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "19"},
-	{"id": "charcoal", "name": "Charcoal", "blurb": "Dark charcoal.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "20"},
-	{"id": "black", "name": "Black", "blurb": "Match black.", "gold": 100, "diamonds": 25, "rarity": "common", "kind": "kit_pal", "payload": "21"},
+	{"id": "camo", "name": "Woodland", "blurb": "Club camo. Same outdoor physics.", "gold": 280, "diamonds": 70, "rarity": "common", "kind": "kit_skin", "payload": "camo"},
+	{"id": "arctic", "name": "Arctic", "blurb": "Ice graphic. Same outdoor physics.", "gold": 300, "diamonds": 76, "rarity": "common", "kind": "kit_skin", "payload": "arctic"},
+	{"id": "desert", "name": "Desert", "blurb": "Sand graphic. Same outdoor physics.", "gold": 320, "diamonds": 80, "rarity": "common", "kind": "kit_skin", "payload": "desert"},
+	{"id": "digital", "name": "Digital", "blurb": "Block camo. Same outdoor physics.", "gold": 320, "diamonds": 80, "rarity": "common", "kind": "kit_skin", "payload": "digital"},
+	{"id": "urban", "name": "Urban", "blurb": "City camo. Same outdoor physics.", "gold": 300, "diamonds": 76, "rarity": "common", "kind": "kit_skin", "payload": "urban"},
+	{"id": "carbon", "name": "Carbon", "blurb": "Dark carbon face. Same outdoor physics.", "gold": 300, "diamonds": 76, "rarity": "common", "kind": "kit_skin", "payload": "carbon"},
+	{"id": "marble", "name": "Marble", "blurb": "Stone face. Same outdoor physics.", "gold": 300, "diamonds": 76, "rarity": "common", "kind": "kit_skin", "payload": "marble"},
+	{"id": "metal", "name": "Metal", "blurb": "Brushed metal. Same outdoor physics.", "gold": 350, "diamonds": 88, "rarity": "common", "kind": "kit_skin", "payload": "metal"},
+	{"id": "flame", "name": "Flame", "blurb": "Hot wrap. Same outdoor physics.", "gold": 400, "diamonds": 100, "rarity": "rare", "kind": "kit_skin", "payload": "flame"},
+	{"id": "galaxy", "name": "Galaxy", "blurb": "Night sky wrap. Same outdoor physics.", "gold": 450, "diamonds": 124, "rarity": "rare", "kind": "kit_skin", "payload": "galaxy"},
+	{"id": "crimson", "name": "Crimson", "blurb": "Deep red club colour.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "2"},
+	{"id": "tangerine", "name": "Tangerine", "blurb": "Match orange.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "3"},
+	{"id": "gold", "name": "Gold", "blurb": "Championship gold.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "4"},
+	{"id": "lime", "name": "Lime", "blurb": "Bright lime.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "5"},
+	{"id": "forest", "name": "Forest", "blurb": "Deep green.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "6"},
+	{"id": "mint", "name": "Mint", "blurb": "Fresh mint.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "7"},
+	{"id": "ice", "name": "Ice", "blurb": "Precision blue.", "gold": 220, "diamonds": 56, "rarity": "common", "kind": "kit_pal", "payload": "8"},
+	{"id": "teal", "name": "Teal", "blurb": "Harbour teal.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "9"},
+	{"id": "royal", "name": "Royal", "blurb": "Deep blue club colours.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "10"},
+	{"id": "navy", "name": "Navy", "blurb": "Night navy.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "11"},
+	{"id": "violet", "name": "Violet", "blurb": "Phantom purple.", "gold": 220, "diamonds": 56, "rarity": "common", "kind": "kit_pal", "payload": "12"},
+	{"id": "magenta", "name": "Magenta", "blurb": "Club magenta.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "13"},
+	{"id": "rose", "name": "Rose", "blurb": "Soft rose.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "14"},
+	{"id": "coral", "name": "Coral", "blurb": "Warm coral.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "15"},
+	{"id": "copper", "name": "Copper", "blurb": "Burnished copper.", "gold": 220, "diamonds": 56, "rarity": "common", "kind": "kit_pal", "payload": "16"},
+	{"id": "chalk", "name": "Chalk", "blurb": "Match white.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "17"},
+	{"id": "cream", "name": "Cream", "blurb": "Warm cream.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "18"},
+	{"id": "slate", "name": "Slate", "blurb": "Cool slate.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "19"},
+	{"id": "charcoal", "name": "Charcoal", "blurb": "Dark charcoal.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "20"},
+	{"id": "black", "name": "Black", "blurb": "Match black.", "gold": 200, "diamonds": 50, "rarity": "common", "kind": "kit_pal", "payload": "21"},
 ]
 
 const EMOJIS := [
@@ -239,6 +240,7 @@ static func default_wallet() -> Dictionary:
 		"arena": "club",
 		"grass": "championship",
 		"carpet": "carpet_blue",
+		"surface": "",
 		"light": "day",
 		"frame": "none",
 		"title": "clubmate",
@@ -271,6 +273,7 @@ static func ensure_wallet(data) -> Dictionary:
 	base["arena"] = str(wallet.get("arena", "club"))
 	base["grass"] = str(wallet.get("grass", "championship"))
 	base["carpet"] = str(wallet.get("carpet", "carpet_blue"))
+	base["surface"] = str(wallet.get("surface", ""))
 	base["light"] = str(wallet.get("light", "day"))
 	base["frame"] = str(wallet.get("frame", "none"))
 	base["title"] = str(wallet.get("title", "clubmate"))
@@ -307,10 +310,12 @@ static func products() -> Array:
 		var metres := int(round(float(row.get("half", 6.0)) * 2.0))
 		var blurb := "%s %d m wide, 68 m long." % [str(row["blurb"]), metres]
 		out.append(_product("arena_%s" % row["id"], "rinks", str(row["name"]), blurb, int(row["gold"]), int(row["diamonds"]), "rare" if bool(row["indoor"]) else "common", "arena", str(row["id"])))
+	for row in Surfaces.ROWS:
+		out.append(_product("surface_%s" % row["id"], "cosmetics", str(row["name"]), str(row["blurb"]), int(row["gold"]), int(row["diamonds"]), "epic", "surface", str(row["id"])))
 	for row in GRASS:
 		var ident := str(row["id"])
-		var price := 0 if ident == "championship" else 110
-		var diamonds := 0 if price == 0 else 28
+		var price := 0 if ident == "championship" else 250
+		var diamonds := 0 if price == 0 else 62
 		out.append(_product("grass_%s" % ident, "cosmetics", str(row["name"]), "Outdoor lawn look. Same 68 m rink.", price, diamonds, "common", "grass", ident))
 	for row in CARPETS:
 		var ident := str(row["id"])
@@ -332,11 +337,11 @@ static func products() -> Array:
 		out.append(_product("light_%s" % ident, "cosmetics", str(row["name"]), "Lighting only on an outdoor green.", gold, diamonds, "rare" if diamonds > 50 else "common", "light", ident))
 	for row in FRAMES:
 		var ident := str(row["id"])
-		out.append(_product("frame_%s" % ident, "profiles", str(row["name"]), "Profile frame.", 0 if ident == "none" else 90, 0 if ident == "none" else 22, "common", "frame", ident))
+		out.append(_product("frame_%s" % ident, "profiles", str(row["name"]), "Profile frame.", 0 if ident == "none" else 200, 0 if ident == "none" else 50, "common", "frame", ident))
 	for row in TITLES:
-		out.append(_product("title_%s" % row["id"], "profiles", str(row["name"]), "Shown on Me.", 75 if str(row.get("earn", "")) == "" else 0, 20 if str(row.get("earn", "")) == "" else 0, "common", "title", str(row["id"])))
+		out.append(_product("title_%s" % row["id"], "profiles", str(row["name"]), "Shown on Me.", 150 if str(row.get("earn", "")) == "" else 0, 40 if str(row.get("earn", "")) == "" else 0, "common", "title", str(row["id"])))
 	for row in EMOJIS:
-		out.append(_product("emoji_%s" % row["id"], "profiles", str(row["name"]), "Match reaction.", 50, 12, "common", "emoji", str(row["id"])))
+		out.append(_product("emoji_%s" % row["id"], "profiles", str(row["name"]), "Match reaction.", 100, 25, "common", "emoji", str(row["id"])))
 	out.append(_product("ex_dia_10", "profiles", "10 diamonds", "Club exchange. Gold in, diamonds out.", 300, 0, "rare", "exchange", "10"))
 	out.append(_product("ex_dia_40", "profiles", "40 diamonds", "Club exchange. Gold in, diamonds out.", 1100, 0, "rare", "exchange", "40"))
 	out.append(_product("iap_note", "profiles", "Store diamond packs", "Apple and Google purchases ship with the next store build. This pack will not mint diamonds from a fake receipt.", 0, 0, "legendary", "iap"))
@@ -559,7 +564,11 @@ static func carpet_of(ident: String) -> Dictionary:
 	return CARPETS[0]
 
 
+## A painted floor goes down on any rink, in or out of doors.
 static func surface_of(wallet: Dictionary) -> Dictionary:
+	var laid: Dictionary = Surfaces.row_of(str(wallet.get("surface", "")))
+	if not laid.is_empty():
+		return laid
 	var arena: Dictionary = arena_of(str(wallet.get("arena", "club")))
 	if bool(arena.get("indoor", false)):
 		return carpet_of(str(wallet.get("carpet", "carpet_blue")))
@@ -569,7 +578,7 @@ static func surface_of(wallet: Dictionary) -> Dictionary:
 static func pace_of(wallet: Dictionary) -> float:
 	var arena: Dictionary = arena_of(str(wallet.get("arena", "club")))
 	var pace := float(arena.get("pace", 1.0))
-	if bool(arena.get("indoor", false)):
+	if bool(arena.get("indoor", false)) and Surfaces.row_of(str(wallet.get("surface", ""))).is_empty():
 		pace *= float(carpet_of(str(wallet.get("carpet", "carpet_blue"))).get("pace", 1.0))
 	return clampf(pace, 0.78, 1.42)
 
@@ -697,10 +706,8 @@ static func apply_buy(wallet: Dictionary, product: Dictionary, pay: String = "go
 	else:
 		add_owned(wallet, str(product["id"]))
 		match kind:
-			"grass":
-				wallet["grass"] = payload
-			"carpet":
-				wallet["carpet"] = payload
+			"grass", "carpet", "surface":
+				lay(wallet, kind, payload)
 			"arena":
 				wallet["arena"] = payload
 			"light":
@@ -710,6 +717,13 @@ static func apply_buy(wallet: Dictionary, product: Dictionary, pay: String = "go
 			"title":
 				wallet["title"] = payload
 	return wallet
+
+
+## One thing is on the ground at a time. Plain grass or carpet lifts the floor.
+static func lay(wallet: Dictionary, kind: String, ident: String) -> void:
+	wallet["surface"] = ident if kind == "surface" else ""
+	if kind != "surface":
+		wallet[kind] = ident
 
 
 static func today_key() -> String:

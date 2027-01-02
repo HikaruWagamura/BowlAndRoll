@@ -229,7 +229,7 @@ def bumblebee():
         a=(X/sx+ox)%1-.5;b=(Y/sy+oy)%1-.5; return a*sx,b*sy
     a1=near(0,0);a2=near(.5,.5); k=sx/sy*math.sqrt(3); hexd=lambda a:np.maximum(np.abs(a[0]),np.abs(a[0])*.5+np.abs(a[1])*k*.866)
     d=np.minimum(hexd(a1),hexd(a2))/(sx*.5); wall=ss(.84,.92,d); hs=np.clip((blur(wall,3)-np.roll(blur(wall,3),(-5,-5),(0,1)))*.9,-.3,.3)
-    y=mix(hx('#F09A00'),hx('#FFD21C'),ss(-.1,.9,w+.15*fbm(200,3,353))); y=mix(y,hx('#FFE98A')*np.ones((N,N,3)),wall*.55); y=y*(1-.10*(1-wall)*ss(.3,0,d))[...,None]+hs[...,None]*.5; y=y*(1+.10*f[...,None])
+    y=mix(hx('#F58E00'),hx('#FFC414'),ss(-.1,.9,w+.15*fbm(200,3,353))); y=mix(y,hx('#FFE98A')*np.ones((N,N,3)),wall*.55); y=y*(1-.10*(1-wall)*ss(.3,0,d))[...,None]+hs[...,None]*.5; y=y*(1+.10*f[...,None])
     b=hx('#15100C')*(1+.75*np.clip(f,-1.1,2.6)[...,None])+hx('#5A3A05')*(ss(-.45,0,w)*np.clip(f,0,2.5)*.20)[...,None]
     tip=ss(.9,2.2,f)*np.exp(-(e/.22)**2); col=mix(b,y,t); return mix(col,hx('#FFD84A')*np.ones((N,N,3)),tip*.55*(1-t)),.10
 def supernova():
@@ -242,9 +242,9 @@ def supernova():
         R=np.random.default_rng(seed); ray=np.zeros(4096)
         ray=nrm(nd.gaussian_filter1d(R.standard_normal(4096),5,mode='wrap'))+.8*nrm(nd.gaussian_filter1d(R.standard_normal(4096),20,mode='wrap')); rv=np.interp((th/T+.5+.006*n2)%1*4096,np.arange(4096),ray)
         fil=np.clip(.80+.36*rv+.28*n2,.12,2.2)
-        shell=np.exp(-((r-.78)/.11)**2)*fil; inner=np.exp(-((r-.50)/.17)**2)*np.clip(.7+.42*rv+.25*n1,.1,2); hot=np.exp(-(r/.26)**2)*1.1; wisp=np.exp(-((r-1.02)/.07)**2)*np.clip(.3+.5*rv,0,2)
-        for amt,cc,k in((wisp,c3,.55),(shell,c2,1.5),(inner,c1,1.25),(hot,core,1.7)): col=col+hx(cc)*(amt*fade*k)[...,None]
-        st=np.exp(-(r0/.05)**2)*1.5; sp=(np.exp(-(dy/size/.010)**2)*np.exp(-np.abs(dx)/size/.30)+np.exp(-(dx/size/.010)**2)*np.exp(-np.abs(dy)/size/.30)); u,v=(dx+dy)/2**.5,(dx-dy)/2**.5; sp=sp+.5*(np.exp(-(u/size/.008)**2)*np.exp(-np.abs(v)/size/.16)+np.exp(-(v/size/.008)**2)*np.exp(-np.abs(u)/size/.16)); col=col+(st+sp*.9)[...,None]*np.array([1,.96,.88])
+        shell=np.exp(-((r-.78)/.11)**2)*fil; inner=np.exp(-((r-.50)/.17)**2)*np.clip(.7+.42*rv+.25*n1,.1,2); hot=np.exp(-(r/.20)**2)*.8; wisp=np.exp(-((r-1.02)/.07)**2)*np.clip(.3+.5*rv,0,2)
+        for amt,cc,k in((wisp,c3,.55),(shell,c2,1.25),(inner,c1,.85),(hot,core,.9)): col=col+hx(cc)*(amt*fade*k)[...,None]
+        st=np.exp(-(r0/.030)**2)*1.3; sp=(np.exp(-(dy/size/.010)**2)*np.exp(-np.abs(dx)/size/.30)+np.exp(-(dx/size/.010)**2)*np.exp(-np.abs(dy)/size/.30)); u,v=(dx+dy)/2**.5,(dx-dy)/2**.5; sp=sp+.5*(np.exp(-(u/size/.008)**2)*np.exp(-np.abs(v)/size/.16)+np.exp(-(v/size/.008)**2)*np.exp(-np.abs(u)/size/.16)); col=col+(st+sp*.9)[...,None]*np.array([1,.96,.88])
     burst(0,0,.34,421,'#FFE9A0','#FF9A12','#FF2A0C','#E0109A'); burst(.5,.5,.27,461,'#E8FBFF','#28D8FF','#3A5CFF','#A02CFF')
     r=np.random.default_rng(481); st=np.zeros((N,N)); ys,xs=r.integers(0,N,(2,6000)); st[ys,xs]=r.random(6000)**3; st=blur(st,1.0)*8; col=1-np.exp(-np.clip(col,0,None)*1.55); col=col+np.clip(st,0,1)[...,None]; return col,np.clip(.25+col.max(-1)*.7,0,1)
 ALL=[royal_check,diamond_cut,mown_tartan,daisy_meadow,blossom,frosted,damask,highland,persian,deco,casino,arcade,walnut,marble,ice,mosaic,neon,galaxy,molten,ocean,leopard,bumblebee,supernova]

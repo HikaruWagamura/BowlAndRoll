@@ -68,15 +68,16 @@ func _looks() -> void:
 	for id in Art.FANCY:
 		_say("%s picture loads" % id, int(load(Art.WRAPS[id]) is Texture2D), 1)
 		_say("%s glow is there if wanted" % id, int(ResourceLoader.exists("res://assets/wraps/fancy/%s_glow.webp" % id)), int(Art.GLOW.has(id)))
-	p.wallet["gold"] = 1000
+	p.wallet["gold"] = 4000
 	_say("buying tiger works", int(p.buy_product("bowl_tiger") == ""), 1)
-	_say("gold left", p.gold(), 700)
+	_say("gold left", p.gold(), 3400)
 	_say("tiger is on all four", int(p.slot_skin(3) == "tiger"), 1)
 	_say("tiger is yours", int(p.may_wear("tiger")), 1)
 	p.buy_product("bowl_navy")
 	_say("a colour shows after a wrap", int(p.slot_skin(0) == "both" and p.slot_color(0) == 11), 1)
 	_say("cannot buy twice", int(p.unlock("bowl_tiger") == ""), 0)
-	_say("gold left", p.gold(), 600)
+	_say("gold left", p.gold(), 3200)
+	_floors(p)
 	# Somebody who had put a design on while they were free.
 	var old = _fresh()
 	old.slot_skins = PackedStringArray(["carbon", "club", "galaxy", "club"])
@@ -90,6 +91,26 @@ func _looks() -> void:
 	old._keep_looks()
 	_say("only once", int(old.may_wear("camo")), 0)
 	_say("remembered", int(Money.ensure_wallet(old.wallet)["looks_kept"]), 1)
+
+
+## Every floor is for sale with its pictures, and one goes down at a time.
+func _floors(p) -> void:
+	for row in Money.Surfaces.ROWS:
+		var id := str(row["id"])
+		_say("%s is in the shop" % id, int(Money.product_of("surface_%s" % id).get("gold", 0)), int(row["gold"]))
+		_say("%s picture loads" % id, int(load("res://assets/premium/surfaces/%s.webp" % id) is Texture2D), 1)
+		_say("%s shop photo loads" % id, int(load("res://assets/premium/surfaces/shop/%s.webp" % id) is Texture2D), 1)
+	_say("buying molten works", int(p.buy_product("surface_molten") == ""), 1)
+	_say("gold after molten", p.gold(), 1400)
+	_say("molten is down", int(Money.surface_of(p.purse())["id"] == "molten"), 1)
+	_say("and after saving", int(Money.ensure_wallet(p.wallet)["surface"] == "molten"), 1)
+	_say("too dear now", int(p.buy_product("surface_neon") == ""), 0)
+	p.equip_look("grass", "championship")
+	_say("plain grass lifts it", int(Money.surface_of(p.purse())["id"] == "championship"), 1)
+	p.equip_look("surface", "molten")
+	p.wallet["arena"] = "royal_in"
+	_say("it goes down indoors", int(Money.surface_of(p.purse())["id"] == "molten"), 1)
+	p.wallet["gold"] = 3200
 
 
 func _go() -> void:
