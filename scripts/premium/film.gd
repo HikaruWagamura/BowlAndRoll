@@ -109,6 +109,11 @@ func _slide(at: Vector2) -> void:
 
 
 func _close_end(lawn, spots: Array, you: int, them: int, complete := false) -> void:
+	lawn.shot_token += 1
+	lawn._ai_token += 1
+	lawn._return_token += 1
+	lawn.disc.shot_in_progress = false
+	lawn.disc.velocity = Vector3.ZERO
 	lawn._clear_settled()
 	_set_head(lawn, spots)
 	lawn.disc.visible = false
