@@ -2391,6 +2391,8 @@ func _before_end(count: Dictionary) -> Vector2i:
 
 
 func _play_end(count: Dictionary) -> void:
+	# The shot clock redraws the turn, and would hide the button.
+	clock_live = false
 	var counting: Array = []
 	for body in settled:
 		if body.scoring:
