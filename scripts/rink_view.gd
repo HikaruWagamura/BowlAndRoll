@@ -364,11 +364,18 @@ func _build_floods() -> void:
 		_flood_beams.append(_beam_on(lamp, 0.7, 0.18, 6.5, 0.045))
 
 
+const Surfaces := preload("res://scripts/premium/surfaces.gd")
+
+
 func apply_look(grass: Dictionary, light: Dictionary) -> void:
-	if not grass.is_empty():
+	if grass.has("metres"):
+		if _green_mat != null:
+			Surfaces.dress(_green_mat, grass)
+	elif not grass.is_empty():
 		_grass_a = grass.get("a", _grass_a)
 		_grass_b = grass.get("b", _grass_b)
 		if _green_mat != null:
+			_green_mat.shader = _grass_shader
 			var pattern := int(grass.get("pattern", 0))
 			var carpet := grass.has("pile")
 			_green_mat.set_shader_parameter("stripe_a", _grass_a)
@@ -819,6 +826,7 @@ func apply_weather(weather) -> void:
 		if arena_set != null:
 			arena_set.wet(wet)
 	if _green_mat != null:
+		_green_mat.set_shader_parameter("wet", wet)
 		_green_mat.set_shader_parameter("stripe_a", _grass_a.lerp(Color(0.30, 0.68, 0.24), wet))
 		_green_mat.set_shader_parameter("stripe_b", _grass_b.lerp(Color(0.14, 0.51, 0.17), wet))
 	if _rain != null:
