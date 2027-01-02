@@ -212,6 +212,7 @@ const ClubCareer := preload("res://scripts/career.gd")
 const WeatherScript := preload("res://scripts/weather.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const TouchScrollScript := preload("res://scripts/touch_scroll.gd")
+const EventsData := preload("res://scripts/premium/events_data.gd")
 const RankedData := preload("res://scripts/premium/ranked_data.gd")
 const NavBar := preload("res://scripts/premium/nav_bar.gd")
 const ResultLayer := preload("res://scripts/premium/result_layer.gd")
@@ -228,6 +229,10 @@ const PREMIUM_PAGES := {
 	"ranks": preload("res://scripts/premium/ranks_screen.gd"),
 	"career": preload("res://scripts/premium/career_screen.gd"),
 	"career_table": preload("res://scripts/premium/career_table_screen.gd"),
+	"games": preload("res://scripts/premium/games_screen.gd"),
+	"holes": preload("res://scripts/premium/holes_screen.gd"),
+	"today": preload("res://scripts/premium/today_screen.gd"),
+	"events": preload("res://scripts/premium/events_screen.gd"),
 	"setup": preload("res://scripts/premium/setup_screen.gd"),
 	"lobby": preload("res://scripts/premium/lobby_screen.gd"),
 	"customise": preload("res://scripts/premium/kit_screen.gd"),
@@ -242,6 +247,8 @@ const PREMIUM_PAGES := {
 ## Pages that keep the tab bar.
 const HUB_PAGES: PackedStringArray = ["home", "rankings", "rank_home", "career", "career_table", "profile", "customise", "shop", "settings"]
 var ranked
+## Challenges, dares and the weekend cup.
+var events
 var result_layer
 var premium := {}
 ## Your bowl on its turntable. Whichever page is showing borrows it.
@@ -548,6 +555,8 @@ func _show(next: String) -> void:
 		_paint_friends()
 	if next == "rankings":
 		_paint_rating_board(_local_board_payload())
+	if next in ["home", "today", "events"] and events != null:
+		events.request()
 	if next == "rankings" or next == "rank_home" or next == "home":
 		_request_rating_board()
 	if covered:
@@ -3078,14 +3087,18 @@ func _with_go(game: String, go: Callable) -> void:
 	, "Another go?", {"note": "You have used today's %d free goes. Three more come back tomorrow. Matches are always free." % ClubEconomy.FREE_GOES})
 
 
-func _launch_range() -> void:
-	_with_go("range", _play_range)
+func _launch_range(back: String = "home") -> void:
+	_with_go("range", _play_range.bind(back))
 
 
-func _play_range() -> void:
+func _launch_pins() -> void:
+	_with_go("pins", _emit_play.bind({"rink": "pins", "back": "games"}))
+
+
+func _play_range(back: String = "home") -> void:
 	_emit_play({
 		"rink": "range",
-		"back": "home",
+		"back": back,
 		"opponent": "local",
 		"match_index": 0,
 		"ditch": false,
@@ -3102,7 +3115,13 @@ func _launch_drive() -> void:
 
 
 func _launch_crazy() -> void:
-	_with_go("crazy", _emit_play.bind({"rink": "crazy", "back": "home"}))
+	_with_go("crazy", _emit_play.bind({"rink": "crazy", "back": "holes"}))
+
+
+## One hole from the picker. Always free, and it pays nothing.
+func _play_hole(index: int) -> void:
+	_tap()
+	_emit_play({"rink": "crazy", "only": index, "back": "holes"})
 
 
 func _launch_live() -> void:
@@ -4060,6 +4079,7 @@ func _ensure_live_net() -> void:
 	live_net.standing_ready.connect(_on_standing)
 	live_net.board_ready.connect(_on_board)
 	live_net.rated.connect(_on_rated)
+	live_net.event_message.connect(events.take)
 	_sign_live_net()
 
 
@@ -4690,6 +4710,10 @@ func _on_push_open(event: String, table: String, from_name: String, summary: Str
 	if event == "match_finished":
 		_toast(summary if summary != "" else "Match finished")
 		_show("home")
+		return
+	if event == "dare" or event == "dare_beaten":
+		pages["events"].tab = "dares"
+		_show("events")
 		return
 	if table == "":
 		if summary != "":
@@ -6397,6 +6421,7 @@ func _on_warm_rolled(gap: float) -> void:
 func _build_premium() -> void:
 	ranked = RankedData.new()
 	ranked.profile = profile
+	events = EventsData.new(self)
 	stand = BowlStand.new()
 	stand.visible = true
 	root.add_child(stand)
@@ -6594,6 +6619,7 @@ func _on_standing(card: Dictionary) -> void:
 	profile.apply_server_card(card)
 	_take_league_prize(card)
 	send_owed_club()
+	events.send_owed()
 	_sync_identity()
 	_redraw_soon()
 	if screen == "rankings":
@@ -6609,7 +6635,7 @@ func _on_tab(ident: String) -> void:
 
 func _open_play() -> void:
 	_tap()
-	_open_setup("classic")
+	_show("games")
 
 
 

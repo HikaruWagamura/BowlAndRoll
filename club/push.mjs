@@ -4,7 +4,7 @@ import http2 from "node:http2";
 import path from "node:path";
 
 const TOKEN_RE = /^[A-Za-z0-9:_\-.]+$/;
-const EVENTS = new Set(["invite", "your_turn", "match_start", "match_finished"]);
+const EVENTS = new Set(["invite", "your_turn", "match_start", "match_finished", "dare", "dare_beaten"]);
 
 export const LIMITS = {
   yourTurnMs: 12_000,
@@ -130,7 +130,7 @@ export function decidePush(record, event, code, online, at, limits = LIMITS) {
   if (!Array.isArray(record.tokens) || record.tokens.length === 0) {
     return { send: false, reason: "no_token" };
   }
-  if ((event === "invite" || event === "match_start") && online && record.foreground) {
+  if ((event === "invite" || event === "match_start" || event === "dare" || event === "dare_beaten") && online && record.foreground) {
     return { send: false, reason: "foreground" };
   }
   if ((event === "your_turn" || event === "match_finished") && online && record.foreground && record.match === code) {
@@ -160,6 +160,12 @@ function copyFor(event, from, summary) {
   }
   if (event === "match_start") {
     return { title: "Match starting", body: `${who} is at the rink.`, route: "lobby" };
+  }
+  if (event === "dare") {
+    return { title: `${who} says beat my shot`, body: "One go each. Think you can?", route: "events" };
+  }
+  if (event === "dare_beaten") {
+    return { title: `${who} beat your shot`, body: "Send another one back.", route: "events" };
   }
   return {
     title: "Match finished",

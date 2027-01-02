@@ -12,6 +12,8 @@ const GoButton := preload("res://scripts/premium/go_button.gd")
 
 var ui
 var pulling := false
+var one_hole := false
+var counts := false
 var reach := 0.0
 var _card: Control
 var _name: Label
@@ -46,7 +48,7 @@ func wear(owner_ui) -> void:
 func hole(row: Dictionary, strokes: int, holes: int) -> void:
 	_far = float(row["reach"])
 	_name.text = str(row["name"])
-	_under.text = "Hole %d of %d, par %d" % [int(row["number"]), holes, int(row["par"])]
+	_under.text = ("Hole %d of %d, par %d" % [int(row.get("place", 1)), holes, int(row["par"])]) if holes > 1 else "Par %d" % int(row["par"])
 	_count.text = str(strokes)
 
 
@@ -160,13 +162,23 @@ func sheet(course: Array, card: Array, paid: int = -1) -> void:
 		if paid > 0:
 			Kit.coin(col, 195.0 - long * 0.5, y + box + 13.0, 22)
 		Kit.text(col, won, 195.0 - long * 0.5 + (28.0 if paid > 0 else 0.0), y + box + 12.0, long + 6.0, 24, size, Kit.GOLD if paid > 0 else Kit.SOFT)
-	if done:
+	if done and counts:
+		Kit.big_button(col, "See the table", 14, low, 362, 60, home.emit, "gold", 22)
+		_fade_in()
+		return
+	if done and one_hole:
+		Kit.big_button(col, "Play it again", 14, low, 362, 60, again.emit, "gold", 22)
+	elif done:
 		GoButton.put(col, low, "crazy", again.emit)
 	else:
 		var go := Kit.button(col, "", 14, low, 362, 60, onward.emit, "Next hole")
 		Kit.art(go.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
 		Kit.text(go.face, "Next hole", 0, -1, 362, 60, 24, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
-	Kit.big_button(col, "Home", 14, low + 72.0, 362, 52, home.emit, "navy", 18)
+	Kit.big_button(col, "Back to the holes" if one_hole else "Done", 14, low + 72.0, 362, 52, home.emit, "navy", 18)
+	_fade_in()
+
+
+func _fade_in() -> void:
 	_sheet.modulate.a = 0.0
 	_sheet.create_tween().tween_property(_sheet, "modulate:a", 1.0, 0.25)
 

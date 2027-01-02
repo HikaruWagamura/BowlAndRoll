@@ -1,6 +1,8 @@
 extends Node3D
 
 signal tally_crazy(strokes: int, par: int)
+signal event_begun(event: Dictionary)
+signal event_over(event: Dictionary, score: int)
 
 ## Crazy Bowls: crazy golf with a bowl. Get it in the cup in as few as you can.
 ## The bias still bends, the kerbs bounce, and the water costs you one.
@@ -23,6 +25,10 @@ var gesture
 var hud
 var dash
 var course: Array = []
+## Set for the daily challenge. Empty for an ordinary round.
+var event := {}
+## One hole from the picker, or -1 for today's three.
+var only := -1
 var day := 0
 var hole_index := 0
 var strokes := 0
@@ -54,8 +60,10 @@ func _ready() -> void:
 	disc.shot_stopped.connect(_on_shot_stopped)
 	disc.impacted.connect(func(speed: float, _jack: bool, _bank: bool) -> void: feel.contact(speed, false, true))
 	ui.reset_requested.connect(func() -> void:
-		# A finished card stays finished.
-		if card.size() < course.size():
+		# A finished card stays finished, and a challenge is never started again.
+		if not event.is_empty():
+			_say("One go each at this one", "Play it out")
+		elif card.size() < course.size():
 			_open_hole(hole_index)
 	)
 	ui.hand_selected.connect(_on_hand)
@@ -65,7 +73,9 @@ func _ready() -> void:
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
 	_wire_shot()
-	day = Holes.today()
+	day = int(event.get("day", Holes.today()))
+	hud.one_hole = only >= 0
+	hud.counts = not event.is_empty()
 	_start_round()
 
 
@@ -85,7 +95,7 @@ func _wire_shot() -> void:
 
 func _start_round() -> void:
 	card.clear()
-	course = Holes.deal(day)
+	course = Holes.only(only, day) if only >= 0 else Holes.deal(day)
 	hud.clear_sheet()
 	_open_hole(0)
 
@@ -128,7 +138,7 @@ func _open_hole(index: int, fly: bool = true) -> void:
 	_lock(true)
 	if fly:
 		var mine := token
-		hud.pop(str(hole["name"]), "Hole %d, par %d" % [int(hole["number"]), int(hole["par"])], 1.5)
+		hud.pop(str(hole["name"]), "Hole %d, par %d" % [int(hole["place"]), int(hole["par"])], 1.5)
 		green.fly_in(3.0)
 		while green != null and green.flying():
 			await get_tree().process_frame
@@ -283,6 +293,8 @@ func launch(from: Vector3, aim: Vector3, power: float) -> void:
 
 func _on_shot_started() -> void:
 	busy = true
+	if strokes == 0 and card.is_empty() and not event.is_empty():
+		event_begun.emit(event)
 	strokes += 1
 	safe = spot
 	if not green.chase:
@@ -332,6 +344,9 @@ func _holed(score: int, gave_up: bool) -> void:
 	var hole: Dictionary = course[hole_index]
 	card.append(score)
 	hud.hole(hole, score, course.size())
+	var keeps = get_tree().root.get_meta("flickdisc_profile", null)
+	if keeps != null and not gave_up:
+		keeps.note_hole(int(hole["number"]), score)
 	var mine := token
 	if gave_up:
 		hud.pop("Picked up", "%d is the most you can take" % score, 1.4, "#C9D6FF")
@@ -346,7 +361,7 @@ func _holed(score: int, gave_up: bool) -> void:
 	if mine != token or not is_inside_tree():
 		return
 	var paid := -1
-	if card.size() >= course.size():
+	if card.size() >= course.size() and only < 0:
 		var all := 0
 		var level := 0
 		for i in card.size():
@@ -355,6 +370,8 @@ func _holed(score: int, gave_up: bool) -> void:
 		tally_crazy.emit(all, level)
 		var keeper = get_tree().root.get_meta("flickdisc_profile", null)
 		paid = int(keeper.round_gold) if keeper != null else 0
+		if not event.is_empty():
+			event_over.emit(event, all)
 	hud.sheet(course, card, paid)
 
 
@@ -374,8 +391,10 @@ static func word_for(score: int, par: int) -> String:
 
 
 func _on_again() -> void:
+	if not event.is_empty():
+		return
 	var profile = get_tree().root.get_meta("flickdisc_profile", null)
-	if profile == null or profile.take_go("crazy"):
+	if only >= 0 or profile == null or profile.take_go("crazy"):
 		_start_round()
 
 

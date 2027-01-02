@@ -24,6 +24,9 @@ signal face_ok(player: String)
 signal standing_ready(card: Dictionary)
 signal board_ready(payload: Dictionary)
 signal rated(change: Dictionary)
+## Challenges, dares and the cup. Read by premium/events_data.gd.
+signal event_message(msg: Dictionary)
+signal reacted(ident: String)
 
 const CLUB_URL := "wss://bowl-roll-club.fly.dev/ws"
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -74,6 +77,7 @@ var _friends: Array = []
 var _report := {}
 var _club_owed: Array = []
 var _claim_week := ""
+var _events: Array = []
 
 
 func sign_in(display_name: String, device: String = "") -> void:
@@ -205,6 +209,20 @@ func send_club_results(owed: Array) -> void:
 	_want = true
 	_ensure()
 	_flush_pending()
+
+
+## Waits for the club to know who you are, then goes in order.
+func send_event(msg: Dictionary) -> void:
+	if str(msg.get("type", "")) == "events" and msg in _events:
+		return
+	_events.append(msg)
+	_want = true
+	_ensure()
+	_flush_pending()
+
+
+func send_reaction(ident: String) -> void:
+	_send({"type": "relay", "payload": {"kind": "react", "id": ident}})
 
 
 func connected() -> bool:
@@ -386,6 +404,9 @@ func _flush_pending() -> void:
 		if _claim_week != "":
 			_send({"type": "prize_claimed", "week": _claim_week})
 			_claim_week = ""
+		for msg in _events:
+			_send(msg)
+		_events = []
 	# After the results, so the card that comes back already counts them.
 	if _pending_card:
 		_send({"type": "post_card", "card": _card})
@@ -440,6 +461,8 @@ func _read_packet() -> void:
 		rated.emit(msg)
 	elif kind == "board":
 		board_ready.emit(msg)
+	elif kind == "events" or kind == "event_refused" or kind.begins_with("dare"):
+		event_message.emit(msg)
 	elif kind == "name_taken":
 		signed = false
 		name_taken.emit(str(msg.get("name", player_name)))
@@ -558,6 +581,9 @@ func _on_relay(msg: Dictionary) -> void:
 	if kind == "skip":
 		inbox.append({})
 		club_skip.emit()
+		return
+	if kind == "react":
+		reacted.emit(str(body.get("id", "")).left(24))
 		return
 	if kind != "shot":
 		return

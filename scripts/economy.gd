@@ -26,6 +26,9 @@ const GOLD_CRAZY := 1
 const CRAZY_MOST := 3
 ## Rounds of each that pay in a day. You can play on for fun.
 const PAID_ROUNDS := 3
+## Pins pays like the Range: one gold for every eighty points, two at most.
+const PINS_POINTS := 80
+const PINS_MOST := 2
 ## Goes at the Range and at Crazy Bowls, each, every day. After that a go
 ## costs gold. Matches are always free.
 const FREE_GOES := 3
@@ -249,6 +252,13 @@ static func default_wallet() -> Dictionary:
 		"daily": {},
 		"ledger": [],
 		"looks_kept": false,
+		"run": {},
+		"chest": {},
+		"tries": {},
+		"hole_best": {},
+		"seen": {},
+		"owed_events": [],
+		"gifts_taken": [],
 	}
 
 
@@ -282,6 +292,9 @@ static func ensure_wallet(data) -> Dictionary:
 	base["daily"] = wallet.get("daily", {})
 	base["ledger"] = wallet.get("ledger", [])
 	base["looks_kept"] = bool(wallet.get("looks_kept", false))
+	for key in ["run", "chest", "tries", "hole_best", "seen", "owed_events", "gifts_taken"]:
+		if typeof(wallet.get(key)) == typeof(base[key]):
+			base[key] = wallet[key]
 	return base
 
 
@@ -746,6 +759,10 @@ static func range_gold(points: int) -> int:
 	return clampi(int(points / float(RANGE_POINTS)), 0, RANGE_MOST)
 
 
+static func pins_gold(points: int) -> int:
+	return clampi(int(points / float(PINS_POINTS)), 0, PINS_MOST)
+
+
 static func crazy_gold(strokes: int, par: int) -> int:
 	return clampi(GOLD_CRAZY + maxi(0, par - strokes), 0, CRAZY_MOST)
 
@@ -770,7 +787,7 @@ static func pay_round(wallet: Dictionary, game: String, gold: int) -> int:
 	return gold
 
 
-## Free goes left today at "range" or "crazy".
+## Free goes left today at "range", "crazy" or "pins".
 static func free_goes(wallet: Dictionary, game: String) -> int:
 	return maxi(0, FREE_GOES - int(_today(wallet).get(game + "_goes", 0)))
 

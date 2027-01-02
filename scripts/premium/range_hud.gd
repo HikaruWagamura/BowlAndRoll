@@ -23,6 +23,11 @@ var _card: Control
 var _dots: Control
 var _shown := 0.0
 var _want := 0
+var bowls_max := Layout.BOWLS
+## For a round that is for something: its own words and its own buttons.
+var heading := ""
+var note := ""
+var choices: Array = []
 var _left := Layout.BOWLS
 var _gold_next := false
 var _signs: Control
@@ -110,7 +115,7 @@ func _process(delta: float) -> void:
 
 
 func _draw_dots() -> void:
-	for i in Layout.BOWLS:
+	for i in bowls_max:
 		var c := Vector2(8.0 + i * 24.0, 0.0)
 		var spare := i < _left
 		var gold := i == 0
@@ -245,11 +250,11 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 	var need := 156.0 + rows.size() * row_h + 20.0 + 158.0
 	var y := pad.x + maxf(14.0, (tall - pad.x - pad.y - need) * 0.42)
 	var record := total > old_best and total > 0
-	Kit.text(col, "New best!" if record else "Round over", 0, y, 390, 30, 24, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(col, heading if heading != "" else ("New best!" if record else "Round over"), 0, y, 390, 30, 24, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var number := Kit.text(col, "0", 0, y + 24.0, 390, 92, 80, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	Kit.foil(number)
 	var under := "%s up on your last best" % Kit.thousands(total - old_best) if record and old_best > 0 else ("Your first score on the board" if record else ("Your best is %s" % Kit.thousands(old_best) if old_best > 0 else "Blue rings are the easy ones"))
-	Kit.text(col, under, 0, y + 122.0, 390, 22, 15, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
+	Kit.text(col, note if note != "" else under, 0, y + 122.0, 390, 22, 15, Kit.SOFT, "bold", HORIZONTAL_ALIGNMENT_CENTER)
 	y += 156.0
 	var box := rows.size() * row_h + 20.0
 	Kit.plate(col, "card", 14, y, 362, box)
@@ -274,12 +279,15 @@ func finish(rows: Array, total: int, old_best: int, gold: int) -> void:
 		var w := Kit.width_of(won, 17.0) + 28.0
 		Kit.coin(col, 195.0 - w * 0.5, y + 1.0, 22)
 		Kit.text(col, won, 195.0 - w * 0.5 + 28.0, y, w, 24, 17, Kit.GOLD)
-	else:
+	elif choices.is_empty():
 		var none := "You have won all of today's gold here" if total >= ClubEconomy.RANGE_POINTS else "Score %d or more to win gold" % ClubEconomy.RANGE_POINTS
 		Kit.text(col, none, 0, y, 390, 24, 14, Kit.SOFT, "black", HORIZONTAL_ALIGNMENT_CENTER)
 	var low := tall - pad.y - 132.0
-	GoButton.put(col, low, "range", again.emit)
-	Kit.big_button(col, "Home", 14, low + 72.0, 362, 52, home.emit, "navy", 18)
+	if choices.is_empty():
+		GoButton.put(col, low, "range", again.emit)
+		Kit.big_button(col, "Home", 14, low + 72.0, 362, 52, home.emit, "navy", 18)
+	for i in choices.size():
+		Kit.big_button(col, str(choices[i][0]), 14, low + 72.0 * i, 362, 60 if i == 0 else 52, choices[i][2], str(choices[i][1]), 20 if i == 0 else 18)
 	_end.modulate.a = 0.0
 	var show := _end.create_tween()
 	show.tween_property(_end, "modulate:a", 1.0, 0.25)

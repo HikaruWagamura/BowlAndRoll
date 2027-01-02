@@ -30,9 +30,11 @@ func build() -> void:
 	elif rink == "crazy":
 		title = "Crazy Bowls"
 		sub = "Get it in the cup in as few as you can"
-		hall(low - 26.0)
-		var side := minf(230.0, (low - T) * 0.5)
-		Kit.bowl(self, your_bowl(), (W - side) * 0.5, low - 56.0 - side, side)
+		Kit.art(self, Kit.tex("tiles/g_crazy.webp"), 0, 0, W, low + 40.0, "cover")
+	elif rink == "pins":
+		title = "Pins"
+		sub = "Seven ends, one bowl at each"
+		Kit.art(self, Kit.tex("tiles/g_pins.webp"), 0, 0, W, low + 40.0, "cover")
 	elif rink == "range" or solo:
 		title = "Range" if rink == "range" else "Solo ends"
 		sub = "Five bowls. The last one is gold" if rink == "range" else "One bowl to win the end"

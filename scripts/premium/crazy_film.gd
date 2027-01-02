@@ -103,7 +103,7 @@ func _check(game) -> void:
 	var bad := 0
 	for h in HolesScript.count():
 		for pin in HolesScript.PINS:
-			var hole: Dictionary = HolesScript.deal(0)[h]
+			var hole: Dictionary = HolesScript.all_holes()[h]
 			HolesScript.put_pin(hole, pin)
 			var course = CourseScript.new()
 			course.setup(hole)
@@ -136,6 +136,7 @@ func _open(game, h: int, fly: bool) -> void:
 
 
 func _stills(game) -> void:
+	game.course = HolesScript.all_holes()
 	for h in HolesScript.count():
 		_open(game, h, false)
 		await _wait(25)
@@ -153,6 +154,7 @@ func _stills(game) -> void:
 		game.green.watch_cup(true)
 		await _wait(60)
 		await _snap("hole%d_cup" % (h + 1))
+	game.course = HolesScript.deal(0)
 	game.card = [1, 3, 4]
 	game.hud.sheet(game.course, game.card)
 	await _wait(30)

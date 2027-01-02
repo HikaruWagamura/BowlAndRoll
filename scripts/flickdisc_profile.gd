@@ -9,6 +9,7 @@ const Honours := preload("res://scripts/honours.gd")
 const ClubCareer := preload("res://scripts/career.gd")
 const ClubEconomy := preload("res://scripts/economy.gd")
 const Ranked := preload("res://scripts/premium/ranked_data.gd")
+const Rewards := preload("res://scripts/rewards.gd")
 const TRAIL := 10
 ## Paid once for each new rank, never twice for the same one.
 const RANK_GOLD := ClubEconomy.GOLD_RANK
@@ -52,6 +53,7 @@ var solo_cleared := 0
 var solo_wins := 0
 var best_crazy := 0
 var best_range := 0
+var best_pins := 0
 var live_wins := 0
 var live_losses := 0
 var club_rating := ClubRating.START
@@ -195,6 +197,7 @@ func load_profile() -> void:
 	solo_cleared = int(cfg.get_value("player", "solo_cleared", 0))
 	solo_wins = int(cfg.get_value("player", "solo_wins", 0))
 	best_crazy = int(cfg.get_value("player", "best_crazy", 0))
+	best_pins = int(cfg.get_value("player", "best_pins", 0))
 	best_range = int(cfg.get_value("player", "best_range", 0))
 	live_wins = int(cfg.get_value("player", "live_wins", 0))
 	live_losses = int(cfg.get_value("player", "live_losses", 0))
@@ -302,6 +305,7 @@ func save_profile() -> void:
 	cfg.set_value("player", "solo_wins", solo_wins)
 	cfg.set_value("player", "best_crazy", best_crazy)
 	cfg.set_value("player", "best_range", best_range)
+	cfg.set_value("player", "best_pins", best_pins)
 	cfg.set_value("player", "live_wins", live_wins)
 	cfg.set_value("player", "live_losses", live_losses)
 	cfg.set_value("player", "club_rating", club_rating)
@@ -400,6 +404,7 @@ func record_match(you_won: bool, players: int = 2, them_rating: int = -1) -> voi
 		apply_rating(you_won, them_rating, false)
 	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(them_rating, false, 0))
 	wallet = ClubEconomy.claim_dailies(wallet)
+	Rewards.note(wallet, {"g_match": 1, "g_win": int(you_won)})
 	check_tally_honours()
 	save_profile()
 
@@ -430,11 +435,30 @@ func note_solo(end_number: int) -> void:
 
 func note_crazy(strokes: int, par: int) -> void:
 	round_gold = ClubEconomy.pay_round(purse(), "crazy", ClubEconomy.crazy_gold(strokes, par))
+	Rewards.note(purse(), {"g_crazy": 1})
 	xp += 8
 	var vs := strokes - par
 	var line := "EVEN" if vs == 0 else ("%+d" % vs)
 	_push_result("Crazy Bowls %d  ·  %s" % [strokes, line])
 	save_profile()
+
+
+func note_pins_round(total: int, strikes: int) -> void:
+	best_pins = maxi(best_pins, total)
+	round_gold = ClubEconomy.pay_round(purse(), "pins", ClubEconomy.pins_gold(total))
+	Rewards.note(purse(), {"g_pins": 1, "g_strikes": strikes}, {"g_pins_top": total})
+	xp += 8 + strikes * 2
+	_push_result("Pins %d  ·  %d %s" % [total, strikes, "strike" if strikes == 1 else "strikes"])
+	save_profile()
+
+
+## Your fewest on each hole, whichever way you came to play it.
+func note_hole(number: int, strokes: int) -> void:
+	var best: Dictionary = purse()["hole_best"]
+	var key := str(number)
+	if not best.has(key) or strokes < int(best[key]):
+		best[key] = strokes
+		save_profile()
 
 
 func note_range(gold: int, label: String, kind: String) -> void:
@@ -447,6 +471,7 @@ func note_range_round(total: int) -> void:
 	if total > best_range:
 		best_range = total
 	round_gold = ClubEconomy.pay_round(purse(), "range", ClubEconomy.range_gold(total))
+	Rewards.note(purse(), {"g_range": 1}, {"g_range_top": total})
 	xp += 8
 	_push_result("Range  ·  %d points" % total)
 	save_profile()
@@ -836,6 +861,7 @@ func record_live(you_won: bool, rival: String = "", them_rating: int = -1, live:
 	apply_rating(you_won, opp, live)
 	wallet = ClubEconomy.note_play(purse(), you_won, ClubEconomy.win_gold(opp, live, Ranked.tier_index(club_rating) - 2))
 	wallet = ClubEconomy.claim_dailies(wallet)
+	Rewards.note(wallet, {"g_match": 1, "g_win": int(you_won)})
 	check_tally_honours()
 	save_profile()
 

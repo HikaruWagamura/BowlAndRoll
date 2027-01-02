@@ -1,7 +1,7 @@
 extends Button
 
-## A button that goes down when it is pushed. Put its words and pictures in
-## face, so they move with it.
+## A button that goes down when it is pushed, lights up under the finger, and
+## springs back. Put its words and pictures in face, so they move with it.
 
 const PlateScript := preload("res://scripts/premium/plate.gd")
 const SINK := 5.0
@@ -37,6 +37,7 @@ func fit() -> void:
 	if face == null:
 		return
 	face.size = size
+	face.pivot_offset = size * 0.5
 	if _plate != null:
 		_plate.size = size
 
@@ -47,5 +48,13 @@ func _sink(down: bool) -> void:
 	if _move != null:
 		_move.kill()
 	_move = create_tween().set_parallel(true)
-	_move.tween_property(face, "position:y", SINK if down else 0.0, 0.05 if down else 0.12)
-	_move.tween_property(face, "modulate", Color(0.86, 0.86, 0.9) if down else Color.WHITE, 0.05 if down else 0.12)
+	# A wide button gives by the same few points as a small one.
+	var give := 1.0 - minf(0.05, 9.0 / maxf(size.x, 1.0))
+	if down:
+		_move.tween_property(face, "position:y", SINK, 0.05)
+		_move.tween_property(face, "scale", Vector2(give, give), 0.06)
+		_move.tween_property(face, "modulate", Color(1.16, 1.14, 1.08), 0.05)
+		return
+	_move.tween_property(face, "position:y", 0.0, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_move.tween_property(face, "scale", Vector2.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_move.tween_property(face, "modulate", Color.WHITE, 0.22)

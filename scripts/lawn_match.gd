@@ -244,6 +244,9 @@ func _ready() -> void:
 			opponent = "ai"
 		if live_rival == "":
 			live_rival = "Vesper" if opponent == "ai" else "Live player"
+	if opponent == "live" and live_net != null:
+		ui.reactions = preload("res://scripts/premium/react_tray.gd").new()
+		ui.reactions.wear(ui, live_net, _player_profile())
 	_apply_format()
 	_boot_look()
 	_boot_weather()

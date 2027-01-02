@@ -97,6 +97,7 @@ var special_slot: Control
 var special_tray: Control
 var special_open := false
 var emoji_box: Control
+var reactions: Control
 
 
 class WindArrow extends Control:
@@ -825,6 +826,8 @@ func show_bias(index: int, team: int = -1) -> void:
 
 func blocks_shot_at(screen: Vector2) -> bool:
 	if skin != null and skin.covers(screen):
+		return true
+	if reactions != null and reactions.covers(screen):
 		return true
 	if _rect_hits(hand_switch, screen, 10.0):
 		return true

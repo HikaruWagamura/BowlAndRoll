@@ -8,6 +8,7 @@ const Ranked := preload("res://scripts/premium/ranked_data.gd")
 const Career := preload("res://scripts/career.gd")
 const Economy := preload("res://scripts/economy.gd")
 const NAV_TALL := 88.0
+const SHINE := preload("res://shaders/shine.gdshader")
 
 var menu
 var W := 390.0
@@ -130,6 +131,34 @@ func scroll_area(y: float, bottom: float, tall: float, full: bool = false) -> Co
 func scroll_ready() -> void:
 	if _content != null:
 		Kit.scroll_done(_content, _scroll_at)
+
+
+## A streak of light across a painted button every few seconds. Give each one a
+## different delay, so they never all go at once.
+func shine(art: TextureRect, delay: float = 0.0, strength: float = 0.45) -> void:
+	var made := ShaderMaterial.new()
+	made.shader = SHINE
+	made.set_shader_parameter("delay", delay)
+	made.set_shader_parameter("strength", strength)
+	art.material = made
+
+
+## A small red tag. It pops in, so the eye goes to it.
+func badge(parent: Control, x: float, y: float, words: String) -> void:
+	var w := maxf(24.0, Kit.width_of(words, 12.5) + 16.0)
+	var tag := Kit.area(parent, x - w * 0.5, y, w, 24)
+	var back := Panel.new()
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#F0263F")
+	skin.border_color = Color.WHITE
+	skin.set_border_width_all(2)
+	skin.set_corner_radius_all(17)
+	skin.anti_aliasing_size = 1.0
+	back.add_theme_stylebox_override("panel", skin)
+	back.mouse_filter = MOUSE_FILTER_IGNORE
+	Kit.put(tag, back, 0, 0, w, 24)
+	Kit.text(tag, words, 0, 0, w, 23, 12.5, Kit.WHITE, "black", HORIZONTAL_ALIGNMENT_CENTER)
+	tag.pivot_offset = Vector2(w, 24) * 0.5 * Kit.S
 
 
 func nav_room() -> float:

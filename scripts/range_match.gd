@@ -6,6 +6,8 @@ extends Node3D
 
 signal tally_range(gold: int, label: String, kind: String)
 signal tally_range_done(total: int)
+signal event_begun(event: Dictionary)
+signal event_over(event: Dictionary, score: int)
 
 const DiscScript := preload("res://scripts/disc_controller.gd")
 const BowlScript := preload("res://scripts/bowl.gd")
@@ -30,6 +32,9 @@ var hud
 var fx
 var course: Dictionary = {}
 var round_seed := 0
+## Set for a challenge, a dare or a cup round. Empty for an ordinary go.
+var event := {}
+var bowls_max := Layout.BOWLS
 var hand_sign := -1.0
 var bias_index := 1
 var place_x := 0.0
@@ -80,6 +85,10 @@ func _ready() -> void:
 	ui.overview_requested.connect(_on_camera)
 	if OS.has_feature("android") or OS.has_feature("ios"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_PORTRAIT)
+	if not event.is_empty():
+		round_seed = int(event["seed"])
+		bowls_max = int(event.get("bowls", Layout.BOWLS))
+		hud.bowls_max = bowls_max
 	if round_seed == 0:
 		round_seed = int(Time.get_unix_time_from_system())
 	feel.murmur(true)
@@ -118,7 +127,7 @@ func _process(delta: float) -> void:
 func _open_round() -> void:
 	shot_token += 1
 	round_done = false
-	bowls_left = Layout.BOWLS
+	bowls_left = bowls_max
 	bowls_used = 0
 	points = 0
 	card.clear()
@@ -261,7 +270,9 @@ func _on_shot_fired(power: float, _needle: float) -> void:
 
 func _on_shot_started() -> void:
 	bowls_used += 1
-	bowls_left = maxi(Layout.BOWLS - bowls_used, 0)
+	bowls_left = maxi(bowls_max - bowls_used, 0)
+	if bowls_used == 1 and not event.is_empty():
+		event_begun.emit(event)
 	_times = 1
 	_bonus = 0
 	_passed.clear()
@@ -432,9 +443,11 @@ func _finish_round() -> void:
 	round_done = true
 	var profile = _profile()
 	var old: int = int(profile.best_range) if profile != null else 0
-	tally_range_done.emit(points)
+	var counts := event.is_empty() or str(event["kind"]) in ["daily", "cup"]
+	if counts:
+		tally_range_done.emit(points)
 	# The purse pays for the whole round, and only so often in a day.
-	var paid: int = int(profile.round_gold) if profile != null else 0
+	var paid: int = int(profile.round_gold) if profile != null and counts else 0
 	gesture.busy()
 	ui.show_bowl_controls(false)
 	ui.status_label.text = ""
@@ -443,7 +456,33 @@ func _finish_round() -> void:
 	if points > old and points > 0:
 		feel.special("range_big", 0.0)
 		green.cheer(1.0, 3.0)
+	if not event.is_empty():
+		_finish_event()
 	hud.finish(card, points, old, paid)
+
+
+## What the card at the end says and offers when the round was for something.
+func _finish_event() -> void:
+	var leave := func() -> void: ui.leave_requested.emit()
+	if str(event["kind"]) == "set":
+		hud.heading = "Good enough to send?"
+		hud.note = "%s gets one go to beat it" % event["to"]
+		hud.choices = [["Send it to %s" % event["to"], "gold", func() -> void:
+			event_over.emit(event, points)
+			leave.call()
+		], ["Bowl another", "navy", _on_next]]
+		return
+	event_over.emit(event, points)
+	hud.note = "Your score is in"
+	hud.heading = str(event["title"])
+	if str(event["kind"]) == "dare":
+		var won := points > int(event["beat"])
+		hud.heading = "You beat %s!" % event["who"] if won else "%s keeps it" % event["who"]
+		hud.note = "%s was the one to beat" % hud.Kit.thousands(int(event["beat"]))
+		if won:
+			feel.special("range_big", 0.0)
+			green.cheer(1.0, 3.0)
+	hud.choices = [["See the table" if str(event["kind"]) != "dare" else "Done", "gold", leave]]
 
 
 func _clear_settled() -> void:
@@ -477,6 +516,12 @@ func _bowl_name() -> String:
 func _on_reset() -> void:
 	if bowls_used == 0 and not round_done:
 		return
+	if not event.is_empty():
+		if str(event["kind"]) == "set":
+			_on_next()
+		else:
+			ui.status_label.text = "One go each at this one. Play it out."
+		return
 	var profile = _profile()
 	if profile != null and profile.go_price("range") > 0:
 		ui.status_label.text = "No free goes left. Finish this round first."
@@ -492,7 +537,8 @@ func _on_again() -> void:
 
 func _on_next() -> void:
 	feel.tap()
-	round_seed += 1 + randi() % 9973
+	if event.is_empty():
+		round_seed += 1 + randi() % 9973
 	disc.visible = true
 	_open_round()
 

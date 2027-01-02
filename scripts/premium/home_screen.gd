@@ -2,6 +2,7 @@ extends "res://scripts/premium/screen.gd"
 
 ## The main menu.
 
+const Rewards := preload("res://scripts/rewards.gd")
 const GoButton := preload("res://scripts/premium/go_button.gd")
 const TILE := 86.0
 
@@ -44,10 +45,13 @@ func build() -> void:
 	var mark_w := mark_h * 1.507
 	Kit.art(col, menu.logo_tex, (390.0 - mark_w) * 0.5, y + 56.0, mark_w, mark_h)
 
-	var play := Kit.button(col, "", 14, play_y, 362, 60, menu._open_play, "Play a match")
-	Kit.art(play.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill")
-	Kit.text(play.face, "Play a match", 0, -1, 362, 60, 25, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
+	var play := Kit.button(col, "", 14, play_y, 362, 60, menu._open_play, "Play")
+	_breathe(Kit.art(play.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill"))
+	shine(Kit.art(play.face, Kit.tex("ui/play_gold.webp"), -34, -34, 430, 128, "fill"))
+	Kit.text(play.face, "Play", 0, -1, 362, 60, 27, Kit.GOLD_INK, "black", HORIZONTAL_ALIGNMENT_CENTER).remove_theme_color_override("font_shadow_color")
 
+	if not (profile.purse()["seen"] as Dictionary).has("pins"):
+		badge(play.face, 322, -9, "New games")
 	var strip_y := play_y + 74.0
 	var words: PackedStringArray = menu.ranked.headline()
 	var strip := Kit.button(col, "card", 14, strip_y, 362, 60, menu._show.bind("rank_home"), words[0])
@@ -59,15 +63,38 @@ func build() -> void:
 	var tile_y := strip_y + 71.0
 	_tile(14, tile_y, "red", "Live game", "First to 5", menu._open_lobby)
 	_tile(200, tile_y, "purple", "Career", _career_line(), menu._show.bind("career"))
-	_tile(14, tile_y + TILE + 10.0, "green", "Solo", "One jack", menu._launch_solo)
+	_tile(14, tile_y + TILE + 10.0, "green", "Today", _today_line(), menu._show.bind("today"), _calls())
 	_tile(200, tile_y + TILE + 10.0, "orange", "Range", GoButton.short(menu.profile, "range"), menu._launch_range)
 
 
-func _tile(x: float, y: float, colour: String, title: String, sub: String, go: Callable) -> void:
+func _tile(x: float, y: float, colour: String, title: String, sub: String, go: Callable, calls: int = 0) -> void:
 	var hit := Kit.button(col, "", x, y, 176, TILE, go, title)
-	Kit.art(hit.face, Kit.tex("tiles/home_%s.webp" % colour), -24, -24, 224, 134, "fill")
+	# One after another, a little behind the gold button.
+	shine(Kit.art(hit.face, Kit.tex("tiles/home_%s.webp" % colour), -24, -24, 224, 134, "fill"), -0.5 - (x + y) * 0.0016, 0.26)
 	Kit.text(hit.face, title, 14, 20, 110, 24, 18)
 	Kit.text(hit.face, sub, 14, 43, 92, 20, 13, Kit.WHITE, "bold")
+	if calls > 0:
+		badge(hit.face, 164, -8, str(calls))
+
+
+## The glow behind the gold button swells and settles, slowly.
+func _breathe(glow: TextureRect) -> void:
+	glow.pivot_offset = glow.size * 0.5
+	glow.modulate.a = 0.0
+	var loop := glow.create_tween().set_loops()
+	loop.tween_property(glow, "modulate:a", 0.75, 1.3).set_trans(Tween.TRANS_SINE)
+	loop.parallel().tween_property(glow, "scale", Vector2(1.022, 1.09), 1.3).set_trans(Tween.TRANS_SINE)
+	loop.tween_property(glow, "modulate:a", 0.0, 1.5).set_trans(Tween.TRANS_SINE)
+	loop.parallel().tween_property(glow, "scale", Vector2.ONE, 1.5).set_trans(Tween.TRANS_SINE)
+
+
+func _calls() -> int:
+	return Rewards.waiting(menu.profile.purse()) + int(menu.events.calls())
+
+
+func _today_line() -> String:
+	var days := Rewards.run_length(menu.profile.purse())
+	return "%d day run" % days if days > 0 else "Win gold"
 
 
 func _career_line() -> String:

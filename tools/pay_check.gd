@@ -6,6 +6,7 @@ extends SceneTree
 const Profile := preload("res://scripts/flickdisc_profile.gd")
 const Money := preload("res://scripts/economy.gd")
 const Art := preload("res://scripts/kit.gd")
+const Rewards := preload("res://scripts/rewards.gd")
 var bad := 0
 
 
@@ -51,6 +52,53 @@ func _goes() -> void:
 	q.record_match(true, 2, 1000)
 	_say("a match does not give goes back", q.free_goes("crazy"), 0)
 	_say("a match costs nothing", int(q.gold() >= Money.STARTER_GOLD), 1)
+
+
+## The run of days, the goals, the chest and Pins.
+func _extras() -> void:
+	var n = _fresh()
+	for want in [[630, 2], [40, 0], [85, 1], [400, 2], [400, 0]]:
+		_say("pins game of %d" % want[0], _paid(n, n.note_pins_round.bind(want[0], 0)), want[1])
+	_say("pins best kept", n.best_pins, 630)
+	var w: Dictionary = Money.default_wallet()
+	for step in [[100, 1], [100, 1], [101, 2], [102, 3], [104, 4], [106, 1], [107, 2]]:
+		Rewards._note_run(w, step[0])
+		_say("run after playing on day %d" % step[0], int(w["run"]["count"]), step[1])
+	_say("still going the next morning", Rewards.run_length(w, 108), 2)
+	_say("gone after a long gap", Rewards.run_length(w, 120), 0)
+	_say("best run", int(w["run"]["best"]), 4)
+	var today: int = Rewards.day_number()
+	var p = _fresh()
+	_say("nothing to collect yet", Rewards.waiting(p.purse()), 0)
+	p.record_match(true, 2, 1000)
+	_say("run gold is waiting", int(Rewards.run_ready(p.purse())), 1)
+	_say("first day pays", _paid(p, func() -> void: Rewards.claim_run(p.purse())), 4)
+	_say("and only once", _paid(p, func() -> void: Rewards.claim_run(p.purse())), 0)
+	for i in Rewards.GOALS:
+		var goal: Dictionary = Rewards.goals(today)[i]
+		p.wallet["daily"][goal["tally"]] = int(goal["need"])
+		_say("goal %s pays" % goal["id"], _paid(p, func() -> void: Rewards.claim_goal(p.purse(), i)), 8)
+		_say("goal %s pays once" % goal["id"], _paid(p, func() -> void: Rewards.claim_goal(p.purse(), i)), 0)
+	_say("three stars", int(Rewards.chest_of(p.purse())["stars"]), 3)
+	_say("chest stays shut", int(Rewards.claim_chest(p.purse()).is_empty()), 1)
+	p.wallet["chest"]["stars"] = 10
+	var bowl: String = Rewards.chest_bowl()["id"]
+	var had := int(p.purse()["specials"][bowl])
+	_say("chest pays", _paid(p, func() -> void: Rewards.claim_chest(p.purse())), 100)
+	_say("chest has its bowl", int(p.purse()["specials"][bowl]), had + 1)
+	_say("chest opens once", _paid(p, func() -> void: Rewards.claim_chest(p.purse())), 0)
+	var back: Dictionary = Money.ensure_wallet(str_to_var(var_to_str(p.wallet)))
+	_say("the run survives a save", int(back["run"]["count"]), 1)
+	_say("the chest survives a save", int(back["chest"]["open"]), 1)
+	for day in 60:
+		var ids := {}
+		for goal in Rewards.goals(20000 + day):
+			ids[goal["id"]] = true
+		if ids.size() != 3:
+			_say("three different goals on day %d" % day, ids.size(), 3)
+	p.note_hole(4, 3)
+	p.note_hole(4, 5)
+	_say("fewest on a hole is kept", int(p.purse()["hole_best"]["4"]), 3)
 
 
 func _looks() -> void:
@@ -138,6 +186,7 @@ func _go() -> void:
 	_say("new rank", up.claim_rank(), 25)
 	_say("same rank again", up.claim_rank(), 0)
 	_goes()
+	_extras()
 	_looks()
 	print("PAY bad=%d" % bad)
 	quit(1 if bad > 0 else 0)

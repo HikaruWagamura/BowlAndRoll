@@ -21,6 +21,21 @@ import {
   settle,
 } from "./league.mjs";
 
+import {
+  answerDare,
+  blankEvents,
+  claimGift,
+  dareView,
+  enterCup,
+  eventsView,
+  loadEvents,
+  makeDare,
+  postCup,
+  postScore,
+  renamePlayer,
+  tick,
+} from "./events.mjs";
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const IMAGE_OTA_PATH = path.join(HERE, "ota.json");
 const IMAGE_PACKS = path.join(HERE, "packs");
@@ -35,6 +50,7 @@ const names = new Map();
 const seats = new Map();
 const MAX_FACE_BYTES = 220 * 1024;
 let push = null;
+let events = blankEvents();
 let namesPath = "";
 let facesPath = "";
 
@@ -161,7 +177,7 @@ function persistNames() {
   }
   fs.mkdirSync(path.dirname(namesPath), { recursive: true });
   const tmp = `${namesPath}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify({ version: 1, players: stored }, null, 2)}\n`);
+  fs.writeFileSync(tmp, `${JSON.stringify({ version: 1, players: stored, events }, null, 2)}\n`);
   fs.renameSync(tmp, namesPath);
 }
 
@@ -171,6 +187,7 @@ function loadNames() {
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(namesPath, "utf8"));
+    events = loadEvents(parsed?.events);
     const source = parsed && typeof parsed.players === "object" ? parsed.players : {};
     for (const [key, value] of Object.entries(source)) {
       if (!value || typeof value !== "object") {
@@ -376,6 +393,77 @@ function buildBoard() {
   };
 }
 
+// Every event message needs a signed-in player, and gets the whole picture back.
+function onEvents(ws, type, msg) {
+  const record = recordOf(ws);
+  const seat = playerOf(ws);
+  if (!record || !seat) {
+    send(ws, { type: "error", error: "no_hello" });
+    return;
+  }
+  const me = { key: seat.key, name: record.name, bowl: record.bowl || "" };
+  let changed = tick(events, new Date(), (key) => names.get(key)?.rating || START);
+  let error = "";
+  if (type === "event_score") {
+    error = postScore(events, me, msg);
+  } else if (type === "cup_enter") {
+    error = enterCup(events, me);
+  } else if (type === "cup_score") {
+    error = postCup(events, me, msg);
+  } else if (type === "gift_claimed") {
+    claimGift(events, me.key, String(msg.id || ""));
+  } else if (type === "dare_make") {
+    let code = makeCode("D");
+    while (events.dares[code]) {
+      code = makeCode("D");
+    }
+    const target = names.get(nameKey(msg.to));
+    const dare = makeDare(events, me, { ...msg, to: target && target !== record ? nameKey(target.name) : "" }, code);
+    if (dare) {
+      send(ws, { type: "dare_made", dare: dareView(dare, me.key), to: dare.to ? target.name : "" });
+      if (dare.to) {
+        if (onlineOf(target)) {
+          send(target.ws, { type: "dare_for_you", dare: dareView(dare, dare.to) });
+        }
+        push.enqueue(dare.to, "dare", { code, from: me.name, online: onlineOf(target) });
+      }
+    } else {
+      error = "bad_score";
+    }
+  } else if (type === "dare_get") {
+    const dare = events.dares[String(msg.code || "").trim().toUpperCase()];
+    if (dare) {
+      send(ws, { type: "dare", dare: dareView(dare, me.key) });
+    } else {
+      error = "no_dare";
+    }
+  } else if (type === "dare_score") {
+    const done = answerDare(events, me, msg);
+    error = done.error || "";
+    if (done.dare) {
+      const maker = names.get(done.dare.key);
+      send(ws, { type: "dare_done", won: done.won, dare: dareView(done.dare, me.key) });
+      if (onlineOf(maker)) {
+        send(maker.ws, { type: "dare_answered", who: me.name, won: done.won, dare: dareView(done.dare, done.dare.key) });
+      }
+      if (done.won) {
+        push.enqueue(done.dare.key, "dare_beaten", { code: done.dare.code, from: me.name, online: onlineOf(maker) });
+      }
+    }
+  }
+  if (error) {
+    send(ws, { type: "event_refused", what: type, game: String(msg.game || ""), error });
+  }
+  if (changed || (type !== "events" && type !== "dare_get" && !error)) {
+    persistNames();
+  }
+  send(ws, eventsView(events, me.key));
+}
+
+const EVENT_TYPES = new Set([
+  "events", "event_score", "cup_enter", "cup_score", "gift_claimed", "dare_make", "dare_get", "dare_score",
+]);
+
 function checkName(ws, name, device) {
   if (!validName(name)) {
     send(ws, { type: "error", error: "bad_name" });
@@ -417,6 +505,9 @@ function hello(ws, name, device, card) {
   }
   // A new name on the same connection keeps the rating and the week.
   const old = !taken && previous && previous.key !== key ? previousRecord : null;
+  if (old) {
+    renamePlayer(events, previous.key, key, display);
+  }
   const record = taken || (old ? { ...old, photo: false, flagged: false } : { name: display });
   record.name = display;
   record.ws = ws;
@@ -1011,6 +1102,7 @@ export function createClub(options = {}) {
   names.clear();
   seats.clear();
   resetPairs();
+  events = blankEvents();
   const settings = otaSettings(options);
   namesPath = options.namesFile ?? (settings.otaDir ? path.join(settings.otaDir, "club-names.json") : "");
   facesPath = options.facesDir ?? (settings.otaDir ? path.join(settings.otaDir, "faces") : "");
@@ -1202,6 +1294,8 @@ export function createClub(options = {}) {
         postCard(ws, msg.card);
       } else if (type === "board") {
         sendBoard(ws, msg);
+      } else if (EVENT_TYPES.has(type)) {
+        onEvents(ws, type, msg);
       } else if (type === "match_result") {
         reportMatch(ws, msg);
       } else if (type === "club_result") {

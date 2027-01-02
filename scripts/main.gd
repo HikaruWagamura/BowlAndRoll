@@ -6,6 +6,7 @@ const CROKINOLE_SCENE := preload("res://scenes/Crokinole.tscn")
 const Pace := preload("res://scripts/premium/pace.gd")
 const LAWN_SCENE := preload("res://scenes/Lawn.tscn")
 const CRAZY_SCENE := preload("res://scenes/CrazyBowls.tscn")
+const PINS_SCENE := preload("res://scenes/Pins.tscn")
 const RANGE_SCENE := preload("res://scenes/Range.tscn")
 const MenuScript := preload("res://scripts/flickdisc_menu.gd")
 const ProfileScript := preload("res://scripts/flickdisc_profile.gd")
@@ -79,6 +80,11 @@ func _apply_host() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--careershot"):
 		_careershot()
+		return
+	if OS.get_cmdline_user_args().has("--more"):
+		var tour: Node = load("res://scripts/premium/more_film.gd").new()
+		add_child(tour)
+		tour.run(self)
 		return
 	if OS.get_cmdline_user_args().has("--looks"):
 		var film: Node = load("res://scripts/premium/looks_film.gd").new()
@@ -155,7 +161,7 @@ func _host_launch() -> Dictionary:
 		elif arg.begins_with("--match="):
 			match_index = int(arg.trim_prefix("--match="))
 	var rink_name := table if table != "" else "lawn"
-	if rink_name != "lawn" and rink_name != "crokinole" and rink_name != "crazy" and rink_name != "range":
+	if rink_name != "lawn" and rink_name != "crokinole" and rink_name != "crazy" and rink_name != "range" and rink_name != "pins":
 		rink_name = "lawn"
 	return {
 		"direct": embed or table != "",
@@ -173,17 +179,25 @@ func _play(setup: Dictionary) -> void:
 	pending_challenge = str(setup.get("challenge", ""))
 	profile.note_round()
 	var rink_name := str(setup.get("rink", "lawn"))
-	if rink_name == "range" or rink_name == "crazy":
+	var event: Dictionary = setup.get("event", {})
+	var one_hole := int(setup.get("only", -1))
+	if rink_name in ["range", "crazy", "pins"] and event.is_empty() and one_hole < 0:
 		# The menu has already asked, if this one costs gold.
 		profile.take_go(rink_name)
 	var packed: PackedScene = CROKINOLE_SCENE
-	if rink_name == "range":
+	if rink_name == "pins":
+		packed = PINS_SCENE
+	elif rink_name == "range":
 		packed = RANGE_SCENE
 	elif rink_name == "crazy":
 		packed = CRAZY_SCENE
 	elif rink_name != "crokinole":
 		packed = LAWN_SCENE
 	current = packed.instantiate()
+	if not event.is_empty():
+		current.event = event
+	if rink_name == "crazy":
+		current.only = one_hole
 	if current.get("goal") != null:
 		current.goal = str(setup.get("goal", ""))
 	if rink_name == "crokinole":
@@ -242,6 +256,11 @@ func _play(setup: Dictionary) -> void:
 		current.tally_crazy.connect(_on_crazy)
 	if current.has_signal("tally_range"):
 		current.tally_range.connect(_on_range)
+	if current.has_signal("tally_pins_done"):
+		current.tally_pins_done.connect(_on_pins_done)
+	if current.has_signal("event_begun"):
+		current.event_begun.connect(menu.events.begun)
+		current.event_over.connect(menu.events.over)
 	if current.has_signal("tally_range_done"):
 		current.tally_range_done.connect(_on_range_done)
 	var ui := current.get_node_or_null("UI")
@@ -1224,6 +1243,11 @@ func _on_range(gold: int, label: String, kind: String) -> void:
 
 func _on_range_done(total: int) -> void:
 	profile.note_range_round(total)
+
+
+func _on_pins_done(total: int, strikes: int) -> void:
+	profile.note_pins_round(total, strikes)
+	menu.events.post_pins(total)
 
 
 func _obj_int(obj: Object, key: String, fallback: int) -> int:

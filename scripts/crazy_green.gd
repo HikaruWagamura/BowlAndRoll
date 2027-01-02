@@ -94,6 +94,8 @@ func _ready() -> void:
 		_bridge()
 	if not (hole["mill"] as Dictionary).is_empty():
 		_windmill()
+	else:
+		_posts()
 	for i in (hole["gates"] as Array).size():
 		_snow_gate(i)
 	_scenery()
@@ -671,6 +673,17 @@ func _windmill() -> void:
 			_block(Vector3(x, -long * 0.60, 0.01), Vector3(0.04, long * 0.74, 0.05), red, arm)
 
 
+## Anything solid standing on the green, as a painted crate with a gold lid.
+func _posts() -> void:
+	for block in hole["blocks"]:
+		var at := Vector3((block[0] as Vector2).x, 0.0, (block[0] as Vector2).y)
+		var size := (block[1] as Vector2) * 2.0
+		_block(at + Vector3(0, 0.36, 0), Vector3(size.x, 0.72, size.y), _paint(look["kerb"], 0.35))
+		_block(at + Vector3(0, 0.30, 0), Vector3(size.x + 0.02, 0.16, size.y + 0.02), _paint(look["kerb2"], 0.35))
+		_block(at + Vector3(0, 0.76, 0), Vector3(size.x + 0.10, 0.09, size.y + 0.10), _paint(Color("#FFC445"), 0.30, 0.35, 0.10))
+		_ball(at + Vector3(0, 0.95, 0), 0.16, _paint(Color("#FFD27A"), 0.4, 0.0, 1.1))
+
+
 ## A block of packed snow on a rail that slides across the ice.
 func _snow_gate(i: int) -> void:
 	var g: Array = hole["gates"][i]
@@ -753,7 +766,8 @@ func _scenery() -> void:
 		_flowers(rng)
 	elif theme == "snow":
 		for p in [Vector3(-3.6, -0.06, -4.0), Vector3(4.4, -0.06, -16.8), Vector3(-4.0, -0.06, -19.0)]:
-			_snowman(p, 1.05)
+			if _room_at(Vector2(p.x, p.z), 0.85):
+				_snowman(p, 1.05)
 		_falling_snow()
 	else:
 		_lanterns(rng)
