@@ -84,14 +84,14 @@ def blossom():
     for x,y in p: b+=f'<g transform="translate({x*1000:.1f} {y*1000:.1f})">{flower(r.uniform(14,19),5,"#FFC4DB","#E8457F",r.uniform(0,360))}</g>'
     col,a=lay(base,b,4); return col,.12
 def frosted():
-    s=ss(-.1,.1,np.sin(T*2*X)); base=grass('#4E8C86','#86BDB2',s,61,.13); f=np.clip(turf(66),0,3); ic=np.clip(f*.30+.16*fbm(200,4,63)+.10,0,.78)
-    col=mix(base,hx('#EAF7FF'),ic); sp=noise(1.,64); g=ss(3.2,3.9,sp); return col+g[...,None]*.8,.14+.5*g
+    s=ss(-.1,.1,np.sin(T*2*X)); base=grass('#1F7F8E','#4FB6C4',s,61,.13); f=np.clip(turf(66),0,3); ic=np.clip(f*.30+.16*fbm(200,4,63)+.10,0,.78)
+    col=mix(base,hx('#D3EEFF'),ic*.86); sp=noise(1.,64); g=ss(3.2,3.9,sp); return col+g[...,None]*.8,.14+.5*g
 # ---- carpet
 def yarn(seed,n=340):
     a=np.sin(T*n*X+.9*noise(6,seed))*np.sin(T*n*Y+.9*noise(6,seed+1)); return nrm(a+.55*noise(1.6,seed+2)+.30*noise(9,seed+3))
 def woven(col,seed,con=.10): return col*(1+con*yarn(seed)[...,None])*(1+.03*fbm(240,3,seed+5)[...,None])
 def relief(a,s=3,g=.9): h=blur(a,s); return np.clip((h-np.roll(h,(-4,-4),(0,1)))*g,-.3,.3)
-GOLD='<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="250" y2="250" spreadMethod="reflect"><stop offset="0" stop-color="#F8D88A"/><stop offset=".5" stop-color="#C8902E"/><stop offset="1" stop-color="#F3CB72"/></linearGradient>'
+GOLD='<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="250" y2="250" spreadMethod="reflect"><stop offset="0" stop-color="#FFD25E"/><stop offset=".5" stop-color="#C47A0C"/><stop offset="1" stop-color="#F8BC3C"/></linearGradient>'
 def motif(s=1):
     half='<path d="M0-118C20-96 34-78 30-58C50-74 78-66 78-40C78-20 60-10 44-16C66 0 74 26 58 46C46 60 28 58 20 48C26 70 16 92 0 108Z"/><path d="M0-96C10-80 16-66 12-50C8-38 4-30 0-22Z" fill="#0B1B52"/><path d="M30-36C40-50 60-48 60-36C60-27 48-24 42-30" fill="none" stroke="#0B1B52" stroke-width="6" stroke-linecap="round"/><path d="M22 12C38 12 50 26 42 38C36 46 26 42 26 34" fill="none" stroke="#0B1B52" stroke-width="6" stroke-linecap="round"/><path d="M0 0C12 12 14 34 0 62Z" fill="#0B1B52"/>'
     return f'<g transform="scale({s})" fill="url(#g)">{half}<g transform="scale(-1 1)">{half}</g></g>'

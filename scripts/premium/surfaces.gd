@@ -17,7 +17,7 @@ const ROWS := [
 	{"id": "casino", "name": "Casino Royale", "metres": 3.2, "border": 0.5, "trim": Color(0.05, 0.02, 0.04)},
 	{"id": "arcade", "name": "Retro Arcade", "metres": 3.4, "border": 0.5, "glow": 0.5},
 	{"id": "walnut", "name": "Walnut Parquet", "metres": 2.4, "gloss": 0.8},
-	{"id": "marble", "name": "Midnight Marble", "metres": 4.0, "gloss": 0.9},
+	{"id": "marble", "name": "Midnight Marble", "metres": 4.0, "gloss": 0.55},
 	{"id": "ice", "name": "Ice Rink", "metres": 5.0, "gloss": 0.9, "line": Color(0.75, 0.08, 0.14)},
 	{"id": "mosaic", "name": "Roman Mosaic", "metres": 4.0, "gloss": 0.6, "line": Color(0.08, 0.16, 0.30)},
 	{"id": "neon", "name": "Neon Grid", "metres": 4.0, "glow": 0.8},
