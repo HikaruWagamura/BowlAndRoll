@@ -119,11 +119,11 @@ const ARENAS := [
 ]
 
 const LIGHTS := [
-	{"id": "day", "name": "Bright day", "sky": 0.0, "sun": 1.22, "flood": false},
-	{"id": "overcast", "name": "Overcast", "sky": 0.35, "sun": 0.72, "flood": false},
+	{"id": "day", "name": "Natural light", "sky": 0.0, "sun": 1.22, "flood": false},
+	{"id": "overcast", "name": "Grey skies", "sky": 0.35, "sun": 0.72, "flood": false},
 	{"id": "sunset", "name": "Golden sunset", "sky": 0.22, "sun": 0.85, "flood": false},
 	{"id": "evening", "name": "Evening", "sky": 0.55, "sun": 0.42, "flood": false},
-	{"id": "night", "name": "Night", "sky": 0.82, "sun": 0.12, "flood": true},
+	{"id": "night", "name": "Moonlit night", "sky": 0.82, "sun": 0.12, "flood": true},
 	{"id": "flood", "name": "Floodlit", "sky": 0.78, "sun": 0.18, "flood": true},
 ]
 
@@ -331,12 +331,12 @@ static func products() -> Array:
 		var diamonds := 0
 		var gold := 0
 		if ident == "night" or ident == "flood":
-			gold = 275
-			diamonds = 70
+			gold = 600
+			diamonds = 150
 		elif ident != "day":
-			gold = 140
-			diamonds = 35
-		out.append(_product("light_%s" % ident, "cosmetics", str(row["name"]), "Lighting only on an outdoor green.", gold, diamonds, "rare" if diamonds > 50 else "common", "light", ident))
+			gold = 300
+			diamonds = 75
+		out.append(_product("light_%s" % ident, "cosmetics", str(row["name"]), "A new sky and new light on every outdoor rink you own.", gold, diamonds, "rare" if diamonds > 50 else "common", "light", ident))
 	for row in FRAMES:
 		var ident := str(row["id"])
 		out.append(_product("frame_%s" % ident, "profiles", str(row["name"]), "Profile frame.", 0 if ident == "none" else 200, 0 if ident == "none" else 50, "common", "frame", ident))

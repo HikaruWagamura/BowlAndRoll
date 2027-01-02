@@ -94,6 +94,7 @@ var _rain_mesh: BoxMesh
 var _rain_floor: GPUParticlesCollisionBox3D
 var _green_mat: ShaderMaterial
 var _outfield_mat: ShaderMaterial
+var _time := "day"
 var _world: WorldEnvironment
 var _grass_a := Color(0.40, 0.82, 0.20)
 var _grass_b := Color(0.16, 0.60, 0.16)
@@ -384,21 +385,8 @@ func apply_look(grass: Dictionary, light: Dictionary) -> void:
 			_green_mat.set_shader_parameter("pile", float(grass.get("pile", 0.70)))
 			_green_mat.set_shader_parameter("use_grass_tex", _lawn_tex != null)
 			_green_mat.set_shader_parameter("grass_tex", CARPET_PILE if carpet else _lawn_tex)
-	if light.is_empty():
-		return
-	if arena_indoor:
-		return
-	var night := float(light.get("sky", 0.0))
-	if _sky_mat != null:
-		_sky_mat.sky_top_color = Color(0.34, 0.60, 0.95).lerp(Color(0.04, 0.06, 0.14), night)
-		_sky_mat.sky_horizon_color = Color(0.62, 0.80, 0.96).lerp(Color(0.16, 0.18, 0.28), night)
-	if _sun != null:
-		_sun.light_energy = float(light.get("sun", 1.22))
-		_sun.light_color = Color(1.0, 0.96, 0.88).lerp(Color(0.55, 0.62, 0.82), night)
-	if _fill != null:
-		_fill.light_energy = lerpf(0.48, 0.28, night)
-	var flood_on := bool(light.get("flood", false))
-	_set_floods(6.4 if flood_on else 0.0)
+	# The sky and the lamps go on with the rink, in apply_arena.
+	_time = str(light.get("id", "day"))
 
 
 func apply_arena(arena: Dictionary) -> void:
@@ -476,6 +464,7 @@ func _paint_outdoor_theme(theme: String) -> void:
 		_env.fog_light_color = _haze
 	_aim_sun(theme == "club")
 	_paint_theme(theme)
+	_light_arena(theme)
 	if _sky_mat != null:
 		_sky_top = _sky_mat.sky_top_color
 		_sky_low = _sky_mat.sky_horizon_color
@@ -487,18 +476,40 @@ func _paint_outdoor_theme(theme: String) -> void:
 	if _env != null:
 		_air = _env.ambient_light_color
 		_haze = _env.fog_light_color
-	if arena_set != null:
-		arena_set.light(theme)
-		_theme_stands.visible = false
-		for beam in _flood_beams:
-			if beam != null:
-				beam.visible = false
-		for hill in _hills:
-			hill.visible = theme != "club" and theme != "night"
-		_clubhouse.visible = _clubhouse.visible and theme != "club" and theme != "night"
 	for cloud in _cloud_bits:
 		if cloud != null:
-			cloud.visible = theme != "club" and theme != "night" and theme != "pine_night"
+			cloud.visible = arena_set == null and theme != "club" and theme != "night" and theme != "pine_night"
+
+
+## Hangs the painted view behind the seats, and lights the green to match it.
+## "day" is the light a rink is made for. Any other has been bought.
+func _light_arena(theme: String) -> void:
+	if arena_set == null:
+		return
+	_hide_theme_props()
+	_set_floods(0.0)
+	for thing in [_clubhouse, _pavilion, _marquee] + _hills:
+		if thing != null:
+			thing.visible = false
+	var time := "" if _time == "day" or not arena_set.TIMES.has(_time) else _time
+	var look: Dictionary = arena_set.light(theme, time)
+	if look.is_empty():
+		return
+	_sky_mat.sky_top_color = look["top"]
+	_sky_mat.sky_horizon_color = look["low"]
+	if not look.has("sun"):
+		return
+	_set_night_air(false)
+	_sun.light_energy = look["power"]
+	_sun.light_color = look["sun"]
+	_aim_sun(bool(look.get("low_sun", false)))
+	_fill.light_energy = look["fill"]
+	_air = look["air"]
+	_haze = look["low"]
+	_env.ambient_light_color = _air
+	_env.fog_light_color = _haze
+	_env.fog_density = 0.0004
+	_set_glow(bool(look.get("glow", false)))
 
 
 ## Low and warm in the evening, high the rest of the day.
@@ -1358,7 +1369,7 @@ func _build_surrounds() -> void:
 	var tree_x := HALF_WIDTH + DITCH_W + (8.0 if packed else 1.85)
 	var tree_count := 22 if LENGTH > 120.0 else 16
 	var tree_gap := (LENGTH - 10.0) / float(tree_count) if LENGTH > 120.0 else 3.9
-	for i in tree_count:
+	for i in (0 if packed else tree_count):
 		var z := -4.2 - float(i) * tree_gap
 		var scale_a := rng.randf_range(0.86, 1.16)
 		var scale_b := rng.randf_range(0.86, 1.16)

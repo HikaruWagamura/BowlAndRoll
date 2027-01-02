@@ -214,29 +214,101 @@ func _strings() -> void:
 	add_child(_bulbs)
 
 
-## Light for each kind of day. dusk shows the painted clubhouse.
-func light(theme: String) -> void:
-	var dusk := theme == "club"
-	var dark := theme == "night" or theme == "pine_night"
-	_house.visible = dusk or theme == "night"
-	_wood.visible = _house.visible
-	_bulbs.visible = dusk or dark or theme == "stadium" or theme == "showground"
-	if dark:
-		bank.light(Color(0.50, 0.52, 0.72))
-		_house.material_override.albedo_color = Color(0.78, 0.74, 0.84)
-	elif dusk:
-		bank.light(Color(0.92, 0.84, 0.84))
-		_house.material_override.albedo_color = Color(0.92, 0.88, 0.90)
-	elif theme == "stadium":
-		bank.light(Color(0.84, 0.88, 1.0))
+const SCAPES := "res://assets/premium/scapes/"
+## Rinks that are always seen after dark have one picture only.
+const DARK_ONLY := ["night", "pine_night"]
+## What each light does to the sky, the view and everybody in the seats.
+const TIMES := {
+	"day": {"scape": "day", "tint": Color(1, 1, 1), "crowd": Color(1.06, 1.04, 1.0), "top": Color(0.20, 0.52, 0.90), "low": Color(0.80, 0.93, 1.0)},
+	"overcast": {"scape": "day", "tint": Color(0.74, 0.78, 0.84), "crowd": Color(0.84, 0.87, 0.92), "top": Color(0.52, 0.59, 0.67), "low": Color(0.80, 0.84, 0.87), "sun": Color(0.90, 0.94, 1.0), "power": 0.84, "air": Color(0.78, 0.84, 0.92), "fill": 0.42},
+	"sunset": {"scape": "day", "tint": Color(1.0, 0.74, 0.62), "crowd": Color(1.06, 0.82, 0.68), "top": Color(0.34, 0.27, 0.58), "low": Color(1.0, 0.72, 0.42), "sun": Color(1.0, 0.72, 0.44), "power": 1.22, "air": Color(0.96, 0.78, 0.80), "fill": 0.36, "low_sun": true},
+	"evening": {"scape": "night", "tint": Color(1.22, 1.08, 1.14), "crowd": Color(0.90, 0.78, 0.86), "top": Color(0.20, 0.18, 0.42), "low": Color(0.86, 0.54, 0.58), "sun": Color(1.0, 0.82, 0.74), "power": 0.86, "air": Color(0.80, 0.72, 0.90), "fill": 0.34, "low_sun": true, "bulbs": true},
+	"night": {"scape": "night", "tint": Color(0.94, 0.97, 1.08), "crowd": Color(0.52, 0.56, 0.78), "top": Color(0.03, 0.05, 0.15), "low": Color(0.14, 0.20, 0.42), "sun": Color(0.66, 0.78, 1.0), "power": 0.56, "air": Color(0.46, 0.54, 0.84), "fill": 0.26, "bulbs": true, "glow": true},
+	"flood": {"scape": "night", "tint": Color(1.12, 1.14, 1.20), "crowd": Color(0.90, 0.92, 1.06), "top": Color(0.04, 0.06, 0.18), "low": Color(0.18, 0.28, 0.54), "sun": Color(0.94, 0.97, 1.0), "power": 1.12, "air": Color(0.66, 0.74, 0.96), "fill": 0.38, "bulbs": true, "glow": true, "masts": true},
+}
+
+var _sky: MeshInstance3D
+var _scape: MeshInstance3D
+var _masts: Array[MeshInstance3D] = []
+var _sky_tint := Color.WHITE
+var _scape_tint := Color.WHITE
+var _seats_tint := Color.WHITE
+
+
+## The light a rink is made for.
+static func own_time(theme: String) -> String:
+	if theme == "club":
+		return "evening"
+	return "flood" if theme in ["night", "pine_night", "stadium"] else "day"
+
+
+func _card(size: Vector2, at: Vector3, depth: int, clear: bool) -> MeshInstance3D:
+	var made := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = size
+	made.mesh = quad
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.disable_fog = true
+	if clear:
+		paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		paint.render_priority = depth
+	made.material_override = paint
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	made.position = at
+	add_child(made)
+	return made
+
+
+func _hang_view() -> void:
+	_sky = _card(Vector2(162.0, 54.0), Vector3(0.0, 23.0, far_z - 30.0), -20, false)
+	_scape = _card(Vector2(50.0, 16.7), Vector3(0.0, 9.35, far_z - 9.0), -12, true)
+	for x in [-1.0, 1.0]:
+		for spot in [Vector2(half + 3.0, far_z - 5.6), Vector2(half + ditch + 6.6, far_z * 0.5)]:
+			var mast := _card(Vector2(4.2, 12.1), Vector3(x * spot.x, 6.6, spot.y), -8, true)
+			mast.material_override.albedo_texture = load(SCAPES + "tower.webp")
+			_masts.append(mast)
+
+
+## Paints the far end for a rink in the light that is on it.
+func light(theme: String, time: String = "") -> Dictionary:
+	if _sky == null:
+		_hang_view()
+	var club := theme == "club"
+	# The club keeps the evening it has always had.
+	var as_was := club and time == ""
+	if time == "":
+		time = own_time(theme)
+	var look: Dictionary = TIMES[time]
+	_house.visible = club
+	_wood.visible = club
+	_scape.visible = not club
+	_sky.visible = not as_was
+	_sky_tint = Color.WHITE
+	_scape_tint = look["tint"]
+	_seats_tint = Color(0.92, 0.84, 0.84) if as_was else look["crowd"]
+	if not as_was:
+		_sky.material_override.albedo_texture = load(SCAPES + "sky_%s.webp" % time)
+	if club:
+		_scape_tint = Color(0.92, 0.88, 0.90) if as_was else Color(0.92, 0.88, 0.90) * look["crowd"]
+		_house.material_override.albedo_color = _scape_tint
 	else:
-		bank.light(Color(1.06, 1.04, 1.0))
+		var kind := "night" if theme in DARK_ONLY else str(look["scape"])
+		_scape.material_override.albedo_texture = load(SCAPES + "%s_%s.webp" % [theme, kind])
+	_bulbs.visible = bool(look.get("bulbs", false))
+	for mast in _masts:
+		mast.visible = bool(look.get("masts", false))
+	wet(0.0)
+	return look if not as_was else {}
 
 
-## Rain takes the shine off everyone.
+## Rain takes the shine off everyone, and off the sky.
 func wet(amount: float) -> void:
-	if amount > 0.04:
-		bank.light(Color(1, 1, 1).lerp(Color(0.62, 0.66, 0.74), amount), 0.16 * amount, Color(0.45, 0.49, 0.54))
+	var grey := Color(1, 1, 1).lerp(Color(0.60, 0.64, 0.72), clampf(amount, 0.0, 1.0))
+	bank.light(_seats_tint * grey, 0.16 * amount, Color(0.45, 0.49, 0.54))
+	if _sky != null:
+		_sky.material_override.albedo_color = _sky_tint * grey
+		_scape.material_override.albedo_color = _scape_tint * grey
 
 
 func react(level: float, seconds: float = 1.6) -> void:

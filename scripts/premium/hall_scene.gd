@@ -130,8 +130,8 @@ func dress(theme: String) -> Dictionary:
 	return look
 
 
-func light(_theme: String) -> void:
-	pass
+func light(_theme: String, _time: String = "") -> Dictionary:
+	return {}
 
 
 func wet(_amount: float) -> void:
