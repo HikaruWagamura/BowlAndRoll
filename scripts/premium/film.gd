@@ -109,6 +109,7 @@ func _slide(at: Vector2) -> void:
 
 
 func _close_end(lawn, spots: Array, you: int, them: int, complete := false) -> void:
+	lawn._clear_settled()
 	_set_head(lawn, spots)
 	lawn.disc.visible = false
 	lawn.opponent = "local"
@@ -136,7 +137,8 @@ func _stills() -> void:
 	var lawn = await _lawn_up(TWO)
 	lawn.live_points = 5
 	lawn.opponent = "local"
-	lawn.ui.show_weather({"wind": 13.0, "compass": 200.0, "label": ""})
+	lawn.ui.weather_compass.set_weather({"wind": 13.0, "compass": 200.0})
+	lawn.ui.weather_mph.text = "13"
 	lawn._begin_ready()
 	lawn.ui.show_bowl_controls(true)
 	await get_tree().create_timer(1.6).timeout
