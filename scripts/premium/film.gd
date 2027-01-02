@@ -139,59 +139,22 @@ const LOST := [[1, Vector3(0.5, 0, 0.5)], [0, Vector3(-1.3, 0, 0.9)], [1, Vector
 
 
 func _stills() -> void:
-	var lawn = await _lawn_up(TWO)
-	lawn.live_points = 5
-	lawn.opponent = "local"
-	lawn.ui.show_match("TO 5")
-	lawn.ui.weather_compass.set_weather({"wind": 13.0, "compass": 200.0})
-	lawn.ui.weather_mph.text = "13"
-	lawn._begin_ready()
-	lawn.ui.show_bowl_controls(true)
-	await get_tree().create_timer(1.6).timeout
-	await _snap("a_ready")
-	lawn.gesture.phase = "pull"
-	lawn.gesture._raw_aim = Vector3(0.05, 0, -1).normalized()
-	for part in [[0.35, "b_pull35"], [0.9, "b_pull90"]]:
-		lawn.ui.set_power_ratio(part[0])
-		await get_tree().process_frame
-		lawn.ui.set_power_ratio(part[0])
-		await _snap(part[1])
-	lawn.gesture.phase = "idle"
-	lawn._enter_overview()
-	await get_tree().create_timer(1.8).timeout
-	await _snap("c_over")
-	lawn._leave_overview()
-	lawn.moments.last_bowl("Ivy holds 2, get inside", "It is all on this one")
-	await get_tree().create_timer(0.8).timeout
-	await _snap("d_last")
-	_close_end(lawn, TWO, 1, 1)
-	for i in 9:
-		await get_tree().create_timer(0.5).timeout
-		await _snap("e_end%d" % i)
-	_close_end(lawn, LOST, 1, 1)
-	for i in 5:
-		await get_tree().create_timer(0.9).timeout
-		await _snap("f_lost%d" % i)
-	_close_end(lawn, TWO, 3, 2)
-	for i in 8:
-		await get_tree().create_timer(0.9).timeout
-		await _snap("g_win%d" % i)
-	_close_end(lawn, LOST, 3, 3)
-	await get_tree().create_timer(8.0).timeout
-	await _snap("h_beaten")
-	lawn.live_rival = "Ivy"
-	lawn._live_shots = 9
-	lawn.ui.show_live_over("IVY LEFT", "The win goes to you.", lawn._score_line())
-	lawn.end_show.notice("Ivy left", "The win goes to you.")
-	await get_tree().create_timer(0.8).timeout
-	await _snap("i_left")
-	await _size(720, 1280)
-	_close_end(lawn, TWO, 3, 2)
-	await get_tree().create_timer(8.0).timeout
-	await _snap("j_short")
-	main._leave()
-	await get_tree().create_timer(0.8).timeout
-	await _snap("k_home")
+	var list = load("res://scripts/premium/surfaces.gd")
+	var n := 0
+	for row in list.ROWS:
+		var place: String = "club" if n < 6 else "royal_in"
+		main._play({"rink": "lawn", "opponent": "ai", "difficulty": 1, "ditch": true, "back": "home", "match_index": 1, "arena": place, "weather_mode": "off"})
+		await _settle(8)
+		var lawn = main.current
+		lawn.rink.apply_look(row, {})
+		_set_head(lawn, [[0, Vector3(0.8, 0, 0.5)], [1, Vector3(-0.5, 0, 0.35)], [0, Vector3(0.25, 0, -0.5)], [1, Vector3(-0.9, 0, -0.3)]])
+		lawn._begin_ready()
+		await get_tree().create_timer(1.0).timeout
+		await _snap("s%02d_%s" % [n, row["id"]])
+		lawn._enter_overview()
+		await get_tree().create_timer(1.6).timeout
+		await _snap("o%02d_%s" % [n, row["id"]])
+		n += 1
 
 
 ## Everything the bowl rolls through on the way, and where it stops.
