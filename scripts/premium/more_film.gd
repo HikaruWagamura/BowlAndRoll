@@ -240,7 +240,7 @@ func _pins() -> void:
 	await _snap("pins")
 	for end in 5:
 		game.gesture.direct_hold = Vector3(0.0, 0.2, 0.0)
-		game.gesture.direct_aim = Vector3([0.0, 0.03, -0.03, 0.06, -0.06][end], 0.0, -1.0).normalized()
+		game.gesture.direct_aim = Vector3([0.10, 0.13, 0.16, 0.19, 0.22][end], 0.0, -1.0).normalized()
 		game._on_fired(0.9, 0.0)
 		var guard := 0
 		while game.card.size() == end and guard < 600:
